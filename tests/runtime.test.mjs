@@ -5162,13 +5162,13 @@ test('eggs: a linked account is shown who lays what, with no shiny forecast; the
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  const warn ='));
-  const window = { BUILD: '2df7d0f5fb' };
+  const window = { BUILD: '5c4243f096' };
   const verified = vm.runInNewContext(`(() => {\n${check}\nreturn verified; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => verified(new URL(href), script);
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=2df7d0f5fb`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=2df7d0f5fb`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=5c4243f096`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=5c4243f096`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
