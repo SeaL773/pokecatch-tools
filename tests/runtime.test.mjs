@@ -5865,7 +5865,7 @@ async function computeOf(g, key) {
 const btRowSource = source.slice(source.indexOf('  function btCutWhy('), source.indexOf('  // The Battles page: tabs'));
 const escSource = source.slice(source.indexOf('  const esc = '), source.indexOf('\n', source.indexOf('  const esc = ')));
 function rowOf(g, pick) {
-  if (!g.run('typeof btRowHTML === "function"')) g.run(`${g.run('typeof esc') === 'function' ? '' : escSource}\nconst nameOf = (id) => String(id), spr = () => '', sprRank = () => '', doneHTML = (s) => s, num = String, ugHM = () => '';\n${btRowSource}`);
+  if (!g.run('typeof btRowHTML === "function"')) g.run(`${g.run('typeof esc') === 'function' ? '' : escSource}\n${g.run('typeof ico') === 'function' ? '' : "const ico = () => '';"}\nconst nameOf = (id) => String(id), spr = () => '', sprRank = () => '', doneHTML = (s) => s, num = String, ugHM = () => '';\n${btRowSource}`);
   return g.run(`btRowHTML(btFights().find(${pick}))`);
 }
 // A result of a fight worked out (now or best) as its chance shows on the Battles page, its details in the tip
@@ -6843,6 +6843,103 @@ test('queue legend zone: a zone with no team of its own whose best team wins les
   assert.equal(g.run('zoneInfo(145).open'), false);
   assert.match(g.run('zoneStateText(zoneInfo(145), 145)'), new RegExp(`^区域没单独配队，进去会用主队伍；最佳队伍胜率 ${pct}%，低于 30%，这一小时先不去$`));
   assert.ok(!g.calls.some((c) => c[0] === 'zone'));
+});
+// The queue at a zone's ✦ step on the Battles fake game: zone 145 past its Elite V, its shiny at the stage cx holds and
+// its Elite open while cx says so; the map's fight call goes in only at the ✦ tier, building the fight the game repeats
+// (fight: the game's next one), the save counting wins as the game does
+function cxGame({ mons, need, stage = 1 }) {
+  const g = battleGame({ elite: true, mons, need, globals: { setInterval: () => 0, clearInterval: () => {} } });
+  const LZ = g.ns.LegendZones, cx = { stage, open: true };
+  Object.assign(LZ, { eliteBest: () => 5, chromaStage: () => cx.stage, eliteOpen: () => cx.open, zoneOf: (id) => (id === 145 ? LZ.get(145) : null) });
+  g.ns.CONFIG.ELITE.CHROMA = { ON: true, CATCH: 0.01 };
+  g.state.elite = { 145: { t: 5, r: { t: 5, ats: {} } } };
+  g.state.stats = { wins: 0 };
+  g.ns.Screens.adventure.goZone = (id, tier) => {
+    g.calls.push(['zone', id, tier]);
+    if (tier !== 6 || !cx.open) return false;
+    g.adv.zone = { id, foe: id, level: 100, back: g.adv.chapter, elite: 5, chroma: cx.stage };
+    g.adv.nodes = [{ type: 'static', id, zone: id, elite: 5, chroma: cx.stage, shiny: true }]; g.adv.node = 0;
+    return true;
+  };
+  g.adv.chapter = 2;
+  g.run('auto = false; qauto = true');
+  return Object.assign(g, { cx, fight: () => { g.adv.nodes = [...g.adv.nodes]; g.run('tick()'); } });
+}
+const cxBox = () => [{ uid: 'mewtwo', id: 150, power: 100 }, ...fillers()];
+test('queue ✦: a zone\'s ✦ step added on its Battles row is an entry of its own; its best team is worked out and put in, the queue goes in at the ✦ tier, and as many lost fights in a row as the team should lose once in a hundred times leave it for the hour', async () => {
+  const g = cxGame({ mons: cxBox(), need: () => 140 });
+  const row = () => rowOf(g, '(x) => x.kind === "elite"');
+  assert.match(row(), /data-cx-add="145" aria-pressed="false"/);
+  assert.equal(g.run('toggleCx(145)'), true);
+  assert.deepEqual(JSON.parse(g.values.get('cc-queue')), [{ id: 145, reg: 'unova', cx: true }]);
+  assert.match(row(), /data-cx-add="145" aria-pressed="true"/);
+  // Not the legend's own entry: holding the legend does not make it done
+  g.state.mons.push({ uid: 'own', id: 145, power: 0 }); g.state.dex[145] = 1;
+  g.run('checkCatch()');
+  assert.deepEqual(Array.from(g.run('[listed(145), inQueue(145), isDone(queue[0]), !!queue[0].got]')), [false, false, false, false]);
+  g.run('tick()');
+  assert.match(g.frames.at(-1), /异色145：正在模拟精英 ✦ 的最佳队伍/);
+  await searched(g);
+  assert.deepEqual(g.calls.filter((c) => c[0] !== 'save'), []);
+  g.run('tick()');
+  assert.match(g.frames.at(-1), /异色145：精英 ✦ 的最佳队伍胜率 100%，已换上传说区域的队伍/);
+  assert.ok(Array.from(g.state.eventTeams['zone:145']).includes('mewtwo'));
+  g.run('tick()'); assert.match(g.frames.at(-1), /去传说区域抓异色145/);
+  g.fire(); assert.deepEqual(g.calls.filter((c) => c[0] !== 'save'), [['zone', 145, 6]]);
+  g.run('tick()'); assert.match(g.frames.at(-1), /精英 ✦ · .+ · 先打赢异色145一次/);
+  assert.equal(g.timers.size, 0);
+  // The game fights again after each loss: four lost, one won, then four lost leave it in; the fifth in a row does not
+  for (let i = 0; i < 4; i++) g.fight();
+  g.state.stats.wins++; g.fight();
+  for (let i = 0; i < 4; i++) g.fight();
+  assert.equal(g.timers.size, 0);
+  g.fight(); assert.match(g.frames.at(-1), /异色145的精英 ✦ 连输 5 场，退出，这一小时不打/);
+  g.fire(); assert.deepEqual(g.calls.at(-1), ['go', 2]);
+  assert.equal(g.run('queuePlan().pick'), null);
+});
+test('queue ✦: at stage 2 the queue goes in to catch, the Balls thrown so far shown; a win whose Ball misses is no loss, and the catch makes the entry done and is announced', async () => {
+  const g = cxGame({ mons: cxBox(), need: () => 140, stage: 2 });
+  g.state.elite[145].cx = { won: 1, tries: 3 };
+  g.run('toggleCx(145); tick()');
+  await searched(g);
+  assert.equal(g.run('btRes["elite:145:c2"].best.wins > 0'), true);
+  g.run('tick(); tick()'); g.fire();
+  assert.deepEqual(g.calls.filter((c) => c[0] !== 'save'), [['zone', 145, 6]]);
+  g.run('tick()'); assert.match(g.frames.at(-1), /游戏会一直重打到抓到异色145 · 每赢一次 1% · 已投 3 球/);
+  g.state.stats.wins++; g.state.elite[145].cx.tries = 4; g.fight();
+  assert.match(g.frames.at(-1), /已投 4 球/);
+  assert.equal(g.run('zoneRun.lost'), 0);
+  // Caught: the game holds it caught and leaves the zone
+  g.cx.stage = 3; g.adv.zone = null;
+  g.run('checkCatch(); tick()');
+  assert.match(g.run('notice'), /^抓到了异色145！队列都抓完了/);
+  assert.deepEqual(Array.from(g.run('[pendingQueue().length, zoneRun]')), [0, null]);
+});
+test('queue ✦: a step whose best team wins less often than the share set is left for its hour, the zone\'s team as it was; a lower share tries it again', async () => {
+  // The box wins one fight in four or so
+  const g = cxGame({ mons: fillers(), need: (seed) => (seed % 4 === 0 ? 50 : 1000) });
+  g.run('toggleCx(145); tick()');
+  await searched(g);
+  const p = g.run('btRes["elite:145:c1"].best.wins / btRes["elite:145:c1"].best.n'), pct = Math.round(p * 100);
+  assert.ok(p > 0.05 && p < 0.3, String(p));
+  g.run('tick()');
+  assert.match(g.frames.at(-1), new RegExp(`异色145：最佳队伍胜率 ${pct}%，低于 30%，传说区域这一小时不去`));
+  assert.equal(g.state.eventTeams['zone:145'], undefined);
+  assert.equal(g.run('queuePlan().pick'), null);
+  assert.ok(!g.calls.some((c) => c[0] === 'zone'));
+  g.run(`setRaidMin(${Math.floor(p * 100)})`);
+  assert.equal(g.run('queuePlan().pick?.cx'), 1);
+});
+test('queue ✦: a step taken out of the queue during its fight goes back to the chapter it came from', async () => {
+  const g = cxGame({ mons: cxBox(), need: () => 140 });
+  g.run('toggleCx(145); tick()');
+  await searched(g);
+  g.run('tick(); tick()'); g.fire();
+  assert.equal(g.run('zoneRun?.cx'), true);
+  g.run('toggleCx(145)');
+  assert.deepEqual(JSON.parse(g.values.get('cc-queue')), []);
+  g.run('tick()'); assert.match(g.frames.at(-1), /异色145已移出队列，退出传说区域/);
+  g.fire(); assert.deepEqual(g.calls.at(-1), ['go', 2]);
 });
 test('battles: a chapter Mega Raid not up now is listed with its next hour and worked out as at that hour; with no hour within 24 hours it is not listed', async () => {
   const mons = [{ uid: 'megaA', id: 70031, power: 100 }, ...fillers()];

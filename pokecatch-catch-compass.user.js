@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.9.5
+// @version      6.10.0
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, each Underground tunnel's best teams with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、每条地下通道的推荐队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -151,7 +151,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.9.5';
+  const VERSION = '6.10.0';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -287,6 +287,13 @@
       qZoneGo: (n, z) => `去传说区域抓${n} · ${z}`, qZoneIn: (n, z) => `传说区域 · ${z} · 游戏会一直重打到抓到${n}`,
       qZoneOut: (n) => `传说区域连输 5 轮，一次都没能对${n}投球，退出`,
       qZoneRemoved: (n) => `${n}已移出队列，退出传说区域`, zoneSpent: '此形态已收录，区域不再开放捕捉',
+      cxName: (n) => `异色${n}`, cxSim: (n) => `${n}：正在模拟精英 ✦ 的最佳队伍…`,
+      cxTeamSet: (n, p) => `${n}：精英 ✦ 的最佳队伍胜率 ${p}%，已换上传说区域的队伍`,
+      cxBeatIn: (n, z) => `精英 ✦ · ${z} · 先打赢${n}一次，输了游戏会重打`,
+      cxIn: (n, z, p, k) => `精英 ✦ · ${z} · 游戏会一直重打到抓到${n} · 每赢一次 ${p}% · 已投 ${k} 球`,
+      cxOut: (n, k) => `${n}的精英 ✦ 连输 ${k} 场，退出，这一小时不打`,
+      cxBeat: '精英 ✦ · 先打赢一次', cxTries: (p, k) => `精英 ✦ · 每赢一次 ${p}% · 已投 ${k} 球`, cxOpens: (at) => `${at} 开放`,
+      cxAdd: '加入追捕队列：换上胜率最高的队伍反复打，直到抓到',
       zoneDrops: (names, n) => `${names ? `队伍里的${names}` : `队伍里有 ${n} 只`}现在上不了场（不在电脑里，或这个地区不让上），一进区域游戏就会把它们移出队伍`,
       zoneBare: '区域没单独配队，进去会用主队伍', zoneDropsFix: '；队列会先模拟，胜率够就换上能上场的最佳队伍再进', zoneDropsAside: (why) => `；${why}，这一小时先不去`,
       howGift: (p) => `剧情赠送 · ${p}`, howEgg: (p) => `剧情赠蛋 · ${p}`, howFossil: (i, p) => `复活${i} · ${p}`,
@@ -465,7 +472,7 @@
         mons: '点一下设为目标，再点取消；绿点是还没抓到，变淡是已经有了。自动按目标重玩时，走过最后一个目标就重玩本章。',
         drops: '从开始挂这一章（或清零）起拿到的，按游戏自己的计数。商店买的道具和喂糖得到的经验不算。',
         auto: '重玩本章：满足所选条件后重开本章，重玩前多走的步数在设置里调。追捕队列：按队列顺序跨章节去抓宝可梦、拿超级石。',
-        queue: '从上往下追，拖把手调整顺序，「排序」按地点重排。抓到一只，那一项就完成了。',
+        queue: '从上往下追，拖把手调整顺序，「排序」按地点重排。抓到一只，那一项就完成了。对战页「精英 ✦」那一行也能加入：队列换上胜率最高的队伍反复打，直到抓到异色。',
         berries: '按目标稀有度吃果子：队列追捕时，吃最能让目标出现的那颗。保持生效：点亮的果子快用完时再吃一颗。',
         roam: '打败地区冠军后出现，过一阵会换地方。加入队列就会去追。',
         dex: '已收录：得到过的种类，有其他形态（Mega 除外）也算，和游戏侧栏的图鉴数一致。已拥有：现在还留着的，有其他形态（Mega 除外）也算，和游戏图鉴页一致。\n缺的才能加入队列；靠升级进化得到的，会改为抓它的低阶。已有它的低阶、它自己野外又遇不到的，没有加入按钮，进化那只就行。赠送、化石、交换等只列出来。点一行看全部获取途径。\n勾选「形态」会把其他形态也列出来，但它们不单独计数；超级进化开放、卡洛斯解锁后，Mega 排在本体后面，和游戏图鉴一样。\n彩粉蝶每种花纹在图鉴里各占一格，勾选「形态」才全部列出，不勾时那一行是花园花纹。野生遇到和粉蝶蛹进化出的花纹看你所在的地区：遇到第一只彩粉蝶时设备的时区，每 30 天最多换一次；进化抽到已有的花纹时，改为本地区的下一种，都有了才暂停。其他花纹只能交换获得。',
@@ -588,6 +595,13 @@
       qZoneGo: (n, z) => `Heading to the legendary zone for ${n} · ${z}`, qZoneIn: (n, z) => `Legendary zone · ${z} · the game repeats it until ${n} is caught`,
       qZoneOut: (n) => `Lost five legendary zone runs in a row without a throw at ${n}; leaving`,
       qZoneRemoved: (n) => `${n} was removed from the queue; leaving the legendary zone`, zoneSpent: 'This form was already registered; the zone cannot offer it again',
+      cxName: (n) => `shiny ${n}`, cxSim: (n) => `${n}: working out the best team for Elite ✦…`,
+      cxTeamSet: (n, p) => `${n}: the best team for Elite ✦ wins ${p}%; put in as the legendary zone’s team`,
+      cxBeatIn: (n, z) => `Elite ✦ · ${z} · beat ${n} once first; the game repeats a lost fight`,
+      cxIn: (n, z, p, k) => `Elite ✦ · ${z} · the game repeats it until ${n} is caught · ${p}% a win · ${k} Balls thrown`,
+      cxOut: (n, k) => `Lost ${k} Elite ✦ fights in a row for ${n}; leaving for this hour`,
+      cxBeat: 'Elite ✦ · win it once first', cxTries: (p, k) => `Elite ✦ · ${p}% a win · ${k} Balls thrown`, cxOpens: (at) => `opens ${at}`,
+      cxAdd: 'Add to the hunt queue: it puts in the best team and fights until the catch',
       zoneDrops: (names, n) => `${names || `${n} Pokémon`} in its team can’t go in now (not in your PC, or kept out of this region), and going in would drop them from the team for good`,
       zoneBare: 'The zone has no team of its own, so going in would send your main team', zoneDropsFix: '; the queue first works out the best team that can go in, and puts it in when it wins often enough', zoneDropsAside: (why) => `; ${why}, so not this hour`,
       howGift: (p) => `Story gift · ${p}`, howEgg: (p) => `Story egg · ${p}`, howFossil: (i, p) => `Revive the ${i} · ${p}`,
@@ -766,7 +780,7 @@
         mons: 'Click to target a Pokémon, again to drop it; a green dot is not caught yet, faded means you have it. Replaying on targets, the chapter replays after the last one.',
         drops: 'What you’ve gained since this chapter started here (or since Reset), by the game’s own counters. Shop items and EXP from candies don’t count.',
         auto: 'Replay chapter restarts this chapter once the chosen condition is met; set the extra steps before a replay in Settings. Hunt queue works through the queue in order across chapters, Pokémon and Mega Stones alike.',
-        queue: 'Hunted top to bottom; drag a handle to reorder, or Sort by place. Once one is caught, its entry is done.',
+        queue: 'Hunted top to bottom; drag a handle to reorder, or Sort by place. Once one is caught, its entry is done. An Elite ✦ row on Battles can be queued too: the queue puts in the best team and fights until the shiny is caught.',
         berries: 'Rarity berry: while the queue hunts, eats the berry that brings its target most often. Keep on: lit berries get another before they run out.',
         roam: 'They appear after a region’s Champion is beaten and move every so often; queue one to chase it.',
         dex: 'Registered: species you have ever had, in any form but a Mega, as the game’s sidebar counts them. Owned: those you still keep, in any form but a Mega, as the game’s Pokédex counts them.\nOnly missing species can be queued; one you get by levelling up queues its lower form. One a lower form you hold evolves into, never met in the wild itself, has no Queue button: evolve that one. Gifts, fossils and trades are listed only. Click a row for every source.\nForms lists the other forms too, which never count as entries of their own; once Mega Evolution is open and Kalos unlocked, each Mega sits right after its species, as in the game’s Pokédex.\nEach Vivillon pattern has its own Pokédex entry; tick Forms to list them all, otherwise its row is the Meadow Pattern. The patterns met wild or evolved from Spewpa depend on your part of the world: your device’s time zone at your first Vivillon, which can change only once every 30 days. A Spewpa that draws a pattern you already own evolves into the next one of your part of the world, and waits only once you own them all. The others come by trade only.',
@@ -810,10 +824,11 @@
   const clampExtra = (v, d) => { const n = Math.floor(+v); return Number.isFinite(n) ? Math.max(0, Math.min(20, n)) : d; };
   const clampStep = (v, d) => { const n = Math.floor(+v); return Number.isFinite(n) ? Math.max(1, Math.min(99, n)) : d; };
   const idList = (v) => (Array.isArray(v) ? v.map(Number).filter((n) => Number.isInteger(n) && n > 0) : []);
-  // A queued Mega Stone (gem) keeps its Mega as its id; shiny marks the shiny stone. A species caught while queued (got,
-  // isDone) and one for either side of an expedition (any, anyEntry) keep their marks
+  // A queued Mega Stone (gem) keeps its Mega as its id; shiny marks the shiny stone; cx marks a legend zone's ✦ step,
+  // its zone as its id. A species caught while queued (got, isDone) and one for either side of an expedition (any,
+  // anyEntry) keep their marks
   const queueList = (v) => (Array.isArray(v) ? v.flatMap((e) => (e && typeof e === 'object'
-    ? (Number.isInteger(+e.id) && +e.id > 0 && typeof e.reg === 'string' ? [{ id: +e.id, reg: e.reg, ...(typeof e.gem === 'string' && /^[\w-]{1,40}$/.test(e.gem) && { gem: e.gem, ...(e.shiny === true && { shiny: true }) }), ...(e.got === true && { got: true }), ...(e.any === true && { any: true }) }] : [])
+    ? (Number.isInteger(+e.id) && +e.id > 0 && typeof e.reg === 'string' ? [{ id: +e.id, reg: e.reg, ...(typeof e.gem === 'string' && /^[\w-]{1,40}$/.test(e.gem) && { gem: e.gem, ...(e.shiny === true && { shiny: true }) }), ...(e.cx === true && { cx: true }), ...(e.got === true && { got: true }), ...(e.any === true && { any: true }) }] : [])
     : (Number.isInteger(+e) && +e > 0 ? [+e] : []))) : []);
   const gameLang = (() => { try { return localStorage.getItem('pokecatch.lang'); } catch { return null; } })();
   const defaultLang = /^zh/.test(gameLang || navigator.language) ? 'zh' : 'en';
@@ -1804,8 +1819,8 @@
   // queued stays done (got, set by the catch watcher): the game's level-ups evolve a catch into another species, which
   // would send the queue for another, and another. One lost before it was queued is hunted.
   // A roamer can only be caught once; never try to recatch one that was released. A Mega Stone is done once found, the
-  // shiny one as the shiny.
-  const isDone = (e) => (e.gem ? gemFound(e.gem, !!e.shiny) : isRoamer(e.id) ? roamInfo(e.id).caught : !!e.got || (anyEntry(e) ? inDex(e.id) : ownedIn(e.id, e.reg)));
+  // shiny one as the shiny; a ✦ step once the game holds its shiny caught (cxStage 3).
+  const isDone = (e) => (e.gem ? gemFound(e.gem, !!e.shiny) : e.cx ? cxStage(e.id) === 3 : isRoamer(e.id) ? roamInfo(e.id).caught : !!e.got || (anyEntry(e) ? inDex(e.id) : ownedIn(e.id, e.reg)));
   // During an expedition (S.link), an entry for a species held on neither side is for one from either (any): hunted on
   // both, and done once one is held anywhere, so a catch on the other side does not send the queue for another. Set on
   // adding; an entry saved without it takes it while its species is held nowhere, stored as is (saveQueue would restart
@@ -1814,9 +1829,10 @@
     if (!e.any && NS.Game.S?.link && !inDex(e.id)) { e.any = true; store.set('queue', queue); }
     return !!e.any;
   }
-  // An entry for a species listed (one done stays, hidden from the queue card), or one still to catch
-  const listed = (id) => queue.some((e) => e.id === id && !e.gem);
-  const inQueue = (id) => queue.some((e) => e.id === id && !e.gem && !isDone(e));
+  // An entry for a species listed (one done stays, hidden from the queue card), or one still to catch; a ✦ step's entry
+  // is neither (cxQueued)
+  const listed = (id) => queue.some((e) => e.id === id && !e.gem && !e.cx);
+  const inQueue = (id) => queue.some((e) => e.id === id && !e.gem && !e.cx && !isDone(e));
   const stoneQueued = (gem, shiny) => queue.some((e) => e.gem === gem && !!e.shiny === shiny);
   // The stone a queued Mega id stands for
   const queueGem = (id) => queue.find((e) => e.id === id && e.gem)?.gem || null;
@@ -1868,7 +1884,7 @@
       if (inQueue(id)) continue;
       const e = { id, reg: queueReg(id) };
       if (isDone(e)) continue;
-      queue = queue.filter((x) => x.id !== id || x.gem);
+      queue = queue.filter((x) => x.id !== id || x.gem || x.cx);
       queue.push(e); anyEntry(e); fresh.push(e);
     }
     if (fresh.length) placeNew(fresh);
@@ -2048,7 +2064,7 @@
   // story gifts (a calmed spirit's too), story eggs, revived fossils, eggs found on a route, trades, Game Corner prizes,
   // daycare eggs, honey trees, the weather a form hatches in, Arceus plates and the world boss; and since v0.6.0 Mega
   // stones and raids, Vivillon patterns, Furfrou trims, Zygarde Cells, Spiky-eared Pichu eggs, Hordes and the shiny ✦
-  // tier. Shown, never automated.
+  // tier. Shown, never automated here; the ✦ tier is queued from its row on Battles (toggleCx).
   let howCache = null, howBranchStamp = '', howBranches = [];
   // A few story gifts have live getters selected by the starter. Rebuild only when their exposed choices change.
   const howBranchKey = () => howBranches.map((s) => s.gift?.choices?.join(',') || '').join('|');
@@ -2297,11 +2313,11 @@
     }
   }
   const pendingQueue = () => queue.filter((e) => !isDone(e));
-  const qKey = (e) => (e.gem ? `${e.gem}${e.shiny ? '*' : ''}:${e.reg}` : e.id + ':' + e.reg);
-  // An entry's spots: where a Mega Stone drops, where a roamer is, where a species is met (huntSpots)
-  const entrySpots = (e) => (!regionOpen(e.reg) ? [] : e.gem ? stoneSpots(e.gem, e.reg) : isRoamer(e.id) ? roamSpots(e.id) : huntSpots(e.id, e.reg));
-  // An entry's name, and a target's: a Mega Stone by its own, the shiny one marked
-  const qName = (e) => (e.gem ? (e.shiny ? T().stoneShinyName(tr(itemName(e.gem))) : tr(itemName(e.gem))) : rawName(e.id));
+  const qKey = (e) => (e.gem ? `${e.gem}${e.shiny ? '*' : ''}:${e.reg}` : e.cx ? `cx:${e.id}` : e.id + ':' + e.reg);
+  // An entry's spots: where a Mega Stone drops, where a roamer is, where a species is met (huntSpots); a ✦ step has none
+  const entrySpots = (e) => (!regionOpen(e.reg) || e.cx ? [] : e.gem ? stoneSpots(e.gem, e.reg) : isRoamer(e.id) ? roamSpots(e.id) : huntSpots(e.id, e.reg));
+  // An entry's name, and a target's: a Mega Stone by its own, the shiny one marked; a ✦ step by its shiny legend
+  const qName = (e) => (e.gem ? (e.shiny ? T().stoneShinyName(tr(itemName(e.gem))) : tr(itemName(e.gem))) : e.cx ? T().cxName(rawName(cxFoe(e.id))) : rawName(e.id));
   const targetName = (id) => qName({ id, gem: queueGem(id) });
   const skipUntil = new Map();   // `${id}:${ch}` -> time; set when a chapter keeps giving runs without the target
   // Battles one run costs when it replays `upto` battles in: the extra steps after the target and the restart itself
@@ -2387,6 +2403,8 @@
     const live = (e) => (capOn || isRoamer(e.id) || e.gem ? idx.get(qKey(e)).filter((r) => r.on && !((skipUntil.get(e.id + ':' + r.ch) || 0) > Date.now())) : []);
     let rest = null;
     for (const e of entries) {
+      // A ✦ step goes while the game holds it open (cxPick)
+      if (e.cx) { const cx = cxPick(e); if (cx) return { entries, idx, pick: cx }; continue; }
       const raid = raidPick(e);
       if (raid) return { entries, idx, pick: raid };
       const { id, reg } = e, spots = live(e);
@@ -2412,7 +2430,7 @@
   // The queue's targets in a chapter, its Pokémon and its stones alike: what a run there is played out for
   const queueTargetsHere = (ch) => new Set([...queueTargetsIn(queuePlan(), ch), ...queueTargetsIn(queuePlan(true), ch)]);
   // Where a plan's pick stands in the queue
-  const queueAt = (p) => queue.findIndex((e) => (p.gem ? e.gem === p.gem && !!e.shiny === !!p.shiny : !e.gem && e.id === p.id && e.reg === p.reg));
+  const queueAt = (p) => queue.findIndex((e) => (p.gem ? e.gem === p.gem && !!e.shiny === !!p.shiny : p.cx ? !!e.cx && e.id === p.id : !e.gem && !e.cx && e.id === p.id && e.reg === p.reg));
 
   // ---------- Mega Stones dropped by wild Pokémon ----------
   // Once the Kalos League is won, a wild battle of a chapter run (no roamer, event, zone or tower) won against a Pokémon
@@ -2852,7 +2870,7 @@
     return left.includes(z.forms[0]) ? z.forms[0] : left.length === 1 ? left[0] : null;
   }
   const ZONE_LOSSES = 5;
-  let zoneRun = null;          // the zone the queue went into on this page: { ref, zone, foe, back, where, nodes, lost, tries }
+  let zoneRun = null;          // the zone the queue went into on this page: { ref, zone, foe, back, where, nodes, lost, tries }; at a ✦ step cx, wins, most
   const zoneLost = new Set();  // Pokémon it gave up on, until queue hunting is switched off and on
   // A zone whose team the queue could not make ready (zoneTeamTick), set aside for an hour, and why (as raidSkip): the
   // best team that can go in wins too few (low, with p the share), its search did not work out (sim), or that team
@@ -2896,6 +2914,45 @@
   function zoneNext(z) {
     const open = (t) => (z.moon ? condAt('night', t) && LZ().moon(t) === z.moon : z.when ? condAt(z.when === 'night' ? 'night' : 'day', t) : true);
     try { return changeTimes(gameNow()).find(open) ?? null; } catch { return null; }
+  }
+
+  // ---------- A legend zone's ✦ step, for the queue ----------
+  // Past Elite V the game holds the zone's legend, shiny, at the ✦ step while the zone's Elite is open (chromaStage: 1
+  // to beat it once, 2 to catch it, 3 once caught; the Legendary Mega Raid's own ✦ is not this). It fights it again
+  // after each loss, and at stage 2 after each win whose Ball (ELITE.CHROMA.CATCH) does not catch, until the catch. A
+  // step queued from its Battles row ({ id: its zone, reg, cx }) goes while open (cxPick), its team made ready first
+  // (cxTeamTick).
+  function cxStage(id) { try { return +LZ()?.chromaStage(id) || 0; } catch { return 0; } }
+  const cxTries = (id) => { try { return +NS.Game.S.elite?.[id]?.cx?.tries || 0; } catch { return 0; } };
+  const cxWins = () => { try { return +NS.Game.S.stats?.wins || 0; } catch { return 0; } };
+  const cxPct = () => +(100 * (NS.CONFIG.ELITE?.CHROMA?.CATCH || 0)).toFixed(2);
+  const cxQueued = (id) => queue.some((e) => e.cx && e.id === id);
+  // Its shiny legend, and whether its Elite is open now, asked on a copy as the zone's state is (zoneRead)
+  function cxFoe(id) { try { const z = LZ().get(id); return (z && zoneRead(() => LZ().eliteFoe(z))) ?? id; } catch { return id; } }
+  function cxOpen(id) { try { const z = LZ().get(id); return !!z && !!zoneRead(() => LZ().eliteOpen(z)); } catch { return false; } }
+  // When a step its zone's time or moon window shuts opens next, within 24 hours
+  function cxNext(id) {
+    const st = cxStage(id);
+    if ((st !== 1 && st !== 2) || cxOpen(id)) return null;
+    try { const z = LZ().get(id); return z && zoneRead(() => LZ().eliteShown(z)) ? zoneNext(z) : null; } catch { return null; }
+  }
+  // A step set aside for an hour, and why (as zoneSkip): its best team wins too few (low, with p the share), its search
+  // did not work out (sim), that team could not go in (team), or it lost too many fights in a row (lost)
+  const cxSkip = new Map();  // zone id -> { until, why, p }
+  const cxSkipped = (id) => { const s = cxSkip.get(id); return s && s.until > gameNow() ? s : null; };
+  function cxPick(e) {
+    const st = cxStage(e.id);
+    return (st === 1 || st === 2) && !cxSkipped(e.id) && cxOpen(e.id) ? { id: e.id, reg: e.reg, ch: null, ph: null, zone: e.id, cx: st } : null;
+  }
+  // The ✦ row's queue button on Battles: takes the step's entry out again, else adds it while the game holds the step
+  function toggleCx(id) {
+    if (cxQueued(id)) { queue = queue.filter((e) => !(e.cx && e.id === id)); saveQueue(); return true; }
+    const z = LZ()?.get(id), st = cxStage(id);
+    if (!z?.region || (st !== 1 && st !== 2)) return false;
+    const e = { id, reg: z.region, cx: true };
+    queue.push(e);
+    placeNew([e]);
+    return true;
   }
 
   // ---------- When a waiting entry can be caught next ----------
@@ -2977,16 +3034,18 @@
     return nextCache.map.get(qKey(e));
   }
   // The waiting entry that can be caught soonest, for the status line; with the game's auto capture off, only a stone
+  // or a ✦ step
   function soonest(plan) {
     const capOff = ADV().capture?.on === false;
     let best = null;
     for (const e of plan.entries) {
-      if (capOff && !e.gem) continue;
-      const spots = plan.idx.get(qKey(e)) || [], zone = zoneInfo(e.id);
+      if (capOff && !e.gem && !e.cx) continue;
+      const spots = plan.idx.get(qKey(e)) || [], zone = e.cx ? null : zoneInfo(e.id);
       let at = null;
-      if (zone) at = zone.state === 'closed' && !zone.lost ? zoneNext(zone.zone) : null;
+      if (e.cx) at = cxSkipped(e.id) ? null : cxNext(e.id);
+      else if (zone) at = zone.state === 'closed' && !zone.lost ? zoneNext(zone.zone) : null;
       else if (!isRoamer(e.id) && !spots.some((r) => r.on)) at = entryNext(e, spots)?.at ?? null;
-      if (at != null && (!best || at < best.at)) best = { id: e.id, gem: e.gem, at };
+      if (at != null && (!best || at < best.at)) best = { id: e.id, gem: e.gem, ...(e.cx && { cx: true }), at };
     }
     return best;
   }
@@ -3061,6 +3120,7 @@
   // handlers make, so the game stays on the screen you are using.
   function moveTo(kind, ch) {
     if (kind === 'zone') return enterZone(ch);
+    if (kind === 'cx') return enterCx(ch);
     if (!onAdventure()) return NS.Adventure.setChapter(ch) === true;
     if (kind === 'go') NS.Screens.adventure.goChapter(ch);
     else NS.Screens.adventure.restartChapter(ch);
@@ -3077,6 +3137,16 @@
     zoneRun = { ref: zone, zone: id, foe: zone.foe, back: Number.isInteger(zone.back) ? zone.back : adv.chapter, where: zoneName(z), nodes: adv.nodes, lost: 0, tries: legTries(zone.foe) };
     const mch = zone.mch || z.mch;
     if (mch) Object.assign(zoneRun, { raid: mch, wins: raidCount(mch), most: raidMost(raidGo?.gem === mch ? raidGo.p : null) });
+    return true;
+  }
+  // The map's fight call for a zone's ✦ step (its tier, BT_CHROMA), only while the game holds the step open
+  function enterCx(id) {
+    const z = LZ()?.get(id), st = cxStage(id);
+    if (!z || (st !== 1 && st !== 2) || !cxOpen(id)) return false;
+    if (onAdventure()) NS.Screens.adventure.goZone(id, BT_CHROMA); else NS.Adventure.startZone(id, BT_CHROMA);
+    const adv = ADV(), zone = adv.zone;
+    if (zone?.id !== id || !zone.chroma) return false;
+    zoneRun = { ref: zone, zone: id, foe: zone.foe, back: Number.isInteger(zone.back) ? zone.back : adv.chapter, where: zoneName(z), nodes: adv.nodes, lost: 0, cx: true, wins: cxWins(), most: raidMost(cxGo?.id === id ? cxGo.p : null) };
     return true;
   }
   function schedule(kind, ch, stillValid) {
@@ -3212,7 +3282,8 @@
     if (special(adv)) { cancelQueued(); status = T().special; return; }
     const plan = queuePlan(stones);
     if (plan.pick?.raid) { raidTick(plan.pick); return; }
-    if (plan.pick?.zone != null) {
+    if (plan.pick?.cx) { if (cxTeamTick(plan.pick)) return; }
+    else if (plan.pick?.zone != null) {
       const zi = zoneInfo(plan.pick.id);
       if ((zi?.drops.length || zi?.bare) && zoneTeamTick(plan.pick, !zi.drops.length)) return;
     }
@@ -3245,13 +3316,14 @@
         if (!frontWait) frontWait = adv.nodes;
         if (frontWait === adv.nodes) { status = T().qWaitFront(name); return; }
       }
-      status = zone != null ? T().qZoneGo(name, zoneName(zoneFor(id))) : hunting(ch);
+      status = zone != null ? T().qZoneGo(name, zoneName(plan.pick.cx ? LZ().get(id) : zoneFor(id))) : hunting(ch);
       if (Date.now() - lastSwitch < 15000) return;
-      schedule(zone != null ? 'zone' : 'go', zone ?? ch, () => {
+      const cx = !!plan.pick.cx;
+      schedule(cx ? 'cx' : zone != null ? 'zone' : 'go', zone ?? ch, () => {
         const a = ADV(), next = queuePlan(stones).pick;
         const latest = frontierChapter();
         const midRun = a.chapter === latest && (a.node | 0) > 0 && (!frontWait || frontWait === a.nodes);
-        return next?.id === id && next.reg === reg && next.ch === ch && next.zone === zone && !midRun;
+        return next?.id === id && next.reg === reg && next.ch === ch && next.zone === zone && !!next.cx === cx && !midRun;
       });
       return;
     }
@@ -3282,6 +3354,7 @@
   function zoneTick(adv) {
     const run = zoneRun;
     if (run.raid) { raidRunTick(adv, run); return; }
+    if (run.cx) { cxRunTick(adv, run); return; }
     const name = rawName(run.foe);
     if (!listed(run.foe)) {
       status = T().qZoneRemoved(name);
@@ -3374,11 +3447,11 @@
       return true;
     });
   }
-  // A lower share tries again the raids and legend zones set aside for winning too few
+  // A lower share tries again the raids, legend zones and ✦ steps set aside for winning too few
   function setRaidMin(v) {
     raidMin = clampPct(v, raidMin);
     store.set('raidMin', raidMin);
-    for (const skip of [raidSkip, zoneSkip]) for (const [k, s] of skip) if (s.why === 'low' && s.p * 100 >= raidMin) skip.delete(k);
+    for (const skip of [raidSkip, zoneSkip, cxSkip]) for (const [k, s] of skip) if (s.why === 'low' && s.p * 100 >= raidMin) skip.delete(k);
   }
 
   // ---------- The queue at a legend zone whose team the game would cut, or that has none ----------
@@ -3426,6 +3499,81 @@
     zoneGo = null; cancelQueued();
     status = t.zoneTeamSet(name, Math.round(p * 100));
     return true;
+  }
+
+  // ---------- The queue at a legend zone's ✦ step ----------
+  // As for a chapter's Mega Raid (raidTick), the Battles search works out the ✦ fight's best team, at the stage the game
+  // holds, of those in the box now that can go in (btCompute with home, as zoneTeamTick: the zone's own team is the one
+  // sent); once a stage's hour. When that team wins at least raidMin percent of the search's fights it goes in as the
+  // zone's team (btApply), and the queue goes in (enterCx). Else the step is set aside for the hour, as when its search
+  // does not work out or twice finds a team that cannot go in. True while it holds the queue; false to go in.
+  let cxGo = null;   // { id, stage, until, key, before, tries, p, ready }: the ✦ step made ready, for its hour
+  function cxTeamTick(pick) {
+    const t = T(), id = pick.id, name = qName(pick);
+    const aside = (why, p = null) => {
+      cxSkip.set(id, { until: gameNow() + HOUR, why, p });
+      cxGo = null; cancelQueued();
+      status = t.zoneAside(name, t.raidWhy(why, p, raidMin));
+      return true;
+    };
+    if (cxGo?.id !== id || cxGo.stage !== pick.cx || !(gameNow() < cxGo.until)) cxGo = { id, stage: pick.cx, until: gameNow() + HOUR, key: null, before: null, tries: 0, p: null, ready: false };
+    if (cxGo.ready) return false;
+    const f = btFights().find((x) => x.kind === 'elite' && x.id === id && x.tier === BT_CHROMA);
+    if (!f) return aside('sim');
+    const r = btRes[f.key];
+    if (cxGo.key !== f.key || r === cxGo.before) {
+      cancelQueued();
+      if (btJob) { status = btJob.key === f.key ? t.cxSim(name) : t.raidSimWait(name); return true; }
+      if (cxGo.tries >= 2) return aside('sim');
+      Object.assign(cxGo, { key: f.key, before: r, tries: cxGo.tries + 1 });
+      status = t.cxSim(name);
+      btCompute(f.key, { home: true });
+      return true;
+    }
+    if (!r?.best || r.update || r.failed || r.none || r.shut) return aside('sim');
+    const p = r.best.n ? r.best.wins / r.best.n : 0;
+    cxGo.p = p;
+    if (p * 100 < raidMin) return aside('low', p);
+    const held = btHeld(f), uids = r.best.uids;
+    if (held.length === uids.length && held.every((u, i) => u === uids[i])) { cxGo.ready = true; return false; }
+    if (!btApply(f.key, 'best')) {
+      // A member gone or changed since the search: search again, once
+      cxGo.key = null;
+      return cxGo.tries >= 2 ? aside('team') : true;
+    }
+    cxGo.ready = true; cancelQueued();
+    status = t.cxTeamSet(name, Math.round(p * 100));
+    return true;
+  }
+  // In the ✦ fight the queue went into. The game fights it again after each loss, and at stage 2 after each win whose
+  // Ball does not catch; the stage-1 win and the catch end it. A fight that ends with no win (the save's win count as it
+  // was) was lost: after run.most lost in a row (raidMost of the team's share) the queue goes back to the chapter it
+  // came from and sets the step aside for the hour. It leaves too once the step is taken out of the queue.
+  function cxRunTick(adv, run) {
+    const t = T(), id = run.zone, name = qName({ id, cx: true });
+    if (!cxQueued(id)) {
+      status = t.qZoneRemoved(name);
+      schedule('go', run.back, () => zoneRun === run && ownZone(ADV()) && !cxQueued(id));
+      return;
+    }
+    // Caught: the game leaves by itself, and the catch watcher says so
+    if (cxStage(id) === 3) { cancelQueued(); return; }
+    if (adv.nodes !== run.nodes) {
+      const w = cxWins();
+      run.lost = w > run.wins ? 0 : run.lost + 1;
+      run.wins = w; run.nodes = adv.nodes;
+    }
+    if (run.lost < run.most) {
+      cancelQueued();
+      status = cxStage(id) === 2 ? t.cxIn(name, run.where, cxPct(), num(cxTries(id))) : t.cxBeatIn(name, run.where);
+      return;
+    }
+    status = t.cxOut(name, run.lost);
+    schedule('go', run.back, () => {
+      if (zoneRun !== run || !ownZone(ADV())) return false;
+      cxSkip.set(id, { until: gameNow() + HOUR, why: 'lost' });
+      return true;
+    });
   }
 
   // ---------- Wild shinies (game v0.6.1) ----------
@@ -8114,28 +8262,28 @@
     normQueue();
     // A queued species held now stays done (isDone), stored as is (saveQueue would restart a run)
     let got = false;
-    for (const e of queue) if (!e.gem && !e.got && !isRoamer(e.id) && (anyEntry(e) ? inDex(e.id) : ownedIn(e.id, e.reg))) { e.got = true; got = true; }
+    for (const e of queue) if (!e.gem && !e.cx && !e.got && !isRoamer(e.id) && (anyEntry(e) ? inDex(e.id) : ownedIn(e.id, e.reg))) { e.got = true; got = true; }
     if (got) store.set('queue', queue);
     const here = curRegion();
     const watch = new Map();
     if (!qauto) for (const id of picks) watch.set(id + ':' + here, { id, reg: here, queued: false, pick: true });
     for (const e of queue) {
-      const key = e.gem ? `gem:${e.gem}${e.shiny ? '*' : ''}` : e.id + ':' + e.reg;
+      const key = e.gem ? `gem:${e.gem}${e.shiny ? '*' : ''}` : e.cx ? `cx:${e.id}` : e.id + ':' + e.reg;
       watch.set(key, { ...e, queued: true, pick: !!watch.get(key)?.pick });
     }
     // Caught entries stay queued, so the box is counted once rather than once for each of them
     const counts = new Map();
     for (const mm of S.mons) if (mm) counts.set(mm.id, (counts.get(mm.id) || 0) + 1);
     for (const [k, w] of watch) {
-      // A queued Mega Stone counts once found, the shiny one as the shiny
-      const now = w.gem ? { found: gemFound(w.gem, !!w.shiny) } : { n: counts.get(w.id) || 0, dex: regCaught(w.id, w.reg), owned: ownedIn(w.id, w.reg) };
+      // A queued Mega Stone counts once found, the shiny one as the shiny; a ✦ step once its shiny is caught there
+      const now = w.gem || w.cx ? { found: isDone(w) } : { n: counts.get(w.id) || 0, dex: regCaught(w.id, w.reg), owned: ownedIn(w.id, w.reg) };
       const prev = catchBase.get(k);
       catchBase.set(k, now);
-      if (prev && (w.gem ? now.found && !prev.found : (w.queued && now.owned && !prev.owned) || (now.dex && !prev.dex) || (w.reg === here && now.n > prev.n))) onCaught(w.id, w.queued, w.pick, w.gem, !!w.shiny);
+      if (prev && (w.gem || w.cx ? now.found && !prev.found : (w.queued && now.owned && !prev.owned) || (now.dex && !prev.dex) || (w.reg === here && now.n > prev.n))) onCaught(w.id, w.queued, w.pick, w.gem, !!w.shiny, !!w.cx);
     }
     for (const k of [...catchBase.keys()]) if (!watch.has(k)) catchBase.delete(k);
   }
-  function onCaught(id, isQueued, isPick, gem = null, shiny = false) {
+  function onCaught(id, isQueued, isPick, gem = null, shiny = false, cx = false) {
     let msg;
     cancelQueued();
     emptyRuns = 0;
@@ -8147,7 +8295,7 @@
       if (auto) { auto = false; store.set('auto', false); }
     } else {
       // The queue's Pokémon and its stones are counted apart, as the hunt tab lists them
-      const left = pendingQueue().filter((e) => !e.gem === !gem).length, name = qName({ id, gem, shiny });
+      const left = pendingQueue().filter((e) => !e.gem === !gem).length, name = qName({ id, gem, shiny, cx });
       msg = gem ? (left ? T().qGotStone(name, left) : T().qGotStoneAll(name)) : left ? T().qGot(name, left) : T().qGotAll(name, loopsHere() ? T().qStayLoop : T().qBackFront);
     }
     announce(msg);
@@ -9549,6 +9697,8 @@
       }
       const ug = e.target.closest('[data-ug]');
       if (ug) { if (ug.dataset.ug === 'plan') ugFind(); else if (ugJob) ugJob.stop = true; render(true); return; }
+      const cxAdd = e.target.closest('[data-cx-add]');
+      if (cxAdd) { toggleCx(+cxAdd.dataset.cxAdd); tick(true); return; }
       const btx = e.target.closest('[data-bt-all]');
       if (btx) { btComputeAll(btx.dataset.btAll.split(' ').filter(Boolean)); render(true); return; }
       const btc = e.target.closest('[data-bt-calc]');
@@ -9685,7 +9835,7 @@
     if (auto === next.auto && itemAuto === next.itemAuto && stepAuto === next.stepAuto && qauto === next.qauto) { render(true); return; }
     ({ auto, itemAuto, stepAuto, qauto } = next);
     for (const k in next) store.set(k, next[k]);
-    cancelQueued(); notice = ''; emptyRuns = 0; pausedByGuard = false; itemEmpty = null; queueEmpty = null; zoneLost.clear(); raidSkip.clear(); raidGo = null; zoneGo = null;
+    cancelQueued(); notice = ''; emptyRuns = 0; pausedByGuard = false; itemEmpty = null; queueEmpty = null; zoneLost.clear(); raidSkip.clear(); raidGo = null; zoneGo = null; cxSkip.clear(); cxGo = null;
     syncControls();
     tick(true);
   }
@@ -9830,7 +9980,7 @@
   function toggleQueue(id) {
     if (noHunt(id)) return;
     const q = queueId(id);
-    if (inQueue(q)) queue = queue.filter((e) => e.id !== q || e.gem); else { addToQueue(id); return; }
+    if (inQueue(q)) queue = queue.filter((e) => e.id !== q || e.gem || e.cx); else { addToQueue(id); return; }
     saveQueue();
     spotCache.stamp = '';
     tick(true);
@@ -10147,7 +10297,7 @@
   // for raids and legend zones while the queue has one, and the roaming legendaries to add to it. The run is on 本章.
   function huntHTML() {
     normQueue();
-    const fights = queue.some((e) => !isDone(e) && (e.gem || zoneFor(e.id)));
+    const fights = queue.some((e) => !isDone(e) && (e.gem || e.cx || zoneFor(e.id)));
     return `${autoCardHTML()}${queueCard()}${berryCard()}${fights ? `<div class="cc-sec">${raidMinHTML()}</div>` : ''}${roamCard()}`;
   }
   // The queue, top first, reordered by drag: a Pokémon where it can be caught, a Mega Stone where it drops and when its
@@ -10161,7 +10311,7 @@
     if (!left) return `<div class="cc-sec">${head}<div class="cc-empty"><span>${queue.length ? t.qCaught : t.qEmpty}</span><button class="cc-link" type="button" data-goto="dex" data-goview="mons">${ico('plus')}${t.qToDex}</button></div></div>`;
     const plan = queuePlan(), stones = queuePlan(true), due = stoneDue();
     const pick = qauto && !due ? plan.pick : null, gemPick = due ? stones.pick : null;
-    const rows = queue.map((e, qi) => (isDone(e) ? '' : e.gem ? stoneRow(e, qi, stones, gemPick) : queueRow(e, qi, plan, pick))).join('');
+    const rows = queue.map((e, qi) => (isDone(e) ? '' : e.gem ? stoneRow(e, qi, stones, gemPick) : e.cx ? cxRow(e, qi, pick) : queueRow(e, qi, plan, pick))).join('');
     return `<div class="cc-sec">${head}<ol class="cc-q">${rows}</ol></div>`;
   }
   // The queue's target berry switch, with what it does now under it
@@ -10230,6 +10380,25 @@
     }
     return `<li class="cc-qi${cls}" data-qi="${qi}" title="${esc(tip)}"><span class="cc-grip">${ico('grip')}</span><span class="cc-sp">${spr(id, 32, 30)}</span>
 <span class="cc-qn"><b>${nameOf(id)}</b>${line}</span><button class="cc-qx" type="button" data-qdel="${qi}" aria-label="${esc(t.aRemove)}">${ico('x')}</button></li>`;
+  }
+  // A ✦ step in the queue: its zone and stage, with the Balls thrown at stage 2; shut, when it opens; set aside, why
+  function cxRow(e, qi, pick) {
+    const t = T(), id = e.id, z = LZ()?.get(id), where = z ? zoneName(z) : '', name = qName(e);
+    const here = !!zoneRun?.cx && zoneRun.zone === id && ownZone(ADV()), st = cxStage(id);
+    const stage = st === 2 ? t.cxTries(cxPct(), num(cxTries(id))) : t.cxBeat;
+    let line, cls = '', tip;
+    if (!regionOpen(e.reg)) { line = `<small>${esc(regionName(e.reg))}</small>`; tip = t.qRegionLocked(regionName(e.reg)); }
+    else if (here || (!!pick?.cx && pick.id === id)) {
+      line = `<small class="cc-wrap cc-hunt">${ico('play')}${esc(`${where} · ${stage}`)}</small>`; cls = ' cc-active';
+      tip = !here ? t.qZoneGo(name, where) : st === 2 ? t.cxIn(name, where, cxPct(), num(cxTries(id))) : t.cxBeatIn(name, where);
+    } else {
+      const skip = cxSkipped(id), open = cxOpen(id), next = open ? null : cxNext(id);
+      const note = skip ? t.zoneDropsAside(t.raidWhy(skip.why, skip.p, raidMin)) : open ? '' : ` · ${next != null ? t.cxOpens(fmtAt(next)) : t.qNotSoon}`;
+      line = `<small class="cc-wrap${open && !skip ? ' cc-ok' : ''}">${esc(`${where} · ${stage}${note}`)}</small>`;
+      tip = `${t.dexZone(where)} · ${stage}${note}`;
+    }
+    return `<li class="cc-qi${cls}" data-qi="${qi}" title="${esc(tip)}"><span class="cc-grip">${ico('grip')}</span><span class="cc-sp">${spr(cxFoe(id), 32, 30, true)}</span>
+<span class="cc-qn"><b>${esc(name)}</b>${line}</span><button class="cc-qx" type="button" data-qdel="${qi}" aria-label="${esc(t.aRemove)}">${ico('x')}</button></li>`;
   }
   // The least share of wins a chapter's Mega Raid's best team needs for the queue to go in
   function raidMinHTML() {
@@ -11175,7 +11344,7 @@ ${prizes}`;
   function btRowHTML(f) {
     const t = T(), LZ = NS.LegendZones, ST = NS.STORY, r = btRes[f.key], job = btJob?.key === f.key ? btJob : null;
     // An Elite tier; the ✦ step as the shiny to beat, or to catch with one Ball on each win at the game's rate
-    const tier = () => (f.tier === BT_CHROMA ? t.btChroma(f.chroma === 2, +(100 * (NS.CONFIG.ELITE?.CHROMA?.CATCH || 0)).toFixed(2)) : t.btTier(BT_ROMAN[f.tier - 1] || f.tier));
+    const tier = () => (f.tier === BT_CHROMA ? t.btChroma(f.chroma === 2, cxPct()) : t.btTier(BT_ROMAN[f.tier - 1] || f.tier));
     let icon = null, name = '', sub = '', img = '', imgTip = '', badge = '', shiny = false;
     if (f.kind === 'wbz') {
       // Arceus's capture fight: how long it can still be caught
@@ -11243,6 +11412,9 @@ ${prizes}`;
     const btn = job ? `<button type="button" class="cc-radd" data-bt-stop>${t.btStop}</button>`
       : queued ? `<button type="button" class="cc-radd" disabled>${t.btQueued}</button>`
       : `<button type="button" class="cc-radd" data-bt-calc="${esc(f.key)}"${btJob || btAll || off ? ' disabled' : ''}>${r && !r.failed && !r.update ? t.btRecalc : t.btCalc}</button>`;
+    // A ✦ step's queue button (toggleCx): the queue puts in its best team and fights it until the catch
+    const cxOn = f.kind === 'elite' && f.tier === BT_CHROMA ? cxQueued(f.id) : null;
+    const cxBtn = cxOn == null ? '' : `<button type="button" class="cc-radd cc-qadd${cxOn ? ' cc-in' : ''}" data-cx-add="${f.id}" aria-pressed="${cxOn}" title="${esc(cxOn ? t.aRemove : t.cxAdd)}">${ico(cxOn ? 'check' : 'plus')}${cxOn ? t.dexIn : t.dexAdd}</button>`;
     // The card's rows (a gym's opponents, then the teams), lined up as one grid, and what goes below them
     let body = '', rows = '';
     const quiet = (s) => `<span class="cc-btc">${s}</span>`;
@@ -11309,7 +11481,7 @@ ${prizes}`;
     else if (btBanFight(f)) rows = btBanHTML(f, null);
     // A gym's leader's team, its levels on the sprites, under the level cap there, heading the rows
     if (f.kind === 'gym') rows = btLineHTML(t.btFoeTeam, `<span class="cc-btl">${esc(t.btCap(f.cap))}</span>`, `<span class="cc-ugsp">${btGymTeam(f).map(([id, lv]) => `<span class="cc-pic" title="${esc(`${rawName(id)} Lv.${lv}`)}">${spr(id, 30, 26)}<i class="cc-lvb">${lv}</i></span>`).join('')}</span>`) + rows;
-    return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${img ? `<img src="${esc(img)}" width="28" height="28" alt=""${imgTip ? ` title="${esc(imgTip)}"` : ''}>` : icon != null ? spr(icon, 32, 28, shiny) : ''}</span>${badge}<span class="cc-btname"><b>${name}</b><small>${sub}</small></span>${btn}</div>${rows ? `<div class="cc-btg">${rows}</div>` : ''}${body}</div>`;
+    return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${img ? `<img src="${esc(img)}" width="28" height="28" alt=""${imgTip ? ` title="${esc(imgTip)}"` : ''}>` : icon != null ? spr(icon, 32, 28, shiny) : ''}</span>${badge}<span class="cc-btname"><b>${name}</b><small>${sub}</small></span>${cxBtn}${btn}</div>${rows ? `<div class="cc-btg">${rows}</div>` : ''}${body}</div>`;
   }
   // Apply for a team (which: the best, or a gym planner's trained one; with bans, Apply bans), waiting for the fight, run
   // or raid under way and for Pokémon out on an expedition, saying why on hover
@@ -11504,7 +11676,7 @@ ${prizes}`;
   function queueNext() {
     const e = queue.find((x) => !isDone(x));
     if (!e) return '';
-    if (e.gem) return qName(e);
+    if (e.gem || e.cx) return qName(e);
     const on = (queuePlan().idx.get(qKey(e)) || []).filter((r) => r.on), here = ADV().chapter;
     return qName(e) + (on.some((r) => r.ch === here) ? ` ${T().offHere}` : on.length ? ` · ${spotWhere(on[0])}` : '');
   }
