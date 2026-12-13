@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.9.3
+// @version      6.9.4
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, each Underground tunnel's best teams with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、每条地下通道的推荐队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -151,7 +151,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.9.3';
+  const VERSION = '6.9.4';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -366,6 +366,7 @@
       shRecSrc: '「攻略推荐」的名次来自 PokeCatch Online 攻略站「异色推荐」的「全部终局」排名（作者 EEEEEEEEdison）',
       shinyWild: '野生', shinyEggs: '孵蛋',
       slWallet: (m, c) => `${m} ₽ · ${c} 币`, slCost: (c) => `每转 ${c} ₽`, slTabCost: (c) => `每转 ${c} ₽ × 倍率`, slSpins: () => '转', slSmall: '小奖', slAfford: (n) => `可转 ${n} 次`, slAffordH: '可转',
+      slBest: (k, c, w) => `按现在的钱最划算：这个倍率转 ${num(k)} 次，花 ${c} ₽，得 ${w} 币`,
       csSlots: '老虎机', csPachi: '弹珠台',
       pcWon: '奖励统计', pcBalls: (n) => `进洞 ${n} 次`, pcWonNone: '还没有拿到奖品', pcNext: '后续进洞',
       pcAt: (n) => `第 ${n} 次进洞`, pcStone: '进化石',
@@ -474,7 +475,7 @@
         shTargets: '下一只异色快到时，排在前面的目标优先。下面还可以给某一场单独选一只。添加时打开搜索框右边的「形态」，也能搜到其他形态（比如洛托姆的各种形态）。',
         shOpts: '选定一只，这一场异色就只为它安排，之后再按目标来。\n「推荐」：异色目标、攻略推荐（奖牌上是攻略名次）、游戏标「稀有」的、野外很难遇到的（「难遇」：哪里都只占不到 5% 的遭遇，悬停看最多占多少）、特殊形态，和能超级进化的宝可梦（Mega 标志：悬停看能变成哪只超级宝可梦，要先进化的也写明）。已有异色的（标着「已有」，同一进化链的也算）排在没有的后面。\n没写条件的现在就能落到；带时段、天气或潮汐图标的，要等到那个时候。选定这样一只再打开「等条件再抓」，会先去联盟挂机，不用掉场次，到时再回来抓。\n「出现」后的百分比：这一场异色是这个形态的机会（每次重开重新抽）。列出的都抓得住。\n果子图标：要先吃这种果子，灰色表示不会替你吃。樱子果、墨莓果、蕉香果、谜芝果改变出现哪只，不改变是不是异色；包里有的，才会列出吃了它才遇到的宝可梦。',
         eggs: '根据存档推算孵化器里的蛋和下一颗蛋。每颗新蛋用掉一次靛莓果加成，所以「喂果」的蛋等它成为下一颗时喂 1 颗就够。',
-        slots: '数字是到下一次中奖还要转几次。绿色表示你的钱够转到那一次。',
+        slots: '数字是到下一次中奖还要转几次。绿色表示你的钱够转到那一次。金框是按你现在的钱最划算的倍率：每 ₽ 换到的币最多（悬停看转几次）。',
         pachi: '中间的洞留住弹珠时会给一件道具，第几颗给什么是定好的。金框是好奖品，「…」后面是更往后的好奖品。',
         push: '下一件奖品是什么、从哪里掉，由游戏的固定随机数定好，所以能列出接下来每一件和还要投多少枚。胡地进化石另算，每计满 3300 枚从正中间掉下。',
         ugToday: '派遣次数每天巴黎时间午夜恢复，每只宝可梦每天只能去一次。',
@@ -666,6 +667,7 @@
       shRecSrc: "Guide ranks come from the All Endgame ranking of the PokeCatch Online guide's shiny priority page (by EEEEEEEEdison)",
       shinyWild: 'Wild', shinyEggs: 'Eggs',
       slWallet: (m, c) => `${m} ₽ · ${c} coins`, slCost: (c) => `${c} ₽/spin`, slTabCost: (c) => `${c} ₽ × bet per spin`, slSpins: (n) => (n === 1 ? 'spin' : 'spins'), slSmall: 'Small', slAfford: (n) => `can afford ${n}`, slAffordH: 'Afford',
+      slBest: (k, c, w) => `Best buy for your money: ${num(k)} ${k === 1 ? 'spin' : 'spins'} at this bet, ${c} ₽ for ${w} coins`,
       csSlots: 'Slots', csPachi: 'Pachinko',
       pcWon: 'Prizes won', pcBalls: (n) => `${n} kept`, pcWonNone: 'Nothing won yet', pcNext: 'Next kept balls',
       pcAt: (n) => `${ordinal(n)} ball it keeps`, pcStone: 'Evolution stone',
@@ -774,7 +776,7 @@
         shTargets: 'When a shiny is near, earlier targets go first. Below, you can also pick one for a single battle. To add another form (Rotom’s, say), turn on Forms beside the search.',
         shOpts: 'Pick one, and that shiny is steered for it alone; then your targets take over again.\nWorth it: your shiny targets, guide picks (the medal is the guide rank), Pokémon the game ranks Rare, those the wild rarely gives (Scarce: under 5% of encounters wherever met; hover it for the most), special forms, and those that Mega Evolve, as they are or once evolved (the Mega symbol: hover it for which Mega). Shinies you already own (marked owned, family included) come after those you don’t.\nA row with no condition can be landed now; one with a time, weather or tide icon needs that condition first. Pick one of those and turn on Wait for its time, and steering idles in a League meanwhile, using up no battles, then comes back for it.\nThe chance after the name: how likely the shiny shows as that form (redrawn on each restart). Every row listed is caught.\nA berry icon means eat that berry first; greyed, it won’t be eaten for you. Cheri, Bluk, Nanab and Enigma Berries change which Pokémon appears, not whether it’s shiny; a Pokémon only one of them brings is listed while that berry is in your bag.',
         eggs: 'The eggs in the incubator and the next egg, worked out from your save. Each new egg uses up one Belue charge, so for a Berry egg one berry fed once it is the next egg is enough.',
-        slots: 'Numbers are spins until each win. Green: your money lasts that long.',
+        slots: 'Numbers are spins until each win. Green: your money lasts that long. Gold: with your money now, the bet that turns ₽ into the most coins (hover for how many spins).',
         pachi: 'The middle hole sometimes keeps a ball and gives an item; what each kept ball gives is fixed. Gold marks a good prize; after the “…” come good prizes further on.',
         push: 'The game fixes ahead which prize comes next and where it falls, so each one to come and the medals until it are listed. Alakazite counts apart and falls from the middle every 3,300 medals.',
         ugToday: 'Expeditions refill at midnight Paris time; each Pokémon can go once a day.',
@@ -4393,13 +4395,17 @@
   // gives. Two tables the game reads off the real clock instead: past a change of season, a step whose habitat changes
   // with the seasons is left out, and past midnight in Paris so is the Friend Safari, which keeps only the species of
   // the game's day's type (Adventure.safariType); so is this run's step once a roamer in its chapter moves on (its
-  // weather goes with it). Each species in reach keeps its earliest moment and place, the moments right after it that
-  // still give it there (until: null past the 24 hours), and what differs there from now: the time of day, the step's
-  // weather ('clear' for none) or the tide. A step's draw is kept while what it reads stays (the battle, the berries
-  // eaten, the chapters unlocked, the region, a link, Pokédex registrations, the game's day), so a new minute or battle
-  // only reads the weather and tides again; draws and result are kept for the last few battles asked about (LATER_KEEP),
-  // as the panel and steering may each ask about another.
-  const laterMemo = new Map(), LATER_KEEP = 4;
+  // weather goes with it). Each species in reach keeps, of its places, the earliest stretch of moments in a row giving it
+  // there that battle n can be fought in (spanOf): when it starts and ends (until: null past the 24 hours; the shiny
+  // there running out ends it too), and what differs there from now: the time of day, the step's weather ('clear' for
+  // none) or the tide. A step's draw is kept while what it reads stays (the battle, the berries eaten, the chapters
+  // unlocked, the region, a link, Pokédex registrations, the game's day), so a new minute or battle only reads the
+  // weather and tides again; draws and result are kept for the last few battles asked about (LATER_KEEP), as the panel
+  // and steering may each ask about another.
+  // A stretch battle n can be fought in lasts a minute at least, and as long as the battles up to it after a move there
+  // take at the recent pace: a shorter one, as between two berries eaten together running out a moment apart, cannot be
+  // landed
+  const laterMemo = new Map(), LATER_KEEP = 4, LATER_MIN = 60e3;
   function shinyLater(n, mult = 1) {
     const G = NS.Game, S = G.S, adv = ADV(), CH = NS.STORY.CHAPTERS, catchUp = NS.CatchUp;
     if (!adv || G.inSandbox?.() || catchUp?.busy || catchUp?.pending || Math.abs(G.now() - G.time()) > 1000) return [];
@@ -4497,7 +4503,7 @@
         }
       });
     } finally { G.setClock(null); }
-    // Each species at each place: the moments that give it, the first with its state there
+    // Each species at each place: the moments that give it, each with its state and draw there
     const found = new Map();
     for (const p of places) {
       for (const m of p.made.values()) {
@@ -4505,26 +4511,37 @@
           for (const e of st.entries) {
             const k = `${e.id}|${p.ch}|${p.stay != null ? 'run' : st.i}`;
             let f = found.get(k);
-            if (!f) found.set(k, f = { id: e.id, place: p, i: st.i, wins: new Set(), first: Infinity });
-            for (const w of m.wins) f.wins.add(w);
-            if (m.wins[0] < f.first) Object.assign(f, { first: m.wins[0], s: m.s, p: e.p, step: st.step, from: st.from, to: st.to });
+            if (!f) found.set(k, f = { id: e.id, place: p, i: st.i, wins: new Map() });
+            for (const w of m.wins) f.wins.set(w, { s: m.s, p: e.p, step: st.step, from: st.from, to: st.to });
           }
         }
       }
     }
-    const keysOf = (f) => {
-      const s = f.s, s0 = f.place.s0, out = [];
+    // Its first stretch of moments in a row there long enough for battle n (LATER_MIN), with the state at its start
+    const pace = pacePerHour();
+    const spanOf = (f) => {
+      const ws = [...f.wins.keys()].sort((a, b) => a - b);
+      for (let i = 0, j = 0; i < ws.length; i = j + 1) {
+        for (j = i; ws[j + 1] === ws[j] + 1; j++);
+        const x = f.wins.get(ws[i]), at = times[ws[i]], end = Math.min(ws[j] + 1 < times.length ? times[ws[j] + 1] : Infinity, f.place.until ?? Infinity);
+        if (end - at >= Math.max(LATER_MIN, pace ? ((x.from ?? 0) + 1) / pace * HOUR : 0)) return { ...x, at, until: end < Infinity ? end : null };
+      }
+      return null;
+    };
+    const keysOf = (f, s) => {
+      const s0 = f.place.s0, out = [];
       if (s.ph !== s0.ph) out.push(NS.DAYTIME.PHASES?.[s.ph]?.key);
       if (s.wx[f.i] !== s0.wx[f.i]) out.push(s.wx[f.i] || 'clear');
       if (s.tide !== s0.tide) out.push(s.tide);
       return out.filter(Boolean);
     };
-    const untilOf = (f) => { let w = f.first; while (f.wins.has(w + 1)) w++; return w + 1 < times.length ? times[w + 1] : null; };
     const best = new Map(), odds = new Map(), eat = landEats(), sc = (x) => (x.ok ? 2 : x.berry ? 1 : 0);
     for (const f of found.values()) {
-      const ch = f.place.ch, reg = regionOfCh(ch), at = times[f.first], ok = `${f.id}|${reg}|${captureAt(n, reg, at)}`;
+      const x = spanOf(f);
+      if (!x) continue;
+      const ch = f.place.ch, reg = regionOfCh(ch), at = x.at, ok = `${f.id}|${reg}|${captureAt(n, reg, at)}`;
       if (!odds.has(ok)) odds.set(ok, catchOdds(f.id, n, reg, eat, at));
-      const o = { id: f.id, p: f.p, ch, step: f.step, from: f.from, to: f.to, stay: f.place.stay, reach: true, at, until: untilOf(f), keys: keysOf(f), ...odds.get(ok) };
+      const o = { id: f.id, p: x.p, ch, step: x.step, from: x.from, to: x.to, stay: f.place.stay, reach: true, at, until: x.until, keys: keysOf(f, x.s), ...odds.get(ok) };
       const b = best.get(f.id);
       if (!b || o.at < b.at || (o.at === b.at && (sc(o) > sc(b) || (sc(o) === sc(b) && o.p > b.p + 1e-9)))) best.set(f.id, { ...o, places: (b?.places || 0) + 1 });
       else b.places++;
@@ -4810,22 +4827,39 @@
     }
     return { seven, bar, kind, pay };
   }
-  // A sequence from its next spin: the spins to its next 777 and BAR, and to its next small win, three of another kind
-  // on a line without either, with that kind and all the spin pays at ×1 (1 = the next spin). Kept until the trainer or
-  // the count changes.
+  // A sequence from its next spin, scanned as far as asked (at most SLOT_SCAN spins) and kept until the trainer or the
+  // count changes: the spins to its next 777 and BAR, and to its next small win, three of another kind on a line without
+  // either, with that kind and all the spin pays at ×1 (1 = the next spin); and each spin that pays, with all the
+  // sequence pays at ×1 up to it.
   const slotScans = new Map();
-  function slotForecast(key) {
-    const who = trainerKey(), from = slotCount(key), known = slotScans.get(key);
-    if (known && known.who === who && known.from === from) return known;
-    const out = { who, from, key, seven: null, bar: null, small: null };
-    for (let k = 0; k < SLOT_SCAN && !(out.seven && out.bar && out.small); k++) {
-      const s = slotSpin(key, from + k);
-      if (s.seven && !out.seven) out.seven = { at: k + 1 };
-      if (s.bar && !out.bar) out.bar = { at: k + 1 };
-      if (s.kind && !s.seven && !s.bar && !out.small) out.small = { at: k + 1, pay: s.pay, kind: s.kind };
+  function slotScan(key, upto, done = () => false) {
+    const who = trainerKey(), from = slotCount(key);
+    let s = slotScans.get(key);
+    if (!s || s.who !== who || s.from !== from) slotScans.set(key, (s = { who, from, key, spun: 0, total: 0, paid: [], seven: null, bar: null, small: null }));
+    for (const end = Math.min(upto, SLOT_SCAN); s.spun < end && !done(s); ) {
+      const x = slotSpin(key, from + s.spun), k = ++s.spun;
+      if (x.seven && !s.seven) s.seven = { at: k };
+      if (x.bar && !s.bar) s.bar = { at: k };
+      if (x.kind && !x.seven && !x.bar && !s.small) s.small = { at: k, pay: x.pay, kind: x.kind };
+      if (x.pay > 0) s.paid.push([k, (s.total += x.pay)]);
     }
-    slotScans.set(key, out);
-    return out;
+    return s;
+  }
+  const slotForecast = (key) => slotScan(key, SLOT_SCAN, (s) => s.seven && s.bar && s.small);
+  // The best buy for the money there is: for each bet, the stop just after a paying spin, within the spins it affords,
+  // whose spins pay the most coins each; then the bet whose stop does. A spin at ×m costs and pays m times ×1, so coins
+  // per ₽ come from where a sequence's wins fall, not from the bet; on a tie the larger bet, fewer spins for the coins.
+  // Null when no bet affords a win.
+  function slotBest(money, bet) {
+    let best = null;
+    for (const m of SLOT_MULTS) {
+      const n = Math.min(SLOT_SCAN, Math.floor(money / (bet * m)));
+      for (const [k, pay] of slotScan(slotKey(m), n).paid) {
+        if (k > n) break;
+        if (!best || pay * best.k > best.pay * k || (pay * best.k === best.pay * k && m > best.m)) best = { m, k, pay };
+      }
+    }
+    return best;
   }
 
   // ---------- Game Corner pachinko (game v0.6.1) ----------
@@ -6618,18 +6652,19 @@
   // ---- Mining record: every expedition by the game day it left on, and each team's deepest ----
   // An expedition counts once it is over (back, or recalled), by its id, with the floors the game credits it as it is
   // collected (ugSettled). It is kept as a run under the game day it left on (Underground.dayKey: days turn at midnight
-  // Paris time, as the day's expeditions do) with its Pokémon, floors, tunnel, start floor and time, the last
-  // UG_LOG_RUNS of them; and its Pokémon as a team (by their uids, in any order, for this trainer) keep that team's
-  // deepest floor, with the tunnel, start floor and day of that run, and how many times the team went. Collecting takes
-  // it out of its bay, so it is read on each look and once more just before the game's Collect button acts. A record
-  // from before runs were kept starts them from each team's deepest run.
+  // Paris time, as the day's expeditions do) with its Pokémon (each with the rank it went at), floors, tunnel, start
+  // floor and time, the last UG_LOG_RUNS of them; and its Pokémon as a team (by their uids, in any order, for this
+  // trainer) keep that team's deepest floor, with the tunnel, start floor and day of that run, and how many times the
+  // team went. Collecting takes it out of its bay, so it is read on each look and once more just before the game's
+  // Collect button acts. A record from before runs were kept starts them from each team's deepest run; one from before
+  // ranks were kept has none (0).
   const UG_LOG_TEAMS = 40, UG_LOG_SEEN = 50, UG_LOG_RUNS = 300;
   // The game day of a time, '' while the game cannot tell
   const ugDayOf = (ms) => { try { const d = NS.Underground.dayKey(ms); return typeof d === 'string' ? d : ''; } catch { return ''; } };
   function ugLogOf(v) {
     const ok = !!v && typeof v === 'object' && Array.isArray(v.teams) && Array.isArray(v.seen), int = (x, min) => Number.isInteger(x) && x >= min;
     const str = (x) => (typeof x === 'string' ? x : ''), monsOk = (ms) => Array.isArray(ms) && ms.length > 0 && ms.every((m) => m && int(m.id, 1));
-    const mons = (ms) => ms.slice(0, 3).map((m) => ({ id: m.id, s: m.s === true })), from = (x) => (int(x, 1) ? x : 1), at = (x) => (Number.isFinite(x) ? x : 0);
+    const mons = (ms) => ms.slice(0, 3).map((m) => ({ id: m.id, s: m.s === true, r: int(m.r, 0) ? m.r : 0 })), from = (x) => (int(x, 1) ? x : 1), at = (x) => (Number.isFinite(x) ? x : 0);
     // The geodes a run brought, by tier as UG_GEODES counts them; none kept for a run recorded before they were
     const geodes = (g) => (Array.isArray(g) && g.length === UG_GEODES.length && g.every((n) => int(n, 0)) ? [...g] : null);
     const teams = ok ? v.teams.filter((e) => e && typeof e.k === 'string' && monsOk(e.mons) && int(e.best, 0) && int(e.runs, 1)) : [];
@@ -6738,7 +6773,7 @@
       const k = mons.map((m) => String(m.uid)).sort().join('|');
       let e = ugLog.teams.find((x) => x.k === k && x.who === who);
       if (!e) ugLog.teams.push((e = { k, who, mons: [], best: -1, runs: 0, th: '', from: 1, at: 0 }));
-      e.mons = mons.map((m) => ({ id: m.id, s: !!m.shiny }));
+      e.mons = mons.map((m) => ({ id: m.id, s: !!m.shiny, r: +NS.Game.rankOf?.(m) || 0 }));
       e.runs++;
       const run = { th: typeof s.theme === 'string' ? s.theme : '', from: Math.max(1, Math.floor(+s.from || 1)), at: Number.isFinite(+s.start) && +s.start > 0 ? +s.start : 0 };
       if (floors > e.best) Object.assign(e, { best: floors, ...run });
@@ -9133,6 +9168,7 @@
 #cc-panel .cc-bets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #cc-panel .cc-bet{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card2);font-variant-numeric:tabular-nums}
 #cc-panel .cc-bet.cc-poor{opacity:.55}
+#cc-panel .cc-bet.cc-top{border-color:rgba(246,196,69,.75);background:rgba(246,196,69,.1)}
 #cc-panel .cc-bet-h{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin-bottom:2px}
 #cc-panel .cc-bet-h b{font:24px/1 "Jersey 10",system-ui;color:var(--acc)}
 #cc-panel .cc-bet-h span{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--dim);white-space:nowrap}
@@ -9159,6 +9195,8 @@
 #cc-panel .cc-btab td i{margin-left:3px;font:normal 11px system-ui,sans-serif;color:var(--acc)}
 #cc-panel .cc-btab td:last-child{font:12px/1 system-ui,sans-serif;color:var(--dim)}
 #cc-panel .cc-btab tr.cc-poor{opacity:.55}
+#cc-panel .cc-btab tr.cc-top>*{background:rgba(246,196,69,.1)}
+#cc-panel .cc-btab tr.cc-top>th{box-shadow:inset 2px 0 0 rgba(246,196,69,.75)}
 #cc-toast{position:fixed;left:50%;top:18px;z-index:100000;transform:translate(-50%,-12px);opacity:0;pointer-events:none;padding:9px 16px;border-radius:12px;background:#171c2b;border:1px solid #f6c445;color:#eef1f8;font:600 13px/1.4 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;box-shadow:0 10px 28px rgba(0,0,0,.5);transition:opacity .2s,transform .2s}
 #cc-toast.cc-show{opacity:1;transform:translate(-50%,0)}
 .dexcard .cc-dexadd{display:inline-flex;align-items:center;gap:4px;margin-right:6px;padding:4px 9px;border:1px solid #353e5d;border-radius:8px;background:#1f2538;color:#eef1f8;font:600 12px/1 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;cursor:pointer;white-space:nowrap}
@@ -10701,13 +10739,15 @@
       const icon = mon ? spr(x, s, s) : `<img src="${esc(itemSrc(x))}" width="${s}" height="${s}" alt="">`;
       return `<span class="cc-jsym" title="${esc(`${mon ? rawName(x) : itemName(x)} ×3`)}">${icon.repeat(3)}</span>`;
     };
-    // Cards, or on a phone one row a bet (the stylesheet shows one of the two)
-    const cards = [], rows = [];
+    // Cards, or on a phone one row a bet (the stylesheet shows one of the two); the best buy for the money in gold
+    const cards = [], rows = [], best = slotBest(money, bet);
     for (const m of SLOT_MULTS) {
       const f = slotForecast(slotKey(m)), afford = Math.floor(money / (bet * m)), won = f.small ? `<i>+${big(f.small.pay * m)}</i>` : '';
-      cards.push(`<div class="cc-bet${afford ? '' : ' cc-poor'}"><div class="cc-bet-h"><b>×${m}</b><span>${t.slCost(big(bet * m))}</span></div>
+      const cls = [afford ? '' : 'cc-poor', best?.m === m ? 'cc-top' : ''].filter(Boolean).join(' ');
+      const tip = best?.m === m ? ` title="${esc(t.slBest(best.k, big(best.k * bet * m), big(best.pay * m)))}"` : '';
+      cards.push(`<div class="cc-bet${cls ? ` ${cls}` : ''}"${tip}><div class="cc-bet-h"><b>×${m}</b><span>${t.slCost(big(bet * m))}</span></div>
 ${jack(L7, f.seven, afford)}${jack(LBAR, f.bar, afford)}${jack(f.small ? three(f.small.kind, 18) : LSM, f.small, afford, won)}<div class="cc-bet-f">${t.slAfford(big(afford))}</div></div>`);
-      rows.push(`<tr${afford ? '' : ' class="cc-poor"'}><th>×${m}</th>${cell(f.seven, afford)}${cell(f.bar, afford)}${cell(f.small, afford, won, f.small ? three(f.small.kind, 14) : '')}<td>${big(afford)}</td></tr>`);
+      rows.push(`<tr${cls ? ` class="${cls}"` : ''}${tip}><th>×${m}</th>${cell(f.seven, afford)}${cell(f.bar, afford)}${cell(f.small, afford, won, f.small ? three(f.small.kind, 14) : '')}<td>${big(afford)}</td></tr>`);
     }
     const table = `<table class="cc-btab"><thead><tr><th></th><th>${L7}</th><th>${LBAR}</th><th>${LSM}</th><th>${t.slAffordH}</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
     return `<div class="cc-sec"><div class="cc-label"><span>${t.slWallet(big(money), big(coins))}</span><span class="cc-meta cc-btab-cost">${t.slTabCost(num(bet))}</span>${helpBtn('slots')}</div><div class="cc-bets">${cards.join('')}</div>${table}</div>`;
@@ -11008,7 +11048,7 @@ ${prizes}`;
       const meta = [e.th && ugThemeText(e.th), e.from > 1 && t.ugStart(e.from), time(e.at)].filter(Boolean).join(' · ');
       // The geodes it brought, the legendary first; nothing else of its loot
       const geodes = (e.g || []).map((n, i) => [i, n]).filter(([, n]) => n > 0).reverse().map(([i, n]) => `<span class="cc-ugi" title="${esc(ugGeodeName(i))}"><img src="${esc(ugGeodeSrc(i))}" alt="">${n > 1 ? `<small>×${big(n)}</small>` : ''}</span>`).join('');
-      return `<div class="cc-ugtm cc-uglog"><span class="cc-ugsp">${e.mons.map((m) => `<span class="cc-pic">${spr(m.id, 30, 26, m.s)}${shinyBadge({ shiny: m.s })}</span>`).join('')}</span><b class="cc-ugd">${t.ugDeep(e.floors, true)}</b><span class="cc-ugnm">${ugNames(e.mons)}</span>${meta ? `<small class="cc-ugst">${meta}</small>` : ''}${geodes ? `<span class="cc-ugl cc-uglg">${geodes}</span>` : ''}</div>`;
+      return `<div class="cc-ugtm cc-uglog"><span class="cc-ugsp">${e.mons.map((m) => `<span class="cc-pic">${spr(m.id, 30, 26, m.s)}${shinyBadge({ shiny: m.s })}${rankBadge(m.r)}</span>`).join('')}</span><b class="cc-ugd">${t.ugDeep(e.floors, true)}</b><span class="cc-ugnm">${ugNames(e.mons)}</span>${meta ? `<small class="cc-ugst">${meta}</small>` : ''}${geodes ? `<span class="cc-ugl cc-uglg">${geodes}</span>` : ''}</div>`;
     }).join('');
     return `<div class="cc-sec"><div class="cc-label"><span>${t.ugLog}</span><span class="cc-meta">${t.ugRuns(runs.length)}</span></div>${pager}${rows}</div>`;
   }

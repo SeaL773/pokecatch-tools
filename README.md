@@ -37,7 +37,7 @@ If PokeCatch Tools helps you, please [give it a star on GitHub](https://github.c
 <tr>
 <td valign="top"><img src="docs/stones-en.png" width="100%" alt="Mega Stones view: where each stone comes from and the wins its wild drop still needs, with a Queue button"><p align="center"><b>Mega Stones</b><br>Where each stone comes from</p></td>
 <td valign="top"><img src="docs/shiny-en.png" width="100%" alt="Shiny tab: who the next wild shiny can be, by battles to go, each with its chance and a Pick button"><p align="center"><b>Shiny</b><br>Who the next shiny can be</p></td>
-<td valign="top"><img src="docs/casino-en.png" width="100%" alt="Slots: one card per bet, with the spins until 777, BAR and the Pokémon trio"><p align="center"><b>Casino</b><br>What the slots and pachinko pay</p></td>
+<td valign="top"><img src="docs/casino-en.png" width="100%" alt="Slots: one card per bet, with the spins until 777, BAR and the Pokémon trio"><p align="center"><b>Casino</b><br>What the slots and pachinko pay, and the best bet for your money</p></td>
 </tr>
 <tr>
 <td valign="top"><img src="docs/pusher-en.png" width="100%" alt="Coin Pusher: the prizes on the table being pushed or lost, the prizes to come and the jackpots, with Set as goal buttons"><p align="center"><b>Coin Pusher</b><br>Prizes ahead, and Auto drop</p></td>

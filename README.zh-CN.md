@@ -37,7 +37,7 @@
 <tr>
 <td valign="top"><img src="docs/stones-zh.png" width="100%" alt="超级石页：每块超级石的获取途径，以及野生掉落还要赢几场，带加入按钮"><p align="center"><b>超级石</b><br>每块超级石在哪拿</p></td>
 <td valign="top"><img src="docs/shiny-zh.png" width="100%" alt="异色页：下一只野生异色可以是哪几只，按场次切换，每只写着出现概率，带选定按钮"><p align="center"><b>异色</b><br>下一只异色可以是谁</p></td>
-<td valign="top"><img src="docs/casino-zh.png" width="100%" alt="老虎机：每个倍率一张卡片，写着 777、BAR 和三连宝可梦还要几转"><p align="center"><b>游戏城</b><br>老虎机和弹珠台出什么</p></td>
+<td valign="top"><img src="docs/casino-zh.png" width="100%" alt="老虎机：每个倍率一张卡片，写着 777、BAR 和三连宝可梦还要几转"><p align="center"><b>游戏城</b><br>老虎机和弹珠台出什么，按你的钱哪个倍率最划算</p></td>
 </tr>
 <tr>
 <td valign="top"><img src="docs/pusher-zh.png" width="100%" alt="推币机：台面上哪些奖品正在推、哪些拿不到了，接下来的奖品和大奖，带设为目标按钮"><p align="center"><b>推币机</b><br>接下来的奖品，自动投币</p></td>

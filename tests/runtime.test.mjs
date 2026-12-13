@@ -3335,6 +3335,24 @@ test('shiny pick: ahead, a battle shiny only by the shiny berry working now coun
   g.rolls.catch = [0.9, 0.9, 0.9, 0.9];
   assert.deepEqual(at41(g), [[2, 10, false]]);
 });
+test('shiny pick: ahead, a stretch too short to fight battle n in, as between two berries eaten together running out a moment apart, gives nothing to pick', () => {
+  // 101 is shiny only by the Starf Berry, working until hour 3; while the Pokédex berry works every step gives 444
+  const make = (dexLeftOver) => {
+    const g = laterGame();
+    g.ns.Game.fixedRoll = ((roll) => (key, n, slot) => (key === 'wild' && n === 101 ? 0.015 : roll(key, n, slot)))(g.ns.Game.fixedRoll);
+    Object.assign(g.ns.CONFIG.BUFF_BERRIES, { starf: { family: 'shiny', mult: 2 }, enigma: { family: 'dex', mult: 3 } });
+    g.ns.Game.DEX[444] = { captureRate: 255, types: ['normal'] };
+    g.run(`previewWild = ((draw) => (node, ch, n, bm) => (bm && bm.dex > 1 ? { kind: 'guess', level: 5, entries: [{ id: 444, p: 1 }] } : draw(node)))(previewWild)`);
+    g.state.buffs.shiny = { key: 'starf', until: g.base + 3 * g.H };
+    g.state.buffs.dex = { key: 'enigma', until: g.base + 3 * g.H - dexLeftOver };
+    return g;
+  };
+  const later = (g) => JSON.parse(g.run(`JSON.stringify(shinyLater(101).filter((o) => o.id === 41).map((o) => [Math.round((o.at - ${g.base}) / 60000), Math.round((o.until - ${g.base}) / 60000)]))`));
+  // The Pokédex berry runs out a second before the Starf Berry: only that second gives the cave's 41 at night
+  assert.deepEqual(later(make(1000)), []);
+  // Ten minutes before: those ten minutes give it
+  assert.deepEqual(later(make(600e3)), [[170, 180]]);
+});
 test('shiny pick: the look ahead keeps what it found for each of the last few battles asked about, so asking about two in turn draws nothing again', () => {
   const g = laterGame();
   g.run('var drawsMade = 0; previewWild = ((draw) => (...a) => (drawsMade++, draw(...a)))(previewWild)');
@@ -3966,6 +3984,21 @@ test('slots: 777, BAR or three of another kind on any of the five lines, naming 
   const g = slotGame({ '1x3': { 0: 'sevenTop', 1: 'topBerries', 2: 'bar', 3: 'pikas', 4: 'kokis' } });
   assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => { const s = g.run(`slotSpin("1x3", ${i})`); return [s.seven, s.bar, s.kind, s.pay]; }),
     [[true, false, null, 220], [false, false, null, 2], [false, true, null, 66], [false, false, 'pika', 15], [false, false, null, 1], [false, false, null, 0]]);
+});
+test('slots: the best buy is the stop, within the spins the money affords, whose spins pay the most coins each', () => {
+  // From count 7, ×50 pays BAR at its 2nd spin, Pikachu at its 4th and 777 at its 5th; ×1 pays Pikachu at its 1st
+  // and 777 at its 30th; every other spin of any bet loses. A spin costs 100 ₽ times the bet.
+  const g = slotGame({ '50x3': { 8: 'bar', 10: 'pikas', 11: 'seven' }, '1x3': { 0: 'pikas', 29: 'seven' } });
+  const before = JSON.stringify(g.state);
+  const best = (money) => { const b = g.run(`slotBest(${money}, 100)`); return b && [b.m, b.k, b.pay]; };
+  // Two spins at ×50: BAR's 33 coins a spin beat ×1's Pikachu (15) and its far 777
+  assert.deepEqual(best(10000), [50, 2, 66]);
+  // A ₽ short of the second ×50 spin, BAR is out of reach
+  assert.deepEqual(best(9999), [1, 1, 15]);
+  // Five ×50 spins reach the 777: all five pay 301, 60 a spin
+  assert.deepEqual(best(25000), [50, 5, 301]);
+  assert.equal(best(0), null);
+  assert.equal(JSON.stringify(g.state), before);
 });
 test('drops: what came in since the chapter started, the team\'s EXP across level-ups, and another chapter starts over', () => {
   const g = game();
@@ -5603,8 +5636,9 @@ test('underground sample runs: the same all game day whatever number the game is
   await ugTeamsOf(g);
   assert.deepEqual(seedsOf(plays.slice(seen)), day1.map((s) => s.replace('d1', 'd2')));
 });
-test('mining record: an expedition counts once it is over, with the floors the game credits as it is collected; a team keeps its deepest run whatever order its Pokémon went in; a malformed record starts over', () => {
+test('mining record: an expedition counts once it is over, with the floors the game credits as it is collected and the rank each Pokémon went at; a team keeps its deepest run whatever order its Pokémon went in; a malformed record starts over', () => {
   const g = ugGame({ simulate: async () => ({ floors: 0 }), stored: { 'cc-ugLog': '{"teams":5}' } });
+  g.ns.Game.rankOf = (m) => m?.rank || 0;   // as the game reads it: the Pokémon's own rank, 0 when it has none
   const STEP = 2800;
   let clock = 0;
   // As Underground.progress: the floors reached by the time it was back or recalled, all of its result once back
@@ -5617,7 +5651,7 @@ test('mining record: an expedition counts once it is over, with the floors the g
   const ids = { a: 289, b: 445, c: 149, d: 25 };
   // Each floor 20 steps after the one before, where a wall takes 16 at least
   const slot = (id, order, floors, more = {}) => ({ id, bay: 0, theme: 'volcanic', from: 150, start: 1000, end: 1000 + (floors * 20 + 1) * STEP,
-    mons: order.map((uid) => ({ uid, id: ids[uid], level: 100, shiny: uid === 'b' })), res: { floors, at: Array.from({ length: floors }, (_, i) => (i + 1) * 20) }, ...more });
+    mons: order.map((uid) => ({ uid, id: ids[uid], level: 100, shiny: uid === 'b', ...(uid === 'a' ? { rank: 4 } : {}) })), res: { floors, at: Array.from({ length: floors }, (_, i) => (i + 1) * 20) }, ...more });
   const log = () => JSON.parse(g.values.get('cc-ugLog'));
   g.state.under.slots = [slot('e1', ['a', 'b', 'c'], 190)];
   // Under way: nothing yet
@@ -5627,7 +5661,7 @@ test('mining record: an expedition counts once it is over, with the floors the g
   clock = g.state.under.slots[0].end;
   g.run('ugRecord()'); g.run('ugRecord()');
   assert.deepEqual(log().teams.map((e) => [e.k, e.best, e.runs, e.from, e.th]), [['a|b|c', 190, 1, 150, 'volcanic']]);
-  assert.deepEqual(log().teams[0].mons, [{ id: 289, s: false }, { id: 445, s: true }, { id: 149, s: false }]);
+  assert.deepEqual(log().teams[0].mons, [{ id: 289, s: false, r: 4 }, { id: 445, s: true, r: 0 }, { id: 149, s: false, r: 0 }]);
   // The same three in another order, not as deep: one more run, the deepest kept
   g.state.under.slots.push(slot('e2', ['c', 'a', 'b'], 150, { from: 1 }));
   g.run('ugRecord()');
