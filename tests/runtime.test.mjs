@@ -4000,6 +4000,18 @@ test('slots: the best buy is the stop, within the spins the money affords, whose
   assert.equal(best(0), null);
   assert.equal(JSON.stringify(g.state), before);
 });
+test('slots: what the spins the money affords pay in all, to the last paying spin within them, each bet on its own sequence', () => {
+  // As above: from count 7, ×50 pays BAR (66) at its 2nd spin, Pikachu (15) at its 4th and 777 (220) at its 5th; ×1
+  // pays Pikachu at its 1st and 777 at its 30th
+  const g = slotGame({ '50x3': { 8: 'bar', 10: 'pikas', 11: 'seven' }, '1x3': { 0: 'pikas', 29: 'seven' } });
+  const before = JSON.stringify(g.state);
+  // The forecast has scanned ×50 to its 777 already; spins past n do not count
+  g.run('slotForecast("50x3")');
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 40].map((n) => g.run(`slotPays("50x3", ${n})`)), [0, 0, 66, 66, 81, 301, 301]);
+  assert.equal(g.run('slotPays("50x3", 4)'), 81);
+  assert.deepEqual([1, 29, 30].map((n) => g.run(`slotPays("1x3", ${n})`)), [15, 15, 235]);
+  assert.equal(JSON.stringify(g.state), before);
+});
 test('drops: what came in since the chapter started, the team\'s EXP across level-ups, and another chapter starts over', () => {
   const g = game();
   g.state.stats = { battles: 10, caught: 2, hatched: 1, earned: 500, coinIn: 4, itemIn: { 'poke-ball': 3 } };

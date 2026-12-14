@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.10.0
+// @version      6.10.1
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, each Underground tunnel's best teams with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、每条地下通道的推荐队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -151,7 +151,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.10.0';
+  const VERSION = '6.10.1';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -372,8 +372,9 @@
       shGot: (n) => `抓到了异色${n}！已从异色目标里移除`, shCapOff: '游戏的自动捕捉没开，异色出现了也不会抓',
       shRecSrc: '「攻略推荐」的名次来自 PokeCatch Online 攻略站「异色推荐」的「全部终局」排名（作者 EEEEEEEEdison）',
       shinyWild: '野生', shinyEggs: '孵蛋',
-      slWallet: (m, c) => `${m} ₽ · ${c} 币`, slCost: (c) => `每转 ${c} ₽`, slTabCost: (c) => `每转 ${c} ₽ × 倍率`, slSpins: () => '转', slSmall: '小奖', slAfford: (n) => `可转 ${n} 次`, slAffordH: '可转',
+      slWallet: (m, c) => `${m} ₽ · ${c} 币`, slCost: (c) => `每转 ${c} ₽`, slTabCost: (c) => `每转 ${c} ₽ × 倍率`, slSpins: () => '转', slSmall: '小奖', slAfford: (n, c) => `可转 ${n} 次${c == null ? '' : ` · ${c} 币`}`, slAffordH: '可转', slPaysH: '产出',
       slBest: (k, c, w) => `按现在的钱最划算：这个倍率转 ${num(k)} 次，花 ${c} ₽，得 ${w} 币`,
+      slPaysTip: (n, c, scan) => (scan ? `钱够转 ${n} 次；只算前 ${scan} 次，至少得 ${c} 币` : `钱够转 ${n} 次，转完共得 ${c} 币`),
       csSlots: '老虎机', csPachi: '弹珠台',
       pcWon: '奖励统计', pcBalls: (n) => `进洞 ${n} 次`, pcWonNone: '还没有拿到奖品', pcNext: '后续进洞',
       pcAt: (n) => `第 ${n} 次进洞`, pcStone: '进化石',
@@ -482,7 +483,7 @@
         shTargets: '下一只异色快到时，排在前面的目标优先。下面还可以给某一场单独选一只。添加时打开搜索框右边的「形态」，也能搜到其他形态（比如洛托姆的各种形态）。',
         shOpts: '选定一只，这一场异色就只为它安排，之后再按目标来。\n「推荐」：异色目标、攻略推荐（奖牌上是攻略名次）、游戏标「稀有」的、野外很难遇到的（「难遇」：哪里都只占不到 5% 的遭遇，悬停看最多占多少）、特殊形态，和能超级进化的宝可梦（Mega 标志：悬停看能变成哪只超级宝可梦，要先进化的也写明）。已有异色的（标着「已有」，同一进化链的也算）排在没有的后面。\n没写条件的现在就能落到；带时段、天气或潮汐图标的，要等到那个时候。选定这样一只再打开「等条件再抓」，会先去联盟挂机，不用掉场次，到时再回来抓。\n「出现」后的百分比：这一场异色是这个形态的机会（每次重开重新抽）。列出的都抓得住。\n果子图标：要先吃这种果子，灰色表示不会替你吃。樱子果、墨莓果、蕉香果、谜芝果改变出现哪只，不改变是不是异色；包里有的，才会列出吃了它才遇到的宝可梦。',
         eggs: '根据存档推算孵化器里的蛋和下一颗蛋。每颗新蛋用掉一次靛莓果加成，所以「喂果」的蛋等它成为下一颗时喂 1 颗就够。',
-        slots: '数字是到下一次中奖还要转几次。绿色表示你的钱够转到那一次。金框是按你现在的钱最划算的倍率：每 ₽ 换到的币最多（悬停看转几次）。',
+        slots: '数字是到下一次中奖还要转几次。绿色表示你的钱够转到那一次。金框是按你现在的钱最划算的倍率：每 ₽ 换到的币最多（悬停看转几次）。卡片底部是钱够转几次 · 转完共得多少币。',
         pachi: '中间的洞留住弹珠时会给一件道具，第几颗给什么是定好的。金框是好奖品，「…」后面是更往后的好奖品。',
         push: '下一件奖品是什么、从哪里掉，由游戏的固定随机数定好，所以能列出接下来每一件和还要投多少枚。胡地进化石另算，每计满 3300 枚从正中间掉下。',
         ugToday: '派遣次数每天巴黎时间午夜恢复，每只宝可梦每天只能去一次。',
@@ -680,8 +681,9 @@
       shGot: (n) => `Caught a shiny ${n}! Removed from the shiny targets`, shCapOff: "The game's auto capture is off, so a shiny would not be caught",
       shRecSrc: "Guide ranks come from the All Endgame ranking of the PokeCatch Online guide's shiny priority page (by EEEEEEEEdison)",
       shinyWild: 'Wild', shinyEggs: 'Eggs',
-      slWallet: (m, c) => `${m} ₽ · ${c} coins`, slCost: (c) => `${c} ₽/spin`, slTabCost: (c) => `${c} ₽ × bet per spin`, slSpins: (n) => (n === 1 ? 'spin' : 'spins'), slSmall: 'Small', slAfford: (n) => `can afford ${n}`, slAffordH: 'Afford',
+      slWallet: (m, c) => `${m} ₽ · ${c} coins`, slCost: (c) => `${c} ₽/spin`, slTabCost: (c) => `${c} ₽ × bet per spin`, slSpins: (n) => (n === 1 ? 'spin' : 'spins'), slSmall: 'Small', slAfford: (n, c) => `${n} ${n === '1' ? 'spin' : 'spins'}${c == null ? '' : ` · ${c} coins`}`, slAffordH: 'Afford', slPaysH: 'Pays',
       slBest: (k, c, w) => `Best buy for your money: ${num(k)} ${k === 1 ? 'spin' : 'spins'} at this bet, ${c} ₽ for ${w} coins`,
+      slPaysTip: (n, c, scan) => (scan ? `Your money affords ${n} spins; counting the first ${scan}, they pay at least ${c} coins` : `Your money affords ${n} spins; they pay ${c} coins in all`),
       csSlots: 'Slots', csPachi: 'Pachinko',
       pcWon: 'Prizes won', pcBalls: (n) => `${n} kept`, pcWonNone: 'Nothing won yet', pcNext: 'Next kept balls',
       pcAt: (n) => `${ordinal(n)} ball it keeps`, pcStone: 'Evolution stone',
@@ -790,7 +792,7 @@
         shTargets: 'When a shiny is near, earlier targets go first. Below, you can also pick one for a single battle. To add another form (Rotom’s, say), turn on Forms beside the search.',
         shOpts: 'Pick one, and that shiny is steered for it alone; then your targets take over again.\nWorth it: your shiny targets, guide picks (the medal is the guide rank), Pokémon the game ranks Rare, those the wild rarely gives (Scarce: under 5% of encounters wherever met; hover it for the most), special forms, and those that Mega Evolve, as they are or once evolved (the Mega symbol: hover it for which Mega). Shinies you already own (marked owned, family included) come after those you don’t.\nA row with no condition can be landed now; one with a time, weather or tide icon needs that condition first. Pick one of those and turn on Wait for its time, and steering idles in a League meanwhile, using up no battles, then comes back for it.\nThe chance after the name: how likely the shiny shows as that form (redrawn on each restart). Every row listed is caught.\nA berry icon means eat that berry first; greyed, it won’t be eaten for you. Cheri, Bluk, Nanab and Enigma Berries change which Pokémon appears, not whether it’s shiny; a Pokémon only one of them brings is listed while that berry is in your bag.',
         eggs: 'The eggs in the incubator and the next egg, worked out from your save. Each new egg uses up one Belue charge, so for a Berry egg one berry fed once it is the next egg is enough.',
-        slots: 'Numbers are spins until each win. Green: your money lasts that long. Gold: with your money now, the bet that turns ₽ into the most coins (hover for how many spins).',
+        slots: 'Numbers are spins until each win. Green: your money lasts that long. Gold: with your money now, the bet that turns ₽ into the most coins (hover for how many spins). Each card ends with the spins your money affords · the coins they pay in all.',
         pachi: 'The middle hole sometimes keeps a ball and gives an item; what each kept ball gives is fixed. Gold marks a good prize; after the “…” come good prizes further on.',
         push: 'The game fixes ahead which prize comes next and where it falls, so each one to come and the medals until it are listed. Alakazite counts apart and falls from the middle every 3,300 medals.',
         ugToday: 'Expeditions refill at midnight Paris time; each Pokémon can go once a day.',
@@ -5008,6 +5010,14 @@
       }
     }
     return best;
+  }
+  // What a sequence's next n spins (at most SLOT_SCAN) pay at ×1 in all: the running total at its last paying spin
+  // within them
+  function slotPays(key, n) {
+    const paid = slotScan(key, n).paid;
+    let lo = 0, hi = paid.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (paid[mid][0] <= n) lo = mid + 1; else hi = mid; }
+    return lo ? paid[lo - 1][1] : 0;
   }
 
   // ---------- Game Corner pachinko (game v0.6.1) ----------
@@ -9332,7 +9342,7 @@
 #cc-panel .cc-jsym{display:inline-flex;align-items:center;gap:1px}
 #cc-panel .cc-jsym img{display:block}
 #cc-panel .cc-btab .cc-jsym{margin-right:4px;vertical-align:-2px}
-#cc-panel .cc-bet-f{margin-top:2px;padding-top:6px;border-top:1px solid var(--line);font-size:11px;color:var(--dim)}
+#cc-panel .cc-bet-f{margin-top:2px;padding-top:6px;border-top:1px solid var(--line);font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #cc-panel .cc-btab,#cc-panel .cc-btab-cost{display:none}
 #cc-panel .cc-btab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 #cc-panel .cc-btab th,#cc-panel .cc-btab td{padding:6px 3px;text-align:right;white-space:nowrap;border-top:1px solid var(--line);font:18px/1 "Jersey 10",system-ui;color:var(--text)}
@@ -9341,7 +9351,7 @@
 #cc-panel .cc-btab td.cc-okc{color:var(--good)}
 #cc-panel .cc-btab td.cc-dim{color:var(--faint)}
 #cc-panel .cc-btab td i{margin-left:3px;font:normal 11px system-ui,sans-serif;color:var(--acc)}
-#cc-panel .cc-btab td:last-child{font:12px/1 system-ui,sans-serif;color:var(--dim)}
+#cc-panel .cc-btab td:nth-last-child(-n+2){font:12px/1 system-ui,sans-serif;color:var(--dim)}
 #cc-panel .cc-btab tr.cc-poor{opacity:.55}
 #cc-panel .cc-btab tr.cc-top>*{background:rgba(246,196,69,.1)}
 #cc-panel .cc-btab tr.cc-top>th{box-shadow:inset 2px 0 0 rgba(246,196,69,.75)}
@@ -10912,13 +10922,20 @@
     const cards = [], rows = [], best = slotBest(money, bet);
     for (const m of SLOT_MULTS) {
       const f = slotForecast(slotKey(m)), afford = Math.floor(money / (bet * m)), won = f.small ? `<i>+${big(f.small.pay * m)}</i>` : '';
+      // What the spins the money affords pay in all; past the scan, at least what the scanned ones pay, cut down to two
+      // figures, so a bound is never rounded up and its card stays one line
+      const cut = afford > SLOT_SCAN, x = afford ? slotPays(slotKey(m), Math.min(afford, SLOT_SCAN)) * m : 0;
+      const lo = 10 ** Math.max(0, Math.floor(Math.log10(x || 1)) - 1);
+      const pays = afford ? big(cut ? Math.floor(x / lo) * lo : x) : null;
+      const out = pays == null ? null : `${cut ? '≥' : ''}${pays}`;
+      const outTip = pays == null ? '' : ` title="${esc(t.slPaysTip(big(afford), pays, cut ? num(SLOT_SCAN) : null))}"`;
       const cls = [afford ? '' : 'cc-poor', best?.m === m ? 'cc-top' : ''].filter(Boolean).join(' ');
       const tip = best?.m === m ? ` title="${esc(t.slBest(best.k, big(best.k * bet * m), big(best.pay * m)))}"` : '';
       cards.push(`<div class="cc-bet${cls ? ` ${cls}` : ''}"${tip}><div class="cc-bet-h"><b>×${m}</b><span>${t.slCost(big(bet * m))}</span></div>
-${jack(L7, f.seven, afford)}${jack(LBAR, f.bar, afford)}${jack(f.small ? three(f.small.kind, 18) : LSM, f.small, afford, won)}<div class="cc-bet-f">${t.slAfford(big(afford))}</div></div>`);
-      rows.push(`<tr${cls ? ` class="${cls}"` : ''}${tip}><th>×${m}</th>${cell(f.seven, afford)}${cell(f.bar, afford)}${cell(f.small, afford, won, f.small ? three(f.small.kind, 14) : '')}<td>${big(afford)}</td></tr>`);
+${jack(L7, f.seven, afford)}${jack(LBAR, f.bar, afford)}${jack(f.small ? three(f.small.kind, 18) : LSM, f.small, afford, won)}<div class="cc-bet-f"${outTip}>${t.slAfford(big(afford), out)}</div></div>`);
+      rows.push(`<tr${cls ? ` class="${cls}"` : ''}${tip}><th>×${m}</th>${cell(f.seven, afford)}${cell(f.bar, afford)}${cell(f.small, afford, won, f.small ? three(f.small.kind, 14) : '')}<td>${big(afford)}</td><td${outTip}>${out ?? '—'}</td></tr>`);
     }
-    const table = `<table class="cc-btab"><thead><tr><th></th><th>${L7}</th><th>${LBAR}</th><th>${LSM}</th><th>${t.slAffordH}</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+    const table = `<table class="cc-btab"><thead><tr><th></th><th>${L7}</th><th>${LBAR}</th><th>${LSM}</th><th>${t.slAffordH}</th><th>${t.slPaysH}</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
     return `<div class="cc-sec"><div class="cc-label"><span>${t.slWallet(big(money), big(coins))}</span><span class="cc-meta cc-btab-cost">${t.slTabCost(num(bet))}</span>${helpBtn('slots')}</div><div class="cc-bets">${cards.join('')}</div>${table}</div>`;
   }
   // The prizes the pachinko gave, by the game's own count (only its prizes add to casino.n.items), the best tier
