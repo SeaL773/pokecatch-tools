@@ -1944,6 +1944,13 @@ test('Pokédex: available methods come before later chapters without discarding 
   assert.equal(g.run('howOf(333).at(-1).k'), 'later');
   assert.deepEqual(Array.from(g.run('howOf(999)')), []);
 });
+test('Pokédex: a honey tree gives the Pokémon of its pool, and one of its table for a weather (Cherrim\'s Sunshine Form in sun) in that weather', () => {
+  const g = game();
+  g.ns.CONFIG.DAILY_SPOTS = [{ id: 'honey', honey: true, pool: { 420: 10 }, when: { sun: { 42101: 10 } } }];
+  g.ns.DAYTIME.cond = (k) => ({ icon: '', name: k === 'sun' ? '晴天' : k });
+  assert.deepEqual(JSON.parse(g.run('JSON.stringify([420, 42101, 421].map(id => howOf(id).filter(h => h.k === "honey").map(h => h.weather ?? null)))')), [[null], ['sun'], []]);
+  assert.equal(g.run('howText(howOf(42101).filter(h => h.k === "honey"))'), '甜甜蜜树 · 每日更换地点 · 晴天时');
+});
 
 test('Pokédex: an available 600-coin Porygon prize is not hidden by the chapter 51 gift', () => {
   const g = regionGame([]); g.adv.badges.push('Foudre');
@@ -5211,13 +5218,13 @@ test('eggs: a linked account is shown who lays what, with no shiny forecast; the
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  const warn ='));
-  const window = { BUILD: '1d1d6b15fa' };
+  const window = { BUILD: 'b2fa474af7' };
   const verified = vm.runInNewContext(`(() => {\n${check}\nreturn verified; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => verified(new URL(href), script);
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=1d1d6b15fa`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=1d1d6b15fa`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=b2fa474af7`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=b2fa474af7`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -6708,6 +6715,35 @@ test('Mega Raids: the wins still to go for each stone follow the game\'s rolls f
   assert.equal(g.run('raidTimes("slowbronite").length'), 0);
   assert.deepEqual(live.banned, []);
 });
+test('Mega Raids: past a run of wins without a stone its chance goes up, from the runs the save keeps or, with none, from the raid\'s count; once the normal stone is found every boss is shiny', () => {
+  const { g, live } = chapterRaidGame({ mons: fillers() });
+  g.ns.CONFIG.MEGA_CHAPTER.PITY = { FROM: 30, STEP: 0.02, SHINY_FROM: 5, SHINY_STEP: 0.1 };
+  // Every fight rolls 0.5: no boss shiny by its roll, no drop at the base 5 %. Count 40 and no runs kept: the game
+  // starts them at 40 wins without the normal stone and 4 without the shiny one. The normal stone drops once its chance
+  // (0.05, and 0.02 more for each win past the 30th in a row) passes 0.5, at the 53rd: 13 wins on. Every boss is shiny
+  // from there, the shiny stone's chance 0.05 at the 5th shiny win without it and 0.1 more for each, past 0.5 at the
+  // 10th: 6 wins more
+  g.state.mega = { g: {}, s: {}, r: { slowbronite: 40 } };
+  assert.deepEqual([g.run('raidLeft("slowbronite", false)'), g.run('raidLeft("slowbronite", true)')], [13, 19]);
+  // The runs the save keeps: 50 wins in a row without the normal stone leave 3 wins to go
+  g.state.mega.dry = { slowbronite: { n: 50, s: 9 } };
+  assert.equal(g.run('raidLeft("slowbronite", false)'), 3);
+  // The normal stone found: the boss is shiny at once, and its 10th shiny win without the stone drops it
+  g.state.mega.g = { slowbronite: [1, 0] };
+  assert.deepEqual([g.run('raidLeft("slowbronite", false)'), g.run('raidLeft("slowbronite", true)')], [null, 1]);
+  assert.deepEqual(live.banned, []);
+});
+test('Mega Stones: a Pokémon out in a world trade takes its stone once back, as the game counts one in a trade', () => {
+  const { g } = chapterRaidGame({ mons: fillers() });
+  g.run('NS.FORMS = { ...(NS.FORMS || {}), baseOf: (id) => (id === 70801 ? 80 : id) }');
+  g.state.mega = { g: { slowbronite: [1, 0] }, s: {}, r: {} };
+  g.state.worldOuts = [{ id: 'w1', mon: { uid: 'slow', id: 80, level: 40 } }];
+  const use = () => JSON.parse(g.run('JSON.stringify(stoneUse("slowbronite", false))'));
+  assert.deepEqual(use(), { k: 'away', mon: { uid: 'slow', id: 80, level: 40 }, where: 'trade' });
+  // Back in the box, it takes it
+  g.state.mons.push(g.state.worldOuts.pop().mon);
+  assert.deepEqual(use(), { k: 'ok', mon: { uid: 'slow', id: 80, level: 40 } });
+});
 test('queue Mega Raid: a queued stone\'s Mega Raid up now is worked out, its best team put in and the raid gone into; once the stone is found the queue leaves for the chapter it came from', async () => {
   // Count 0: battle 1 drops the normal stone
   const mons = [{ uid: 'megaA', id: 70031, power: 100 }, ...fillers()];
@@ -6866,7 +6902,7 @@ test('queue legend zone: a zone with no team of its own whose best team wins les
 function cxGame({ mons, need, stage = 1 }) {
   const g = battleGame({ elite: true, mons, need, globals: { setInterval: () => 0, clearInterval: () => {} } });
   const LZ = g.ns.LegendZones, cx = { stage, open: true };
-  Object.assign(LZ, { eliteBest: () => 5, chromaStage: () => cx.stage, eliteOpen: () => cx.open, zoneOf: (id) => (id === 145 ? LZ.get(145) : null) });
+  Object.assign(LZ, { eliteBest: () => 5, chromaStage: () => cx.stage, eliteOpen: () => cx.open, cxOf: (id) => g.state.elite?.[id]?.cx || null, zoneOf: (id) => (id === 145 ? LZ.get(145) : null) });
   g.ns.CONFIG.ELITE.CHROMA = { ON: true, CATCH: 0.01 };
   g.state.elite = { 145: { t: 5, r: { t: 5, ats: {} } } };
   g.state.stats = { wins: 0 };
@@ -6930,6 +6966,21 @@ test('queue ✦: at stage 2 the queue goes in to catch, the Balls thrown so far 
   g.run('checkCatch(); tick()');
   assert.match(g.run('notice'), /^抓到了异色145！队列都抓完了/);
   assert.deepEqual(Array.from(g.run('[pendingQueue().length, zoneRun]')), [0, null]);
+});
+test('queue ✦: a zone of one of a legend\'s forms (chromaOf), with no Elite, lists its ✦ step once the game holds it at stage 2, open whatever its Elite says, and the queue goes in at the ✦ tier', async () => {
+  const g = cxGame({ mons: cxBox(), need: () => 140 });
+  g.ns.LegendZones.get(145).chromaOf = 649;
+  Object.assign(g.ns.LegendZones, { eliteShown: () => false, eliteOpen: () => false });
+  // Stage 1 is not one such a zone has
+  assert.equal(g.run('btFights().some((x) => x.kind === "elite")'), false);
+  g.cx.stage = 2;
+  const f = g.run('btFights().find((x) => x.kind === "elite")');
+  assert.deepEqual([f.tier, f.chroma, f.shut], [6, 2, false]);
+  assert.equal(g.run('toggleCx(145)'), true);
+  g.run('tick()');
+  await searched(g);
+  g.run('tick(); tick()'); g.fire();
+  assert.deepEqual(g.calls.filter((c) => c[0] !== 'save'), [['zone', 145, 6]]);
 });
 test('queue ✦: a step whose best team wins less often than the share set is left for its hour, the zone\'s team as it was; a lower share tries it again', async () => {
   // The box wins one fight in four or so
@@ -7128,6 +7179,29 @@ test('battles: a Candy Factory team in place short of a full one is offered full
   assert.deepEqual(Array.from(res.now.uids), ['a1', 'a2', 'a3', 'a4', 'a5']);
   assert.deepEqual(Array.from(res.best.uids), ['a1', 'a2', 'a3', 'a4', 'a5', 'w']);
 });
+test('battles: a daily mode is played for the day once its plays a day are used, one more for each region of its MORE whose League is won', () => {
+  const g = dailyGame({ mons: fillers(), played: true });
+  Object.assign(g.ns.CONFIG.CANDY_RUN, { MORE: ['kalos'] });
+  Object.assign(g.ns.CONFIG.BLOC_BOSS, { MORE: ['kalos'] });
+  const runs = (kind) => { const f = g.run(`btFights().find((x) => x.kind === "${kind}")`); return [f.runs, f.per, f.played]; };
+  g.run('globalThis.itemSrc = () => ""');
+  // Kalos not won: one a day, played already
+  g.ns.Game.regionDone = () => false;
+  assert.deepEqual(runs('candy'), [1, 1, true]);
+  // Kalos won: two a day; the record of a day played without a count is one play
+  g.ns.Game.regionDone = (r) => r === 'kalos';
+  assert.deepEqual(runs('candy'), [1, 2, false]);
+  assert.match(rowOf(g, '(x) => x.kind === "candy"'), /今天已打 1 \/ 2 次/);
+  g.state.candy.runs = 2;
+  assert.deepEqual(runs('candy'), [2, 2, true]);
+  assert.match(rowOf(g, '(x) => x.kind === "candy"'), /今天已打过/);
+  // The Pokéblock boss: not played today, then once, then an earlier day's record
+  assert.deepEqual(runs('bloc'), [0, 2, false]);
+  g.state.bloc = { played: '2026-03-01', runs: 1 };
+  assert.deepEqual(runs('bloc'), [1, 2, false]);
+  g.state.bloc = { played: '2026-02-28', runs: 2 };
+  assert.deepEqual(runs('bloc'), [0, 2, false]);
+});
 
 // The Battle Tower on a fake game, kept as the game's Tower module keeps it: this week's run in the save, and a cache of
 // the run's Pokémon, read from the run the first time and emptied only by finish. A run starts as the game's starts it:
@@ -7289,7 +7363,7 @@ test('raids: the best of your two and of the allies offered, the faster of two a
   const trainers = [pair('bot-s', 'Strong', 51, 50), ...[1, 2, 3, 4, 5].map((i) => pair(`bot-w${i}`, `Weak ${i}`, 10, 10))];
   const g = raidGame({
     mons: [['a', 60], ['b', 60], ['c', 30], ['d', 30], ['e', 5]].map(([uid, power], i) => ({ uid, id: 101 + i, power })), held: ['c', 'd'], friends,
-    raids: { done: {}, pick: { kanto: ['f-gary', 'f-tracey'] }, bots: { kanto: trainers }, botsV: 3, allies: [] },
+    raids: { done: {}, pick: { kanto: ['f-gary', 'f-tracey'] }, bots: { kanto: trainers }, botsV: 3, botsBoss: { kanto: 6 }, allies: [] },
   });
   const before = JSON.stringify(g.state);
   const res = await battleOf(g, 'raid');
@@ -7308,8 +7382,9 @@ test('raids: the best of your two and of the allies offered, the faster of two a
   assert.deepEqual(Array.from(g.state.raids.pick.kanto), Array.from(res.best.allies));
   assert.ok(g.calls.some((c) => c[0] === 'save'));
 });
-test('raids: a region whose trainers the game has not drawn in the save waits for you to open it there, the save left as it was; a Battles tab kept from an earlier version opens on Raids', () => {
-  for (const raids of [undefined, { done: {}, pick: {}, bots: {}, botsV: 3, allies: [] }]) {
+test('raids: a region whose trainers the game has not drawn in the save, or would draw again as it opens (for another boss, or with another stat), waits for you to open it there, the save left as it was; a Battles tab kept from an earlier version opens on Raids', () => {
+  const six = (stat) => [1, 2, 3, 4, 5, 6].map((i) => ({ key: `bot-${i}`, name: `Bot ${i}`, mons: [{ uid: `bot-${i}-0`, id: 40 + i, power: 1, ...(stat ? { statMult: stat } : {}) }] }));
+  for (const raids of [undefined, { done: {}, pick: {}, bots: {}, botsV: 3, allies: [] }, { done: {}, pick: {}, bots: { kanto: six() }, botsV: 3, botsBoss: { kanto: 7 }, allies: [] }, { done: {}, pick: {}, bots: { kanto: six(0.9) }, botsV: 3, botsBoss: { kanto: 6 }, allies: [] }]) {
     const g = raidGame({ mons: [{ uid: 'a', id: 101, power: 60 }, { uid: 'b', id: 102, power: 60 }], held: ['a', 'b'], raids });
     const before = JSON.stringify(g.state);
     const f = g.run('btFights().find((x) => x.kind === "raid")');

@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.10.3
+// @version      6.10.4
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, each Underground tunnel's best teams with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、每条地下通道的推荐队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -53,7 +53,7 @@
   'use strict';
   // Start only when the game's main script is inserted under the verified BUILD, before it executes.
   // BUILD and URL are deployment identifiers, not a digest of the response bytes.
-  const BUILD = '1d1d6b15fa';
+  const BUILD = 'b2fa474af7';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -151,7 +151,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.10.3';
+  const VERSION = '6.10.4';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -301,6 +301,7 @@
       howTrade: (p, n) => `交换 · ${p} · 以${n}交换`, howCasino: (c, n) => `${c} · ${n} 代币`,
       howLays: (n) => `培育屋：${n}产的蛋`, howFamily: (n) => `培育屋：${n}一族产的蛋`, howHatch: (n, w) => `培育屋孵化${n}的蛋 · 点孵化时培育屋公园${w}`,
       howHoney: '甜甜蜜树 · 每日更换地点', howDaily: '每日在不同地点出现', howPlate: (p) => `在阿尔宙斯详情页交予${p}`,
+      howHoneyIn: (w) => `甜甜蜜树 · 每日更换地点 · ${w}时`,
       howBoss: '世界 Boss · 每周五', howUnique: '特殊个体，仅限活动或赠送', howLater: (p) => `${p} · 章节未解锁`,
       howOnce: '仅一次', howChoice: (n) => `${n} 选 1，仅一次`, howRandom: (n) => `随机 ${n} 种之一，仅一次`, howDone: '已领取或使用，无法再次获得',
       howGone: '存档已记为打过这只 Boss，它不会再出现', howNormalOnly: '只给普通石',
@@ -317,6 +318,7 @@
       howMegaPush: (s, n, k) => `${s} · 游戏城推币机：每投 ${k} 枚，顶上中间掉下一块，推进得分格就拿到（先给还没有的，都没有时 10% 是异色）· 已投 ${n}/${k}（卡洛斯联盟后）`,
       howMegaLegend: (n) => `传说超级团体战 · 卡洛斯联盟后每周二 · 拥有${n}，打过第 I 阶即获得`, howWeek: '本周就是它',
       howChroma: '异色：精英 V 之后的 ✦ 阶，再在团体战中捕获（每球 1%，仅一次）', howChromaMega: '异色：打完传说超级团体战的最后一阶后捕获（仅一次）',
+      howChromaOf: (n) => `异色：抓到异色${n}和这个形态后，在它的团体战中捕获（每球 1%，仅一次）`,
       howCells: (a, n, k) => `收集基格尔德细胞：拥有${a}后，在卡洛斯打倒野生宝可梦有时掉落 · ${n}/${k}`,
       howVivHere: (n, p, tier) => `你所在地区的花纹 · 野生遇到或由${n}进化时，${p} 抽到这种（${tier}）`, howVivAway: '其他地区的花纹 · 只能交换获得', vivTiers: ['常见', '少见', '稀有'],
       howVivLocal: (n, list) => `你所在地区的花纹，野生遇到或由${n}进化时：${list}`, vivShare: (l, p) => `${l.join('、')} ${l.length > 1 ? '各 ' : ''}${p}`, vivBase: '花园花纹',
@@ -452,6 +454,7 @@
       btCutKind: '同种宝可梦只能带一只', btCutApart: (s) => `不能和${s}同队`, btCutLegend: '精英战和精英联盟只能带一只传说宝可梦', btCutMega: '每队只能带一只超级进化', btCutHere: '不能在这里出战',
       btCutNote: (s, why) => `${s}不会出战：${why}`, btAtOpen: '区域现在关闭，按开放时计算', btShut: '一个月内不开放，算不出来',
       btRaids: '活动', btBloc: '宝可方块首领', btCandy: '糖果工厂', btPlayed: '今天已打过',
+      btRunsToday: (i, n) => `今天已打 ${i} / ${n} 次`,
       btTastes: { atk: '辣', def: '酸', spa: '涩', spd: '苦', spe: '甜', all: '全部口味' },
       btCandySub: (type, best) => `今日 ${type}${best ? ` · 记录第 ${best} 层` : ''}`,
       btNoDay: '在游戏里打开一次「活动」页', btRunning: '糖果工厂这一局结束后再计算和应用',
@@ -477,7 +480,7 @@
         berries: '按目标稀有度吃果子：队列追捕时，吃最能让目标出现的那颗。保持生效：点亮的果子快用完时再吃一颗。',
         roam: '打败地区冠军后出现，过一阵会换地方。加入队列就会去追。',
         dex: '已收录：得到过的种类，有其他形态（Mega 除外）也算，和游戏侧栏的图鉴数一致。已拥有：现在还留着的，有其他形态（Mega 除外）也算，和游戏图鉴页一致。\n缺的才能加入队列；靠升级进化得到的，会改为抓它的低阶。已有它的低阶、它自己野外又遇不到的，没有加入按钮，进化那只就行。赠送、化石、交换等只列出来。点一行看全部获取途径。\n勾选「形态」会把其他形态也列出来，但它们不单独计数；超级进化开放、卡洛斯解锁后，Mega 排在本体后面，和游戏图鉴一样。\n彩粉蝶每种花纹在图鉴里各占一格，勾选「形态」才全部列出，不勾时那一行是花园花纹。野生遇到和粉蝶蛹进化出的花纹看你所在的地区：遇到第一只彩粉蝶时设备的时区，每 30 天最多换一次；进化抽到已有的花纹时，改为本地区的下一种，都有了才暂停。其他花纹只能交换获得。',
-        stones: '游戏里的每块超级石，上方切换普通/异色，可以搜索，并按地区、获得状态和获得途径筛选；地区按它的宝可梦算。拿到过的，名字后面有绿色的球；下面一行是怎么拿到，点一行看全部途径。\n还没拿到的，再下一行是这一种（普通或异色）在超级团体战和野生掉落各还要赢几场，括号里是团体战什么时候出现。团体战每章一场，不定时出现，每次一小时，有的还要特定天气；Boss 有时是异色，打赢异色 Boss 才掉异色石。胜场记在存档里，这一小时打不完，下次出现接着算。\n野生掉落或章节超级团体战给的，可以加入追捕页的队列；卡洛斯联盟前加入的，等打完联盟才开始。\n拿到了还没用掉的（筛选「待使用」），再下一行是谁能用它，按游戏自己的规则：同色（升过阶的也行），不在培育屋、地下大洞穴或交换中。有能超级进化的，写等级最高的那只；只是暂时不在，写它在哪里；已经有这只超级宝可梦（同色），这块就用不上；一只都没有，写还需要哪一只：普通石可以把它（或它的低阶）加入队列，但已有这种宝可梦时队列不会再抓；异色石按「设为目标」，把这只宝可梦设为异色页的目标。',
+        stones: '游戏里的每块超级石，上方切换普通/异色，可以搜索，并按地区、获得状态和获得途径筛选；地区按它的宝可梦算。拿到过的，名字后面有绿色的球；下面一行是怎么拿到，点一行看全部途径。\n还没拿到的，再下一行是这一种（普通或异色）在超级团体战和野生掉落各还要赢几场，括号里是团体战什么时候出现。团体战每章一场，不定时出现，每次一小时，有的还要特定天气；Boss 有时是异色，拿到普通石后就一直是异色；打赢异色 Boss 才掉异色石。连续赢了很多场都没掉，之后每赢一场掉率都会提高一点。胜场记在存档里，这一小时打不完，下次出现接着算。\n野生掉落或章节超级团体战给的，可以加入追捕页的队列；卡洛斯联盟前加入的，等打完联盟才开始。\n拿到了还没用掉的（筛选「待使用」），再下一行是谁能用它，按游戏自己的规则：同色（升过阶的也行），不在培育屋、地下大洞穴或交换中。有能超级进化的，写等级最高的那只；只是暂时不在，写它在哪里；已经有这只超级宝可梦（同色），这块就用不上；一只都没有，写还需要哪一只：普通石可以把它（或它的低阶）加入队列，但已有这种宝可梦时队列不会再抓；异色石按「设为目标」，把这只宝可梦设为异色页的目标。',
         shNext: '每场野生战斗都有编号，编号决定这一场是不是异色、球能不能抓住。战斗打到一半重开或换章，编号不算用掉。',
         shList: '亮星：异色。暗星：要标题旁那种果子生效才是异色。右边是这一场选定的宝可梦。',
         shTargets: '下一只异色快到时，排在前面的目标优先。下面还可以给某一场单独选一只。添加时打开搜索框右边的「形态」，也能搜到其他形态（比如洛托姆的各种形态）。',
@@ -610,6 +613,7 @@
       howTrade: (p, n) => `Trade · ${p} · for your ${n}`, howCasino: (c, n) => `${c} · ${n} coins`,
       howLays: (n) => `Daycare: an egg laid by ${n}`, howFamily: (n) => `Daycare: an egg from the ${n} family`, howHatch: (n, w) => `Hatch a ${n} egg at the daycare · ${w} at the Day-Care Park when you tap to hatch`,
       howHoney: 'Honey trees · a different place each day', howDaily: 'Appears in a different place each day', howPlate: (p) => `Give an Arceus the ${p} from its page`,
+      howHoneyIn: (w) => `Honey trees · a different place each day · in ${w}`,
       howBoss: 'World boss · every Friday', howUnique: 'Unique Pokémon from events or gifts only', howLater: (p) => `${p} · chapter not unlocked yet`,
       howOnce: 'Once only', howChoice: (n) => `Choose one of ${n}, once only`, howRandom: (n) => `One of ${n} at random, once only`, howDone: 'Already claimed or used; no repeat from this source',
       howGone: 'Your save marks this boss beaten, so it won\'t appear again', howNormalOnly: 'Normal stone only',
@@ -626,6 +630,7 @@
       howMegaPush: (s, n, k) => `${s} · Coin Pusher: every ${k} medals, one falls from the top middle slot; push it into a scoring bin (the one you lack first; with neither, 10% shiny) · ${n}/${k} dropped (after the Kalos League)`,
       howMegaLegend: (n) => `Legendary Mega Raid · Tuesdays after the Kalos League · win tier I while owning ${n} to get it`, howWeek: 'this week’s boss',
       howChroma: 'Shiny: the ✦ tier after Elite V, then catch it in a raid (1 % per Ball, once)', howChromaMega: 'Shiny: caught at the end of its Legendary Mega Raid, after the last tier (once)',
+      howChromaOf: (n) => `Shiny: once the shiny ${n} and this form are caught, catch it in its raid (1 % per Ball, once)`,
       howCells: (a, n, k) => `Zygarde Cells: once you own ${a}, a wild Pokémon beaten in Kalos sometimes leaves one · ${n}/${k}`,
       howVivHere: (n, p, tier) => `Pattern of your part of the world · drawn for ${p} of those met wild or evolved from ${n} (${tier})`, howVivAway: 'Pattern of another part of the world · by trade only', vivTiers: ['Common', 'Uncommon', 'Rare'],
       howVivLocal: (n, list) => `Patterns of your part of the world, met wild or evolved from ${n}: ${list}`, vivShare: (l, p) => `${l.join(', ')} ${p}${l.length > 1 ? ' each' : ''}`, vivBase: 'Meadow Pattern',
@@ -761,6 +766,7 @@
       btCutKind: 'one of each kind', btCutApart: (s) => `not with ${s}`, btCutLegend: 'Elite fights take one legendary', btCutMega: 'one Mega per team', btCutHere: 'cannot fight here',
       btCutNote: (s, why) => `${s} will not fight: ${why}`, btAtOpen: 'Zone shut now; worked out as when it opens', btShut: 'Not open within a month; cannot be worked out',
       btRaids: 'Events', btBloc: 'Pokéblock boss', btCandy: 'Candy Factory', btPlayed: 'Done today',
+      btRunsToday: (i, n) => `Played ${i} of ${n} today`,
       btTastes: { atk: 'Spicy', def: 'Sour', spa: 'Dry', spd: 'Bitter', spe: 'Sweet', all: 'All flavours' },
       btCandySub: (type, best) => `Today ${type}${best ? ` · record: floor ${best}` : ''}`,
       btNoDay: 'Open the Event page in the game once', btRunning: 'Work it out and apply once this Candy Factory run ends',
@@ -786,7 +792,7 @@
         berries: 'Rarity berry: while the queue hunts, eats the berry that brings its target most often. Keep on: lit berries get another before they run out.',
         roam: 'They appear after a region’s Champion is beaten and move every so often; queue one to chase it.',
         dex: 'Registered: species you have ever had, in any form but a Mega, as the game’s sidebar counts them. Owned: those you still keep, in any form but a Mega, as the game’s Pokédex counts them.\nOnly missing species can be queued; one you get by levelling up queues its lower form. One a lower form you hold evolves into, never met in the wild itself, has no Queue button: evolve that one. Gifts, fossils and trades are listed only. Click a row for every source.\nForms lists the other forms too, which never count as entries of their own; once Mega Evolution is open and Kalos unlocked, each Mega sits right after its species, as in the game’s Pokédex.\nEach Vivillon pattern has its own Pokédex entry; tick Forms to list them all, otherwise its row is the Meadow Pattern. The patterns met wild or evolved from Spewpa depend on your part of the world: your device’s time zone at your first Vivillon, which can change only once every 30 days. A Spewpa that draws a pattern you already own evolves into the next one of your part of the world, and waits only once you own them all. The others come by trade only.',
-        stones: 'Every Mega Stone in the game, normal or shiny (the switch at the top), with a search and filters for region, status and way; the region is its Pokémon’s. A green ball after the name marks the ones found; the line below says how to get it, and a click on a row shows every way.\nFor one not found yet, the next line has the wins still to go for that kind in its Mega Raid and where wild Pokémon drop it, with when the raid comes up in brackets. There is one raid per chapter; it comes up now and then for an hour, some only in a given weather. Its boss is sometimes shiny, and only a shiny boss drops the shiny stone. Wins are kept in your save: a raid not finished within its hour goes on from there the next time it comes up.\nOne that wild Pokémon drop or a chapter’s Mega Raid gives can be added to the Hunt tab’s queue; added before the Kalos League, it starts once the League is won.\nFor one found and not used yet (the Unused status), the next line says who can take it, by the game’s own rules: its colour, ranked or not, not at the Daycare, out in the Underground or in a trade. Of those that can Mega Evolve now, the highest level; else one only away for now, and where; with that Mega of that colour owned already, the stone has no use; with none at all, the one still needed: for a normal stone it (or its lower form) can be queued, though not while you hold that species, which the queue counts as done; for a shiny stone, Target it makes that Pokémon a target on the Shiny tab.',
+        stones: 'Every Mega Stone in the game, normal or shiny (the switch at the top), with a search and filters for region, status and way; the region is its Pokémon’s. A green ball after the name marks the ones found; the line below says how to get it, and a click on a row shows every way.\nFor one not found yet, the next line has the wins still to go for that kind in its Mega Raid and where wild Pokémon drop it, with when the raid comes up in brackets. There is one raid per chapter; it comes up now and then for an hour, some only in a given weather. Its boss is sometimes shiny, and always once the normal stone is found; only a shiny boss drops the shiny stone. After a long run of wins without the stone, each further win raises its chance a little. Wins are kept in your save: a raid not finished within its hour goes on from there the next time it comes up.\nOne that wild Pokémon drop or a chapter’s Mega Raid gives can be added to the Hunt tab’s queue; added before the Kalos League, it starts once the League is won.\nFor one found and not used yet (the Unused status), the next line says who can take it, by the game’s own rules: its colour, ranked or not, not at the Daycare, out in the Underground or in a trade. Of those that can Mega Evolve now, the highest level; else one only away for now, and where; with that Mega of that colour owned already, the stone has no use; with none at all, the one still needed: for a normal stone it (or its lower form) can be queued, though not while you hold that species, which the queue counts as done; for a shiny stone, Target it makes that Pokémon a target on the Shiny tab.',
         shNext: 'Every wild battle gets a number, and the number decides whether it is shiny and whether the ball holds. Leaving mid-battle doesn’t use the number up.',
         shList: 'Bright star: shiny. Dim star: shiny only with the berry named in the header working. On the right: the Pokémon picked for that battle.',
         shTargets: 'When a shiny is near, earlier targets go first. Below, you can also pick one for a single battle. To add another form (Rotom’s, say), turn on Forms beside the search.',
@@ -2134,7 +2140,10 @@
     const list = [...(howIndex().get(id) || [])], later = laterIndex().get(id);
     if (later) list.push(later);
     const C = NS.CONFIG || {}, base = NS.FORMS?.baseOf?.(id) ?? id, form = (NS.FORMS?.LIST || []).find((f) => f.id === id);
-    if ((C.DAILY_SPOTS || []).some((d) => d.honey && +d.pool?.[base] > 0)) list.push({ k: 'honey' });
+    // A honey tree's pool, or since v0.6.24 its table for a weather (when: Cherrim's Sunshine Form in sun)
+    const honey = (C.DAILY_SPOTS || []).filter((d) => d.honey);
+    if (honey.some((d) => +d.pool?.[base] > 0)) list.push({ k: 'honey' });
+    else for (const w of new Set(honey.flatMap((d) => Object.keys(d.when || {}).filter((k) => +d.when[k]?.[id] > 0)))) list.push({ k: 'honey', weather: w });
     if ((C.DAILY_SPOTS || []).some((d) => !d.honey && d.id === id)) list.push({ k: 'daily' });
     if (form?.weather) list.push({ k: 'hatch', base: form.base, weather: form.weather });
     if (form?.plate) list.push({ k: 'plate', plate: form.plate });
@@ -2250,11 +2259,13 @@
         }
         return out;
       }
-      // The shiny of an area's legendary: the ✦ tier after Elite V (a Legendary Mega Raid's after its last tier)
+      // The shiny of an area's legendary: the ✦ tier after Elite V (a Legendary Mega Raid's after its last tier); in a
+      // zone of one of a legend's forms (chromaOf: Genesect's Drives), its raid once the legend's shiny and the form are
+      // caught
       const z = LZm?.get?.(id);
       if (z && z.id === id && !z.wb && !z.mch && LZm.chromaOn?.()) {
         const stage = +LZm.chromaStage(id) || 0;
-        out.push({ k: 'chroma', done: stage >= 3, locked: stage < 1 });
+        out.push({ k: 'chroma', done: stage >= 3, locked: stage < 1, ...(z.chromaOf != null ? { of: z.chromaOf } : {}) });
       }
       // Zygarde: its zone's condition asks for Cells, which wild battles in Kalos drop once you own Xerneas and Yveltal.
       // As the game counts them: Cells held now (Game.keyHeld, a separated expedition's stash too) and owners held now
@@ -2300,7 +2311,7 @@
         return h.trainer ? t.howMegaTrainer(where, sky(h.when), tr(h.trainer), name(h.mega), stone(), h.shiny, h.sure) : t.howMegaRaid(where, sky(h.when), stone());
       }
       case 'megaLegend': return t.howMegaLegend(name(h.base)) + (h.week ? ` · ${t.howWeek}` : '');
-      case 'chroma': return t.howChroma;
+      case 'chroma': return h.of != null ? t.howChromaOf(name(h.of)) : t.howChroma;
       case 'chromaMega': return t.howChromaMega;
       case 'cells': return t.howCells(h.owns.map(name).join(lang === 'zh' ? '和' : ' and '), h.have, h.need);
       case 'viv': return t.howVivHere(name(665), pctText(h.share), t.vivTiers[h.tier] || '');
@@ -2676,7 +2687,8 @@
   }
   // A found stone of a kind still in the bag (S.mega g/s [in the bag, used]) and who takes it, by the game's own checks
   // (Mega.why, read here from the save: Mega's getters write it): its base species of its colour, ranked or not since
-  // v0.6.2, not at the Daycare, out in the Underground or in a trade, and during an expedition (S.link) from the stone's
+  // v0.6.2, not at the Daycare, out in the Underground or in a trade (a world trade's too, since v0.6.24), and during
+  // an expedition (S.link) from the stone's
   // side; none once that Mega of that colour is held there. The highest level that can ('ok'); else one that can once
   // back ('away'); else the one to catch ('need'): for a normal stone the queue's entry for it (dexSource, none while the
   // species is held where the queue hunts), for a shiny one the shiny target steering can go for (shinyForm).
@@ -2690,7 +2702,7 @@
     const put = (m, at) => { if (m && typeof m === 'object' && !seen.has(m.uid ?? m)) seen.set(m.uid ?? m, { m, at }); };
     for (const x of list(S.pension?.mons)) put(x?.mon, 'daycare');
     for (const x of list(S.under?.slots)) for (const m of list(x?.mons)) put(m, 'under');
-    for (const m of [S.tradeOut?.mon, S.tradeIn?.mon, ...list(S.mktOut).map((x) => x?.mon)]) put(m, 'trade');
+    for (const m of [S.tradeOut?.mon, ...list(S.worldOuts).map((x) => x?.mon), S.tradeIn?.mon, ...list(S.mktOut).map((x) => x?.mon)]) put(m, 'trade');
     for (const m of list(S.mons)) put(m, null);
     const side = (reg) => { if (!S.link) return true; try { return G.groupOf(reg) === G.sideOf(def.region || 'kalos'); } catch { return true; } };
     const mine = [...seen.values()].filter(({ m }) => !m.shiny === !shiny && side(m.reg));
@@ -2715,28 +2727,46 @@
   // unless the chapter's own weather or a roamer's holds the step then, as the game's forecast (WEATHER.hours) shows.
   // The raid that only gives its shiny stone (shiny) is gone once that stone is found. Each win moves the raid's count
   // (S.mega.r[key]) on, and the count fixes the fight: fixedRoll('mraid:'+key, count, 0) under MEGA_CHAPTER.SHINY makes
-  // the boss shiny (that raid's always is), and fixedRoll(…, count, 1) under its stone rate (MEGA_CHAPTER.GEM unless its
-  // own) drops the stone of the boss's kind, unless that one is found already. So the wins still to go for either stone
-  // are known. Read only: the module's getters set up the save's Mega records, so they are not called on the save
-  // (btFights asks them on a copy).
+  // the boss shiny (that raid's always is, and since v0.6.24 every raid's once its normal stone is found), and
+  // fixedRoll(…, count, 1) under the stone's chance drops the stone of the boss's kind, unless that one is found
+  // already. The chance (MegaChapters.gemChance) is the raid's own rate when it has one; else MEGA_CHAPTER.GEM, which
+  // since v0.6.24 goes up by PITY.STEP for each win past PITY.FROM in a row without the normal stone (SHINY_STEP past
+  // SHINY_FROM for a shiny boss and its stone), up to 1. The save keeps those runs (S.mega.dry[key] {n, s}, counted
+  // while that stone is not found, back to 0 as it drops); with none yet the game starts them from the raid's count
+  // (all its wins, their SHINY share for the shiny one). So the wins still to go for either stone are known. Read
+  // only: the module's getters set up the save's Mega records, so they are not called on the save (btFights asks them
+  // on a copy).
   const RAID_SCAN = 20000;
   const MC = () => { try { return NS.MegaChapters || null; } catch { return null; } };
   const raidOf = (gem) => { try { return (MC()?.RAIDS || []).find((r) => r.key === gem) || null; } catch { return null; } };
   const raidCount = (gem) => { try { return Math.max(0, Math.floor(+NS.Game.S.mega?.r?.[gem] || 0)); } catch { return 0; } };
   // Whether the raid gives that kind of its stone: the shiny raid only the shiny one
   const raidGives = (gem, shiny) => { const r = raidOf(gem); return !!r && (shiny || !r.shiny); };
-  // The wins still to go before the raid drops that kind of its stone; null when it gives none of that kind, that one
-  // is found, or it cannot be told
+  // The stone's chance at a fight, the boss shiny or not, after the given runs of wins without each kind's stone
+  function raidChance(r, C, shiny, dry) {
+    const base = +(r.gem ?? C.GEM) || 0, P = C.PITY;
+    if (r.gem != null || !P) return base;
+    const k = (shiny ? dry.s : dry.n) + 1, from = +(shiny ? P.SHINY_FROM : P.FROM) || 0, step = +(shiny ? P.SHINY_STEP : P.STEP) || 0;
+    return Math.min(1, base + Math.max(0, k - from) * step);
+  }
+  // The wins still to go before the raid drops that kind of its stone, the fights played out from the count as the
+  // game plays them; null when it gives none of that kind, that one is found, or it cannot be told
   const raidLeftCache = new Map();
   function raidLeft(gem, shiny) {
     const r = raidOf(gem), G = NS.Game, C = NS.CONFIG?.MEGA_CHAPTER || {};
     if (!raidGives(gem, shiny) || gemFound(gem, shiny) || typeof G.fixedRoll !== 'function') return null;
-    const rate = +(r.gem ?? C.GEM) || 0, sr = +C.SHINY || 0, n0 = raidCount(gem), key = `${gem}|${shiny}|${n0}`;
+    const sr = +C.SHINY || 0, n0 = raidCount(gem), rec = G.S.mega?.dry?.[gem], found = { n: gemFound(gem, false), s: gemFound(gem, true) };
+    const dry = rec && typeof rec === 'object' ? { n: +rec.n || 0, s: +rec.s || 0 } : { n: n0, s: Math.floor(n0 * sr) };
+    const key = `${gem}|${shiny}|${n0}|${dry.n}|${dry.s}|${found.n}`;
     if (raidLeftCache.has(key)) return raidLeftCache.get(key);
     let out = null;
     try {
-      for (let n = n0; n < n0 + RAID_SCAN && rate > 0; n++) {
-        if ((!!r.shiny || G.fixedRoll('mraid:' + gem, n, 0) < sr) === shiny && G.fixedRoll('mraid:' + gem, n, 1) < rate) { out = n - n0 + 1; break; }
+      for (let n = n0; n < n0 + RAID_SCAN; n++) {
+        const boss = !!r.shiny || found.n || G.fixedRoll('mraid:' + gem, n, 0) < sr, c = boss ? 's' : 'n';
+        if (found[c]) continue;
+        if (!(G.fixedRoll('mraid:' + gem, n, 1) < raidChance(r, C, boss, dry))) { dry[c]++; continue; }
+        if (boss === shiny) { out = n - n0 + 1; break; }
+        found[c] = true;
       }
     } catch {}
     if (raidLeftCache.size > 50) raidLeftCache.clear();
@@ -2888,7 +2918,7 @@
     if (!Array.isArray(team)) return [];
     const out = team.filter((u) => { const m = G.getMon(u); try { return !m || G.can(m, 'zone', z.id) != null; } catch { return false; } });
     if (!out.length) return out;
-    const all = [...list(S.mons), ...list(S.pension?.mons).map((x) => x?.mon), ...list(S.under?.slots).flatMap((x) => list(x?.mons)), S.tradeOut?.mon, S.tradeIn?.mon, ...list(S.mktOut).map((x) => x?.mon)];
+    const all = [...list(S.mons), ...list(S.pension?.mons).map((x) => x?.mon), ...list(S.under?.slots).flatMap((x) => list(x?.mons)), S.tradeOut?.mon, ...list(S.worldOuts).map((x) => x?.mon), S.tradeIn?.mon, ...list(S.mktOut).map((x) => x?.mon)];
     return out.map((u) => all.find((m) => m?.uid === u) || { uid: u });
   }
   // The zone's own team holds none the game would keep (none set, or all of it dropped): going in, the game sends the
@@ -2920,18 +2950,20 @@
 
   // ---------- A legend zone's ✦ step, for the queue ----------
   // Past Elite V the game holds the zone's legend, shiny, at the ✦ step while the zone's Elite is open (chromaStage: 1
-  // to beat it once, 2 to catch it, 3 once caught; the Legendary Mega Raid's own ✦ is not this). It fights it again
-  // after each loss, and at stage 2 after each win whose Ball (ELITE.CHROMA.CATCH) does not catch, until the catch. A
-  // step queued from its Battles row ({ id: its zone, reg, cx }) goes while open (cxPick), its team made ready first
-  // (cxTeamTick).
+  // to beat it once, 2 to catch it, 3 once caught; the Legendary Mega Raid's own ✦ is not this). A zone of one of a
+  // legend's forms (chromaOf: Genesect's Drives, since v0.6.24) has no Elite: its step is open at stage 2, once the
+  // legend's shiny and the form are caught. The game fights it again after each loss, and at stage 2 after each win
+  // whose Ball (ELITE.CHROMA.CATCH) does not catch, until the catch; it keeps the Balls thrown (cxOf: for a zone of
+  // forms, this week's form's). A step queued from its Battles row ({ id: its zone, reg, cx }) goes while open
+  // (cxPick), its team made ready first (cxTeamTick).
   function cxStage(id) { try { return +LZ()?.chromaStage(id) || 0; } catch { return 0; } }
-  const cxTries = (id) => { try { return +NS.Game.S.elite?.[id]?.cx?.tries || 0; } catch { return 0; } };
+  const cxTries = (id) => { try { return +zoneRead(() => LZ().cxOf(id))?.tries || 0; } catch { return 0; } };
   const cxWins = () => { try { return +NS.Game.S.stats?.wins || 0; } catch { return 0; } };
   const cxPct = () => +(100 * (NS.CONFIG.ELITE?.CHROMA?.CATCH || 0)).toFixed(2);
   const cxQueued = (id) => queue.some((e) => e.cx && e.id === id);
   // Its shiny legend, and whether its Elite is open now, asked on a copy as the zone's state is (zoneRead)
   function cxFoe(id) { try { const z = LZ().get(id); return (z && zoneRead(() => LZ().eliteFoe(z))) ?? id; } catch { return id; } }
-  function cxOpen(id) { try { const z = LZ().get(id); return !!z && !!zoneRead(() => LZ().eliteOpen(z)); } catch { return false; } }
+  function cxOpen(id) { try { const z = LZ().get(id); return !!z && (z.chromaOf != null ? cxStage(id) === 2 : !!zoneRead(() => LZ().eliteOpen(z))); } catch { return false; } }
   // When a step its zone's time or moon window shuts opens next, within 24 hours
   function cxNext(id) {
     const st = cxStage(id);
@@ -7001,9 +7033,12 @@
   const btHub = (f) => f.kind === 'wb' || f.kind === 'wbz' || f.kind === 'raid' || f.kind === 'bloc' || f.kind === 'candy' || f.kind === 'tower';
   const btYield = () => new Promise((resolve) => setTimeout(resolve, 0));
   // The Elite tier an area fights next: the one after the best beaten, or past Elite V the ✦ step while the game holds
-  // it (its chroma stage 1, the shiny to beat, or 2, the shiny to catch: one Ball on each win); 0 with none left
+  // it (its chroma stage 1, the shiny to beat, or 2, the shiny to catch: one Ball on each win); in a zone of one of a
+  // legend's forms (chromaOf) only that step, at stage 2; 0 with none left
   function btTierOf(z) {
-    const LZ = NS.LegendZones, tier = (LZ.eliteBest(z.id) || 0) + 1;
+    const LZ = NS.LegendZones;
+    if (z.chromaOf != null) return LZ.chromaStage?.(z.id) === 2 ? BT_CHROMA : 0;
+    const tier = (LZ.eliteBest(z.id) || 0) + 1;
     if ((NS.CONFIG.ELITE?.TIERS || []).includes(tier)) return tier;
     const st = LZ.chromaStage?.(z.id);
     return st === 1 || st === 2 ? BT_CHROMA : 0;
@@ -7025,7 +7060,7 @@
             // A legend still to catch in a region reached; an Elite tier needs the legend caught, so its region was reached
             const st = LZ.state(z), tier = btTierOf(z), chroma = tier === BT_CHROMA ? LZ.chromaStage(z.id) : 0;
             if (!z.roam && regionOpen(z.region) && (st === 'open' || st === 'closed' || st === 'sealed')) list.push({ kind: 'zone', key: `zone:${z.id}`, id: z.id, reg: z.region, foe: zoneFoe(z) ?? z.id, state: st, team: `zone:${z.id}` });
-            if (tier && LZ.eliteShown(z)) list.push({ kind: 'elite', key: `elite:${z.id}:${btTierKey(tier, chroma)}`, id: z.id, reg: z.region, foe: LZ.eliteFoe(z) ?? z.id, tier, chroma, shut: !LZ.eliteOpen(z), team: `zone:${z.id}` });
+            if (tier && (z.chromaOf != null || LZ.eliteShown(z))) list.push({ kind: 'elite', key: `elite:${z.id}:${btTierKey(tier, chroma)}`, id: z.id, reg: z.region, foe: LZ.eliteFoe(z) ?? z.id, tier, chroma, shut: z.chromaOf == null && !LZ.eliteOpen(z), team: `zone:${z.id}` });
           } catch {}
         }
       });
@@ -7065,14 +7100,14 @@
     try { const w = btWorldBoss(); if (w) list.push(w); } catch {}
     try { list.push(...btRaidDays()); } catch {}
     // The Candy Factory and the Pokéblock boss once open, with today's type or boss as the game loaded it (none before
-    // it has); whether it was played today and the record read from the save
+    // it has); its plays today out of those a day (dailyRuns) and the record read from the save
     try {
       const CR = NS.CandyRun, S = NS.Game.S;
-      if (CR?.unlocked()) { const day = CR.today(); list.push({ kind: 'candy', key: `candy:${day?.day || ''}`, team: CR.TEAM_KEY, day, from: 1, played: !!day && S.candy?.played === day.day, best: +S.candy?.best || 0 }); }
+      if (CR?.unlocked()) { const day = CR.today(); list.push({ kind: 'candy', key: `candy:${day?.day || ''}`, team: CR.TEAM_KEY, day, from: 1, ...dailyRuns(NS.CONFIG.CANDY_RUN, S.candy, day), best: +S.candy?.best || 0 }); }
     } catch {}
     try {
       const BB = NS.BlocBoss;
-      if (BB?.unlocked()) { const day = BB.today(); list.push({ kind: 'bloc', key: `bloc:${day?.day || ''}`, team: BB.TEAM_KEY, day, played: !!day && NS.Game.S.bloc?.played === day.day }); }
+      if (BB?.unlocked()) { const day = BB.today(); list.push({ kind: 'bloc', key: `bloc:${day?.day || ''}`, team: BB.TEAM_KEY, day, ...dailyRuns(NS.CONFIG.BLOC_BOSS, NS.Game.S.bloc, day) }); }
     } catch {}
     // The Battle Tower once open (Hoenn beaten), with this week's record and the run under way read from the save as it
     // stands: the Tower's own getters would set their record up in the save
@@ -7083,6 +7118,15 @@
       }
     } catch {}
     return list;
+  }
+  // A daily mode's plays today out of those it allows a day, from its record in the save as the game counts them
+  // (CandyRun, BlocBoss): one a day, and since v0.6.24 one more for each region of its MORE whose League is won; played
+  // once none is left
+  function dailyRuns(cfg, rec, day) {
+    let per = 1;
+    for (const r of cfg?.MORE || []) { try { if (NS.Game.regionDone(r)) per++; } catch {} }
+    const runs = day && rec?.played === day.day ? +(rec.runs ?? 1) || 0 : 0;
+    return { runs, per, played: !!day && runs >= per };
   }
   // The fights ahead in the story: the chapter played when you replay it (beaten already), then the next BT_GYMS from
   // the furthest chapter reached, in story order and on into the next regions while they are open: each gym not beaten
@@ -7954,8 +7998,9 @@
   // the Master Ball gauge, and the allies it offers: your friends' pairs first, as the game
   // shows them, from what it has loaded of your friends, then its trainers'. Asked in the game's sandbox on a copy of
   // the save, as the module's getters set their record up in the save and draw a region's trainers the first time; a
-  // region whose trainers the game has not drawn in your save yet waits for you to open it there, as trainers drawn on a
-  // copy would not be yours. Kept a few seconds, the list being drawn on each refresh.
+  // region whose trainers the game has not drawn in your save yet, or would draw again as it opens (since v0.6.24 for
+  // another boss, or with another stat than its trainers' BOT_STATS), waits for you to open it there, as trainers drawn
+  // on a copy would not be yours. Kept a few seconds, the list being drawn on each refresh.
   // With the game drawing one raid a day, today's draw as well (btRaidDraw): the raids it can fall on, one for each
   // region whose League you have beaten (the game's lane, those it marks won), each with its boss as fought today; the
   // region drawn once the game has drawn it; whether a reroll is left, or was used.
@@ -7975,7 +8020,8 @@
           }
         } catch { draw = null; }
         return RD.regions().map((r) => {
-          const reg = r.key, boss = ready ? RD.bossOn(reg) ?? null : null, drawn = R?.botsV === 3 && (R.bots?.[reg]?.length || 0) >= C.BOTS;
+          const reg = r.key, boss = ready ? RD.bossOn(reg) ?? null : null, bots = R?.bots?.[reg];
+          const drawn = R?.botsV === 3 && (bots?.length || 0) >= C.BOTS && String(R.botsBoss?.[reg] ?? '') === String(boss ?? '') && !bots.some((b) => b?.mons?.some((m) => (m?.statMult || 1) !== (C.BOT_STATS || 1)));
           return {
             kind: 'raid', key: `raid:${reg}:${date}`, reg, date, boss, form: boss != null ? RD.formOf?.(boss, reg, date) ?? boss : null, team: RD.teamKey(reg), ready: boss != null, drawn,
             done: boss != null && RD.done(reg), tries: RD.tried(reg, date) || 0, pity: RD.pity(reg, date) || 0,
@@ -10098,7 +10144,7 @@
       case 'casino': return t.howCasino(tr(h.name), h.price);
       case 'lays': return t.howLays(rawName(h.from));
       case 'family': return t.howFamily(rawName(h.from));
-      case 'honey': return t.howHoney;
+      case 'honey': return h.weather ? t.howHoneyIn(cond(h.weather).name) : t.howHoney;
       case 'daily': return t.howDaily;
       case 'hatch': return t.howHatch(rawName(h.base), h.weather.map((k) => cond(k).name).join(' / '));
       case 'plate': return t.howPlate(tr(NS.CONFIG?.UNDERGROUND?.LOOT?.PLATES?.[h.plate] || h.plate));
@@ -11388,12 +11434,12 @@ ${prizes}`;
         const k = f.day.taste, n = esc(t.btTastes[k] || k), fl = NS.CONFIG.TASTES?.FLAVORS?.[k], id = k === 'all' ? 'mystery-candy' : fl ? `taste-${fl}` : '';
         return id ? `<img class="cc-btic" src="${esc(itemSrc(id))}" width="16" height="16" alt="${n}" title="${n}">` : n;
       };
-      sub = f.day ? [t.btBloc, taste(), f.played ? t.btPlayed : ''].filter(Boolean).join(' · ') : '';
+      sub = f.day ? [t.btBloc, taste(), f.played ? t.btPlayed : f.runs ? t.btRunsToday(f.runs, f.per) : ''].filter(Boolean).join(' · ') : '';
     } else if (f.kind === 'candy') {
       img = itemSrc('rare-candy'); name = esc(t.btCandy);
       // The type of the day as the game's own type badge, named on hover; the word when the game gives no badge
       const type = () => { const n = esc(t.typeNames[f.day.type] || f.day.type); let b = ''; try { b = NS.UI.typeBadge(f.day.type, true) || ''; } catch {} return b ? `<span class="cc-bttype" title="${n}">${b}</span>` : n; };
-      sub = [f.day ? t.btCandySub(type(), f.best) : '', f.played ? t.btPlayed : ''].filter(Boolean).join(' · ');
+      sub = [f.day ? t.btCandySub(type(), f.best) : '', f.played ? t.btPlayed : f.runs ? t.btRunsToday(f.runs, f.per) : ''].filter(Boolean).join(' · ');
     } else if (f.kind === 'tower') {
       img = 'assets/trainers/anabel.png'; name = esc(t.btTower);
       sub = [f.best ? t.btTowerBest(f.best) : t.btTowerNone, f.floor ? t.btTowerAt(f.floor) : ''].filter(Boolean).join(' · ');
