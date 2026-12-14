@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.10.8
+// @version      6.10.9
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, each Underground tunnel's best teams with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、每条地下通道的推荐队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -53,7 +53,7 @@
   'use strict';
   // Start only when the game's main script is inserted under the verified BUILD, before it executes.
   // BUILD and URL are deployment identifiers, not a digest of the response bytes.
-  const BUILD = 'f55e2cf812';
+  const BUILD = '293b5bb7e4';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -151,7 +151,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.10.8';
+  const VERSION = '6.10.9';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -316,7 +316,7 @@
       howMegaNurse: (s, n, k, a, b) => `${s} · 培育屋：${n}留在培育屋时孵化 ${k} 个蛋；拿到前，培育屋里有百变怪以外的亲代时，它不下自己的蛋（异色${n}另计）· ${a}/${k} · 异色 ${b}/${k}（卡洛斯联盟后）`,
       howMegaHatch: (s, n) => `${s} · 培育屋：孵化一只${n}的蛋（异色的得异色石，卡洛斯联盟后）`,
       howMegaPush: (s, n, k) => `${s} · 游戏城推币机：每投 ${k} 枚，顶上中间掉下一块，推进得分格就拿到（先给还没有的，都没有时 10% 是异色）· 已投 ${n}/${k}（卡洛斯联盟后）`,
-      howMegaLegend: (n) => `传说超级团体战 · 卡洛斯联盟后每周二 · 拥有${n}，打过第 I 阶即获得`, howWeek: '本周就是它',
+      howMegaLegend: (n, p) => `传说超级团体战 · 卡洛斯联盟后每周二 · 拥有${n}时，每打赢一次第 I 阶有 ${p}% 的几率抓到，没抓到要再打第 I 阶`, howWeek: '本周就是它',
       howChroma: '异色：精英 V 之后的 ✦ 阶，再在团体战中捕获（每球 1%，仅一次）', howChromaMega: '异色：打完传说超级团体战的最后一阶后捕获（仅一次）',
       howChromaOf: (n) => `异色：抓到异色${n}和这个形态后，在它的团体战中捕获（每球 1%，仅一次）`,
       howCells: (a, n, k) => `收集基格尔德细胞：拥有${a}后，在卡洛斯打倒野生宝可梦有时掉落 · ${n}/${k}`,
@@ -443,7 +443,7 @@
       btUpdWait: '刷新游戏后才能计算',
       btBanHead: '禁用招式', btBanWith: '禁用后', btBanWithout: '不禁用', btBanKeep: (m) => `只用 ${m}`, btBanKeepSt: (m) => `变化招式只用 ${m}`,
       btBanSet: '应用禁用', btBanUndo: '还原禁用', btBanMine: '已禁用',
-      btOpenNow: '开放中', btSealed: '封印未解', btTier: (r) => `精英 ${r}`, btLeagueName: (r) => `${r}联盟`,
+      btOpenNow: '开放中', btSealed: '封印未解', btTier: (r) => `精英 ${r}`, btTierCatch: (r, p) => `精英 ${r} · 每赢一次 ${p}% 抓到`, btLeagueName: (r) => `${r}联盟`,
       btChroma: (catching, p) => (catching ? `精英 ✦ · 每赢一次 ${p}% 抓到` : '精英 ✦'),
       btMegaWeek: '本周传说超级团体战', btMch: (c) => `超级团体战 · ${c}`, btMchTrainer: (who, c) => `训练家挑战 · ${who} · ${c}`, btShinyBoss: '异色',
       btHere: '本章', btWayFrom: (c) => `从${c}打起`, btFighting: '这场对战正在进行，打完再应用', btStale: '有队员已不能上场，请重新计算', btMoved: '游戏里的队伍已换过，请重新计算',
@@ -628,7 +628,7 @@
       howMegaNurse: (s, n, k, a, b) => `${s} · Daycare: hatch ${k} eggs while a ${n} stays there; until then it lays none of its own while a parent other than a Ditto is there (a shiny one counts apart) · ${a}/${k} · shiny ${b}/${k} (after the Kalos League)`,
       howMegaHatch: (s, n) => `${s} · Daycare: hatch a ${n} egg (a shiny one gives the shiny stone; after the Kalos League)`,
       howMegaPush: (s, n, k) => `${s} · Coin Pusher: every ${k} medals, one falls from the top middle slot; push it into a scoring bin (the one you lack first; with neither, 10% shiny) · ${n}/${k} dropped (after the Kalos League)`,
-      howMegaLegend: (n) => `Legendary Mega Raid · Tuesdays after the Kalos League · win tier I while owning ${n} to get it`, howWeek: 'this week’s boss',
+      howMegaLegend: (n, p) => `Legendary Mega Raid · Tuesdays after the Kalos League · while owning ${n}, each tier I win has a ${p}% chance to catch it; on a miss, tier I is fought again`, howWeek: 'this week’s boss',
       howChroma: 'Shiny: the ✦ tier after Elite V, then catch it in a raid (1 % per Ball, once)', howChromaMega: 'Shiny: caught at the end of its Legendary Mega Raid, after the last tier (once)',
       howChromaOf: (n) => `Shiny: once the shiny ${n} and this form are caught, catch it in its raid (1 % per Ball, once)`,
       howCells: (a, n, k) => `Zygarde Cells: once you own ${a}, a wild Pokémon beaten in Kalos sometimes leaves one · ${n}/${k}`,
@@ -755,7 +755,7 @@
       btUpdWait: 'Reload the game to work it out',
       btBanHead: 'Move bans', btBanWith: 'With', btBanWithout: 'Without', btBanKeep: (m) => `only ${m}`, btBanKeepSt: (m) => `status moves: only ${m}`,
       btBanSet: 'Apply bans', btBanUndo: 'Put back', btBanMine: 'Banned',
-      btOpenNow: 'Open now', btSealed: 'Still sealed', btTier: (r) => `Elite ${r}`, btLeagueName: (r) => `${r} League`,
+      btOpenNow: 'Open now', btSealed: 'Still sealed', btTier: (r) => `Elite ${r}`, btTierCatch: (r, p) => `Elite ${r} · ${p}% to catch per win`, btLeagueName: (r) => `${r} League`,
       btChroma: (catching, p) => (catching ? `Elite ✦ · ${p}% to catch per win` : 'Elite ✦'),
       btMegaWeek: 'Legendary Mega Raid of the week', btMch: (c) => `Mega Raid · ${c}`, btMchTrainer: (who, c) => `Trainer challenge · ${who} · ${c}`, btShinyBoss: 'shiny',
       btHere: 'This chapter', btWayFrom: (c) => `from ${c}`, btFighting: 'This fight is under way; apply once it is over', btStale: 'A team member can no longer fight; work it out again', btMoved: 'The team changed in the game; work it out again',
@@ -2176,7 +2176,8 @@
     try { kalosCh = Math.max(0, NS.STORY.firstChapterOf('kalos')); } catch { kalosCh = undefined; }
     try {
       if (isMegaId(id)) {
-        // Legendary Megas come from the Tuesday raid's tier I reward (Adventure's Elite reward "capture" makes the Mega
+        // Legendary Megas come from the Tuesday raid's tier I reward (Adventure's Elite reward "capture": since v0.6.245
+        // each win throws one Ball at ELITE.CHROMA.CATCH, and tier I is fought again until it catches the Mega
         // itself); the others from Mega Evolving the Pokémon, ranked or not, with the stone. Every stone source is read
         // from the game's tables (story gifts and rewards, Mega.DROPS/SPOTS/RANK_GEMS/TOWER_GEM/NURSE, the Underground,
         // the chapters' Mega Raids) and the save as it is: Mega's own getters (found, ready, waitingAt, check) and
@@ -2310,7 +2311,7 @@
         const where = [h.ch != null ? placeName(h.ch) : '', tr(h.place || '')].filter(Boolean).join(' · ');
         return h.trainer ? t.howMegaTrainer(where, sky(h.when), tr(h.trainer), name(h.mega), stone(), h.shiny, h.sure) : t.howMegaRaid(where, sky(h.when), stone());
       }
-      case 'megaLegend': return t.howMegaLegend(name(h.base)) + (h.week ? ` · ${t.howWeek}` : '');
+      case 'megaLegend': return t.howMegaLegend(name(h.base), cxPct()) + (h.week ? ` · ${t.howWeek}` : '');
       case 'chroma': return h.of != null ? t.howChromaOf(name(h.of)) : t.howChroma;
       case 'chromaMega': return t.howChromaMega;
       case 'cells': return t.howCells(h.owns.map(name).join(lang === 'zh' ? '和' : ' and '), h.have, h.need);
@@ -7073,7 +7074,8 @@
       });
     } catch {}
     // The week's Legendary Mega Raid while the game lets it be fought (Tuesdays, once Kalos's League is won and its
-    // base Pokémon owned), at its next tier; and each chapter's Mega Raid up now or within 24 hours in a chapter reached,
+    // base Pokémon owned), at its next tier (one whose Elite reward is "capture", tier I, throws one Ball on each win
+    // until it catches); and each chapter's Mega Raid up now or within 24 hours in a chapter reached,
     // with its boss as the game draws it: the ones up now first, then by when they next come. Asked on a deep copy of
     // the save's Mega records, which these modules' getters set up in the save the first time and fill in below the top
     // level.
@@ -7084,7 +7086,7 @@
         NS.Game.sandbox({ ...S, mega: copy(S.mega), megaRaid: copy(S.megaRaid) }, () => {
           for (const z of MR ? LZ.MEGA_ZONES || [] : []) {
             const tier = btTierOf(z), chroma = tier === BT_CHROMA ? LZ.chromaStage(z.id) : 0;
-            if (tier && MR.open(z.id)) list.push({ kind: 'mraid', key: `mraid:${z.id}:${MR.weekKey()}:${btTierKey(tier, chroma)}`, id: z.id, reg: z.region, foe: LZ.eliteFoe(z) ?? z.id, tier, chroma, team: `zone:${z.id}` });
+            if (tier && MR.open(z.id)) list.push({ kind: 'mraid', key: `mraid:${z.id}:${MR.weekKey()}:${btTierKey(tier, chroma)}`, id: z.id, reg: z.region, foe: LZ.eliteFoe(z) ?? z.id, tier, chroma, catching: LZ.eliteReward(tier, z.id) === 'capture', team: `zone:${z.id}` });
           }
           for (const r of MC?.RAIDS || []) {
             const st = raidState(r.key), up = MC.active(r.key);
@@ -11411,8 +11413,12 @@ ${prizes}`;
   const btHeadHTML = (s) => `<span class="cc-bthd">${esc(s)}</span>`;
   function btRowHTML(f) {
     const t = T(), LZ = NS.LegendZones, ST = NS.STORY, r = btRes[f.key], job = btJob?.key === f.key ? btJob : null;
-    // An Elite tier; the ✦ step as the shiny to beat, or to catch with one Ball on each win at the game's rate
-    const tier = () => (f.tier === BT_CHROMA ? t.btChroma(f.chroma === 2, cxPct()) : t.btTier(BT_ROMAN[f.tier - 1] || f.tier));
+    // An Elite tier, one that catches with one Ball on each win at the game's rate (the Legendary Mega Raid's tier I);
+    // the ✦ step as the shiny to beat, or to catch that way
+    const tier = () => {
+      const n = BT_ROMAN[f.tier - 1] || f.tier;
+      return f.tier === BT_CHROMA ? t.btChroma(f.chroma === 2, cxPct()) : f.catching ? t.btTierCatch(n, cxPct()) : t.btTier(n);
+    };
     let icon = null, name = '', sub = '', img = '', imgTip = '', badge = '', shiny = false;
     if (f.kind === 'wbz') {
       // Arceus's capture fight: how long it can still be caught
