@@ -999,9 +999,10 @@ test('Pokédex: every Mega Stone source comes from the game tables and the save 
   const off = megaDexGame({ kalos: false });
   for (const [id, k] of [[70061, 'megaDrop'], [70941, 'megaSpot'], [72821, 'megaRank'], [73761, 'megaTower'], [75311, 'megaNurse'], [70651, 'megaPush'], [74481, 'megaRaid'], [71501, 'megaLegend']]) assert.equal(off.of(id, k)[0].locked, true, k);
   assert.deepEqual(off.of(71501, 'megaLegend').map(h => h.week), [true]); assert.equal(g.of(71501, 'megaLegend')[0].locked, false);
-  // Since v0.6.245 each tier I win throws one Ball at the game's ✦ rate: the line says so, with the rate the game has
+  // Since v0.6.245 the raid starts with its capture step, one Ball on each win at the game's ✦ rate: the line says so,
+  // with the rate the game has
   g.ns.CONFIG.ELITE = { ...g.ns.CONFIG.ELITE, CHROMA: { CATCH: 0.01 } };
-  assert.match(g.of(71501, 'megaLegend')[0].text, /^传说超级团体战 · 卡洛斯联盟后每周二 · 拥有150时，每打赢一次第 I 阶有 1% 的几率抓到，没抓到要再打第 I 阶/);
+  assert.match(g.of(71501, 'megaLegend')[0].text, /^传说超级团体战 · 卡洛斯联盟后每周二 · 拥有150时先打捕获阶：每打赢一次有 1% 的几率抓到，没抓到要再打；抓到后才开放精英 I 到 V/);
   assert.deepEqual([...g.touched, ...off.touched], []);
 });
 test('Pokédex: a trainer Mega challenge without weather names the trainer, the shiny boss and its sure shiny stone', () => {
@@ -5238,13 +5239,13 @@ test('eggs: a linked account is shown who lays what, with no shiny forecast; the
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  const warn ='));
-  const window = { BUILD: '293b5bb7e4' };
+  const window = { BUILD: '2335945a3d' };
   const verified = vm.runInNewContext(`(() => {\n${check}\nreturn verified; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => verified(new URL(href), script);
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=293b5bb7e4`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=293b5bb7e4`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=2335945a3d`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=2335945a3d`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -6597,7 +6598,7 @@ test('chapter preview: the next chapters list the species met there first, gifts
 // cloud's) is counted, and the first step played is kept. With trainer, the game's trainer challenge as well: Korrina's
 // shiny Mega Lucario at the Tower of Mastery, in any weather (a raid with a trainer and no `when`).
 function megaGame({ mons, need, shinyBoss = false, zoneTeams = {}, trainer = false, globals = {} }) {
-  const live = { raid: true, week: true, won: [], banned: [], seen: [] };
+  const live = { raid: true, week: true, cap: true, won: [], banned: [], seen: [] };
   const chapterZone = { id: 9070801, mch: 'slowbronite', zone: 'Route 12-13', boss: 70801, region: 'kanto', weather: 'rain', level: 100 };
   const towerZone = { id: 9074481, mch: 'lucarionite', zone: 'Tour Maîtrise', boss: 74481, region: 'kalos', level: 100 };
   const weekZone = { id: 71501, mega: true, base: 150, region: 'kalos', zone: 'Raid Méga légendaire', bg: 'sky', level: 100, dex: [1, 721] };
@@ -6616,6 +6617,11 @@ function megaGame({ mons, need, shinyBoss = false, zoneTeams = {}, trainer = fal
     MegaRaid: {
       PLACE: 'Raid Méga légendaire', weekKey: () => '2026-12-01', loadWeek: () => { live.banned.push('loadWeek'); },
       open: (id) => { G.S.megaRaid ||= {}; return id === weekZone.id && live.week; },
+      // As the game has it: the capture step until the Mega is caught, then the next Elite tier, then the ✦ step
+      nextStep: (id) => {
+        const LZ = g.ns.LegendZones, best = LZ.eliteBest(id);
+        return id !== weekZone.id ? 0 : !live.cap ? 7 : best < 5 ? best + 1 : LZ.chromaStage?.(id) === 2 ? 6 : 0;
+      },
     },
   }) });
   G = g.ns.Game;
@@ -6623,7 +6629,7 @@ function megaGame({ mons, need, shinyBoss = false, zoneTeams = {}, trainer = fal
   Object.assign(g.ns.LegendZones, {
     ZONES: [], MEGA_ZONES: [weekZone], get: (id) => [chapterZone, towerZone, weekZone].find((z) => z.id === id), foe: (z) => z.boss ?? z.id,
     // A Mega zone's Elite rewards as CONFIG.MEGA_RAID.REWARDS has them
-    eliteReward: (tier, id) => (id === weekZone.id ? { 1: 'capture', 2: 'gem', 3: 'frame', 4: 'gem', 5: 'gem' }[tier] : undefined),
+    eliteReward: (tier, id) => (id === weekZone.id ? { 1: 'gem', 2: 'gem', 3: 'frame', 4: 'gem', 5: 'gem' }[tier] : undefined),
     record: ban('record'), flush: ban('flush'), loadBoard: ban('loadBoard'), board: ban('board'),
   });
   const step = g.ns.Adventure.step, MC = g.ns.MegaChapters;
@@ -7049,17 +7055,14 @@ test('battles: a chapter Mega Raid not up now is listed with its next hour and w
   none.live.raid = false;
   assert.equal(none.g.run('btFights().some((x) => x.kind === "mch")'), false);
 });
-test('battles: the week\'s Legendary Mega Raid is listed only while the game opens it, at its next tier, asked on a copy of the save; played as that Elite tier with the tiers held beaten on the copy, one legendary and one Mega to a team; Apply puts the team in the raid\'s own', async () => {
+test('battles: the week\'s Legendary Mega Raid is listed only while the game opens it, at its next tier, asked on a copy of the save; played as that Elite tier with the copy at that step (its capture made, the tiers before it beaten, every reward held as got), one legendary and one Mega to a team; Apply puts the team in the raid\'s own', async () => {
   // Every run asks 230 power: Mewtwo, Mega A and four others get there; with Lugia or Mega B as well, which the Elite
   // rules leave out, a team would get there easier
   const mons = [{ uid: 'mewtwo', id: 150, power: 100 }, { uid: 'lugia', id: 249, power: 95 }, { uid: 'megaA', id: 70031, power: 90 }, { uid: 'megaB', id: 70061, power: 85 }, ...fillers()];
   const held = ['mewtwo', 'lugia', 'megaA', 'megaB', 'f1', 'f2'];
   const { g, live } = megaGame({ need: () => 230, mons, zoneTeams: { 'zone:71501': [...held] } });
   const f = g.run('btFights().find((x) => x.kind === "mraid")');
-  assert.deepEqual([f.key, f.id, f.reg, f.foe, f.tier, f.chroma, f.catching, f.team], ['mraid:71501:2026-12-01:1', 71501, 'kalos', 71501, 1, 0, true, 'zone:71501']);
-  // Tier I catches with one Ball on each win since v0.6.245: its row gives the game's rate
-  g.ns.CONFIG.ELITE.CHROMA = { CATCH: 0.01 };
-  assert.match(rowOf(g, '(x) => x.kind === "mraid"'), /本周传说超级团体战 · 精英 I · 每赢一次 1% 抓到/);
+  assert.deepEqual([f.key, f.id, f.reg, f.foe, f.tier, f.chroma, f.team], ['mraid:71501:2026-12-01:1', 71501, 'kalos', 71501, 1, 0, 'zone:71501']);
   assert.equal(g.state.megaRaid, undefined);
   const res = await battleOf(g, 'mraid');
   // The game sends the team held cut by its rules: Lugia and Mega B stay out
@@ -7069,7 +7072,9 @@ test('battles: the week\'s Legendary Mega Raid is listed only while the game ope
   assert.deepEqual([res.now.wins, res.best.wins], [0, 60]);
   const { zone, node, elite } = live.seen[0];
   assert.deepEqual([zone.id, zone.foe, zone.elite, zone.level, node.type, node.id, node.elite, node.where], [71501, 71501, 1, 100, 'static', 71501, 1, 'Raid Méga légendaire']);
-  assert.equal(elite[71501].r.t, 5);
+  // Since v0.6.245 the game ends a Legendary Mega Raid fight whose step it is not at: on the copy its capture is made
+  // and the tiers before this one are beaten, and a win hands nothing out, every tier's reward held as got
+  assert.deepEqual([elite[71501].r.t, elite[71501].mc.caught, elite[71501].got], [0, 1, { 1: 'gem', 2: 'gem', 3: 'frame', 4: 'gem', 5: 'gem' }]);
   assert.deepEqual([g.state.elite, g.state.megaRaid], [undefined, undefined]);
   assert.deepEqual(live.banned, []);
   assert.ok(!g.calls.some((c) => c[0] === 'save'));
@@ -7083,7 +7088,25 @@ test('battles: the week\'s Legendary Mega Raid is listed only while the game ope
   const c = megaGame({ need: () => 230, mons }).g;
   Object.assign(c.ns.LegendZones, { eliteBest: () => 5, chromaStage: () => 2 });
   const fc = c.run('btFights().find((x) => x.kind === "mraid")');
-  assert.deepEqual([fc.key, fc.tier, fc.chroma, fc.catching], ['mraid:71501:2026-12-01:c2', 6, 2, false]);
+  assert.deepEqual([fc.key, fc.tier, fc.chroma], ['mraid:71501:2026-12-01:c2', 6, 2]);
+});
+test('battles: the week\'s Legendary Mega Raid sits at its capture step until the Mega is caught; worked out as the Elite I fight it is, with no Ball and nothing written', async () => {
+  const mons = [{ uid: 'mewtwo', id: 150, power: 100 }, { uid: 'megaA', id: 70031, power: 90 }, ...fillers()];
+  const { g, live } = megaGame({ need: () => 230, mons });
+  live.cap = false;
+  g.ns.CONFIG.ELITE.CHROMA = { CATCH: 0.01 };
+  const f = g.run('btFights().find((x) => x.kind === "mraid")');
+  assert.deepEqual([f.key, f.tier, f.chroma], ['mraid:71501:2026-12-01:7', 7, 0]);
+  assert.match(rowOf(g, '(x) => x.kind === "mraid"'), /本周传说超级团体战 · 捕获 · 每赢一次 1% 抓到/);
+  const res = await battleOf(g, 'mraid');
+  assert.deepEqual(Array.from(res.best.uids), ['mewtwo', 'megaA', 'f1', 'f2', 'f3', 'f4']);
+  assert.equal(res.best.wins, 60);
+  // No mcap on the copy, so no Ball; the copy at Elite I with its capture made, so the game plays the fight through
+  const { zone, node, elite } = live.seen[0];
+  assert.deepEqual([zone.elite, zone.mcap, node.elite, elite[71501].r.t, elite[71501].mc.caught], [1, undefined, 1, 0, 1]);
+  assert.deepEqual([g.state.elite, g.state.megaRaid], [undefined, undefined]);
+  assert.deepEqual(live.banned, []);
+  assert.ok(!g.calls.some((c) => c[0] === 'save'));
 });
 test('battles: an Elite League is listed at its next tier and played as the game starts it, each member at full level behind their chapter\'s Pokémon Center; one legendary to a team and none the region keeps out; Apply puts the team in the league\'s own', async () => {
   // Every run asks 150 power: Mewtwo with five others gets there; the one from across a link (999) or Lugia as well,
