@@ -1337,6 +1337,22 @@ test('Mega Stone at an item spot: the tries left follow the game rolls from its 
   assert.equal(g.run('spotLeft("gengarite")'), null); assert.equal(g.run('spotLeft("gengarite", true)'), null);
   assert.deepEqual(g.touched, []);
 });
+test('Mega Stone at an item spot: past a run of tries without its stone the chance goes up, from the run the save keeps or, with none, from its count while neither kind is found', () => {
+  const g = spotGame();
+  g.ns.Game.fixedRoll = () => 0.302;
+  // Count 40 and no run kept: the game starts it at 40 while neither kind is found. The chance, 1 % and 0.5 % more for
+  // each try past the 30th in a row, passes 0.302 at the 89th: 49 tries on
+  g.state.mega.q.gengarite = 40;
+  assert.equal(g.run('spotLeft("gengarite")'), 49);
+  // The run the save keeps: 80 tries in a row without it leave 9
+  g.state.mega.qd = { gengarite: 80 };
+  assert.equal(g.run('spotLeft("gengarite")'), 9);
+  // No run kept and the normal one found: it starts at 0, so the shiny one is 89 tries on
+  delete g.state.mega.qd;
+  g.state.mega.g = { gengarite: [1, 0] };
+  assert.equal(g.run('spotLeft("gengarite", true)'), 89);
+  assert.deepEqual(g.touched, []);
+});
 test('queue Mega Stone at an item spot: tried in its chapter while the team holds what it lists, each run played until the next one built tries; one found is picked up', () => {
   const g = spotGame();
   g.ns.Game.fixedRoll = () => 0.5;
@@ -1354,10 +1370,11 @@ test('queue Mega Stone at an item spot: tried in its chapter while the team hold
   g.state.stats.battles = 115; g.adv.node = 8;
   assert.deepEqual(JSON.parse(g.run('JSON.stringify(runInfo(new Set([70941])).hits)')).flat(), []);
   g.run('tick()'); g.fire(); assert.deepEqual(g.calls.at(-1), ['restart', 1]);
-  // Without Gengar in the team no run tries: nothing to farm, and the row says what the team needs
+  // Without Gengar in the team no run tries: nothing to farm, and the row says what the team needs; with the chance
+  // rising past a run of tries without it, every roll of 0.5 still finds it in the end, 125 tries on
   g.state.team = [];
   assert.equal(g.run('queuePlan(true).pick'), null);
-  assert.match(stoneRowOf(g, 'gengarite'), /<small class="cc-wrap">Tour Pokémon · 队伍里要有94<\/small>/);
+  assert.match(stoneRowOf(g, 'gengarite'), /<small class="cc-wrap">Tour Pokémon · 队伍里要有94 · 还要尝试 125 次<\/small>/);
   // Found by a try: it waits on its step whatever the team, and a run is played to its item step
   g.state.mega.wait = { gengarite: 0 };
   assert.equal(g.run('queuePlan(true).pick?.ch'), 1);
@@ -5218,13 +5235,13 @@ test('eggs: a linked account is shown who lays what, with no shiny forecast; the
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  const warn ='));
-  const window = { BUILD: '0a8ac5f8c6' };
+  const window = { BUILD: '7f17bdacef' };
   const verified = vm.runInNewContext(`(() => {\n${check}\nreturn verified; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => verified(new URL(href), script);
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=0a8ac5f8c6`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=0a8ac5f8c6`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=7f17bdacef`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=7f17bdacef`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {

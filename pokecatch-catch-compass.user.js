@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.10.6
+// @version      6.10.7
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, each Underground tunnel's best teams with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、每条地下通道的推荐队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -53,7 +53,7 @@
   'use strict';
   // Start only when the game's main script is inserted under the verified BUILD, before it executes.
   // BUILD and URL are deployment identifiers, not a digest of the response bytes.
-  const BUILD = '0a8ac5f8c6';
+  const BUILD = '7f17bdacef';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -151,7 +151,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.10.6';
+  const VERSION = '6.10.7';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -2547,10 +2547,14 @@
   // for its stone, once per run, while the team holds the Pokémon it lists (as base forms), its condition (when) holds
   // on that step, none of it waits there and it is not found both ways, and SPOT_GAP battles have started since the
   // last try (S.mega.qb, the battle count then). Each try takes the next number of the stone's count (S.mega.q):
-  // fixedRoll('spot:'+gem, n, 0) under SPOT_RATE finds it, the shiny one when the normal one is found, the normal one
-  // when the shiny one is, else when fixedRoll(…, n, 1) is under SHINY_FIRST. Found, it waits on that step (S.mega.wait)
-  // as an item of every run until picked up. So the tries still to go are known. Read only: Mega.spot counts, and
-  // Game.teamMons trims the road team, so neither is called.
+  // fixedRoll('spot:'+gem, n, 0) under the spot's chance finds it, the shiny one when the normal one is found, the
+  // normal one when the shiny one is, else when fixedRoll(…, n, 1) is under SHINY_FIRST. The chance is SPOT_RATE, which
+  // since v0.6.243 goes up by SPOT_PITY.STEP for each try past SPOT_PITY.FROM in a row that found nothing (Mega's own
+  // constant, not exported), up to 1: the save keeps that run (S.mega.qd, back to 0 at a find); with none yet the game
+  // starts it at the stone's count while neither kind is found, else at 0. Found, it waits on that step
+  // (S.mega.wait) as an item of every run until picked up. So the tries still to go are known. Read only: Mega.spot
+  // counts, and Game.teamMons trims the road team, so neither is called.
+  const SPOT_PITY = { FROM: 30, STEP: 0.005 };
   const BATTLE_NODES = new Set(['wild', 'trainer', 'gym', 'static']);
   const spotOf = (gem) => { try { return (NS.Mega?.SPOTS || []).find((p) => p?.gem === gem && typeof p.at === 'string' && p.at.includes(':')) || null; } catch { return null; } };
   const spotRegion = (p) => p.at.slice(0, p.at.indexOf(':')), spotStep = (p) => p.at.slice(p.at.indexOf(':') + 1);
@@ -2605,13 +2609,16 @@
     if (!p || gemFound(gem, want) || typeof G.fixedRoll !== 'function') return null;
     const waits = spotWaiting(gem);
     if (waits === want) return 0;
-    const got = [gemFound(gem) || waits === false, gemFound(gem, true) || waits === true];
-    const n0 = Math.max(0, Math.floor(+G.S.mega?.q?.[gem] || 0)), key = [gem, want, n0, got.map(Number).join('')].join('|');
+    const got = [gemFound(gem) || waits === false, gemFound(gem, true) || waits === true], qd = G.S.mega?.qd;
+    const n0 = Math.max(0, Math.floor(+G.S.mega?.q?.[gem] || 0));
+    let dry = qd && typeof qd === 'object' && Object.prototype.hasOwnProperty.call(qd, gem) ? +qd[gem] || 0 : got[0] || got[1] ? 0 : n0;
+    const key = [gem, want, n0, dry, got.map(Number).join('')].join('|');
     if (spotLeftCache.has(key)) return spotLeftCache.get(key);
     let out = null;
     try {
-      for (let n = n0; n < n0 + DROP_SCAN && rate > 0; n++) {
-        if (G.fixedRoll('spot:' + gem, n, 0) >= rate) continue;
+      for (let n = n0; n < n0 + DROP_SCAN; n++) {
+        if (G.fixedRoll('spot:' + gem, n, 0) >= Math.min(1, rate + Math.max(0, dry + 1 - SPOT_PITY.FROM) * SPOT_PITY.STEP)) { dry++; continue; }
+        dry = 0;
         const shiny = got[0] ? true : got[1] ? false : G.fixedRoll('spot:' + gem, n, 1) < first;
         if (shiny === want) { out = n - n0 + 1; break; }
         got[shiny ? 1 : 0] = true;
