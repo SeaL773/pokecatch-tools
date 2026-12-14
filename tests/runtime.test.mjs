@@ -3985,20 +3985,27 @@ test('slots: 777, BAR or three of another kind on any of the five lines, naming 
   assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => { const s = g.run(`slotSpin("1x3", ${i})`); return [s.seven, s.bar, s.kind, s.pay]; }),
     [[true, false, null, 220], [false, false, null, 2], [false, true, null, 66], [false, false, 'pika', 15], [false, false, null, 1], [false, false, null, 0]]);
 });
-test('slots: the best buy is the stop, within the spins the money affords, whose spins pay the most coins each', () => {
-  // From count 7, ×50 pays BAR at its 2nd spin, Pikachu at its 4th and 777 at its 5th; ×1 pays Pikachu at its 1st
-  // and 777 at its 30th; every other spin of any bet loses. A spin costs 100 ₽ times the bet.
+test('slots: the plan for the most coins weighs every bet\'s stops together within the money, and is worked out again once a count moves', () => {
+  // From count 7, ×50 pays BAR (66) at its 2nd spin, Pikachu (15) at its 4th and 777 (220) at its 5th; ×1 pays Pikachu
+  // at its 1st and 777 at its 30th; every other spin of any bet loses. A spin costs 100 ₽ times the bet.
   const g = slotGame({ '50x3': { 8: 'bar', 10: 'pikas', 11: 'seven' }, '1x3': { 0: 'pikas', 29: 'seven' } });
   const before = JSON.stringify(g.state);
-  const best = (money) => { const b = g.run(`slotBest(${money}, 100)`); return b && [b.m, b.k, b.pay]; };
-  // Two spins at ×50: BAR's 33 coins a spin beat ×1's Pikachu (15) and its far 777
-  assert.deepEqual(best(10000), [50, 2, 66]);
-  // A ₽ short of the second ×50 spin, BAR is out of reach
-  assert.deepEqual(best(9999), [1, 1, 15]);
-  // Five ×50 spins reach the 777: all five pay 301, 60 a spin
-  assert.deepEqual(best(25000), [50, 5, 301]);
-  assert.equal(best(0), null);
-  assert.equal(JSON.stringify(g.state), before);
+  const plan = (money) => JSON.parse(g.run(`JSON.stringify(((p) => p && [p.coins, p.steps.map((s) => [s.m, s.k, s.pay]), p.cut])(slotPlan(${money}, 100)))`));
+  // 100 ×1 spins of money: two ×50 spins to BAR (3,300 coins) beat 30 ×1 spins to 777 (235)
+  assert.deepEqual(plan(10000), [3300, [[50, 2, 3300]], false]);
+  // 130 buy both, to the last ₽
+  assert.deepEqual(plan(13000), [3535, [[1, 30, 235], [50, 2, 3300]], false]);
+  // A ₽ short of the second ×50 spin, only ×1's
+  assert.deepEqual(plan(9999), [235, [[1, 30, 235]], false]);
+  // 250: five ×50 spins to 777 (15,050) beat four of them with ×1's 777 (4,285)
+  assert.deepEqual(plan(25000), [15050, [[50, 5, 15050]], false]);
+  assert.equal(plan(99), null);
+  // Once ×50's BAR is spun (count 9), its next wins are Pikachu at its 2nd spin and 777 at its 3rd
+  g.state.casino.n.sq['50x3'] = 9;
+  assert.deepEqual(plan(13000), [985, [[1, 30, 235], [50, 2, 750]], false]);
+  // Money past the scan is planned as far as the scan reaches
+  assert.equal(plan(100 * 10001)[2], true);
+  assert.equal(JSON.stringify(g.state), before.replace('"50x3":7', '"50x3":9'));
 });
 test('slots: what the spins the money affords pay in all, to the last paying spin within them, each bet on its own sequence', () => {
   // As above: from count 7, ×50 pays BAR (66) at its 2nd spin, Pikachu (15) at its 4th and 777 (220) at its 5th; ×1
