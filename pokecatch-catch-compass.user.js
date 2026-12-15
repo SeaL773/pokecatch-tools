@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.10.16
+// @version      6.10.17
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, each Underground tunnel's best teams with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、每条地下通道的推荐队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -172,7 +172,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.10.16';
+  const VERSION = '6.10.17';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -363,7 +363,7 @@
       shCatchBerry: (b) => `需先使用${b}`, shCatchLack: (b) => `需先使用${b}，背包里没有`, shCatchEat: (b) => `届时自动使用${b}`, shDrawEat: (b) => `选定后届时自动使用${b}`,
       shStepHere: (s, k) => (k > 0 ? `第 ${s} 步，还剩 ${k} 步` : '就在本步'), shNotRun: '这一轮遇不到', shShiny: '异色',
       shTargets: '异色目标', shSearch: '搜索宝可梦，设为异色目标', shOwned: '已有异色', shHave: '已有', shOwnedFam: (n) => `已有异色${n}（同一进化链，进化或孵蛋就有）`, shAdd: '添加',
-      shAuto: '异色定位', shAutoTip: (a) => `异色定位：下一只异色还有 ${a} 场以内时，换到能让它落在目标上的章节，在合适的时候重开（需打开游戏的自动捕捉）。要吃果子才抓得住或才出现时，到时替你吃一颗。选定后打开「等条件再抓」，这一场异色就只留给它：没到它的时段或天气时，先去联盟挂机等着。`,
+      shAuto: '异色定位', shAutoTip: (a) => `异色定位：下一只异色还有 ${a} 场以内时，换到能让它落在目标上的章节，在合适的时候重开（需打开游戏的自动捕捉）。要吃果子才抓得住或才出现时，到时替你吃一颗。选定后打开「等条件再抓」，这一场异色就只留给它：没到它的时段或天气时，先去联盟挂机等着。这一轮里还有异色要打（在前面或正在打）时，追捕队列和其他自动先等这一场打完。`,
       shAutoPick: '自动选定', shAutoPickTip: (a) => `自动选定：下一只异色还有 ${a} 场以内、你没选、目标也落不到时，从「推荐」里选攻略名次最高、抓得住的那只（不选要吃樱子果、墨莓果、蕉香果或谜芝果的）。可以改选或取消。`,
       shCanBe: '可以是哪只', shCanBeNone: '这一场抓不到', shBattle: (n) => `第 ${n} 场`, shNoCatch: '抓不到', shNoCatchTip: '能安排到的地方现在都抓不住这只异色',
       shNoneWhy: (k) => ({ none: '能去的章节里都不是异色', late: '太近了，重开也赶不上', ball: '投球抓不住，吃捕获果子也不行' })[k],
@@ -386,6 +386,7 @@
       shPickParkTip: (a, place) => `异色还剩 ${a} 场时先去${place}挂机（联盟只有训练家，不用掉场次），到它那一行的时段再回来抓；也可以改选或取消`,
       shThisRun: (s) => `本轮第 ${s} 步`, shMorePlaces: (k) => `另 ${k} 处`, shGotPick: (n) => `抓到了异色${n}！`,
       shStay: (s, who) => `本轮第 ${num(s)} 步：${who}`, shMove: (place, who) => `重开到${place}：${who}`,
+      shDue: (s) => (s ? `本轮第 ${num(s)} 步是异色：这一场打完，队列和其他自动再继续` : '正在和异色对战：这一场打完，队列和其他自动再继续'),
       shGoWait: (place, who) => `去${place}守着这只异色：${who}`, shWait: (k, j, who) => `还要 ${num(k)} 场，${j ? `到还差 ${num(j)} 场时重开` : '到下一场就是它时重开'}：${who}`, shKeep: '这一轮的野生打完了，重开本章接着守',
       shParkGo: (place, at, who) => `${who}要到 ${at} 才落得到，先去${place}挂机`, shParked: (k, place, at, who) => `在${place}挂机，${at} 再去抓${who}：异色还要 ${num(k)} 场`,
       shHold: '等条件再抓', shHoldTip: (a) => `这一场异色只留给选定的这只，等它的时段或天气到了再抓：离它超过 ${a} 场时，在「刷场次」选的章节打（选「原地」就不动）；剩 ${a} 场时还落不到，就去联盟挂机（联盟只有训练家，不用掉场次），到时再回来抓。期间游戏只循环那个章节或联盟，之后恢复你的循环；切到后台时只循环联盟，不涨场次（后台的时间由游戏自己补算，脚本管不了）。`,
@@ -675,7 +676,7 @@
       shCatchBerry: (b) => `needs a ${b} first`, shCatchLack: (b) => `needs a ${b} first; none in the bag`, shCatchEat: (b) => `eats a ${b} in time`, shDrawEat: (b) => `eats a ${b} in time once picked`,
       shStepHere: (s, k) => (k > 0 ? `Step ${s}, ${k} steps away` : 'At this step'), shNotRun: 'Not on this run', shShiny: 'Shiny',
       shTargets: 'Shiny targets', shSearch: 'Search a Pokémon to target its shiny', shOwned: 'shiny owned', shHave: 'owned', shOwnedFam: (n) => `Shiny ${n} owned (same family: it evolves or breeds into this one)`, shAdd: 'Add',
-      shAuto: 'Steer to shinies', shAutoTip: (a) => `Steer to shinies: when the next shiny is within ${a} wild battles, moves to a chapter where it lands on a target and restarts at the right moment (the game's auto capture must be on). When a berry is needed to catch it or make it appear, eats one in time. Turn on Wait for its time under a pick, and that shiny is kept for it alone, idling in a League until its time of day or weather.`,
+      shAuto: 'Steer to shinies', shAutoTip: (a) => `Steer to shinies: when the next shiny is within ${a} wild battles, moves to a chapter where it lands on a target and restarts at the right moment (the game's auto capture must be on). When a berry is needed to catch it or make it appear, eats one in time. Turn on Wait for its time under a pick, and that shiny is kept for it alone, idling in a League until its time of day or weather. A shiny still ahead on this run, or in battle now, is played out before the hunt queue or any other automatic move goes on.`,
       shAutoPick: 'Pick for me', shAutoPickTip: (a) => `Pick for me: when the next shiny is within ${a} wild battles, has no pick and lands on no target, picks the top-ranked one in Worth it that can be caught (never one needing a Cheri, Bluk, Nanab or Enigma Berry). Change or cancel it anytime.`,
       shCanBe: 'What it can be', shCanBeNone: 'Nothing can be caught', shBattle: (n) => `Battle ${n}`, shNoCatch: "Can't be caught", shNoCatchTip: "Nothing steering can reach would catch this shiny now",
       shNoneWhy: (k) => ({ none: 'No chapter in reach makes it a shiny', late: 'Too close for a restart to reach', ball: 'The one ball misses, even with capture berries' })[k],
@@ -698,6 +699,7 @@
       shPickParkTip: (a, place) => `With ${a} battles to go, steering idles in the ${place} (only trainers there, so no battles are used up) and comes back for it at the time its row shows; or pick another, or cancel`,
       shThisRun: (s) => `step ${s} of this run`, shMorePlaces: (k) => `+${k} more`, shGotPick: (n) => `Caught a shiny ${n}!`,
       shStay: (s, who) => `Step ${num(s)} of this run: ${who}`, shMove: (place, who) => `Restarting at ${place}: ${who}`,
+      shDue: (s) => (s ? `Step ${num(s)} of this run is a shiny: the queue and the other automatic moves go on once its battle is over` : 'A shiny battle is on: the queue and the other automatic moves go on once it is over'),
       shGoWait: (place, who) => `Moving to ${place} to wait for the shiny: ${who}`, shWait: (k, j, who) => `${num(k)} battles to go; ${j ? `restarting when ${num(j)} remain` : 'restarting right before it'}: ${who}`, shKeep: "This run's wild battles are done; restarting the chapter to keep waiting",
       shParkGo: (place, at, who) => `${who} is in reach only from ${at}: idling in the ${place} meanwhile`, shParked: (k, place, at, who) => `Idling in the ${place}; at ${at}, on to ${who}: shiny in ${num(k)} battles`,
       shHold: 'Wait for its time', shHoldTip: (a) => `Keeps this shiny for the pick alone, caught once its time of day or weather comes. More than ${a} battles off, steering plays the chapter set under Battles at (Stay put leaves you be); within ${a}, while the pick cannot land, it idles in a League (only trainers there, so no battles are used up) and comes back for it then. Meanwhile the game loops only that chapter or League, and your loops come back after; with the tab hidden only the League loops, so no battles pass (the game works out a hidden tab's time itself, out of the script's reach).`,
@@ -3133,9 +3135,10 @@
   const itemPaused = (ch) => itemEmpty?.ch === ch && itemEmpty.count >= itemEmpty.limit;
   // The queue takes over from chapter replays, which follow targets, item steps or a set step
   const autoMode = () => (qauto ? 'queue' : itemAuto ? 'items' : stepAuto ? 'steps' : auto ? 'chapter' : null);
-  // While shiny landing holds a run or moves for a shiny, every other mode waits; then the queue's stones, while one
-  // comes first in it; after them, and after the queue, going back to the chapter they left comes first
-  const moveMode = () => (landing ? 'shiny' : stoneDue() ? 'stones' : homeDue() ? 'back' : autoMode());
+  // While shiny landing holds a run or moves for a shiny, every other mode waits, as it does while steering on holds
+  // nothing but a shiny is still due on this run (runShiny); then the queue's stones, while one comes first in it;
+  // after them, and after the queue, going back to the chapter they left comes first
+  const moveMode = () => (landing ? 'shiny' : runShiny ? null : stoneDue() ? 'stones' : homeDue() ? 'back' : autoMode());
   // The queue's stones hold a Mega Raid they went into. Otherwise they come first, outside events, zones, Leagues and
   // towers, while the first entry of the queue that can be had now is a stone, but for a spot's stone resting between
   // tries (spotRests) while the queue's Pokémon can be had in a chapter on its side
@@ -3828,6 +3831,16 @@
       if (!shinyAt(next.n, regionOfCh(adv.chapter), next.mult)) return { i: -1, n: next.n, away: shinyElsewhere(next.n, next.mult) || [] };
       return numberedAhead(adv).find((x) => x.n === next.n) || { i: -1, n: next.n };
     } catch { return null; }
+  }
+  // Steering on but holding nothing, a shiny still due on this run at the rate here now, its battle ahead or on now
+  // (live): every other mode waits until it is over. Leaving first would give its number to a wild battle elsewhere,
+  // its species drawn again there, perhaps after a berry it needs has run out, or cut a shiny battle on now short.
+  let runShiny = null;
+  function shinyOnRun(adv = ADV()) {
+    if (!adv || special(adv) || adv.capture?.on === false) return null;
+    if (liveShiny(adv.battle)) return { i: adv.node | 0, live: true };
+    const reg = regionOfCh(adv.chapter);
+    return numberedAhead(adv).find((x) => shinyAt(x.n, reg)) || null;
   }
 
   // ---------- Shiny landing ----------
@@ -11895,7 +11908,7 @@ ${prizes}`;
   }
 
   function tick(force) {
-    landing = holding = idling = null;
+    landing = holding = idling = runShiny = null;
     if (!ownsGameLock()) { cancelQueued(); if (pushAuto || pushPend) pushFail('lock'); if (lockLost()) status = T().tabLost; render(force === true); return; }
     status = '';
     if (NS && ADV() && NS.STORY?.CHAPTERS) {
@@ -11912,8 +11925,10 @@ ${prizes}`;
       if (document.hidden) { render(force === true); return; }   // the game is paused; onHide hands over to its own loop
       // The game plays the time away first, on the loops as they are while it runs: nothing is steered, switched or eaten meanwhile
       if (catchUpOwed()) { render(force === true); return; }
-      // Shiny landing goes first: while it holds a run or moves for a shiny, the other modes wait
+      // Shiny landing goes first: while it holds a run or moves for a shiny, the other modes wait, as they do while a
+      // shiny is still due on this run
       if (shinyAuto) { try { landTick(); } catch { landing = null; } }
+      if (shinyAuto && !landing) { try { runShiny = shinyOnRun(); } catch { runShiny = null; } }
       // On another screen at a gym yet to be beaten the game stops the adventure and plays the time away once you are
       // back, which nothing can steer: as for a hidden tab (onHide), a held shiny has the League looped meanwhile.
       // Otherwise steering holding no place puts your loops back.
@@ -11923,8 +11938,9 @@ ${prizes}`;
       let mode = null;
       try {
         normHome();
-        mode = landing ? null : stoneDue() ? 'stones' : homeDue() ? 'back' : autoMode();
-        if (mode === 'stones') queueTick(true);
+        mode = landing || runShiny ? null : stoneDue() ? 'stones' : homeDue() ? 'back' : autoMode();
+        if (runShiny) { cancelQueued(); status = T().shDue(runShiny.live ? 0 : runShiny.i + 1); }
+        else if (mode === 'stones') queueTick(true);
         else if (mode === 'back') homeTick();
         else if (mode === 'queue') queueTick();
         else if (mode === 'items') itemTick();
