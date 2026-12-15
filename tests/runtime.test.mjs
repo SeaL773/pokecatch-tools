@@ -5239,13 +5239,13 @@ test('eggs: a linked account is shown who lays what, with no shiny forecast; the
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  const warn ='));
-  const window = { BUILD: '7baa8cec48' };
+  const window = { BUILD: '8f1e500f70' };
   const verified = vm.runInNewContext(`(() => {\n${check}\nreturn verified; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => verified(new URL(href), script);
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=7baa8cec48`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=7baa8cec48`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=8f1e500f70`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=8f1e500f70`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -6598,7 +6598,7 @@ test('chapter preview: the next chapters list the species met there first, gifts
 // cloud's) is counted, and the first step played is kept. With trainer, the game's trainer challenge as well: Korrina's
 // shiny Mega Lucario at the Tower of Mastery, in any weather (a raid with a trainer and no `when`).
 function megaGame({ mons, need, shinyBoss = false, zoneTeams = {}, trainer = false, globals = {} }) {
-  const live = { raid: true, week: true, cap: true, won: [], banned: [], seen: [] };
+  const live = { raid: true, week: true, held: true, cap: true, won: [], banned: [], seen: [] };
   const chapterZone = { id: 9070801, mch: 'slowbronite', zone: 'Route 12-13', boss: 70801, region: 'kanto', weather: 'rain', level: 100 };
   const towerZone = { id: 9074481, mch: 'lucarionite', zone: 'Tour Maîtrise', boss: 74481, region: 'kalos', level: 100 };
   const weekZone = { id: 71501, mega: true, base: 150, region: 'kalos', zone: 'Raid Méga légendaire', bg: 'sky', level: 100, dex: [1, 721] };
@@ -6617,6 +6617,8 @@ function megaGame({ mons, need, shinyBoss = false, zoneTeams = {}, trainer = fal
     MegaRaid: {
       PLACE: 'Raid Méga légendaire', weekKey: () => '2026-12-01', loadWeek: () => { live.banned.push('loadWeek'); },
       open: (id) => { G.S.megaRaid ||= {}; return id === weekZone.id && live.week; },
+      // A day without the raid; this week's boss, while the game holds the week
+      closed: () => !live.week, isBoss: (id) => id === weekZone.id && live.week && live.held,
       // As the game has it: the capture step until the Mega is caught, then the next Elite tier, then the ✦ step
       nextStep: (id) => {
         const LZ = g.ns.LegendZones, best = LZ.eliteBest(id);
@@ -6626,10 +6628,14 @@ function megaGame({ mons, need, shinyBoss = false, zoneTeams = {}, trainer = fal
   }) });
   G = g.ns.Game;
   const ban = (name) => () => { live.banned.push(name); };
+  const shut = g.ns.LegendZones.shut;
   Object.assign(g.ns.LegendZones, {
     ZONES: [], MEGA_ZONES: [weekZone], get: (id) => [chapterZone, towerZone, weekZone].find((z) => z.id === id), foe: (z) => z.boss ?? z.id,
     // A Mega zone's Elite rewards as CONFIG.MEGA_RAID.REWARDS has them
     eliteReward: (tier, id) => (id === weekZone.id ? { 1: 'gem', 2: 'gem', 3: 'frame', 4: 'gem', 5: 'gem' }[tier] : undefined),
+    // The week's zone as the game shuts it since v0.6.247 (MegaRaid.gone): on a day without the raid; on its day, a week
+    // the game does not hold is asked of the server (loadWeek) and the zone left open meanwhile
+    shut: (id) => (id === weekZone.id ? !live.week || (!live.held && (live.banned.push('loadWeek'), false)) : shut(id)),
     record: ban('record'), flush: ban('flush'), loadBoard: ban('loadBoard'), board: ban('board'),
   });
   const step = g.ns.Adventure.step, MC = g.ns.MegaChapters;
@@ -7107,6 +7113,14 @@ test('battles: the week\'s Legendary Mega Raid sits at its capture step until th
   assert.deepEqual([g.state.elite, g.state.megaRaid], [undefined, undefined]);
   assert.deepEqual(live.banned, []);
   assert.ok(!g.calls.some((c) => c[0] === 'save'));
+});
+test('battles: a Legendary Mega Raid row worked out once the game no longer holds its week says the raid is not up, without asking the server for the week', async () => {
+  const mons = [{ uid: 'mewtwo', id: 150, power: 100 }, { uid: 'megaA', id: 70031, power: 90 }, ...fillers()];
+  const { g, live } = megaGame({ need: () => 230, mons });
+  live.held = false;
+  const res = await battleOf(g, 'mraid');
+  assert.equal(res.shut, true);
+  assert.deepEqual([live.seen, live.banned], [[], []]);
 });
 test('battles: an Elite League is listed at its next tier and played as the game starts it, each member at full level behind their chapter\'s Pokémon Center; one legendary to a team and none the region keeps out; Apply puts the team in the league\'s own', async () => {
   // Every run asks 150 power: Mewtwo with five others gets there; the one from across a link (999) or Lugia as well,
