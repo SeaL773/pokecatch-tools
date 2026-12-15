@@ -3257,6 +3257,19 @@ test('shiny pick: a line that Mega Evolves, as caught or once evolved, is worth 
   g.ns.Game.dexState = (id, shiny) => (shiny && id === 1 ? 'caught' : 'seen');
   assert.deepEqual(all(), [333, 1]);
 });
+test('shiny pick: a row names the region whose Shiny Pokédex it counts in, a regional form with its species, and whether that Shiny Pokédex has it', () => {
+  const g = shinyGame();
+  // Kanto's Shiny Pokédex lists 19 and 37, not the legendary 150; 3701 is a form of 37 the game files under Alola
+  g.ns.STORY.REGIONS = [{ key: 'kanto', name: 'Kanto', dex: [1, 151] }, { key: 'alola', name: 'Alola', dex: [722, 809] }];
+  const lists = { kanto: { ids: [19, 37], n: 1, all: 2, need: 1 }, alola: { ids: [722], n: 0, all: 1, need: 1 } };
+  Object.assign(g.ns.Game, { shinyDex: (k) => lists[k], shinyGot: (id) => id === 19, regionOfDex: (id) => (id === 3701 || id >= 722 ? 'alola' : 'kanto') });
+  g.ns.FORMS.baseOf = (id) => (id === 3701 ? 37 : id);
+  // [the region named, whether it counts in that Shiny Pokédex, whether that one has it yet]
+  const tag = (id) => { const x = JSON.parse(g.run(`JSON.stringify(shinyDexOf(${id}, shinyDexBy()))`)); return [x.key, !!x.d, x.got]; };
+  assert.deepEqual(tag(3701), ['kanto', true, false]);
+  assert.deepEqual(tag(19), ['kanto', true, true]);
+  assert.deepEqual(tag(150), ['kanto', false, false]);
+});
 test('shiny pick: a line the wild rarely gives, or a special form, is worth catching after the Rare ones and before those that Mega Evolve', () => {
   const g = shinyGame({ stored: { 'cc-shinyPicks': '[]' } });
   // The cave meets 1, 4, 5001 (a form of 5), 5002 (a female 5) and 6001 (a pattern of 6, drawn as 6); the forest meets 333
