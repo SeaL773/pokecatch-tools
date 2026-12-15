@@ -41,7 +41,7 @@ If PokeCatch Tools helps you, please [give it a star on GitHub](https://github.c
 </tr>
 <tr>
 <td valign="top"><img src="docs/pusher-en.png" width="100%" alt="Coin Pusher: the prizes on the table being pushed or lost, the prizes to come and the jackpots, with Set as goal buttons"><p align="center"><b>Coin Pusher</b><br>Prizes ahead, and Auto drop</p></td>
-<td valign="top"><img src="docs/mining-en.png" width="100%" alt="Mining tab: the sends left today, and two teams for every tunnel with their members and the floor they reach"><p align="center"><b>Mining</b><br>Two teams for every tunnel</p></td>
+<td valign="top"><img src="docs/mining-en.png" width="100%" alt="Mining tab: the sends left today, and the team each bay sends with its members and the floor it reaches"><p align="center"><b>Mining</b><br>A team for every bay</p></td>
 <td valign="top"><img src="docs/battles-en.png" width="100%" alt="Battles tab, Next gyms: the next gym's opponents and level cap, your odds at today's levels and trained to the cap, and the best team with an Apply button"><p align="center"><b>Battles</b><br>Your odds and the best team</p></td>
 </tr>
 </table>

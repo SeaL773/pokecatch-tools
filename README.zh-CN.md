@@ -41,7 +41,7 @@
 </tr>
 <tr>
 <td valign="top"><img src="docs/pusher-zh.png" width="100%" alt="推币机：台面上哪些奖品正在推、哪些拿不到了，接下来的奖品和大奖，带设为目标按钮"><p align="center"><b>推币机</b><br>接下来的奖品，自动投币</p></td>
-<td valign="top"><img src="docs/mining-zh.png" width="100%" alt="地下页：今天还能派几次，每条通道配好一队和二队，写着队员和预计层数"><p align="center"><b>地下</b><br>每条通道配好两队</p></td>
+<td valign="top"><img src="docs/mining-zh.png" width="100%" alt="地下页：今天还能派几次，每个栏位该派的队伍，写着队员和预计层数"><p align="center"><b>地下</b><br>每个栏位配好队伍</p></td>
 <td valign="top"><img src="docs/battles-zh.png" width="100%" alt="对战页的开荒：下一个道馆的对手和等级上限，现在的等级和练到上限后的胜率，最佳队伍带应用按钮"><p align="center"><b>对战</b><br>胜率和最佳队伍</p></td>
 </tr>
 </table>
