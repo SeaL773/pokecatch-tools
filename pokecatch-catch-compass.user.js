@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.10.23
+// @version      6.10.24
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, the teams to send to the Underground with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -53,7 +53,7 @@
   'use strict';
   // Start only when the game's main script is inserted under the verified BUILD, before it executes.
   // BUILD and URL are deployment identifiers, not a digest of the response bytes.
-  const BUILD = 'b5e3438c97';
+  const BUILD = '93d35c53a8';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -210,7 +210,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.10.23';
+  const VERSION = '6.10.24';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -3194,12 +3194,13 @@
     if (!s.raid && spotRests(s.gem) && m.ch != null && m.zone == null && sameSide(m.ch, s.ch)) return false;
     return queueAt(s) < queueAt(m);
   }
-  // Whether the game still owes the time away: its catch-up held, pending or under way, or not begun yet after a start or
+  // Whether the game still owes the time away: still starting up (CatchUp.launching, from the title screen until the
+  // catch-up of the time away is over), its catch-up held, pending or under way, or not begun yet after a start or
   // another screen (the game stamps lastTick every few seconds while the adventure plays). The catch-up plays that time on
   // the loops as they are while it runs, so nothing is moved, switched or eaten meanwhile.
   function catchUpOwed() {
     const CU = NS?.CatchUp, last = +NS?.Game?.S?.lastTick;
-    return !!(CU?.held || CU?.pending || CU?.busy) || (last > 0 && NS.Game.time() - last > 60000);
+    return !!(CU?.launching || CU?.held || CU?.pending || CU?.busy) || (last > 0 && NS.Game.time() - last > 60000);
   }
   // On another screen, with the run at a gym yet to be beaten, the game stops the adventure (Screens.adventure.parked)
   // and plays the time away once you are back

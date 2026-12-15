@@ -140,6 +140,7 @@ for (const queueMode of [false, true]) {
     ['pause', g => { g.adv.paused = true; }],
     ['hidden tab', g => { g.document.hidden = true; }],
     ['catch-up', g => { g.ns.CatchUp.busy = true; }],
+    ['game starting up', g => { g.ns.CatchUp.launching = true; }],
     ['new run', g => { g.adv.nodes = [...g.adv.nodes]; }],
     ['special adventure', g => { g.adv.event = {}; }],
     ['automation off', g => { g.run('auto = false; qauto = false'); }],
@@ -5285,13 +5286,13 @@ test('eggs: a linked account is shown who lays what, with no shiny forecast; the
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  const warn ='));
-  const window = { BUILD: 'b5e3438c97' };
+  const window = { BUILD: '93d35c53a8' };
   const verified = vm.runInNewContext(`(() => {\n${check}\nreturn verified; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => verified(new URL(href), script);
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=b5e3438c97`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=b5e3438c97`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=93d35c53a8`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=93d35c53a8`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
