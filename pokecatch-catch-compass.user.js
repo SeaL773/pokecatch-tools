@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.10.12
+// @version      6.10.13
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, each Underground tunnel's best teams with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、每条地下通道的推荐队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -151,7 +151,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.10.12';
+  const VERSION = '6.10.13';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -7040,8 +7040,8 @@
   const btElite = (f) => f.kind === 'elite' || f.kind === 'mraid';
   // The Elite tier the game fights at: the ✦ step is Elite V, the capture step Elite I
   const btFightTier = (f) => (f.tier === BT_CHROMA ? 5 : f.tier === BT_MCAP ? 1 : f.tier);
-  // The fights the game's Event page holds
-  const btHub = (f) => f.kind === 'wb' || f.kind === 'wbz' || f.kind === 'raid' || f.kind === 'bloc' || f.kind === 'candy' || f.kind === 'tower';
+  // The fights the game's Event page holds, the week's Legendary Mega Raid among them
+  const btHub = (f) => f.kind === 'wb' || f.kind === 'wbz' || f.kind === 'raid' || f.kind === 'mraid' || f.kind === 'bloc' || f.kind === 'candy' || f.kind === 'tower';
   const btYield = () => new Promise((resolve) => setTimeout(resolve, 0));
   // The Elite tier an area fights next: the one after the best beaten, or past Elite V the ✦ step while the game holds
   // it (its chroma stage 1, the shiny to beat, or 2, the shiny to catch: one Ball on each win); in a zone of one of a
@@ -7056,8 +7056,9 @@
   }
   const btTierKey = (tier, chroma) => (tier === BT_CHROMA ? `c${chroma}` : tier);
   // The fights: legend zones whose legend is still to catch, the next Elite tier of each caught legend (the ✦ step past
-  // Elite V) and of each league, the week's Legendary Mega Raid and the Mega Raids open now, the gyms the planner lists
-  // (btGymList); then, as the game's Event page lists them, Arceus, today's raids, the daily modes and the Battle Tower.
+  // Elite V) and of each league, the chapters' Mega Raids open now, the gyms the planner lists (btGymList); then, as the
+  // game's Event page lists them, Arceus, today's raids, the week's Legendary Mega Raid, the daily modes and the Battle
+  // Tower.
   function btFights() {
     const LZ = NS.LegendZones, adv = ADV(), list = [];
     if (!LZ?.ZONES || !adv) return list;
@@ -7078,18 +7079,18 @@
     } catch {}
     // The week's Legendary Mega Raid while the game lets it be fought (Tuesdays, once Kalos's League is won and its
     // base Pokémon owned), at the step the game has it at (MegaRaid.nextStep: its capture step until the Mega is
-    // caught, then its next tier, then its ✦); and each chapter's Mega Raid up now or within 24 hours in a chapter
-    // reached, with its boss as the game draws it: the ones up now first, then by when they next come. Asked on a deep
-    // copy of the save's Mega records, which these modules' getters set up in the save the first time and fill in below
-    // the top level.
-    const MR = NS.MegaRaid, MC = NS.MegaChapters;
+    // caught, then its next tier, then its ✦), kept for its place among the Events below; and each chapter's Mega Raid
+    // up now or within 24 hours in a chapter reached, with its boss as the game draws it: the ones up now first, then by
+    // when they next come. Asked on a deep copy of the save's Mega records, which these modules' getters set up in the
+    // save the first time and fill in below the top level.
+    const MR = NS.MegaRaid, MC = NS.MegaChapters, weekly = [];
     if (MR || MC) {
       try {
         const S = NS.Game.S, copy = (v) => (v == null ? v : JSON.parse(JSON.stringify(v))), raids = [];
         NS.Game.sandbox({ ...S, mega: copy(S.mega), megaRaid: copy(S.megaRaid) }, () => {
           for (const z of MR ? LZ.MEGA_ZONES || [] : []) {
             const tier = MR.nextStep(z.id), chroma = tier === BT_CHROMA ? LZ.chromaStage(z.id) : 0;
-            if (tier && MR.open(z.id)) list.push({ kind: 'mraid', key: `mraid:${z.id}:${MR.weekKey()}:${btTierKey(tier, chroma)}`, id: z.id, reg: z.region, foe: LZ.eliteFoe(z) ?? z.id, tier, chroma, team: `zone:${z.id}` });
+            if (tier && MR.open(z.id)) weekly.push({ kind: 'mraid', key: `mraid:${z.id}:${MR.weekKey()}:${btTierKey(tier, chroma)}`, id: z.id, reg: z.region, foe: LZ.eliteFoe(z) ?? z.id, tier, chroma, team: `zone:${z.id}` });
           }
           for (const r of MC?.RAIDS || []) {
             const st = raidState(r.key), up = MC.active(r.key);
@@ -7108,9 +7109,11 @@
       } catch {}
     }
     list.push(...btGymList(adv));
-    // Arceus while its shield can be hit, then its capture fight until caught, and today's raids
+    // Arceus while its shield can be hit, then its capture fight until caught, today's raids and the week's Legendary
+    // Mega Raid
     try { const w = btWorldBoss(); if (w) list.push(w); } catch {}
     try { list.push(...btRaidDays()); } catch {}
+    list.push(...weekly);
     // The Candy Factory and the Pokéblock boss once open, with today's type or boss as the game loaded it (none before
     // it has); its plays today out of those a day (dailyRuns) and the record read from the save
     try {
@@ -11656,12 +11659,12 @@ ${prizes}`;
     else sub = (caught ? t.btWbCaught : st.phase === 'gone' ? t.btWbGone : t.btWbOver)(at(st.next));
     return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${spr(493, 32, 28)}</span><span class="cc-btname"><b>${nameOf(493)}</b><small>${esc(sub)}</small></span></div></div>`;
   }
-  // The Battles page: tabs for the kinds of fight (the game's Event page as one, the Mega Raids as one) and, for legend
-  // zones and Elite legends, for the regions in the game's order, then the fights of the tab picked. A tab holding the
-  // fight being worked out carries a dot, as the others wait. Today's draw heads the Events tab, there with it alone
-  // before the game has drawn.
+  // The Battles page: tabs for the kinds of fight (the game's Event page as one, the chapters' Mega Raids as one) and,
+  // for legend zones and Elite legends, for the regions in the game's order, then the fights of the tab picked. A tab
+  // holding the fight being worked out carries a dot, as the others wait. Today's draw heads the Events tab, there with
+  // it alone before the game has drawn.
   function battleHTML() {
-    const t = T(), fights = btFights(), kindOf = (f) => (btHub(f) ? 'raid' : f.kind === 'mraid' || f.kind === 'mch' ? 'mega' : f.kind);
+    const t = T(), fights = btFights(), kindOf = (f) => (btHub(f) ? 'raid' : f.kind === 'mch' ? 'mega' : f.kind);
     const draw = btRaidDraw(), views = BT_VIEWS.filter((v) => fights.some((f) => kindOf(f) === v) || (v === 'raid' && draw?.lane.length));
     if (!views.length) return `<div class="cc-sec cc-empty">${t.btNone}</div>`;
     const view = views.includes(btView) ? btView : views[0], job = btJob ? fights.find((f) => f.key === btJob.key) : null;
