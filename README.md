@@ -88,11 +88,11 @@ Every move waits a random 1.5–4 seconds and uses the game's own controls.
 - **Advice only where it says so.** Slots and pachinko never spin; the Coin Pusher drops only while **Auto drop** is on; Mining never sends; fights are worked out on a copy of your save in the game's sandbox, and the copy is never saved or sent.
 - **Own storage.** Settings and the queue live under `cc-*` keys, plus a few shared with Egg Stargazing.
 - **Network.** Only the game's own files, and a check for new releases on GitHub at most every 6 hours. No analytics; `@grant none`.
-- **Checked builds only.** After a game update it stays off until a compatible version is out.
+- **Checked builds only.** After a game update it stays off until a compatible version is out; while off it only shows a notice at the top of the page, with an update link.
 
 ## Troubleshooting
 
-- **No button after a game update:** check for updates in your manager, then refresh the game.
+- **No button after a game update:** click **Update the userscript** in the notice at the top of the page (or check for updates in your manager), then refresh the game. A new version usually follows within half an hour.
 - **Installed while the game was open:** refresh the game.
 - **The game is open in another tab:** only the tab that has the game runs the tools; the panel in the other tab saves no changes.
 - **Coming from Catch Compass:** nothing to do; the update renames it and keeps your settings, targets and queue.

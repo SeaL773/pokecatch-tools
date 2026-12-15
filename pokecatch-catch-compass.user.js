@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.10.13
+// @version      6.10.14
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, each Underground tunnel's best teams with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、每条地下通道的推荐队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -73,23 +73,44 @@
     !url.hash && (!url.search || (script && url.search === '?r=' + BUILD));
   const warn = () => {
     console.warn('[PokeCatch Tools / PokeCatch 工具箱] 已停用：游戏构建未验证、加载超时或脚本启动过晚。请更新插件并刷新。Disabled: unverified game build, load timeout or late injection. Update the userscript and reload.');
-    leftLoopsNotice();
+    stoppedNotice();
   };
-  // Turned off, the script cannot put back game loops it switched (for hunting with the tab hidden, or a held shiny
-  // waiting): while its backup of them is still stored, the page says so, as the game goes on looping as they were left
-  function leftLoopsNotice() {
-    let zh = false;
+  // The userscript's own address (@downloadURL): opened, the manager shows its update page
+  const INSTALL_URL = 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js';
+  // Turned off, the script touches nothing of the game; the page says so where it matters. Under a game build other
+  // than BUILD (boot.js's window.BUILD), with a link to update the userscript. While a backup of game loops it switched
+  // (for hunting with the tab hidden, or a held shiny waiting) is still stored, as it cannot put them back and the
+  // game goes on looping as they were left.
+  function stoppedNotice() {
+    const other = typeof window.BUILD === 'string' && window.BUILD !== BUILD;
+    let zh = /^zh/i.test(navigator.language || ''), loops = false;
     try {
-      if (!['cc-loopsBackup', 'cc-parkLoops'].some((k) => localStorage.getItem(k) != null)) return;
-      zh = /^"?zh/.test(localStorage.getItem('cc-lang') || localStorage.getItem('pokecatch.lang') || navigator.language || '');
-    } catch { return; }
+      loops = ['cc-loopsBackup', 'cc-parkLoops'].some((k) => localStorage.getItem(k) != null);
+      if (loops) zh = /^"?zh/.test(localStorage.getItem('cc-lang') || localStorage.getItem('pokecatch.lang') || navigator.language || '');
+    } catch {}
+    if (!other && !loops) return;
     const show = () => {
       const box = document.createElement('div'), x = document.createElement('button');
       box.setAttribute('role', 'alert');
       box.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;box-sizing:border-box;width:max-content;max-width:min(92vw,560px);padding:10px 40px 10px 14px;border-radius:10px;background:#3b2c12;color:#ffe7b0;font:14px/1.5 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.45)';
-      box.textContent = zh
-        ? 'PokeCatch 工具箱这次没有启动（游戏可能更新了）。它为追捕或「等条件再抓」切换过的游戏循环可能还开着：请在游戏里改回你的循环，或更新插件后刷新。'
-        : 'PokeCatch Tools did not start this time (the game may have updated). Game loops it switched for hunting or Wait for its time may still be on: set your loops back in the game, or update the userscript and reload.';
+      const line = (...parts) => {
+        const p = document.createElement('div');
+        p.append(...parts);
+        box.append(p);
+      };
+      if (other) {
+        const a = document.createElement('a');
+        a.href = INSTALL_URL; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.textContent = zh ? '更新插件' : 'Update the userscript';
+        a.style.cssText = 'color:#ffd27a;font-weight:600;text-decoration:underline';
+        line(zh ? 'PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布。' : 'PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour. ',
+          a, zh ? '，装好后刷新游戏；更新页上还是当前版本的话，过几分钟再试。' : ', then reload the game; if the update page still shows this version, try again in a few minutes.');
+      }
+      if (loops) {
+        line(zh
+          ? `${other ? '' : 'PokeCatch 工具箱这次没有启动（游戏可能更新了）。'}它为追捕或「等条件再抓」切换过的游戏循环可能还开着：请在游戏里改回你的循环，或更新插件后刷新。`
+          : `${other ? '' : 'PokeCatch Tools did not start this time (the game may have updated). '}Game loops it switched for hunting or Wait for its time may still be on: set your loops back in the game, or update the userscript and reload.`);
+      }
       x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', zh ? '关闭' : 'Close');
       x.style.cssText = 'position:absolute;top:4px;right:6px;padding:4px 6px;border:0;background:none;color:inherit;font:20px/1 system-ui,sans-serif;cursor:pointer';
       x.addEventListener('click', () => box.remove());
@@ -151,7 +172,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.10.13';
+  const VERSION = '6.10.14';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
