@@ -2878,7 +2878,8 @@ test("shiny landing: the battle's own shake rolls decide the one ball, so a targ
   const o = g.run('landOdds({ type: "wild", species: [333] }, 2, 101)');
   assert.deepEqual([o.p, o.hits[0].ok, o.hits[0].berry], [0, false, 'golden-razz']);
   assert.equal(g.run('landOdds({ type: "wild", species: [333], veil: ["normal"] }, 2, 101).hits.length'), 0);
-  g.run('tick()'); assert.equal(g.timers.size, 0); assert.match(g.frames.at(-1), /出不了抓得到的目标/);
+  // Nothing is steered to; the shiny, step 2 of this run, holds the other modes until its battle is over
+  g.run('tick()'); assert.equal(g.timers.size, 0); assert.match(g.frames.at(-1), /^本轮第 2 步是异色/);
   g.state.buffs.capture = { key: 'golden-razz', until: Date.now() + 600000 };
   g.run('tick()'); assert.equal(g.timers.size, 1);
 });
@@ -2997,7 +2998,7 @@ test('shiny landing: a target whose one ball needs the capture berry is steered 
   };
   // None held: the target is out of reach as before
   const none = make(0).g; none.run('tick()');
-  assert.equal(none.timers.size, 0); assert.match(none.frames.at(-1), /出不了抓得到的目标/);
+  assert.equal(none.timers.size, 0); assert.match(none.frames.at(-1), /^本轮第 2 步是异色/);
   // One held: steering goes, and the berry is eaten first, one battle ahead
   const { g, clicks } = make(1);
   g.run('tick()');
@@ -3041,7 +3042,7 @@ test('shiny landing: of the capture berries that hold the one ball, steering eat
   // None: the weakest that would hold it is named as missing, and nothing is steered to
   const none = make({});
   assert.deepEqual(hit(none.g), ['razz', false, true]);
-  none.g.run('tick()'); assert.equal(none.g.timers.size, 0); assert.match(none.g.frames.at(-1), /出不了抓得到的目标/);
+  none.g.run('tick()'); assert.equal(none.g.timers.size, 0); assert.match(none.g.frames.at(-1), /^本轮第 2 步是异色/);
   // A ball a Razz Berry does not hold (0.95 ** 4, 0.81) takes the Golden one
   const hard = make({ razz: 1, 'golden-razz': 1 }, [0.2, 0.95, 0.3, 0.1]);
   assert.deepEqual(hit(hard.g), ['golden-razz', true, false]);
@@ -5269,10 +5270,10 @@ function ugGame({ simulate, geode = 0, mons = [], ug = {}, under = {}, dex = {},
   g.state.mons.push(...mons);
   return g;
 }
-// Works every tunnel's teams out, as the button does; show (code) gets what is found so far
-async function ugTeamsOf(g, show = '') {
+// Works out what to send, as the button does
+async function ugTeamsOf(g) {
   let out = null;
-  g.run(`ugFindTeams(ugState(), { done: 0, total: 0, stop: false }${show && `, ${show}`}).then((r) => (ugBest = r))`).then((r) => { out = r; });
+  g.run('ugFindTeams(ugState(), { done: 0, total: 0, stop: false }).then((r) => (ugBest = r))').then((r) => { out = r; });
   for (let i = 0; i < 5000 && !out; i++) {
     await new Promise((resolve) => setImmediate(resolve));
     for (const [id, t] of [...g.timers]) { g.timers.delete(id); t.fn(); }
@@ -5284,38 +5285,41 @@ async function ugTeamsOf(g, show = '') {
 const ugDepths = (deep) => async (team, theme) => ({ floors: team.reduce((sum, m) => sum + deep[m.uid][theme.key], 0) });
 const ugMon = (uid, power) => ({ uid, id: 1, power });
 const ugUids = (team) => Array.from(team.mons, (m) => m.uid).sort();
+// The plan's bays as [bay, tunnel, kept its tunnel's top (0) or chose among the Pokémon the others leave (null), team, floors]
+const ugSent = (plan) => Array.from(plan.steps, (x) => [x.bay, x.th, x.k, ugUids(x), x.floors]);
 const UG_TWO = [{ key: 'volcanic', name: 'Volcaniques', types: [] }, { key: 'flooded', name: 'Inondées', types: [] }];
-test('underground teams: each tunnel gets the three going deepest in the simulation, not the strongest on paper, and a second team of the deepest of the rest', async () => {
+test('underground teams: each bay sends the three going deepest in its next tunnel in the simulation, not the strongest on paper', async () => {
   // The highest stats are "paper"'s, but it gets nowhere; the a's dig Volcanic, the c's Flooded, the b's some of both
   const deep = { paper: { volcanic: 0, flooded: 0 } };
   for (const i of [1, 2, 3]) Object.assign(deep, { [`a${i}`]: { volcanic: 30, flooded: 5 }, [`b${i}`]: { volcanic: 10, flooded: 10 }, [`c${i}`]: { volcanic: 3, flooded: 20 } });
-  const g = ugGame({ simulate: ugDepths(deep), ug: { THEMES: UG_TWO }, mons: [ugMon('paper', 999), ...[1, 2, 3].flatMap((i) => [ugMon(`a${i}`, 300), ugMon(`b${i}`, 200), ugMon(`c${i}`, 100)])] });
+  const g = ugGame({ simulate: ugDepths(deep), ug: { THEMES: UG_TWO }, under: { extra: 1, next: { 0: 'volcanic', 1: 'flooded' } },
+    mons: [ugMon('paper', 999), ...[1, 2, 3].flatMap((i) => [ugMon(`a${i}`, 300), ugMon(`b${i}`, 200), ugMon(`c${i}`, 100)])] });
   const out = await ugTeamsOf(g);
-  assert.deepEqual(Array.from(out.rows, (r) => [r.th, Array.from(r.teams, (t) => [ugUids(t), t.floors, t.start])]), [
-    ['volcanic', [[['a1', 'a2', 'a3'], 90, 1], [['b1', 'b2', 'b3'], 30, 1]]],
-    ['flooded', [[['c1', 'c2', 'c3'], 60, 1], [['b1', 'b2', 'b3'], 30, 1]]],
-  ]);
+  assert.deepEqual(ugSent(out.plan), [[0, 'volcanic', 0, ['a1', 'a2', 'a3'], 90], [1, 'flooded', 0, ['c1', 'c2', 'c3'], 60]]);
 });
-test("underground teams: no three the game's team picker keeps from going together, two plain ones of a kind or Zekrom with Black Kyurem", async () => {
+test("underground teams: no three the game's team picker keeps from going together is played, two plain ones of a kind or Zekrom with Black Kyurem", async () => {
   // Black Kyurem (64601) and Zekrom (644) go deepest, then two plain Dragonite (149) and a shiny one. As the game's
   // holdsOne has it, Zekrom never goes with Black Kyurem, and a team holds one plain Dragonite and a shiny one besides.
   const apart = [[643, [646, 64602]], [644, [646, 64601]]], being = (m) => `${m.shiny ? 'shiny' : 'mon'}:${m.id}`;
   const mons = [['bk', 64601, 50], ['zk', 644, 40], ['d1', 149, 30], ['d2', 149, 30], ['sh', 149, 25, true], ['w', 1, 5]].map(([uid, id, floors, shiny], i) => ({ uid, id, power: 600 - i * 10, shiny: !!shiny, floors }));
-  const byUid = new Map(mons.map((m) => [m.uid, m]));
+  const byUid = new Map(mons.map((m) => [m.uid, m])), plays = [];
   const holdsOne = (uids, m) => Array.from(uids, (u) => byUid.get(u)).some((o) => being(o) === being(m) || apart.some(([a, list]) => (o.id === a && list.includes(m.id)) || (m.id === a && list.includes(o.id))));
-  const g = ugGame({ simulate: async (team) => ({ floors: team.reduce((sum, m) => sum + m.floors, 0) }), holdsOne, mons });
+  const g = ugGame({ simulate: async (team) => { plays.push(team.map((m) => m.uid)); return { floors: team.reduce((sum, m) => sum + m.floors, 0) }; }, holdsOne, mons, under: { next: { 0: 'volcanic' } } });
   const out = await ugTeamsOf(g);
-  assert.deepEqual(Array.from(out.rows[0].teams, (t) => [ugUids(t), t.floors]), [[['bk', 'd1', 'sh'], 105], [['d2', 'w', 'zk'], 75]]);
+  assert.deepEqual([ugUids(out.plan.steps[0]), out.plan.steps[0].floors], [['bk', 'd1', 'sh'], 105]);
+  assert.ok(plays.length > 0 && plays.every((t) => !(t.includes('bk') && t.includes('zk')) && !(t.includes('d1') && t.includes('d2'))));
 });
-test('underground teams: a Pokémon another of its kind matches or beats in level and every stat is never played while that one is free; the second team takes it once the first holds the other', async () => {
-  // x2 is a copy of x and y2 a weaker y; a team holds one of a kind, as the game's holdsOne has it
+test('underground teams: a Pokémon another of its kind matches or beats in level and every stat is never played while that one is free; a bay choosing among the Pokémon another bay leaves takes it once that one is sent', async () => {
+  // x2 is a copy of x and y2 a weaker y; a team holds one of a kind, as the game's holdsOne has it. Each gets as deep
+  // in either tunnel: bay 0, to Volcanic, sends x, y and z, bay 1, to Flooded, the deepest three of the rest.
   const mons = [['x', 10, 300, 30], ['x2', 10, 300, 30], ['y', 11, 290, 20], ['y2', 11, 100, 8], ['z', 12, 280, 10], ['w', 13, 200, 5], ['v', 14, 190, 4]]
     .map(([uid, id, power, floors]) => ({ uid, id, power, level: 50, floors }));
   const byUid = new Map(mons.map((m) => [m.uid, m])), plays = [];
   const holdsOne = (uids, m) => Array.from(uids, (u) => byUid.get(u)).some((o) => o.id === m.id);
-  const g = ugGame({ simulate: async (team) => { plays.push(team.map((m) => m.uid)); return { floors: team.reduce((sum, m) => sum + m.floors, 0) }; }, holdsOne, mons });
+  const g = ugGame({ simulate: async (team) => { plays.push(team.map((m) => m.uid)); return { floors: team.reduce((sum, m) => sum + m.floors, 0) }; }, holdsOne, mons,
+    ug: { THEMES: UG_TWO }, under: { extra: 1, next: { 0: 'volcanic', 1: 'flooded' } } });
   const out = await ugTeamsOf(g);
-  assert.deepEqual(Array.from(out.rows[0].teams, (t) => [ugUids(t), t.floors]), [[['x', 'y', 'z'], 60], [['w', 'x2', 'y2'], 43]]);
+  assert.deepEqual(Array.from(out.plan.steps, (x) => [x.k, ugUids(x), x.floors]), [[0, ['x', 'y', 'z'], 60], [null, ['w', 'x2', 'y2'], 43]]);
   assert.ok(plays.every((t) => !(t.includes('x2') && (t.includes('y') || t.includes('z'))) && !(t.includes('y2') && (t.includes('x') || t.includes('z')))));
 });
 test('underground teams: Pokémon on a Candy Factory run are recommended as usual, faded with why on hover, and their bay sends them once the run ends', async () => {
@@ -5327,10 +5331,9 @@ test('underground teams: Pokémon on a Candy Factory run are recommended as usua
   g.state.eventTeams = {};
   g.ns.Game.eventTeam = (key) => (g.state.eventTeams[key] ||= []);
   g.document.querySelector = () => null;
-  // The teams take them as they will go once the run ends, and so does what to send; Reshiram, gone today, is left
+  // What to send takes them as they will go once the run ends; Reshiram, gone today, is left
   const out = await ugTeamsOf(g);
-  assert.deepEqual(Array.from(out.rows[0].teams, (t) => [ugUids(t), t.floors]), [[['dialga', 'hooh', 'w1'], 23]]);
-  assert.deepEqual(ugSteps(out.plan), [[0, 'volcanic', 0]]);
+  assert.deepEqual(ugSent(out.plan), [[0, 'volcanic', 0, ['dialga', 'hooh', 'w1'], 23]]);
   // While the run lasts they show faded, why on hover: the bay does not send now, and its Apply waits, saying why
   // (working it out again would find them again)
   g.run(source.slice(source.indexOf('  function ugOut('), source.indexOf('  // A team as tiles')));
@@ -5354,22 +5357,23 @@ test('underground teams: three that go deep only together are found when alone e
   // The six strongest cover one part, the two weakest the others: only one of the six with both of those covers all.
   const parts = ['a', 'a', 'a', 'a', 'a', 'a', 'b', 'c'];
   const mons = parts.map((part, i) => ({ uid: `x${i + 1}`, id: 1, power: 900 - 10 * i, part }));
-  const g = ugGame({ simulate: async (team) => ({ floors: team.length === 1 ? 9 : 10 + 30 * new Set(team.map((m) => m.part)).size }), mons });
-  const [first] = (await ugTeamsOf(g)).rows[0].teams;
+  const g = ugGame({ simulate: async (team) => ({ floors: team.length === 1 ? 9 : 10 + 30 * new Set(team.map((m) => m.part)).size }), mons, under: { next: { 0: 'volcanic' } } });
+  const [first] = (await ugTeamsOf(g)).plan.steps;
   assert.equal(first.floors, 100);
   assert.deepEqual(Array.from(first.mons, (m) => m.part).sort(), ['a', 'b', 'c']);
 });
 test("underground teams: a team starts deeper when the start floor's bonus brings more there on average, and from floor 1 when it falls on the floor it would start on", async () => {
   // From floor 1 the strong three get 10 floors deep and any other team 3; started at floor 25 the strong three get to 32
   // while the others fall on floor 25. Every wall roll finds a legendary geode half the time, and floor 25's bonus
-  // doubles each roll: 5 on average from floor 1 to 10, 8 from floor 25 to 32.
+  // doubles each roll: 5 on average from floor 1 to 10, 8 from floor 25 to 32. Either tunnel alike: bay 0 goes to
+  // Volcanic, bay 1 to Flooded with the weak three bay 0 leaves.
   const g = ugGame({
     simulate: async (team, _theme, start) => ({ floors: team.every((m) => m.uid.startsWith('strong')) ? (start > 1 ? 32 : 10) : (start > 1 ? start - 1 : 3) }),
-    geode: 3, ug: { START_FLOORS: [25], START_BONUS: { 25: 2 } },
+    geode: 3, ug: { THEMES: UG_TWO, START_FLOORS: [25], START_BONUS: { 25: 2 } }, under: { extra: 1, next: { 0: 'volcanic', 1: 'flooded' } },
     mons: [1, 2, 3].flatMap((i) => [ugMon(`strong${i}`, 900), ugMon(`weak${i}`, 300)]),
   });
-  const [row] = (await ugTeamsOf(g)).rows;
-  assert.deepEqual(Array.from(row.teams, (t) => [ugUids(t), t.start, t.floors]), [[['strong1', 'strong2', 'strong3'], 25, 32], [['weak1', 'weak2', 'weak3'], 1, 3]]);
+  const { plan } = await ugTeamsOf(g);
+  assert.deepEqual(Array.from(plan.steps, (x) => [ugUids(x), x.start, x.floors]), [[['strong1', 'strong2', 'strong3'], 25, 32], [['weak1', 'weak2', 'weak3'], 1, 3]]);
 });
 test('underground teams: the start floor and the order go by what a run brings, a legendary geode counting 1000 shards on its gem: a deeper start for a hair more of them but far fewer geodes gives way', async () => {
   // Floors 1–24 roll money or a common geode alike, from floor 25 a legendary geode now and then too (0.1 to 1 and 1);
@@ -5377,19 +5381,20 @@ test('underground teams: the start floor and the order go by what a run brings, 
   // The a's get to floor 32 from either start: 0.57 legendary geodes from 25 against 0.38 from floor 1, but 5.7 common
   // ones against 15.8: 1714 against 2343, so floor 1. The b's get to 24 from floor 1 and to 34 from 25: 0.71 legendary
   // geodes from 25 against none outweigh the 4.9 common ones fewer: 2143 against 1200, so floor 25. The a's bring more,
-  // so they come first, though the b's bring more legendary geodes.
+  // so they are the top of either tunnel, which bay 0 sends to Volcanic, though the b's go deeper and bring more
+  // legendary geodes; bay 1 sends the b's to Flooded.
   const g = ugGame({
     simulate: async (team, _theme, start) => {
       const all = (k) => team.every((m) => m.uid.startsWith(k));
       return { floors: all('a') ? 32 : all('b') ? (start > 1 ? 34 : 24) : (start > 1 ? start - 1 : 3) };
     },
-    ug: { START_FLOORS: [25], START_BONUS: { 25: 1.5 } },
+    ug: { THEMES: UG_TWO, START_FLOORS: [25], START_BONUS: { 25: 1.5 } }, under: { extra: 1, next: { 0: 'volcanic', 1: 'flooded' } },
     mons: [1, 2, 3].flatMap((i) => [ugMon(`a${i}`, 900), ugMon(`b${i}`, 300)]),
   });
   Object.assign(g.ns.CONFIG.UNDERGROUND.LOOT, { BANDS: [1, 25], FIGHT: [100, 100], MONEY: [100, 100], SHARDS: [1, 1], GUARD_SHARDS: [1, 1],
     ITEMS: [{ id: 'money', kind: 'money', w: [1, 1] }, { id: 'geode0', kind: 'geode', tier: 0, w: [1, 1] }, { id: 'geode3', kind: 'geode', tier: 3, w: [0, 0.1] }] });
-  const [row] = (await ugTeamsOf(g)).rows;
-  assert.deepEqual(Array.from(row.teams, (t) => [ugUids(t), t.start, t.floors]), [[['a1', 'a2', 'a3'], 1, 32], [['b1', 'b2', 'b3'], 25, 34]]);
+  const { plan } = await ugTeamsOf(g);
+  assert.deepEqual(Array.from(plan.steps, (x) => [ugUids(x), x.start, x.floors]), [[['a1', 'a2', 'a3'], 1, 32], [['b1', 'b2', 'b3'], 25, 34]]);
 });
 test('underground average loot: LOOT_MULT adds draws by chance, and the Mega Geode drops only while Mega Evolution is open', () => {
   // Each wall roll draws money or a geode alike, and again 20% of the time (LOOT_MULT 1.2): 0.6 geodes a floor
@@ -5403,67 +5408,57 @@ test('underground average loot: LOOT_MULT adds draws by chance, and the Mega Geo
   assert.deepEqual(at(open), [4, 0, 0, 0, 4]);
   assert.equal(Math.round(open.run('ugExpect(1).legend[9]') * 100) / 100, 4);
 });
-// The plan's bays as [bay, tunnel, team]
+// The plan's bays as [bay, tunnel, kept its tunnel's top (0) or chose among the Pokémon the others leave (null)]
 const ugSteps = (plan) => Array.from(plan.steps, (x) => [x.bay, x.th, x.k]);
 test("underground plan: each free bay sends a team for its next tunnel, no Pokémon sent twice, the most floors in all", async () => {
-  // "star" goes deepest in both tunnels, so both first teams have it. Flooded's first brings the most; Volcanic's first
-  // shares star with it and its second team (the x's) brings less than most, so Volcanic's bay sends the deepest three
-  // the plan leaves there, v1, v2 and x1, which bring more than the x's.
+  // "star" goes deepest in both tunnels, so both tunnels' tops have it and bring as much: bay 0, first, sends Volcanic's
+  // (star, v1 and v2), and Flooded's bay the deepest three the plan leaves there, f1, f2 and x1
   const deep = { star: { volcanic: 50, flooded: 50 } };
   for (const i of [1, 2]) Object.assign(deep, { [`v${i}`]: { volcanic: 20, flooded: 10 }, [`f${i}`]: { volcanic: 1, flooded: 20 } });
   for (const i of [1, 2, 3]) deep[`x${i}`] = { volcanic: 5, flooded: 5 };
   const g = ugGame({ simulate: ugDepths(deep), ug: { THEMES: UG_TWO }, under: { extra: 1, next: { 0: 'volcanic', 1: 'flooded' } }, mons: Object.keys(deep).map((uid, i) => ugMon(uid, 100 - i)) });
   const out = await ugTeamsOf(g);
-  assert.deepEqual(Array.from(out.rows, (r) => Array.from(r.teams, ugUids)), [[['star', 'v1', 'v2'], ['x1', 'x2', 'x3']], [['f1', 'f2', 'star'], ['v1', 'v2', 'x1']]]);
-  // No geode anywhere, so no run is worth waiting for: both bays send now
-  assert.deepEqual(ugSteps(out.plan), [[0, 'volcanic', null], [1, 'flooded', 0]]);
-  assert.deepEqual([ugUids(out.plan.steps[0]), out.plan.steps[0].floors], [['v1', 'v2', 'x1'], 45]);
+  assert.deepEqual(ugSent(out.plan), [[0, 'volcanic', 0, ['star', 'v1', 'v2'], 90], [1, 'flooded', null, ['f1', 'f2', 'x1'], 45]]);
 });
-test("underground order: the bays' next tunnels are searched first and what to send shows before the other tunnels, which come after in the game's order, finding the same", async () => {
+test("underground search: only the tunnels the plan's bays go to next are played, and with none known nothing is", async () => {
   const deep = { star: { volcanic: 50, flooded: 50, dark: 50 } };
   for (const i of [1, 2]) Object.assign(deep, { [`v${i}`]: { volcanic: 20, flooded: 10, dark: 1 }, [`f${i}`]: { volcanic: 1, flooded: 20, dark: 10 } });
   for (const i of [1, 2, 3]) deep[`x${i}`] = { volcanic: 5, flooded: 5, dark: 5 };
-  const THEMES = [...UG_TWO, { key: 'dark', name: 'Sombres', types: [] }];
   const found = async (next) => {
     const plays = [];
     const g = ugGame({ simulate: (team, theme, ...rest) => { plays.push(theme.key); return ugDepths(deep)(team, theme, ...rest); },
-      ug: { THEMES }, under: { next: { 0: next } }, mons: Object.keys(deep).map((uid, i) => ugMon(uid, 100 - i)) });
-    g.run('globalThis.shown = []');
-    const out = await ugTeamsOf(g, '(o) => shown.push([o.rows.map((r) => r.th), o.plan && o.plan.steps.map((x) => x.th)])');
-    return { out, plays, shown: Array.from(g.run('shown'), ([rows, plan]) => [Array.from(rows), plan && Array.from(plan)]) };
+      ug: { THEMES: [...UG_TWO, { key: 'dark', name: 'Sombres', types: [] }] }, under: { next }, mons: Object.keys(deep).map((uid, i) => ugMon(uid, 100 - i)) });
+    return { out: await ugTeamsOf(g), plays };
   };
-  // Bay 0 goes to Flooded next, the second tunnel: Flooded is searched alone first, and shows with what to send
-  const { out, plays, shown } = await found('flooded');
-  const firstOther = plays.findIndex((th) => th !== 'flooded');
-  assert.ok(firstOther > 0 && plays.slice(firstOther).every((th) => th !== 'flooded'), plays.join());
-  assert.deepEqual(shown, [[['flooded'], ['flooded']], [['volcanic', 'flooded'], ['flooded']], [['volcanic', 'flooded', 'dark'], ['flooded']]]);
-  assert.deepEqual(ugSteps(out.plan), [[0, 'flooded', 0]]);
-  // Bay 0 going to Volcanic, the game's first, leaves the order as it was; every tunnel's teams come out the same
-  const before = await found('volcanic');
-  const teams = (o) => Array.from(o.rows, (r) => [r.th, Array.from(r.teams, (tm) => [ugUids(tm), tm.floors, tm.start])]);
-  assert.deepEqual(teams(out), teams(before.out));
+  // Bay 0 goes to Flooded next: Flooded alone is played
+  const { out, plays } = await found({ 0: 'flooded' });
+  assert.deepEqual([...new Set(plays)], ['flooded']);
+  assert.deepEqual(ugSent(out.plan), [[0, 'flooded', 0, ['f1', 'f2', 'star'], 90]]);
+  // No bay's next tunnel known: nothing is played, and there is nothing to send
+  const none = await found({});
+  assert.deepEqual([none.plays.length, none.out.plan], [0, null]);
 });
 test("underground apply: a bay's three go in its team as the game's team picker keeps them, out of any other bay's, and not once one has gone", async () => {
-  // As in the test above: bay 1 sends Flooded's first team (f1, f2, star), bay 0 the v's and x1. Bay 0's team holds
-  // star and x3 as you left it, bay 1's x2.
+  // As in the test above: bay 0 sends star, v1 and v2, bay 1 f1, f2 and x1. Bay 0's team holds x3 as you left it,
+  // bay 1's star and x2.
   const deep = { star: { volcanic: 50, flooded: 50 } };
   for (const i of [1, 2]) Object.assign(deep, { [`v${i}`]: { volcanic: 20, flooded: 10 }, [`f${i}`]: { volcanic: 1, flooded: 20 } });
   for (const i of [1, 2, 3]) deep[`x${i}`] = { volcanic: 5, flooded: 5 };
   const g = ugGame({ simulate: ugDepths(deep), ug: { THEMES: UG_TWO }, under: { extra: 1, next: { 0: 'volcanic', 1: 'flooded' } }, mons: Object.keys(deep).map((uid, i) => ugMon(uid, 100 - i)) });
-  g.state.eventTeams = { 'under:0': ['star', 'x3'], 'under:1': ['x2'] };
+  g.state.eventTeams = { 'under:0': ['x3'], 'under:1': ['star', 'x2'] };
   g.ns.Game.eventTeam = (key) => (g.state.eventTeams[key] ||= []);
   g.document.querySelector = () => null;
   await ugTeamsOf(g);
   const teams = () => Object.fromEntries(Object.entries(g.state.eventTeams).map(([key, list]) => [key, Array.from(list).sort()]));
-  assert.equal(g.run('ugApply(1)'), true);
-  assert.deepEqual(teams(), { 'under:0': ['x3'], 'under:1': ['f1', 'f2', 'star'] });
+  assert.equal(g.run('ugApply(0)'), true);
+  assert.deepEqual(teams(), { 'under:0': ['star', 'v1', 'v2'], 'under:1': ['x2'] });
   assert.deepEqual(g.calls, [['save']]);
-  assert.equal(g.run('ugHolds(ugPlanOf(ugState()).get(1))'), true);
-  // v1 has gone since the plan was worked out: bay 0's team is left as it is, and offered no more
-  g.state.under.used = { v1: true };
-  assert.equal(g.run('ugApply(0)'), false);
-  assert.deepEqual(teams(), { 'under:0': ['x3'], 'under:1': ['f1', 'f2', 'star'] });
-  assert.equal(g.run('ugStepOk(ugState(), ugPlanOf(ugState()).get(0))'), false);
+  assert.equal(g.run('ugHolds(ugPlanOf(ugState()).get(0))'), true);
+  // f1 has gone since the plan was worked out: bay 1's team is left as it is, and offered no more
+  g.state.under.used = { f1: true };
+  assert.equal(g.run('ugApply(1)'), false);
+  assert.deepEqual(teams(), { 'under:0': ['star', 'v1', 'v2'], 'under:1': ['x2'] });
+  assert.equal(g.run('ugStepOk(ugState(), ugPlanOf(ugState()).get(1))'), false);
 });
 // A bay's Apply and the line under it as the Underground tab draws them (the done mark stubbed)
 const ugApplySource = source.slice(source.indexOf('  function ugApplyHTML('), source.indexOf('  // A team\'s names, each kept whole'));
@@ -5568,7 +5563,6 @@ test("underground plan: a bay's team is the three going deepest on average over 
   const g = ugGame({ simulate: async (team, _theme, _start, seed) => ({ floors: team.reduce((sum, m) => sum + deep[m.uid][sample(seed)], 0) }),
     under: { next: { 0: 'volcanic' } }, mons: Object.keys(deep).map((uid, i) => ugMon(uid, 100 - i)) });
   const out = await ugTeamsOf(g);
-  assert.deepEqual(ugUids(out.rows[0].teams[0]), ['a1', 'a2', 'a3']);
   assert.deepEqual([ugUids(out.plan.steps[0]), out.plan.steps[0].floors], [['a1', 'a2', 'a3'], 90]);
 });
 test("underground teams: of threes close on the search's 3 sample runs, the deepest over more of them is the team", async () => {
@@ -5578,25 +5572,27 @@ test("underground teams: of threes close on the search's 3 sample runs, the deep
   const is = (team, ...uids) => team.length === 3 && uids.every((u) => team.some((m) => m.uid === u));
   const g = ugGame({
     simulate: async (team, _theme, _start, seed) => ({ floors: is(team, 'x', 'a1', 'a2') ? (sample(seed) < 3 ? 45 : 10) : is(team, 'x', 'b1', 'b2') ? 40 : 5 }),
-    mons: ['x', 'a1', 'a2', 'b1', 'b2'].map((uid) => ugMon(uid, 100)),
+    mons: ['x', 'a1', 'a2', 'b1', 'b2'].map((uid) => ugMon(uid, 100)), under: { next: { 0: 'volcanic' } },
   });
-  const [row] = (await ugTeamsOf(g)).rows;
-  assert.deepEqual(Array.from(row.teams, (t) => [ugUids(t), t.floors, t.at.length]), [[['b1', 'b2', 'x'], 40, 12]]);
+  const [step] = (await ugTeamsOf(g)).plan.steps;
+  assert.deepEqual([ugUids(step), step.floors, step.at.length], [['b1', 'b2', 'x'], 40, 12]);
 });
-test('underground teams: the team bringing more comes first, though the first search passed it over', async () => {
+test('underground teams: the three bringing more is sent, though the first search passed it over', async () => {
   // Six alike make twenty threes, of which the first search plays twelve and the b's are not one of them; the a's lead
-  // on the first three runs (45 floors), then get 10 on the nine after, where the b's get 40 on all
+  // on the first three runs (45 floors), then get 10 on the nine after, where the b's get 40 on all. The second search,
+  // among the Pokémon the a's leave, finds the b's.
   const sample = (seed) => +String(seed).split('.').pop();
   const all = (team, k) => team.every((m) => m.uid.startsWith(k));
   const g = ugGame({
     simulate: async (team, _theme, _start, seed) => ({ floors: all(team, 'a') ? (sample(seed) < 3 ? 45 : 10) : all(team, 'b') ? 40 : 5 }),
-    mons: ['a1', 'a2', 'a3', 'b1', 'b2', 'b3'].map((uid) => ugMon(uid, 100)),
+    mons: ['a1', 'a2', 'a3', 'b1', 'b2', 'b3'].map((uid) => ugMon(uid, 100)), under: { next: { 0: 'volcanic' } },
   });
-  const [row] = (await ugTeamsOf(g)).rows;
-  assert.deepEqual(Array.from(row.teams, (t) => [ugUids(t), t.floors]), [[['b1', 'b2', 'b3'], 40], [['a1', 'a2', 'a3'], 19]]);
+  const [step] = (await ugTeamsOf(g)).plan.steps;
+  assert.deepEqual([ugUids(step), step.floors], [['b1', 'b2', 'b3'], 40]);
 });
-test("underground plan: a free bay whose tunnel's two teams both go from other bays sends the three going deepest there of the Pokémon the plan leaves", async () => {
-  // The s's then the v's lead every tunnel: two bays take them, so the third gets the deepest three left, the w's
+test("underground plan: a free bay whose tunnel's top another bay sends gets the three going deepest there of the Pokémon the plan leaves", async () => {
+  // The s's then the v's lead every tunnel: bay 0 sends the s's, bay 1 the deepest three they leave, the v's, and bay 2
+  // the deepest three those leave, the w's
   const deep = {};
   for (const i of [1, 2, 3]) Object.assign(deep, { [`s${i}`]: 10, [`v${i}`]: 5, [`w${i}`]: 3, [`z${i}`]: 1 });
   const g = ugGame({
@@ -5605,28 +5601,12 @@ test("underground plan: a free bay whose tunnel's two teams both go from other b
     mons: Object.keys(deep).map((uid, i) => ugMon(uid, 100 - i)),
   });
   const out = await ugTeamsOf(g);
-  const sent = Array.from(out.plan.steps, (x) => [x.k, ugUids(x), x.floors]).sort((a, b) => b[2] - a[2]);
-  assert.deepEqual(sent, [[0, ['s1', 's2', 's3'], 30], [1, ['v1', 'v2', 'v3'], 15], [null, ['w1', 'w2', 'w3'], 9]]);
-});
-test("underground plan: a bay sends the best three the other bays leave when they beat its tunnel's second team", async () => {
-  // "star" leads both tunnels. Volcanic's bay sends star, v1 and v2, so Flooded's first team (star, f1, f2) is gone and
-  // its second (the x's) gets 15 floors where f1, f2 and x1 get 45.
-  const deep = { star: { volcanic: 50, flooded: 50 } };
-  for (const i of [1, 2]) Object.assign(deep, { [`v${i}`]: { volcanic: 20, flooded: 2 }, [`f${i}`]: { volcanic: 2, flooded: 20 } });
-  for (const i of [1, 2, 3, 4]) deep[`x${i}`] = { volcanic: 5, flooded: 5 };
-  const power = { star: 900, v: 500, f: 500, x: 100 };
-  const g = ugGame({
-    simulate: ugDepths(deep), ug: { THEMES: UG_TWO }, under: { extra: 1, next: { 0: 'volcanic', 1: 'flooded' } },
-    mons: Object.keys(deep).map((uid) => ugMon(uid, power[uid.replace(/\d/, '')])),
-  });
-  const out = await ugTeamsOf(g);
-  assert.deepEqual(ugSteps(out.plan), [[0, 'volcanic', 0], [1, 'flooded', null]]);
-  assert.deepEqual([ugUids(out.plan.steps[1]), out.plan.steps[1].floors], [['f1', 'f2', 'x1'], 45]);
+  assert.deepEqual(ugSent(out.plan), [[0, 'volcanic', 0, ['s1', 's2', 's3'], 30], [1, 'flooded', null, ['v1', 'v2', 'v3'], 15], [2, 'crystal', null, ['w1', 'w2', 'w3'], 9]]);
 });
 test('underground plan: bays choosing from the Pokémon the others leave take turns choosing first, and the turn bringing the most in all is sent', async () => {
-  // p, q and s3 lead Volcanic, and each other tunnel's two teams hold p or q, so bay 0 sends them and bays 1 and 2 choose
-  // from the rest. The a's lead Crystal by far and Flooded by a little, where the b's do nearly as well: Flooded
-  // choosing first would take the a's and leave Crystal about 6 floors; Crystal choosing first leaves Flooded the b's.
+  // p, q and s3 lead Volcanic, and the other tunnels' tops hold p, so bay 0 sends them and bays 1 and 2 choose from
+  // the rest. The a's lead Crystal by far and Flooded by a little, where the b's do nearly as well: Flooded choosing
+  // first would take the a's and leave Crystal about 6 floors; Crystal choosing first leaves Flooded the b's.
   const deep = { p: { volcanic: 40, flooded: 30, crystal: 30 }, q: { volcanic: 40, flooded: 11, crystal: 11 }, s3: { volcanic: 40, flooded: 0, crystal: 0 } };
   for (const i of [1, 2]) deep[`a${i}`] = { volcanic: 1, flooded: 12, crystal: 20 };
   for (const i of [1, 2, 3, 4]) deep[`b${i}`] = { volcanic: 1, flooded: 9, crystal: i === 1 ? 3 : 2 };
@@ -5639,8 +5619,8 @@ test('underground plan: bays choosing from the Pokémon the others leave take tu
   assert.deepEqual(Array.from(out.plan.steps, (x) => [ugUids(x), x.floors]), [[['p', 'q', 's3'], 120], [['b2', 'b3', 'b4'], 27], [['a1', 'a2', 'b1'], 43]]);
 });
 test('underground plan: the free bay sends now, then the bays out once back, in the order they come back', async () => {
-  // The s's then the v's lead every tunnel. Bay 1 is free, bay 2 is back before bay 0: bay 2 and bay 0 send the two
-  // teams and bay 1, going now either way, the deepest three they leave, the w's.
+  // The s's then the v's lead every tunnel. Bay 1 is free, bay 2 is back before bay 0: bay 1 sends the s's, bay 2 the
+  // deepest three they leave, the v's, and bay 0 the w's.
   const deep = {};
   for (const i of [1, 2, 3]) Object.assign(deep, { [`s${i}`]: 10, [`v${i}`]: 5, [`w${i}`]: 3, [`z${i}`]: 1 });
   const out = (id, bay, theme, end) => ({ id, bay, theme, start: 0, end, mons: [], res: { floors: 1 } });
@@ -5651,8 +5631,7 @@ test('underground plan: the free bay sends now, then the bays out once back, in 
     mons: Object.keys(deep).map((uid, i) => ugMon(uid, 100 - i)),
   });
   const plan = (await ugTeamsOf(g)).plan;
-  assert.deepEqual(ugSteps(plan), [[1, 'flooded', null], [2, 'crystal', 0], [0, 'volcanic', 1]]);
-  assert.deepEqual(ugUids(plan.steps[0]), ['w1', 'w2', 'w3']);
+  assert.deepEqual(ugSent(plan), [[1, 'flooded', 0, ['s1', 's2', 's3'], 30], [2, 'crystal', null, ['v1', 'v2', 'v3'], 15], [0, 'volcanic', null, ['w1', 'w2', 'w3'], 9]]);
 });
 test('underground sample runs: the same all game day whatever number the game is on, each team played once a day until one of it changes', async () => {
   const plays = [], deep = {};

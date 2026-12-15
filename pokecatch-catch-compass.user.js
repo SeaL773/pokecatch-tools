@@ -6663,9 +6663,14 @@
       for (const n of nums.slice(at.length)) at.push(await ugSim(mons, th, best.start, n, job));
       return { mons, start: best.start, nums, at, floors: Math.round(ugMean(at)), value: ugValue(gain(best.start, at)) };
     };
-    const first = await pick(new Set());
+    // Its top: of two searches, the second among the Pokémon the first leaves, the three bringing more (ugValue). The
+    // first plays its threes on UG_NUMS runs at first, so it may pass over one that brings more on all the sample runs.
+    const first = await pick(new Set()), second = first && await pick(new Set(first.ps.map((p) => p.mon.uid)));
+    const tops = [];
+    for (const x of [first, second].filter(Boolean)) tops.push(await team(x));
+    tops.sort((a, b) => b.value - a.value);
     // With the search itself and the start floor's pick, for the plan's searches among the Pokémon other bays leave
-    return { top: first && await team(first), pick, team };
+    return { top: tops[0] || null, pick, team };
   }
   // The tunnels the plan's bays go to (ugPlanned), then what to send. A tunnel's search stands alone (its own threes,
   // its own floors in the memo), so the order changes nothing found.
@@ -6673,16 +6678,16 @@
     const pool = ugPool(st), starts = ugStarts(st);
     const out = { day: st.day, ids: st.slots.map(ugSlotId).filter(Boolean), pool: pool.length, plan: null };
     if (pool.length < 3) return out;
-    // The simulations, about, for the progress bar: a search for each tunnel, then the plan's as if one bay kept its
-    // tunnel's team (ugPlanBays)
+    // The simulations, about, for the progress bar: two searches for each tunnel, then the plan's as if one bay kept
+    // its tunnel's top (ugPlanBays)
     const bays = ugPlanned(st), ths = [...new Set(bays.map((b) => b.next))], one = ugOne(starts), seeds = ugSeeds(st.day);
-    job.total = (ths.length + ugPlanFinds(Math.max(0, bays.length - 1))) * one;
+    job.total = (2 * ths.length + ugPlanFinds(Math.max(0, bays.length - 1))) * one;
     job.memo = ugMemoOf(st.day);
     const searches = new Map();
     for (const th of ths) {
       const from = job.done;
       searches.set(th, await ugTunnel(th, pool, starts, seeds, job));
-      job.done = Math.max(job.done, from + one);
+      job.done = Math.max(job.done, from + 2 * one);
     }
     out.plan = await ugPlanBays(st, searches, job);
     return out;
