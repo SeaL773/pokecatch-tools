@@ -5240,19 +5240,116 @@ test('eggs: a linked account is shown who lays what, with no shiny forecast; the
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  const warn ='));
-  const window = { BUILD: 'c3fc96bd86' };
+  const window = { BUILD: '2172434d29' };
   const verified = vm.runInNewContext(`(() => {\n${check}\nreturn verified; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => verified(new URL(href), script);
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=c3fc96bd86`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=c3fc96bd86`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=2172434d29`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=2172434d29`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
     assert.equal(ok(href), false, href);
   }
   window.BUILD = 'ffffffffff'; assert.equal(ok(`${base}f203bbb4dc.js`), false);
+});
+// The boot gate on a page whose game bundle is already in under another build than BUILD (or, given BUILD, under it
+// but too late): the notices it puts on the page as text, the asks it makes of the network, its timers, on a faked clock
+// and storage. Each answer is a script's text; null fails the ask.
+function refusedPage({ build = 'ffffffffff', stored = {}, answers = [], lang = 'zh-CN' } = {}) {
+  const wrapper = source.slice(source.indexOf('(function runOnVerifiedBuild(start) {'), source.indexOf('})(function () {'));
+  const values = new Map(Object.entries(stored)), asks = [], timers = new Map(), shown = [];
+  let id = 0, now = Date.UTC(2026, 11, 14, 12), started = false;
+  const text = (e) => (typeof e === 'string' ? e : (e.textContent || '') + e.children.map(text).join(''));
+  const hrefs = (e) => (typeof e === 'string' ? [] : [...(e.href ? [e.href] : []), ...e.children.flatMap(hrefs)]);
+  const el = (tag) => {
+    const e = { tag, children: [], attrs: {}, style: {}, textContent: '', listeners: {} };
+    return Object.assign(e, {
+      append: (...xs) => e.children.push(...xs), setAttribute: (k, v) => { e.attrs[k] = v; }, addEventListener: (k, fn) => { e.listeners[k] = fn; },
+      remove: () => { const i = shown.indexOf(e); if (i >= 0) shown.splice(i, 1); },
+    });
+  };
+  const ctx = {
+    window: { BUILD: build }, location: { origin: 'https://pokecatch-online.app' }, navigator: { language: lang }, URL, AbortController,
+    document: {
+      scripts: [{ tagName: 'SCRIPT', src: 'https://pokecatch-online.app/bundle/app.0123456789.js', isConnected: true }],
+      body: { append: (e) => shown.push(e) }, createElement: el, addEventListener() {}, querySelector: () => null,
+    },
+    console: { warn() {} }, localStorage: { getItem: (k) => values.get(k) ?? null, setItem: (k, v) => values.set(k, String(v)) },
+    Date: { now: () => now },
+    setTimeout: (fn, ms) => { timers.set(++id, { fn, at: now + ms }); return id; }, clearTimeout: (t) => timers.delete(t),
+    fetch: async (url, opts) => {
+      asks.push({ url, opts, at: now });
+      const a = answers.shift();
+      if (a == null) throw new TypeError('Failed to fetch');
+      return { ok: true, text: async () => a };
+    },
+    start: () => { started = true; },
+  };
+  vm.runInNewContext(`${wrapper}})(start);`, ctx);
+  // Runs the timers due within ms in their order, each ask's answer read before the next
+  const advance = async (ms) => {
+    const end = now + ms;
+    for (;;) {
+      const [due] = [...timers].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at);
+      if (!due) break;
+      timers.delete(due[0]); now = Math.max(now, due[1].at); due[1].fn();
+      for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
+    }
+    now = end;
+  };
+  const close = () => shown[0].children.at(-1).listeners.click();
+  return { asks, timers, values, advance, close, notices: () => shown.map(text), links: () => shown.flatMap(hrefs), started: () => started };
+}
+test('build check: on another game build the script stays off, and its notice asks its own address on GitHub, as text, whether a version for that build is out: at once, then every 5 minutes; once out it says so, shown again if closed', async () => {
+  const BUILD = source.match(/^ {2}const BUILD = '([0-9a-f]+)';$/m)[1], at = Date.UTC(2026, 11, 14, 12);
+  const URL0 = 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js';
+  const script = (build, version) => `// ==UserScript==\n// @name         PokeCatch Tools\n// @version      ${version}\n// ==/UserScript==\n\n(function runOnVerifiedBuild(start) {\n  'use strict';\n  const BUILD = '${build}';\n`;
+  // GitHub still has this version: the notice says the check goes on, and the next ask waits 5 minutes
+  const p = refusedPage({ answers: [script(BUILD, '6.10.16'), null, script('ffffffffff', '6.10.17')] });
+  await p.advance(0);
+  assert.equal(p.started(), false);
+  assert.equal(p.asks.length, 1);
+  assert.ok(p.asks[0].url.startsWith(`${URL0}?t=`));
+  assert.deepEqual([p.asks[0].opts.credentials, p.asks[0].opts.referrerPolicy, p.asks[0].opts.cache], ['omit', 'no-referrer', 'no-store']);
+  assert.deepEqual(p.notices(), ['PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布，这里每 5 分钟查一次，出来了会提示；也可以现在更新插件试试，装好后刷新游戏。×']);
+  assert.deepEqual(p.links(), [URL0]);
+  assert.deepEqual(JSON.parse(p.values.get('cc-updateCheck')), { build: 'ffffffffff', at });
+  // Closed, it stays closed while none is out; a failed ask counts as none
+  p.close();
+  await p.advance(5 * 60000 - 1);
+  assert.equal(p.asks.length, 1);
+  await p.advance(1);
+  assert.deepEqual([p.asks.length, p.notices()], [2, []]);
+  // The version for this build: told at once, the notice shown again, and no more asks
+  await p.advance(5 * 60000);
+  assert.equal(p.asks.length, 3);
+  assert.deepEqual(p.notices(), ['PokeCatch 工具箱新版 v6.10.17 已适配这次游戏更新：更新插件，装好后刷新游戏。×']);
+  assert.deepEqual(p.links(), [URL0]);
+  assert.equal(p.timers.size, 0);
+  assert.deepEqual(JSON.parse(p.values.get('cc-updateCheck')), { build: 'ffffffffff', at: at + 10 * 60000, ver: '6.10.17' });
+  await p.advance(60 * 60000);
+  assert.equal(p.asks.length, 3);
+  // A reload once it was found tells it without asking
+  const found = refusedPage({ stored: { 'cc-updateCheck': p.values.get('cc-updateCheck') }, lang: 'en-US' });
+  await found.advance(0);
+  assert.deepEqual([found.asks.length, found.notices()], [0, ['PokeCatch Tools 6.10.17 is out for this game update: Update the userscript, then reload the game.×']]);
+  // One within 5 minutes of an ask that found none waits out the rest; one kept for another build counts for nothing
+  const soon = refusedPage({ stored: { 'cc-updateCheck': JSON.stringify({ build: 'ffffffffff', at: at - 2 * 60000 }) } });
+  await soon.advance(3 * 60000 - 1);
+  assert.equal(soon.asks.length, 0);
+  await soon.advance(1);
+  assert.equal(soon.asks.length, 1);
+  const other = refusedPage({ stored: { 'cc-updateCheck': JSON.stringify({ build: 'eeeeeeeeee', at, ver: '6.10.15' }) } });
+  await other.advance(0);
+  assert.equal(other.asks.length, 1);
+  assert.match(other.notices()[0], /^PokeCatch 工具箱这次没有启动：游戏更新了/);
+  // Off on BUILD itself (injected too late) with a loops backup stored: its notice only, nothing asked
+  const late = refusedPage({ build: BUILD, stored: { 'cc-loopsBackup': '[2]', 'cc-lang': '"zh"' } });
+  await late.advance(60 * 60000);
+  assert.deepEqual([late.asks.length, late.timers.size, late.started()], [0, 0, false]);
+  assert.match(late.notices()[0], /^PokeCatch 工具箱这次没有启动（游戏可能更新了）。/);
 });
 // The Underground on a fake game, the game's simulate faked; every wall roll draws money or a geode of the given tier
 // alike. Each simulation yields a turn to the page in between.

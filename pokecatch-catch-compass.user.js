@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.10.18
+// @version      6.10.19
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, the teams to send to the Underground with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -53,7 +53,7 @@
   'use strict';
   // Start only when the game's main script is inserted under the verified BUILD, before it executes.
   // BUILD and URL are deployment identifiers, not a digest of the response bytes.
-  const BUILD = 'c3fc96bd86';
+  const BUILD = '2172434d29';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -77,8 +77,35 @@
   };
   // The userscript's own address (@downloadURL): opened, the manager shows its update page
   const INSTALL_URL = 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js';
+  // How long a page this version is off on waits before asking that address again (it is cached about as long)
+  const RECHECK_MS = 5 * 60000;
+  // Whether a version checked against the game build running is out: the script at its own address, fetched as text
+  // without cookies or referrer and only read (its BUILD line naming that build, then its @version), never run. Asked at
+  // once, then every RECHECK_MS while the page stays open, until one is out; a failed ask counts as one finding none.
+  // The last ask is kept (cc-updateCheck: the build, when, the version found), so a reload within RECHECK_MS of it waits
+  // out the rest, and one after a version was found tells it at once.
+  function updateCheck(build, found) {
+    const KEY = 'cc-updateCheck';
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem(KEY)); } catch {}
+    if (last?.build !== build || !Number.isFinite(last.at)) last = null;
+    if (typeof last?.ver === 'string') { found(last.ver); return; }
+    const ask = async () => {
+      let ver = null;
+      const ctl = new AbortController(), cut = setTimeout(() => ctl.abort(), 20000);
+      try {
+        const res = await fetch(`${INSTALL_URL}?t=${Date.now()}`, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: ctl.signal });
+        const src = res.ok ? await res.text() : '';
+        if (/^ {2}const BUILD = '([0-9a-f]+)';$/m.exec(src)?.[1] === build) ver = /^\/\/ @version +(\d+(?:\.\d+){0,3})$/m.exec(src)?.[1] || null;
+      } catch {} finally { clearTimeout(cut); }
+      try { localStorage.setItem(KEY, JSON.stringify(ver ? { build, at: Date.now(), ver } : { build, at: Date.now() })); } catch {}
+      if (ver) found(ver); else setTimeout(ask, RECHECK_MS);
+    };
+    setTimeout(ask, last ? Math.min(RECHECK_MS, Math.max(0, last.at + RECHECK_MS - Date.now())) : 0);
+  }
   // Turned off, the script touches nothing of the game; the page says so where it matters. Under a game build other
-  // than BUILD (boot.js's window.BUILD), with a link to update the userscript. While a backup of game loops it switched
+  // than BUILD (boot.js's window.BUILD), with a link to update the userscript; once a version checked against that build
+  // is out (updateCheck), the notice says so, shown again if it was closed. While a backup of game loops it switched
   // (for hunting with the tab hidden, or a held shiny waiting) is still stored, as it cannot put them back and the
   // game goes on looping as they were left.
   function stoppedNotice() {
@@ -89,22 +116,32 @@
       if (loops) zh = /^"?zh/.test(localStorage.getItem('cc-lang') || localStorage.getItem('pokecatch.lang') || navigator.language || '');
     } catch {}
     if (!other && !loops) return;
+    let box = null, ready = null;
     const show = () => {
-      const box = document.createElement('div'), x = document.createElement('button');
+      if (!document.body) return;
+      if (box) box.remove();
+      box = document.createElement('div');
+      const x = document.createElement('button');
       box.setAttribute('role', 'alert');
-      box.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;box-sizing:border-box;width:max-content;max-width:min(92vw,560px);padding:10px 40px 10px 14px;border-radius:10px;background:#3b2c12;color:#ffe7b0;font:14px/1.5 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.45)';
+      box.style.cssText = `position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;box-sizing:border-box;width:max-content;max-width:min(92vw,560px);padding:10px 40px 10px 14px;border-radius:10px;background:${ready ? '#173b26' : '#3b2c12'};color:${ready ? '#d2f7dc' : '#ffe7b0'};font:14px/1.5 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.45)`;
       const line = (...parts) => {
         const p = document.createElement('div');
         p.append(...parts);
         box.append(p);
       };
-      if (other) {
+      const link = (text) => {
         const a = document.createElement('a');
         a.href = INSTALL_URL; a.target = '_blank'; a.rel = 'noopener noreferrer';
-        a.textContent = zh ? '更新插件' : 'Update the userscript';
-        a.style.cssText = 'color:#ffd27a;font-weight:600;text-decoration:underline';
-        line(zh ? 'PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布。' : 'PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour. ',
-          a, zh ? '，装好后刷新游戏；更新页上还是当前版本的话，过几分钟再试。' : ', then reload the game; if the update page still shows this version, try again in a few minutes.');
+        a.textContent = text;
+        a.style.cssText = `color:${ready ? '#8be8a8' : '#ffd27a'};font-weight:600;text-decoration:underline`;
+        return a;
+      };
+      if (ready) {
+        line(zh ? `PokeCatch 工具箱新版 v${ready} 已适配这次游戏更新：` : `PokeCatch Tools ${ready} is out for this game update: `,
+          link(zh ? '更新插件' : 'Update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
+      } else if (other) {
+        line(zh ? 'PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布，这里每 5 分钟查一次，出来了会提示；也可以现在' : 'PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour; this notice checks every 5 minutes and says so once it is out. You can also ',
+          link(zh ? '更新插件' : 'update the userscript'), zh ? '试试，装好后刷新游戏。' : ' now, then reload the game.');
       }
       if (loops) {
         line(zh
@@ -118,6 +155,7 @@
       document.body.append(box);
     };
     if (document.body) show(); else document.addEventListener('DOMContentLoaded', show, { once: true });
+    if (other) updateCheck(window.BUILD, (ver) => { ready = ver; show(); });
   }
   if ([...document.scripts].some(mainURL)) { warn(); return; }
 
@@ -172,7 +210,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.10.18';
+  const VERSION = '6.10.19';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
