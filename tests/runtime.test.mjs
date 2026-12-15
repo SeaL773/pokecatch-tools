@@ -2128,9 +2128,10 @@ test('preview: a berry eaten for a battle weighs its draw as one working then; o
   g.run('paceLog.splice(0, paceLog.length, { t: Date.now() - 3600e3, n: 40 }, { t: Date.now(), n: 50 })');
   assert.equal(draw(1), 20); assert.equal(draw(2), 1);
   assert.equal(draw(2, ['razz']), 20);
-  // One eaten on the side a link leaves from does nothing in the region it opened
+  // One eaten for it counts on the other side of a link too: steering eats it once on that side (onLandSide), so from
+  // the side the link leaves from it still works in the region the link opened
   delete g.state.buffs.rare; g.ns.Game.homeKey = (reg) => reg; g.state.link = { to: 'unova', side: 'from' };
-  assert.equal(draw(0, ['razz']), 1);
+  assert.equal(draw(0, ['razz']), 20);
 });
 test("preview: a conditional rule adds a species the region has met as the game works them out, at a chapter's first draw for the page's life", () => {
   const g = previewGame();
@@ -2716,6 +2717,37 @@ test('shiny: a battle shiny only in a region whose Pokédex is complete is liste
   assert.equal(u.run('landPlan().stay'), null);
   const s = u.run('shinyStep()');
   assert.deepEqual([s.i, s.n, Array.from(s.away)], [-1, 101, ['kanto']]);
+});
+test('shiny landing: pioneering a new region, a target shiny only back where the Pokédex is complete is steered to with the capture berry in the bag kept there, eaten once across', () => {
+  // Unova is the side the expedition opened (to); Kanto's bag, with the one Golden Razz Berry, waits on the side it left
+  // from, the game swapping the bags as you cross
+  const g = completeGame([333]), link = { from: 'kanto', to: 'unova', side: 'to' }, bags = { to: {}, from: { 'golden-razz': 1 } }, eaten = [];
+  const roll = g.ns.Game.fixedRoll, go = g.ns.Screens.adventure.goChapter;
+  g.state.link = link;
+  g.ns.CONFIG.BUFF_BERRIES['golden-razz'] = { family: 'capture', mult: 1.5 };
+  g.ns.Game.DEX[333].captureRate = 255;   // 0.6 alone, 0.9 with the berry
+  Object.assign(g.ns.Game, {
+    fixedRoll: (key, n, slot) => (key === 'wildcatch' ? [0.2, 0.9, 0.3, 0.1][slot] : roll(key, n, slot)),   // the one ball needs 0.9 ** 4
+    groupOf: (reg) => (reg === link.to ? 'to' : 'from'),
+    itemCount: (key) => bags[link.side][key] || 0,
+    withWallet: (side, fn) => { const was = link.side; link.side = side; try { return fn(); } finally { link.side = was; } },
+  });
+  g.ns.Screens.adventure.goChapter = (ch) => { go(ch); link.side = ch === 2 ? 'from' : 'to'; };
+  g.document.querySelector = (sel) => {
+    const k = /data-k="([^"]+)"/.exec(sel)?.[1];
+    return k && bags[link.side][k] > 0 ? { click() { eaten.push(`${k}@${link.side}`); bags[link.side][k]--; g.state.buffs.capture = { key: k, until: Date.now() + 3600000, side: link.side }; } } : null;
+  };
+  // The berry in Kanto's bag holds the ball there
+  const hit = JSON.parse(g.run('JSON.stringify(landOdds({ type: "wild", species: [333] }, 2, 101).hits[0])'));
+  assert.deepEqual([hit.berry, hit.eat, !!hit.lack], ['golden-razz', true, false]);
+  // Steering crosses to Kanto first, the berry waiting for it
+  g.run('tick()');
+  assert.equal(g.timers.size, 1); assert.equal(JSON.parse(g.run('JSON.stringify(catchState)')).k, 'soon');
+  g.fire();
+  assert.deepEqual(g.calls, [['go', 2]]); assert.deepEqual(eaten, []);
+  // Across, it comes out of Kanto's bag ahead of the landing restart
+  g.run('tick()'); g.fire(); g.fire();
+  assert.deepEqual(eaten, ['golden-razz@from']); assert.deepEqual(g.calls.at(-1), ['restart', 2]);
 });
 test('shiny list: reaches the same battle in every opened region, so moving where a complete Pokédex doubles the rate keeps the later shinies listed', () => {
   // Unova at 0.01 is shiny at 110, 120 and 140; Kanto, its Pokédex complete, at 0.02 at 105, 115, 125 and 135 as well
