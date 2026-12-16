@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.11.0
+// @version      6.11.1
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, the teams to send to the Underground with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -210,7 +210,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.11.0';
+  const VERSION = '6.11.1';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -550,7 +550,7 @@
         shList: '亮星：异色。暗星：要标题旁那种果子生效才是异色。右边是这一场选定的宝可梦。',
         shTargets: '下一只异色快到时，排在前面的目标优先。下面还可以给某一场单独选一只。添加时打开搜索框右边的「形态」，也能搜到其他形态（比如洛托姆的各种形态）。',
         shOpts: '选定一只，这一场异色就只为它安排，之后再按目标来。\n「推荐」：异色目标、攻略推荐（奖牌上是攻略名次）、游戏标「稀有」的、野外很难遇到的（「难遇」：哪里都只占不到 5% 的遭遇，悬停看最多占多少）、特殊形态，和能超级进化的宝可梦（Mega 标志：悬停看能变成哪只超级宝可梦，要先进化的也写明）。已有异色的（标着「已有」，同一进化链的也算）排在没有的后面。\n没写条件的现在就能落到；带时段、天气或潮汐图标的，要等到那个时候。选定这样一只再打开「等条件再抓」，会先去联盟挂机，不用掉场次，到时再回来抓。\n「出现」后的百分比：这一场异色是这个形态的机会（每次重开重新抽）。列出的都抓得住。\n第二行开头的地区：这只异色计入哪个地区的异色图鉴（地区形态算它原本的物种）。金色是那里还没有它，抓到能多收一只；灰色是已经有了，或者不计入（传说、幻之宝可梦和交换任务的宝可梦）。悬停看那个地区收集了多少。\n果子图标：要先吃这种果子，灰色表示不会替你吃。樱子果、墨莓果、蕉香果、谜芝果改变出现哪只，不改变是不是异色；包里有的，才会列出吃了它才遇到的宝可梦。',
-        eggs: '根据存档推算孵化器里的蛋和下一颗蛋。每颗新蛋用掉一次靛莓果加成，所以「喂果」的蛋等它成为下一颗时喂 1 颗就够。',
+        eggs: '根据存档推算孵化器里的蛋、下一颗蛋和之后的蛋。之后的蛋用档位的颜色标出怎样才是异色，按现在的亲代和靛莓果就是异色的会显示成异色。每颗新蛋用掉一次靛莓果加成，所以「喂果」的蛋等它成为下一颗时喂 1 颗就够。',
         twEggs: '每颗蛋孵出哪只异色已经定好，按打开顺序列出。得到新的异色后可能会变。',
         slots: '数字是到下一次中奖还要转几次。绿色表示你的钱够转到那一次。卡片底部是钱够转几次 · 转完共得多少币；金框是其中币最多的倍率（悬停看转到第几次就停）。',
         pachi: '中间的洞留住弹珠时会给一件道具，第几颗给什么是定好的。金框是好奖品，「…」后面是更往后的好奖品。',
@@ -869,7 +869,7 @@
         shList: 'Bright star: shiny. Dim star: shiny only with the berry named in the header working. On the right: the Pokémon picked for that battle.',
         shTargets: 'When a shiny is near, earlier targets go first. Below, you can also pick one for a single battle. To add another form (Rotom’s, say), turn on Forms beside the search.',
         shOpts: 'Pick one, and that shiny is steered for it alone; then your targets take over again.\nWorth it: your shiny targets, guide picks (the medal is the guide rank), Pokémon the game ranks Rare, those the wild rarely gives (Scarce: under 5% of encounters wherever met; hover it for the most), special forms, and those that Mega Evolve, as they are or once evolved (the Mega symbol: hover it for which Mega). Shinies you already own (marked owned, family included) come after those you don’t.\nA row with no condition can be landed now; one with a time, weather or tide icon needs that condition first. Pick one of those and turn on Wait for its time, and steering idles in a League meanwhile, using up no battles, then comes back for it.\nThe chance after the name: how likely the shiny shows as that form (redrawn on each restart). Every row listed is caught.\nThe region starting the second line: the Shiny Pokédex this shiny counts in (a regional form counts as its species). Gold while that Shiny Pokédex lacks it, so catching it adds one; grey once it has it, or when it counts in none (legendaries, mythicals and trade-quest Pokémon). Hover it for that region’s count.\nA berry icon means eat that berry first; greyed, it won’t be eaten for you. Cheri, Bluk, Nanab and Enigma Berries change which Pokémon appears, not whether it’s shiny; a Pokémon only one of them brings is listed while that berry is in your bag.',
-        eggs: 'The eggs in the incubator and the next egg, worked out from your save. Each new egg uses up one Belue charge, so for a Berry egg one berry fed once it is the next egg is enough.',
+        eggs: 'The eggs in the incubator, the next egg and those after it, worked out from your save. Those after it carry the colour of the tier that makes them shiny, and show shiny when the parents and Belue charges in place already do. Each new egg uses up one Belue charge, so for a Berry egg one berry fed once it is the next egg is enough.',
         twEggs: 'Each egg’s shiny is already decided; listed in the order you open them. A new shiny can change them.',
         slots: 'Numbers are spins until each win. Green: your money lasts that long. Each card ends with the spins your money affords · the coins they pay in all; gold marks the bet that pays the most (hover for the spin to stop at).',
         pachi: 'The middle hole sometimes keeps a ball and gives an item; what each kept ball gives is fixed. Gold marks a good prize; after the “…” come good prizes further on.',
@@ -6272,7 +6272,7 @@
   // (STORY.REGIONS). From v0.5.192 a game linked to an account asked the server whether a numbered egg is shiny when it
   // hatched (Cloud.eggOpen), which nothing here can foresee: for one, only who lays what is forecast. Since v0.6.24 the
   // game rolls every egg itself (serverRolls).
-  const EGG_SEARCH = 30000, EGG_LATER = 16;   // eggs searched for the next of each tier; eggs listed after the next while the server settles them
+  const EGG_SEARCH = 30000, EGG_LATER = 16;   // eggs searched for the next of each tier; eggs listed after the next
   const eggPension = () => NS.CONFIG?.PENSION || {};
   // The game's egg shiny rates: base, a shiny parent (one laid by an older version), a Belue Berry's factor
   const eggRates = () => {
@@ -6366,9 +6366,10 @@
   }
 
   // Plain data for the Eggs tab; null without a save. Shiny fields: true/false, or null when unknown (an egg the server
-  // has yet to settle). A game whose eggs the server settles (server) gets who lays what only: no shiny forecast, no
-  // tiers, and the EGG_LATER eggs after the next one (later). tiers: the next egg of each tier (what it takes to be
-  // shiny: eggTier), null when none within EGG_SEARCH.
+  // has yet to settle). later: the EGG_LATER eggs after the next one, who lays each and what; rolled here, with what each
+  // takes to be shiny (tier: eggTier) and whether it is with the parents and Belue charges in place (shiny). A game whose
+  // eggs the server settles (server) gets who lays what only: no shiny forecast, no tiers. tiers: the next egg of each
+  // tier, null when none within EGG_SEARCH.
   function eggView() {
     const st = eggRead();
     if (!st) return null;
@@ -6389,14 +6390,12 @@
     const p0 = eggParentAt(st, st.next);
     if (!p0) return view;
     view.nextEgg = { k: st.next, parent: p0.id, parentShiny: !!p0.shiny, species: eggSpeciesOf(st, p0.id, st.next), shiny: st.server ? null : eggWillBeShiny(st, st.next) };
-    if (st.server) {
-      // The server settles eggs: who lays the EGG_LATER eggs after the next one, and what (no shiny forecast)
-      for (let k = st.next + 1; k <= st.next + EGG_LATER; k++) {
-        const p = eggParentAt(st, k);
-        view.later.push({ k, parent: p.id, species: eggSpeciesOf(st, p.id, k) });
-      }
-      return view;
+    // The EGG_LATER eggs after the next one, counting steps, so even a huge egg number ends
+    for (let i = 1; i <= EGG_LATER; i++) {
+      const k = st.next + i, p = eggParentAt(st, k), e = { k, parent: p.id, species: eggSpeciesOf(st, p.id, k) };
+      view.later.push(st.server ? e : { ...e, tier: eggTier(st, k), shiny: eggWillBeShiny(st, k) });
     }
+    if (st.server) return view;
     // The first of each tier, in one pass ahead; counting steps, so even a huge egg number ends
     for (let i = 0, left = view.tiers.length; left && i < EGG_SEARCH; i++) {
       const tier = eggTier(st, st.next + i);
@@ -10054,6 +10053,8 @@
 #cc-panel .cc-eggkey span{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--soft);white-space:nowrap}
 #cc-panel .cc-eggkey i{width:9px;height:9px;border-radius:2px;flex:none}
 #cc-panel .cc-eggkey b{display:block;font:24px/1.1 "Jersey 10",system-ui;margin-top:2px}
+#cc-panel .cc-eggmark{position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:2px}
+#cc-panel .cc-cell.cc-eggshiny{border-color:var(--shiny);background:rgba(255,182,72,.1)}
 #cc-panel .cc-ugs{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid transparent;border-radius:10px;background:var(--card2)}
 #cc-panel .cc-ugs+.cc-ugs,#cc-panel .cc-kv+.cc-ugs,#cc-panel .cc-ugs+.cc-kv{margin-top:8px}
 #cc-panel .cc-ugh{display:flex;align-items:baseline;gap:8px;min-width:0}
@@ -12495,9 +12496,14 @@ ${prizes}`;
         h += card(t.eggByTier, '', `<div class="cc-eggkey">${key}</div>`);
       }
     }
-    // The server settles eggs: the eggs after the next one, who lays what, as the pachinko's grid draws its balls
+    // The eggs after the next one, who lays what, as the pachinko's grid draws its balls; rolled here, each with the
+    // colour of what it takes to be shiny, and shiny when the parents and Belue charges in place make it so
     if (v.later.length) {
-      const cells = v.later.map((e) => `<span class="cc-cell cc-eggcell" title="${esc(`#${e.k} · ${rawName(e.species)} · ${t.eggFrom(rawName(e.parent))}`)}">${spr(e.species, 30, 26)}<small>#${e.k}</small></span>`).join('');
+      const cells = v.later.map((e) => {
+        const tip = `#${e.k} · ${rawName(e.species)} · ${t.eggFrom(rawName(e.parent))}${e.tier >= 0 ? ` · ${t.eggTierTips[e.tier]}` : ''}`;
+        return `<span class="cc-cell cc-eggcell${e.shiny ? ' cc-eggshiny' : ''}" title="${esc(tip)}">${spr(e.species, 30, 26, !!e.shiny)}${
+          e.tier >= 0 ? `<i class="cc-eggmark cc-et${e.tier}"></i>` : ''}<small>#${e.k}</small></span>`;
+      }).join('');
       h += card(t.eggLater(v.later.length), '', `<div class="cc-grid cc-egggrid">${cells}</div>`);
     }
     // Battle Tower eggs: the shiny each hatches, those waiting in the order they open, then this week's still to win

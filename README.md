@@ -46,7 +46,7 @@ If PokeCatch Tools helps you, please [give it a star on GitHub](https://github.c
 </tr>
 </table>
 
-The Shiny tab also has **Eggs**: the next shiny egg, and the shiny each Battle Tower egg hatches. **Mining** also shows each team's exact floors and loot and the gems each geode gives next, and **Battles** the moves worth banning in a fight, which **Apply bans** sets once and **Put back** undoes. Each section's **?** explains it in full.
+The Shiny tab also has **Eggs**: the next eggs and what each takes to be shiny, the next shiny egg by tier, and the shiny each Battle Tower egg hatches. **Mining** also shows each team's exact floors and loot and the gems each geode gives next, and **Battles** the moves worth banning in a fight, which **Apply bans** sets once and **Put back** undoes. Each section's **?** explains it in full.
 
 ## Install
 

@@ -5256,7 +5256,7 @@ test('eggs: malformed save entries are dropped before they reach the tab or its 
   assert.deepEqual(JSON.parse(JSON.stringify(v.incubator)), [{ k: null, id: 25, left: 0, ready: true, pct: 100, shiny: null }]);
   assert.equal(v.charges, 0); assert.equal(v.hatched, 4); assert.equal(v.next, 7);
 });
-test('eggs: no save gives null; the next egg of each tier stops at its search bound, even at a huge egg number', () => {
+test('eggs: no save gives null; the next egg of each tier stops at its search bound, and the list after the next at 16 eggs, even at a huge egg number', () => {
   const g = eggGame([{ id: 132 }, { id: 6 }]);
   g.ns.Game.fixedRoll = (key, n, slot = 0) => (slot ? 0 : 0.99);
   let v = g.run('eggView()');
@@ -5264,6 +5264,7 @@ test('eggs: no save gives null; the next egg of each tier stops at its search bo
   g.state.pension.laid = Number.MAX_SAFE_INTEGER - 5;
   v = g.run('eggView()');
   assert.equal(v.next, Number.MAX_SAFE_INTEGER - 5); assert.deepEqual(Array.from(v.tiers), [null, null, null, null]);
+  assert.equal(v.later.length, 16);
   g.ns.Game.S = null;
   assert.equal(g.run('eggView()'), null);
 });
@@ -5301,7 +5302,7 @@ test('eggs: a linked account before the solo game is shown who lays what, with n
   assert.ok(!html.includes('cc-eggkey') && !html.includes('data-spark'), 'no tiers, no sparkle');
   assert.equal((html.match(/cc-shiny/g) || []).length, 1, 'only the egg the server settled shiny');
 });
-test('eggs: in the solo game (CONFIG.SOLO) a linked account gets the whole forecast, as the game rolls every egg itself', () => {
+test('eggs: in the solo game (CONFIG.SOLO) a linked account gets the whole forecast, as the game rolls every egg itself, the 16 eggs after the next each in the colour of what it takes to be shiny', () => {
   const now = Date.now();
   const g = eggGame([{ id: 132 }, { id: 6, shiny: true }], { linked: true, patch: (s) => {
     s.pension.eggs = [{ id: 4, k: 3, laidAt: now - 1800e3, hatchAt: now + 1800e3 }, { id: 4, k: 4, so: 1, laidAt: now - 7200e3, hatchAt: now - 1 }];
@@ -5313,9 +5314,14 @@ test('eggs: in the solo game (CONFIG.SOLO) a linked account gets the whole forec
   assert.equal(v.server, false);
   assert.deepEqual(Array.from(v.incubator, (e) => e.shiny), [false, true]);
   assert.deepEqual({ ...v.nextEgg }, { k: 5, parent: 6, parentShiny: true, species: 4, shiny: false });
-  assert.deepEqual([Array.from(v.tiers), v.later.length], [[null, null, 8, null], 0]);
+  assert.deepEqual(Array.from(v.tiers), [null, null, 8, null]);
+  // The 16 after the next: egg 8 takes a shiny parent, and Charizard, who lays it, is one
+  assert.deepEqual(JSON.parse(JSON.stringify(v.later)), Array.from({ length: 16 }, (_, i) => ({ k: 6 + i, parent: 6, species: 4, tier: i === 2 ? 2 : -1, shiny: i === 2 })));
   const html = eggTab(g).run('eggHTML()');
-  assert.ok(html.includes('cc-eggkey') && !html.includes('cc-eggcell') && !html.includes(g.run('T().eggPending')));
+  assert.ok(html.includes('cc-eggkey') && html.includes(g.run('T().eggLater(16)')) && !html.includes(g.run('T().eggPending')));
+  assert.equal((html.match(/class="cc-cell cc-eggcell[ "]/g) || []).length, 16);
+  assert.match(html, /<span class="cc-cell cc-eggcell cc-eggshiny" title="#8 · 4 · 亲代 6 · 亲代是异色才是异色"><i data-sp="4" data-shiny><\/i><i class="cc-eggmark cc-et2"><\/i><small>#8<\/small><\/span>/);
+  assert.match(html, /<span class="cc-cell cc-eggcell" title="#9 · 4 · 亲代 6"><i data-sp="4"><\/i><small>#9<\/small><\/span>/);
 });
 // Battle Tower eggs on a fake solo game: Kanto's Bulbasaur and Ivysaur (1, 2), Charmander (4), Squirtle (7, held for a
 // trade quest), Pikachu (25, evolved from Pichu), Ditto (132, barred from eggs), Mewtwo and Mew; Johto's Chikorita
