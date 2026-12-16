@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.10.24
+// @version      6.10.25
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, the teams to send to the Underground with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -53,7 +53,7 @@
   'use strict';
   // Start only when the game's main script is inserted under the verified BUILD, before it executes.
   // BUILD and URL are deployment identifiers, not a digest of the response bytes.
-  const BUILD = '93d35c53a8';
+  const BUILD = '19ed988358';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -210,7 +210,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.10.24';
+  const VERSION = '6.10.25';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -2514,12 +2514,22 @@
   // of a family in Mega.DROPS at one of its places (at: "region:Place", a place in any region, or "region:*"; none:
   // anywhere) while its condition holds there (when: a day phase, morning counting as day, a weather or a season, as the
   // game reads the battle's node, none indoors) rolls for its stones not yet found both ways. Each such battle takes the
-  // next number of the drop's count (S.mega.n[tag]): fixedRoll('gem:'+tag, n) under its rate makes a stone fall,
+  // next number of the drop's count (S.mega.n[tag]): fixedRoll('gem:'+tag, n) under its chance makes a stone fall,
   // fixedRoll(…, n, 1) picks it from those left, and fixedRoll(…, n, 2) under Mega.SHINY_FIRST makes it the shiny one
-  // when neither is found (else the one missing). So the battles still to win are known. The queue hunts such a stone
-  // as { id: its Mega, reg, gem }: in the chapter whose runs meet the family most per battle where and when it drops,
-  // moving on as the condition comes and goes. Read only: Mega.drop rolls and counts, and is never called.
+  // when neither is found (else the one missing). The chance is the drop's rate, which since v0.6.252 goes up by
+  // DROP_PITY.STEP for each battle from the DROP_PITY.FROM[rate]-th (else the 1.5 / rate-th, rounded) in a row that
+  // dropped nothing (Mega's own constants, not exported), up to 1: the save keeps that run (S.mega.nd[tag], back to 0 at
+  // a stone); with none yet the game starts it at the drop's count while none of its stones is found either way, else
+  // at 0. So the battles still to win are known. The queue hunts such a stone as { id: its Mega, reg, gem }: in the
+  // chapter whose runs meet the family most per battle where and when it drops, moving on as the condition comes and
+  // goes. Read only: Mega.drop rolls and counts and Mega.dropChance sets the run up, so neither is called.
   const DROP_SCAN = 20000;
+  // A chance that goes up after a run without success, as the game has it since v0.6.252 (wild drops, item spots, Mega
+  // Raids, Supreme geodes): rate, and step more for each try from the from-th in a row (dry: the tries before this one
+  // that failed), up to 1
+  const pityChance = (rate, dry, from, step) => Math.min(1, rate + Math.max(0, dry + 2 - from) * step);
+  const DROP_PITY = { STEP: 0.005, FROM: { 0.01: 100, 0.015: 75, 0.03: 50 } };
+  const dropFrom = (rate) => DROP_PITY.FROM[rate] ?? Math.round(1.5 / rate);
   const dropOf = (gem) => { if (!gem) return null; try { return (NS.Mega?.DROPS || []).find((d) => [].concat(d.gem).includes(gem) && Array.isArray(d.fam)) || null; } catch { return null; } };
   const gemFound = (gem, shiny = false) => { try { return gemSum((shiny ? NS.Game.S.mega?.s : NS.Game.S.mega?.g)?.[gem]) > 0; } catch { return false; } };
   const dropsOn = () => { try { return (NS.Mega?.open ? !!NS.Mega.open() : true) && !!NS.Game.regionDone?.('kalos'); } catch { return false; } };
@@ -2586,15 +2596,17 @@
     const d = dropOf(gem), G = NS.Game;
     if (!d || gemFound(gem, want) || typeof G.fixedRoll !== 'function') return null;
     const tag = d.tag || d.gem, rate = +d.rate || 0, gems = [].concat(d.gem), first = NS.Mega?.SHINY_FIRST ?? 0.1;
-    const n0 = Math.max(0, Math.floor(+G.S.mega?.n?.[tag] || 0)), got = gems.map((k) => [gemFound(k), gemFound(k, true)]);
-    const key = [gem, want, n0, got.flat().map(Number).join('')].join('|');
+    const n0 = Math.max(0, Math.floor(+G.S.mega?.n?.[tag] || 0)), got = gems.map((k) => [gemFound(k), gemFound(k, true)]), nd = G.S.mega?.nd;
+    let dry = nd && typeof nd === 'object' && Object.prototype.hasOwnProperty.call(nd, tag) ? +nd[tag] || 0 : got.flat().some(Boolean) ? 0 : n0;
+    const key = [gem, want, n0, dry, got.flat().map(Number).join('')].join('|'), from = dropFrom(rate);
     if (leftCache.has(key)) return leftCache.get(key);
     let out = null;
     try {
       for (let n = n0; n < n0 + DROP_SCAN && rate > 0; n++) {
         const left = gems.filter((_, i) => !(got[i][0] && got[i][1]));
         if (!left.length) break;
-        if (G.fixedRoll('gem:' + tag, n) >= rate) continue;
+        if (G.fixedRoll('gem:' + tag, n) >= pityChance(rate, dry, from, DROP_PITY.STEP)) { dry++; continue; }
+        dry = 0;
         const k = left[Math.min(left.length - 1, Math.floor(G.fixedRoll('gem:' + tag, n, 1) * left.length))], f = got[gems.indexOf(k)];
         const shiny = f[0] ? true : f[1] ? false : G.fixedRoll('gem:' + tag, n, 2) < first;
         f[shiny ? 1 : 0] = true;
@@ -2613,12 +2625,12 @@
   // last try (S.mega.qb, the battle count then). Each try takes the next number of the stone's count (S.mega.q):
   // fixedRoll('spot:'+gem, n, 0) under the spot's chance finds it, the shiny one when the normal one is found, the
   // normal one when the shiny one is, else when fixedRoll(…, n, 1) is under SHINY_FIRST. The chance is SPOT_RATE, which
-  // since v0.6.243 goes up by SPOT_PITY.STEP for each try past SPOT_PITY.FROM in a row that found nothing (Mega's own
-  // constant, not exported), up to 1: the save keeps that run (S.mega.qd, back to 0 at a find); with none yet the game
-  // starts it at the stone's count while neither kind is found, else at 0. Found, it waits on that step
-  // (S.mega.wait) as an item of every run until picked up. So the tries still to go are known. Read only: Mega.spot
-  // counts, and Game.teamMons trims the road team, so neither is called.
-  const SPOT_PITY = { FROM: 30, STEP: 0.005 };
+  // goes up by SPOT_PITY.STEP for each try from the SPOT_PITY.FROM-th in a row that found nothing (pityChance, as
+  // v0.6.252 has it; Mega's own constant, not exported), up to 1: the save keeps that run (S.mega.qd, back to 0 at a
+  // find); with none yet the game starts it at the stone's count while neither kind is found, else at 0. Found, it waits
+  // on that step (S.mega.wait) as an item of every run until picked up. So the tries still to go are known. Read only:
+  // Mega.spot counts, Mega.spotChance sets the run up, and Game.teamMons trims the road team, so none is called.
+  const SPOT_PITY = { FROM: 35, STEP: 0.005 };
   const BATTLE_NODES = new Set(['wild', 'trainer', 'gym', 'static']);
   const spotOf = (gem) => { try { return (NS.Mega?.SPOTS || []).find((p) => p?.gem === gem && typeof p.at === 'string' && p.at.includes(':')) || null; } catch { return null; } };
   const spotRegion = (p) => p.at.slice(0, p.at.indexOf(':')), spotStep = (p) => p.at.slice(p.at.indexOf(':') + 1);
@@ -2681,7 +2693,7 @@
     let out = null;
     try {
       for (let n = n0; n < n0 + DROP_SCAN; n++) {
-        if (G.fixedRoll('spot:' + gem, n, 0) >= Math.min(1, rate + Math.max(0, dry + 1 - SPOT_PITY.FROM) * SPOT_PITY.STEP)) { dry++; continue; }
+        if (G.fixedRoll('spot:' + gem, n, 0) >= pityChance(rate, dry, SPOT_PITY.FROM, SPOT_PITY.STEP)) { dry++; continue; }
         dry = 0;
         const shiny = got[0] ? true : got[1] ? false : G.fixedRoll('spot:' + gem, n, 1) < first;
         if (shiny === want) { out = n - n0 + 1; break; }
@@ -2801,12 +2813,12 @@
   // the boss shiny (that raid's always is, and since v0.6.24 every raid's once its normal stone is found), and
   // fixedRoll(…, count, 1) under the stone's chance drops the stone of the boss's kind, unless that one is found
   // already. The chance (MegaChapters.gemChance) is the raid's own rate when it has one; else MEGA_CHAPTER.GEM, which
-  // since v0.6.24 goes up by PITY.STEP for each win past PITY.FROM in a row without the normal stone (SHINY_STEP past
-  // SHINY_FROM for a shiny boss and its stone), up to 1. The save keeps those runs (S.mega.dry[key] {n, s}, counted
-  // while that stone is not found, back to 0 as it drops); with none yet the game starts them from the raid's count
-  // (all its wins, their SHINY share for the shiny one). So the wins still to go for either stone are known. Read
-  // only: the module's getters set up the save's Mega records, so they are not called on the save (btFights asks them
-  // on a copy).
+  // goes up by PITY.STEP for each win from the PITY.FROM-th in a row without the normal stone (SHINY_STEP from the
+  // SHINY_FROM-th for a shiny boss and its stone; pityChance, as v0.6.252 has it), up to 1. The save keeps those runs
+  // (S.mega.dry[key] {n, s}, counted while that stone is not found, back to 0 as it drops); with none yet the game
+  // starts them from the raid's count (all its wins, their SHINY share for the shiny one). So the wins still to go for
+  // either stone are known. Read only: the module's getters set up the save's Mega records, so they are not called on
+  // the save (btFights asks them on a copy).
   const RAID_SCAN = 20000;
   const MC = () => { try { return NS.MegaChapters || null; } catch { return null; } };
   const raidOf = (gem) => { try { return (MC()?.RAIDS || []).find((r) => r.key === gem) || null; } catch { return null; } };
@@ -2817,8 +2829,8 @@
   function raidChance(r, C, shiny, dry) {
     const base = +(r.gem ?? C.GEM) || 0, P = C.PITY;
     if (r.gem != null || !P) return base;
-    const k = (shiny ? dry.s : dry.n) + 1, from = +(shiny ? P.SHINY_FROM : P.FROM) || 0, step = +(shiny ? P.SHINY_STEP : P.STEP) || 0;
-    return Math.min(1, base + Math.max(0, k - from) * step);
+    const from = +(shiny ? P.SHINY_FROM : P.FROM) || 0, step = +(shiny ? P.SHINY_STEP : P.STEP) || 0;
+    return pityChance(base, shiny ? dry.s : dry.n, from, step);
   }
   // The wins still to go before the raid drops that kind of its stone, the fights played out from the count as the
   // game plays them; null when it gives none of that kind, that one is found, or it cannot be told
@@ -6397,15 +6409,21 @@
   // The count of that tier opened (S.under.opened) fixes each: fixedRoll('geode'+tier, count, t) under GEODE_UP[t] takes
   // it a tier up from t (up to legendary), then slot 9 picks among that tier's gems of the species you own
   // (Underground.gemKinds, the tier below when it has none: a catch of a new type can change them). A Supreme one gives a
-  // Mega Stone besides while Mega Evolution is open and Kalos is done: under MEGA_STONES.RATE (slot 20) one of those not
+  // Mega Stone besides while Mega Evolution is open and Kalos is done: under its chance (slot 20) one of those not
   // found both ways (slot 21; those the geodes before give count as found), the shiny one when the normal one is found,
-  // else by slot 22 under Mega.SHINY_FIRST. Each { key: the gem's (type:tier), tier, stone: { key, shiny } or null }.
+  // else by slot 22 under Mega.SHINY_FIRST. The chance is MEGA_STONES.RATE, which since v0.6.252 goes up by PITY.STEP
+  // for each Supreme geode from the PITY.FROM-th in a row without a stone (pityChance), up to 1: the save keeps that run
+  // (S.under.stoneDry, back to 0 at a stone); with none yet the game starts it at the Supreme ones opened before while
+  // no stone of MEGA_STONES.KEYS is found either way, else at 0. Each { key: the gem's (type:tier), tier, stone: { key,
+  // shiny } or null }.
   function ugGeodeNext(tier, n) {
     const G = NS.Game, U = NS.Underground, C = UGC();
     if (!C || typeof G.fixedRoll !== 'function' || typeof U?.gemKinds !== 'function') return [];
     const kinds = U.gemKinds() || [], up = C.GEODE_UP || [], from = Math.max(0, Math.floor(+G.S.under?.opened?.[tier] || 0));
     const M = NS.Mega, S = C.MEGA_STONES, got = new Set(), out = [];
     const stones = tier === 4 && !!S && !!M?.byKey && ugMegaOpen() && !!G.regionDone?.('kalos');
+    const kept = G.S.under?.stoneDry;
+    let dry = !stones ? 0 : Number.isFinite(kept) ? kept : (S.KEYS || []).some((k) => M.found(k, false) || M.found(k, true)) ? 0 : from;
     const has = (k, shiny) => got.has(`${k}:${shiny}`) || !!M.found(k, shiny);
     for (let i = 0; i < n; i++) {
       const roll = (s) => G.fixedRoll('geode' + tier, from + i, s);
@@ -6415,7 +6433,9 @@
       if (!kinds[q]?.length) break;
       const g = { key: kinds[q][Math.floor(roll(9) * kinds[q].length)], tier: q, stone: null };
       const left = stones ? (S.KEYS || []).filter((k) => M.byKey[k] && !(has(k, false) && has(k, true))) : [];
-      if (left.length && roll(20) < S.RATE) {
+      if (left.length && roll(20) >= pityChance(S.RATE, dry, S.PITY.FROM, S.PITY.STEP)) dry++;
+      else if (left.length) {
+        dry = 0;
         const k = left[Math.min(left.length - 1, Math.floor(roll(21) * left.length))];
         g.stone = { key: k, shiny: has(k, false) ? true : has(k, true) ? false : roll(22) < M.SHINY_FIRST };
         got.add(`${k}:${g.stone.shiny}`);

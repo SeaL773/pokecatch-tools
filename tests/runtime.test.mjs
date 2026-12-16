@@ -1241,6 +1241,23 @@ test('queue Mega Stone: the wins left follow the game rolls from its count, and 
   assert.equal(g.run('dropLeft("charizardite-x")'), null); assert.equal(g.run('pendingQueue().length'), 0);
   assert.deepEqual(g.touched, []);
 });
+test('queue Mega Stone: past a run of battles without a stone the chance goes up, from the run the save keeps or, with none, from its count while none of its stones is found', () => {
+  const g = stoneGame();
+  // Every roll a stone falls by is 0.302; the one that falls is the X (the first of those left), the normal one
+  g.ns.Game.fixedRoll = (key, n, k = 0) => [0.302, 0, 0.5][k];
+  // Count 40 and no run kept: the game starts it at 40 while no Charizardite is found. The chance, 1 % and 0.5 % more
+  // for each battle from the 100th in a row, passes 0.302 at the 158th: 118 battles on
+  g.state.mega.n = { charizardite: 40 };
+  assert.equal(g.run('dropLeft("charizardite-x")'), 118);
+  // The run the save keeps: 150 battles in a row without one leave 8
+  g.state.mega.nd = { charizardite: 150 };
+  assert.equal(g.run('dropLeft("charizardite-x")'), 8);
+  // No run kept and the normal Y found: it starts at 0, so the X is 158 battles on
+  delete g.state.mega.nd;
+  g.state.mega.g = { ...g.state.mega.g, 'charizardite-y': [1, 0] };
+  assert.equal(g.run('dropLeft("charizardite-x")'), 158);
+  assert.deepEqual(g.touched, []);
+});
 test('queue Mega Stone: queued before the Kalos League, it waits, and is farmed once the League is won', () => {
   const g = dexTab(stoneGame({ kalos: false, queued: false }));
   g.phase('night');
@@ -1346,16 +1363,16 @@ test('Mega Stone at an item spot: past a run of tries without its stone the chan
   const g = spotGame();
   g.ns.Game.fixedRoll = () => 0.302;
   // Count 40 and no run kept: the game starts it at 40 while neither kind is found. The chance, 1 % and 0.5 % more for
-  // each try past the 30th in a row, passes 0.302 at the 89th: 49 tries on
+  // each try from the 35th in a row, passes 0.302 at the 93rd: 53 tries on
   g.state.mega.q.gengarite = 40;
-  assert.equal(g.run('spotLeft("gengarite")'), 49);
-  // The run the save keeps: 80 tries in a row without it leave 9
+  assert.equal(g.run('spotLeft("gengarite")'), 53);
+  // The run the save keeps: 80 tries in a row without it leave 13
   g.state.mega.qd = { gengarite: 80 };
-  assert.equal(g.run('spotLeft("gengarite")'), 9);
-  // No run kept and the normal one found: it starts at 0, so the shiny one is 89 tries on
+  assert.equal(g.run('spotLeft("gengarite")'), 13);
+  // No run kept and the normal one found: it starts at 0, so the shiny one is 93 tries on
   delete g.state.mega.qd;
   g.state.mega.g = { gengarite: [1, 0] };
-  assert.equal(g.run('spotLeft("gengarite", true)'), 89);
+  assert.equal(g.run('spotLeft("gengarite", true)'), 93);
   assert.deepEqual(g.touched, []);
 });
 test('queue Mega Stone at an item spot: tried in its chapter while the team holds what it lists, each run played until the next one built tries; one found is picked up', () => {
@@ -1376,10 +1393,10 @@ test('queue Mega Stone at an item spot: tried in its chapter while the team hold
   assert.deepEqual(JSON.parse(g.run('JSON.stringify(runInfo(new Set([70941])).hits)')).flat(), []);
   g.run('tick()'); g.fire(); assert.deepEqual(g.calls.at(-1), ['restart', 1]);
   // Without Gengar in the team no run tries: nothing to farm, and the row says what the team needs; with the chance
-  // rising past a run of tries without it, every roll of 0.5 still finds it in the end, 125 tries on
+  // rising past a run of tries without it, every roll of 0.5 still finds it in the end, 129 tries on
   g.state.team = [];
   assert.equal(g.run('queuePlan(true).pick'), null);
-  assert.match(stoneRowOf(g, 'gengarite'), /<small class="cc-wrap">Tour Pokémon · 队伍里要有94 · 还要尝试 125 次<\/small>/);
+  assert.match(stoneRowOf(g, 'gengarite'), /<small class="cc-wrap">Tour Pokémon · 队伍里要有94 · 还要尝试 129 次<\/small>/);
   // Found by a try: it waits on its step whatever the team, and a run is played to its item step
   g.state.mega.wait = { gengarite: 0 };
   assert.equal(g.run('queuePlan(true).pick?.ch'), 1);
@@ -5286,13 +5303,13 @@ test('eggs: a linked account is shown who lays what, with no shiny forecast; the
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  const warn ='));
-  const window = { BUILD: '93d35c53a8' };
+  const window = { BUILD: '19ed988358' };
   const verified = vm.runInNewContext(`(() => {\n${check}\nreturn verified; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => verified(new URL(href), script);
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=93d35c53a8`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=93d35c53a8`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=19ed988358`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=19ed988358`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -5935,7 +5952,7 @@ test('Underground geodes: the next gems of a tier are drawn as the game opens th
     'geode4:1:9': 0.5, 'geode4:1:20': 0.05, 'geode4:1:21': 0, 'geode4:1:22': 0.9,
   };
   const g = ugGame({ simulate: async () => ({ floors: 0 }), mega: true, under: { opened: [5, 0, 0, 0, 0], geodes: [1, 0, 0, 0, 2] },
-    ug: { GEODE_UP: [0.1, 0.06, 0.03], MEGA_STONES: { KEYS: ['a', 'b'], RATE: 0.1 } } });
+    ug: { GEODE_UP: [0.1, 0.06, 0.03], MEGA_STONES: { KEYS: ['a', 'b'], RATE: 0.1, PITY: { FROM: 10, STEP: 0.025 } } } });
   Object.assign(g.ns.Game, { fixedRoll: (name, n, slot) => rolls[`${name}:${n}:${slot}`] ?? 0.5, regionDone: (r) => r === 'kalos' });
   g.ns.Underground.gemKinds = () => [['bug:0', 'fire:0'], ['water:1', 'rock:1'], [], ['ice:3'], ['dragon:4', 'fairy:4']];
   Object.assign(g.ns.Mega, { byKey: { a: {}, b: {} }, found: (k, shiny) => k === 'a' && !shiny, SHINY_FIRST: 0.5 });
@@ -5947,6 +5964,24 @@ test('Underground geodes: the next gems of a tier are drawn as the game opens th
   // Mega Evolution not open: no stone
   g.ns.Mega.open = () => false;
   assert.equal(next(4, 1)[0].stone, null);
+});
+test('Underground geodes: past a run of Supreme geodes without a Mega Stone its chance goes up, from the run the save keeps or, with none, from the Supreme ones opened while no stone is found', () => {
+  const g = ugGame({ simulate: async () => ({ floors: 0 }), mega: true, under: { opened: [0, 0, 0, 0, 12], geodes: [0, 0, 0, 0, 1] },
+    ug: { GEODE_UP: [0.1, 0.06, 0.03], MEGA_STONES: { KEYS: ['a', 'b'], RATE: 0.1, PITY: { FROM: 10, STEP: 0.025 } } } });
+  Object.assign(g.ns.Game, { fixedRoll: (name, n, slot) => (slot === 20 ? 0.302 : 0.5), regionDone: (r) => r === 'kalos' });
+  g.ns.Underground.gemKinds = () => [['bug:0'], ['water:1'], ['fire:2'], ['ice:3'], ['dragon:4']];
+  Object.assign(g.ns.Mega, { byKey: { a: {}, b: {} }, found: () => false, SHINY_FIRST: 0.1 });
+  const first = (n) => g.run(`ugGeodeNext(4, ${n}).findIndex((x) => x.stone)`);
+  // 12 opened and no run kept: the game starts it at 12 while no stone is found. The chance, 10 % and 2.5 % more for
+  // each Supreme geode from the 10th in a row, passes 0.302 at the 18th: the 6th geode on
+  assert.equal(first(10), 5);
+  // The run the save keeps: 17 in a row without one, so the next geode gives it
+  g.state.under.stoneDry = 17;
+  assert.equal(first(10), 0);
+  // No run kept and a stone found: it starts at 0, so the 18th geode on gives it
+  delete g.state.under.stoneDry;
+  g.ns.Mega.found = (k, shiny) => k === 'a' && !shiny;
+  assert.equal(first(20), 17);
 });
 
 // Battles on a fake game: its team rules as the game has them (one of each Pokémon, Reshiram and Zekrom kept apart from
@@ -6876,14 +6911,14 @@ test('Mega Raids: past a run of wins without a stone its chance goes up, from th
   g.ns.CONFIG.MEGA_CHAPTER.PITY = { FROM: 30, STEP: 0.02, SHINY_FROM: 5, SHINY_STEP: 0.1 };
   // Every fight rolls 0.5: no boss shiny by its roll, no drop at the base 5 %. Count 40 and no runs kept: the game
   // starts them at 40 wins without the normal stone and 4 without the shiny one. The normal stone drops once its chance
-  // (0.05, and 0.02 more for each win past the 30th in a row) passes 0.5, at the 53rd: 13 wins on. Every boss is shiny
-  // from there, the shiny stone's chance 0.05 at the 5th shiny win without it and 0.1 more for each, past 0.5 at the
-  // 10th: 6 wins more
+  // (0.05, and 0.02 more for each win from the 30th in a row) passes 0.5, at the 52nd: 12 wins on. Every boss is shiny
+  // from there, the shiny stone's chance 0.1 more for each shiny win from the 5th in a row without it, past 0.5 at the
+  // 9th: 5 wins more
   g.state.mega = { g: {}, s: {}, r: { slowbronite: 40 } };
-  assert.deepEqual([g.run('raidLeft("slowbronite", false)'), g.run('raidLeft("slowbronite", true)')], [13, 19]);
-  // The runs the save keeps: 50 wins in a row without the normal stone leave 3 wins to go
+  assert.deepEqual([g.run('raidLeft("slowbronite", false)'), g.run('raidLeft("slowbronite", true)')], [12, 17]);
+  // The runs the save keeps: 50 wins in a row without the normal stone leave 2 wins to go
   g.state.mega.dry = { slowbronite: { n: 50, s: 9 } };
-  assert.equal(g.run('raidLeft("slowbronite", false)'), 3);
+  assert.equal(g.run('raidLeft("slowbronite", false)'), 2);
   // The normal stone found: the boss is shiny at once, and its 10th shiny win without the stone drops it
   g.state.mega.g = { slowbronite: [1, 0] };
   assert.deepEqual([g.run('raidLeft("slowbronite", false)'), g.run('raidLeft("slowbronite", true)')], [null, 1]);
