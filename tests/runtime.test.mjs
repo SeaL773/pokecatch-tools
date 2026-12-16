@@ -5275,21 +5275,21 @@ test('eggs: the view lists the incubator, the next egg and the next egg of each 
   // A parent roll of 0 picks the only parent, Charizard; egg 8 is the first one under the shiny-parent rate
   g.ns.Game.fixedRoll = (key, n, slot = 0) => (slot ? 0 : n === 8 ? 0.01 : 0.5);
   const v = g.run('eggView()');
-  assert.equal(v.linked, false); assert.equal(v.charges, 1);
+  assert.equal(v.server, false); assert.equal(v.charges, 1);
   const [a, b] = v.incubator;
   assert.equal(a.ready, false); assert.ok(Math.abs(a.pct - 50) <= 1); assert.equal(a.shiny, false);
   assert.equal(b.ready, true); assert.equal(b.shiny, true);
   assert.deepEqual({ ...v.nextEgg }, { k: 5, parent: 6, parentShiny: true, species: 4, shiny: false });
   assert.deepEqual(Array.from(v.tiers), [null, null, 8, null]);
 });
-test('eggs: a linked account is shown who lays what, with no shiny forecast; the tab lists the 16 eggs after the next', () => {
+test('eggs: a linked account before the solo game is shown who lays what, with no shiny forecast; the tab lists the 16 eggs after the next', () => {
   const now = Date.now();
   const g = eggGame([{ id: 132 }, { id: 6, shiny: true }], { linked: true, patch: (s) => {
     s.pension.eggs = [{ id: 4, k: 3, sp: 2, laidAt: now, hatchAt: now + 60e3 }, { id: 4, k: 4, sp: 2, so: 1, laidAt: now - 60e3, hatchAt: now - 1 }];
   } });
   g.ns.Game.fixedRoll = (key, n, slot = 0) => (slot ? 0 : 0.01);   // every egg shiny by the local formula
   const v = g.run('eggView()');
-  assert.equal(v.linked, true);
+  assert.equal(v.server, true);
   assert.deepEqual(Array.from(v.incubator, (e) => e.shiny), [null, true], "one still to ask the server, one it answered");
   assert.deepEqual({ ...v.nextEgg }, { k: 5, parent: 6, parentShiny: true, species: 4, shiny: null });
   assert.equal(v.tiers.length, 0);
@@ -5300,6 +5300,72 @@ test('eggs: a linked account is shown who lays what, with no shiny forecast; the
   assert.match(html, /<span class="cc-cell cc-eggcell" title="#6 · 4 · 亲代 6"><i data-sp="4"><\/i><small>#6<\/small><\/span>/);
   assert.ok(!html.includes('cc-eggkey') && !html.includes('data-spark'), 'no tiers, no sparkle');
   assert.equal((html.match(/cc-shiny/g) || []).length, 1, 'only the egg the server settled shiny');
+});
+test('eggs: in the solo game (CONFIG.SOLO) a linked account gets the whole forecast, as the game rolls every egg itself', () => {
+  const now = Date.now();
+  const g = eggGame([{ id: 132 }, { id: 6, shiny: true }], { linked: true, patch: (s) => {
+    s.pension.eggs = [{ id: 4, k: 3, laidAt: now - 1800e3, hatchAt: now + 1800e3 }, { id: 4, k: 4, so: 1, laidAt: now - 7200e3, hatchAt: now - 1 }];
+  } });
+  g.ns.CONFIG.SOLO = true;
+  // As unlinked: a parent roll of 0 picks Charizard; egg 8 is the first one under the shiny-parent rate
+  g.ns.Game.fixedRoll = (key, n, slot = 0) => (slot ? 0 : n === 8 ? 0.01 : 0.5);
+  const v = g.run('eggView()');
+  assert.equal(v.server, false);
+  assert.deepEqual(Array.from(v.incubator, (e) => e.shiny), [false, true]);
+  assert.deepEqual({ ...v.nextEgg }, { k: 5, parent: 6, parentShiny: true, species: 4, shiny: false });
+  assert.deepEqual([Array.from(v.tiers), v.later.length], [[null, null, 8, null], 0]);
+  const html = eggTab(g).run('eggHTML()');
+  assert.ok(html.includes('cc-eggkey') && !html.includes('cc-eggcell') && !html.includes(g.run('T().eggPending')));
+});
+// Battle Tower eggs on a fake solo game: Kanto's Bulbasaur and Ivysaur (1, 2), Charmander (4), Squirtle (7, held for a
+// trade quest), Pikachu (25, evolved from Pichu), Ditto (132, barred from eggs), Mewtwo and Mew; Johto's Chikorita
+// (152) and Pichu (172). A shiny's home is its region. Johto and Hoenn are completed, so the Tower is open; this week is
+// 2026-12-07, paid out up to floor 80, and floors 80, 150 and 200 give an egg.
+function twEggGame({ linked = true, solo = true, done = ['johto', 'hoenn'], shinies = [], tower = {}, rolls = {} } = {}) {
+  const ids = [1, 2, 4, 7, 25, 132, 150, 151, 152, 172];
+  const g = game({ stored: linked ? { 'pokecatch-cloud-user': 'test' } : {}, more: () => ({
+    Tower: { weekKey: () => '2026-12-07' }, POKEDEX: ids.map((id) => ({ id, legendary: id === 150, mythical: id === 151 })),
+  }) });
+  Object.assign(g.ns.EVOLUTIONS, { 1: [{ to: 2 }], 172: [{ to: 25 }] });
+  g.ns.STORY.REGIONS = [{ key: 'kanto', dex: [1, 151] }, { key: 'johto', dex: [152, 251] }, { key: 'hoenn', dex: [252, 386] }];
+  Object.assign(g.ns.CONFIG, { SOLO: solo, PENSION: { NO_EGG: [132] }, ONLINE_TRADE: { QUEST: [7] }, TOWER: { STEPS: { from: '2026-11-09', EGGS: [80, 150, 200] } } });
+  const home = (id) => (id <= 151 ? 'kanto' : 'johto');
+  Object.assign(g.ns.Game, {
+    DEX: Object.fromEntries(ids.map((id) => [id, {}])), regionDone: (key) => done.includes(key),
+    nativeHome: home, famRoot: (id) => ({ 2: 1, 25: 172 })[id] ?? id,
+    famPool: (h, shiny) => g.state.mons.filter((m) => !!m.shiny === shiny && home(m.id) === h),
+    isDup: (m, h) => g.state.mons.some((o) => o.shiny && o.id === m.id && home(o.id) === h),
+    fixedRoll: (key, n) => { g.rolls.push(`${key}|${n}`); return rolls[n] ?? 0; },
+  });
+  g.rolls = [];
+  Object.assign(g.state, { trainer: { since: 1, id: 2 }, tower: { paid: { '2026-12-07': 80 }, ...tower } });
+  g.state.mons.push(...shinies.map((id, i) => ({ uid: `s${i}`, id, shiny: true })));
+  return g;
+}
+const twEggList = (g) => JSON.parse(g.run('JSON.stringify(towerEggs())'));
+test('Battle Tower eggs: each hatches the shiny the game picks from its week and floor, those waiting first, then this week’s still to win, each leaving the pick for the eggs after it', () => {
+  // The waiting egg (last week, floor 200) picks 152 of [1, 4, 152, 172]; this week's floor-150 egg then 172 of
+  // [1, 4, 172], and the floor-200 one 1 of [1, 4]
+  const g = twEggGame({ tower: { eggs: [{ w: '2026-11-30', f: 200 }] }, rolls: { '2026-11-30:200': 0.6, '2026-12-07:150': 0.9, '2026-12-07:200': 0.3 } });
+  assert.deepEqual(twEggList(g), [{ w: '2026-11-30', f: 200, won: true, id: 152 }, { w: '2026-12-07', f: 150, won: false, id: 172 }, { w: '2026-12-07', f: 200, won: false, id: 1 }]);
+  assert.deepEqual(g.rolls, ['tower|2026-11-30:200', 'tower|2026-12-07:150', 'tower|2026-12-07:200']);
+  // The Eggs tab lists them in that order, each a shiny
+  const html = eggTab(g).run('eggHTML()');
+  assert.ok(html.includes(g.run('T().twEggs')) && html.includes(g.run('T().twEggWaiting')) && html.includes(g.run('T().twEggAt(150)')));
+  assert.deepEqual([...html.matchAll(/data-sp="(\d+)" data-shiny/g)].map((m) => +m[1]), [152, 172, 1]);
+  // A shiny Ivysaur takes Bulbasaur's family out first, a shiny Charmander Charmander: the floor-150 egg picks 172 of
+  // [152, 172], the floor-200 one 152
+  assert.deepEqual(twEggList(twEggGame({ shinies: [2, 4], rolls: { '2026-12-07:150': 0.99 } })).map((e) => e.id), [172, 152]);
+  // Every family has a shiny, Bulbasaur itself none: 1; then every species has one: any of them, 152 by its roll
+  assert.deepEqual(twEggList(twEggGame({ shinies: [2, 4, 152, 172], rolls: { '2026-12-07:200': 0.5 } })).map((e) => e.id), [1, 152]);
+});
+test('Battle Tower eggs: none before the solo game for a linked account (the server picked); this week’s only while the Tower is open, past the floor paid out', () => {
+  assert.equal(twEggGame({ solo: false }).run('towerEggs()'), null);
+  assert.deepEqual(twEggList(twEggGame({ solo: false, linked: false })).map((e) => e.f), [150, 200]);
+  // Hoenn not completed: the Tower is shut, and no egg waits
+  assert.deepEqual(twEggList(twEggGame({ done: ['johto'] })), []);
+  // Paid out to floor 200 this week: only the egg waiting
+  assert.deepEqual(twEggList(twEggGame({ tower: { paid: { '2026-12-07': 200 }, eggs: [{ w: '2026-12-07', f: 150 }] } })).map((e) => [e.f, e.won]), [[150, true]]);
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  const warn ='));
@@ -5415,9 +5481,10 @@ test('build check: on another game build the script stays off, and its notice as
   assert.match(late.notices()[0], /^PokeCatch 工具箱这次没有启动（游戏可能更新了）。/);
 });
 // The Underground on a fake game, the game's simulate faked; every wall roll draws money or a geode of the given tier
-// alike. Each simulation yields a turn to the page in between.
-function ugGame({ simulate, geode = 0, mons = [], ug = {}, under = {}, dex = {}, stored = {}, holdsOne = () => false, mega = false, dayKey = () => 'd1' }) {
-  const g = game({ stored, more: () => ({ Underground: { dayKey, themeOf: (key) => ({ key }), arceusOut: () => false, progress: () => null, simulate, wallMs: (rank) => 45e3 * [1.8, 1.8, 1.2, 1][rank] }, ...(mega ? { Mega: { open: () => true } } : {}) }) });
+// alike. Each simulation yields a turn to the page in between. The game is linked to an account and, as before the solo
+// game, the server seeds its expeditions; seeded: the solo game (CONFIG.SOLO), which seeds them itself.
+function ugGame({ simulate, geode = 0, mons = [], ug = {}, under = {}, dex = {}, stored = {}, holdsOne = () => false, mega = false, dayKey = () => 'd1', seeded = false }) {
+  const g = game({ stored: { 'pokecatch-cloud-user': 'test', ...stored }, more: () => ({ Underground: { dayKey, themeOf: (key) => ({ key }), arceusOut: () => false, progress: () => null, simulate, wallMs: (rank) => 45e3 * [1.8, 1.8, 1.2, 1][rank] }, ...(mega ? { Mega: { open: () => true } } : {}) }) });
   Object.assign(g.ns.Game, { statsOf: (mon) => ({ hp: mon.power }), can: () => null, holdsOne, DEX: dex, getMon: (uid) => g.state.mons.find((m) => m.uid === uid) || null });
   Object.assign(g.ns.CONFIG, { UNDERGROUND: {
     OPEN_BADGE: 'Forêt', PER_DAY: 2, PER_BOUGHT: [1, 1, 0], SLOTS: 1, SLOT_BUY: [150, 500, 1000], STEP_MS: 2800, GUARD_EVERY: 0, FLOORS: 1000, FLOOR_EXTRA: 0.83, WALL_SLOW: [1.8, 1.8, 1.2, 1],
@@ -5427,6 +5494,7 @@ function ugGame({ simulate, geode = 0, mons = [], ug = {}, under = {}, dex = {},
     ...ug,
   } });
   g.state.under = { day: 'd1', sent: 0, used: {}, slots: [], next: {}, n: 0, best: 25, ...under };
+  g.ns.CONFIG.SOLO = seeded;
   g.state.mons.push(...mons);
   return g;
 }
@@ -5818,6 +5886,79 @@ test('underground sample runs: the same all game day whatever number the game is
   seen = plays.length; day = 'd2';
   await ugTeamsOf(g);
   assert.deepEqual(seedsOf(plays.slice(seen)), day1.map((s) => s.replace('d1', 'd2')));
+});
+// The Underground tab's bays and teams as the panel draws them; sprites, ranks and help buttons stubbed
+const ugTabSource = source.slice(source.indexOf('  const ugGeodeSrc = '), source.indexOf("  // The floors of an expedition's legendary"));
+function ugTab(g) {
+  if (g.run('typeof ugTeamsHTML') !== 'function') {
+    panelLoad(g, {
+      esc: escLine(), big: 'const big = String;', itemSrc: 'const itemSrc = (k) => k;', nameOf: 'const nameOf = (id) => String(id);',
+      spr: "const spr = (id) => `<i data-sp=\"${id}\"></i>`;", helpBtn: "const helpBtn = () => '';", doneHTML: 'const doneHTML = (s) => s;',
+      RANKS: "const RANKS = [''];", rankOf: 'const rankOf = () => 0;', rankBadge: "const rankBadge = () => '';", shinyBadge: "const shinyBadge = () => '';",
+    }, ugTabSource + ugApplySource);
+  }
+  return g;
+}
+// The solo game's Underground, on number 7: bay 0 is free and goes to Volcanic next, then bay 1 to Flooded. In Volcanic
+// the a's get 10 floors each, the b's 3 and the c's 1, and 6 more on number 7 when a3 leads; in Flooded the a's 1, the
+// b's 7 and the c's 10, each b's floors bringing a rare geode apiece. Any other floor brings 100 ₽.
+function ugExactGame(plays = []) {
+  const depth = { volcanic: { a: 10, b: 3, c: 1 }, flooded: { a: 1, b: 7, c: 10 } };
+  const simulate = async (team, theme, _start, seed) => {
+    plays.push(`${theme.key}:${seed}`);
+    const loot = team.flatMap((m) => Array.from({ length: depth[theme.key][m.uid[0]] }, () => [theme.key === 'flooded' && m.uid[0] === 'b' ? { k: 'geode', t: 2 } : { k: 'money', n: 100 }]));
+    if (theme.key === 'volcanic' && seed === 7 && team[0].uid === 'a3') loot.push(...Array.from({ length: 6 }, () => [{ k: 'money', n: 100 }]));
+    return { floors: loot.length, loot };
+  };
+  const g = ugGame({ seeded: true, simulate, ug: { THEMES: [...UG_TWO, { key: 'dark', name: 'Sombres', types: [] }] }, under: { n: 7, extra: 1, next: { 0: 'volcanic', 1: 'flooded' } },
+    mons: [1, 2, 3].flatMap((i) => [ugMon(`a${i}`, 300), ugMon(`b${i}`, 200), ugMon(`c${i}`, 100)]) });
+  g.state.eventTeams = {};
+  g.ns.Game.eventTeam = (key) => (g.state.eventTeams[key] ||= []);
+  g.document.querySelector = () => null;
+  return g;
+}
+test('underground exact runs: in the solo game each bay is played on the number it leaves with, its three in the order they go in, and sends the run bringing the most by its own loot', async () => {
+  const plays = [], g = ugExactGame(plays);
+  const out = await ugTeamsOf(g);
+  assert.deepEqual([out.n, [...new Set(plays)].sort()], [7, ['flooded:8', 'volcanic:7']]);
+  // Bay 0 sends the a's with a3 leading; bay 1 the b's, fewer floors than the c's but a rare geode on each
+  assert.deepEqual(Array.from(out.plan.steps, (x) => [x.bay, x.seed, Array.from(x.mons, (m) => m.uid), x.floors, Array.from(x.sum.geodes), x.sum.money]),
+    [[0, 7, ['a3', 'a1', 'a2'], 36, [0, 0, 0, 0, 0], 3600], [1, 8, ['b1', 'b2', 'b3'], 21, [0, 0, 21, 0, 0], 0]]);
+  // Apply puts them in in that order; in another order they are not the plan's team
+  assert.equal(g.run('ugApply(0)'), true);
+  assert.deepEqual(Array.from(g.state.eventTeams['under:0']), ['a3', 'a1', 'a2']);
+  assert.equal(g.run('ugHolds(ugPlanOf(ugState()).get(0))'), true);
+  g.state.eventTeams['under:0'] = ['a1', 'a2', 'a3'];
+  assert.equal(g.run('ugHolds(ugPlanOf(ugState()).get(0))'), false);
+  // Drawn numbered in the order to send, with exact floors and each run's own loot
+  const t = (k) => g.run(`T().${k}`), html = ugTab(g).run('ugTeamsHTML(ugState())');
+  assert.ok(html.includes(t('ugInOrder')) && html.includes(t('ugNth(1)')) && html.includes(t('ugNth(2)')));
+  assert.ok(html.includes(`>${t('ugDeep(36, true)')}</b>`) && !html.includes(t('ugDeep(36)')));
+  assert.ok(html.includes('geode-rare.png" alt=""><small>×21</small>') && html.includes('3600 ₽'));
+});
+test('underground exact runs: one leaving out of the plan’s order changes the runs after it; a free bay shows what its team as it stands gets if sent now', async () => {
+  const g = ugExactGame();
+  await ugTeamsOf(g);
+  const slot = (id, bay, theme) => ({ id, bay, theme, start: 0, end: 9e15, mons: [], res: { floors: 1 } });
+  const moved = () => g.run('ugLive(ugState()).moved');
+  // Bay 0 leaves first, as planned: bay 1 still leaves on number 8
+  Object.assign(g.state.under, { n: 8, sent: 1, slots: [slot('e1', 0, 'volcanic')], next: { 0: 'dark', 1: 'flooded' } });
+  assert.equal(moved(), false);
+  // Bay 1 leaves first instead: bay 0 now leaves on 8, so its run is no longer shown, and it asks to work it out again
+  Object.assign(g.state.under, { slots: [slot('e1', 1, 'flooded')], next: { 0: 'volcanic', 1: 'dark' } });
+  assert.equal(moved(), true);
+  const t = (k) => g.run(`T().${k}`), html = ugTab(g).run('ugTeamsHTML(ugState())');
+  assert.ok(html.includes(t('ugMoved')) && !html.includes(t('ugDeep(36, true)')));
+  // Bay 0's team as it stands, a3 leading, leaves on 8 if sent now: 30 floors, worked out in the background
+  g.state.eventTeams['under:0'] = ['a3', 'a1', 'a2'];
+  const next = () => g.run('ugNextRun(ugState(), ugBays(ugState()).find((b) => b.bay === 0))');
+  assert.equal(next(), null);
+  for (let i = 0; i < 50 && g.run('ugNextBusy'); i++) {
+    await new Promise((resolve) => setImmediate(resolve));
+    for (const [id, x] of [...g.timers]) { g.timers.delete(id); x.fn(); }
+  }
+  assert.deepEqual([next().floors, next().start, next().sum.money], [30, 1, 3000]);
+  assert.ok(g.run('ugTodayHTML(ugState())').includes(`${t('ugIfNext(30)')}</span>`));
 });
 test('mining record: an expedition counts once it is over, with the floors the game credits as it is collected and the rank each Pokémon went at; a team keeps its deepest run whatever order its Pokémon went in; a malformed record starts over', () => {
   const g = ugGame({ simulate: async () => ({ floors: 0 }), stored: { 'cc-ugLog': '{"teams":5}' } });
@@ -6343,6 +6484,32 @@ test('battles: past Elite V the ✦ step is listed and played as the game plays 
   await battleOf(g1, 'elite');
   assert.deepEqual(seen1[0], [1, undefined, 5]);
   assert.equal(g1.state.elite, undefined);
+});
+// The battle port (btEngine) on the fake, put in place of the one the page makes: a port that plays the fake's own steps
+// to the legend's step agrees with the game; one ending those runs the other way, or failing, must not reach the odds.
+test('battles: an Elite fight\'s battle port is held to the game\'s steps, so one that ends runs apart from them, or fails, is turned off before it changes the odds shown', async () => {
+  // Mewtwo and five others make 150: a run asking 100 is won, one in three asks 200 and is lost
+  const search = async (port) => {
+    const g = battleGame({ elite: true, need: (seed) => (seed % 3 === 0 ? 200 : 100), mons: [{ uid: 'mewtwo', id: 150, power: 100 }, ...fillers()] });
+    if (port) g.run(`btEng = { run: ${port} }`);
+    const res = await battleOf(g, 'elite');
+    return { best: JSON.stringify([res.best.uids, res.best.wins, res.best.n, res.best.prog, res.best.steps]), on: g.run('btEng') != null };
+  };
+  const plays = (won, lost) => `(adv, max) => {
+    let steps = 0, end = null;
+    while (!end && steps < max) {
+      const ev = NS.Adventure.step();
+      steps++;
+      if (ev.some((e) => e.type === 'victory')) end = '${won}';
+      else if (ev.some((e) => e.type === 'fled')) end = '${lost}';
+    }
+    return { win: end === 'win', end, steps, ties: 0 };
+  }`;
+  const game = await search(null);
+  assert.match(game.best, /^\[\["mewtwo","f1","f2","f3","f4","f5"\],40,60,/);
+  assert.deepEqual(await search(plays('win', 'lose')), { best: game.best, on: true });
+  assert.deepEqual(await search(plays('lose', 'win')), { best: game.best, on: false });
+  assert.deepEqual(await search('() => { throw new Error("port"); }'), { best: game.best, on: false });
 });
 // The game's update hook (Update.between) on the fake: called in the same step as a lost fight's team goes down, as the
 // game's defeat does. Its boot.js names the build given (or fails to load, or stalls until the check gives it up), the
