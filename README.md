@@ -58,6 +58,8 @@ If PokeCatch Tools helps you, please [give it a star on GitHub](https://github.c
 
 **Mining** also shows each team's exact floors and loot; **Battles** shows the moves worth banning in a fight, which **Apply bans** sets once and **Put back** undoes. Each section's **?** explains it in full.
 
+The game's own **Tastes** window also gets a **Rainbow Pokéblock forecast**: the tastes the [PokeCatch Online guide](https://eeeeeeeedison.github.io/pokecatch-online-guide/) recommends, what each of the next 5 Rainbow Pokéblocks draws, and the first block that gets the dislike right, then both.
+
 Battles and Mining play their fights in a port of the game's own battle code, checked against the game's as they go (a port that runs apart is turned off and the game's is used), so teams are worked out several times faster. Of two teams that do as well, the one with shinies is picked.
 
 ## Install
@@ -90,7 +92,7 @@ Every move waits a random 1.5–4 seconds and uses the game's own controls.
 
 - **Automation leaves a trail.** The save the game syncs records every run, item and catch.
 - **It can stand out.** Replaying much faster than by hand shows, and random waits do not hide it; steering restarts chapters many times.
-- **It can be seen.** The script's hook, panel and storage keys are visible to any code on the page.
+- **It can be seen.** The script's hook, its panel, what it adds to the game's windows (the button on Pokédex cards, the forecast in the Tastes window) and its storage keys are visible to any code on the page.
 - **No guarantees.** What the server checks is not visible from the client; nothing here guarantees against detection or penalties.
 - **Server warnings.** When the game shows a red banner counting down to a ban, the script does not stop on its own; whether to go on is your call.
 

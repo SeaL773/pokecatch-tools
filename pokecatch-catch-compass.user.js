@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.5
+// @version      6.12.6
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, the teams to send to the Underground with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -210,7 +210,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.5';
+  const VERSION = '6.12.6';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -245,7 +245,7 @@
   const TEXT = {
     zh: {
       title: 'PokeCatch 工具箱', tabChapter: '本章', tabHunt: '追捕', tabDex: '图鉴', tabShiny: '异色', tabSlots: '游戏城', tabMine: '地下', tabBattle: '对战',
-      aHelp: '说明', aClose: '关闭', aResize: '调整大小', aRemove: '移除',
+      aHelp: '说明', aClose: '关闭', aSheet: '上下拖动移动，点按切换全高', aRemove: '移除',
       indoor: '室内', other: '其他时段或天气', uncaught: '未收录', unknown: '无法推算',
       last: (s, n) => `最后目标在第 ${s} 步，还剩 ${n} 步`, lastHere: '本步即最后目标',
       noneAhead: '后续没有目标', noneChapter: '当前时段与天气下本章没有目标',
@@ -482,7 +482,6 @@
       ugSendTo: (b) => `${b}现在派`, ugStart: (f) => `${f} 层出发`,
       ugBackTo: (b) => `${b}回来后派`,
       ugAny: '任选计划外的 3 只', ugTwinTip: (lv, sum) => `Lv.${lv} · 能力值总和 ${sum}`,
-      ugShiny: '(闪)',
       ugNowTag: '现在派', ugBackTag: '回来后派', rankTip: (r) => `等阶 ${r}`, monShiny: '异色',
       ugApplyTip: '把这三只放进这个栏位的队伍并选好出发层，不会派出', ugApplyAway: '栏位回来后才能应用',
       ugFromPick: (n) => `出发层要在地下页选第 ${n} 层`, ugFromSoon: (n) => `打开地下页时自动选第 ${n} 层出发`, ugApplyStale: '这支队伍有宝可梦已经派出或不在电脑里，请重新计算。',
@@ -523,6 +522,22 @@
       btRaids: '活动', btBloc: '宝可方块首领', btCandy: '糖果工厂', btPlayed: '今天已打过',
       btRunsToday: (i, n) => `今天已打 ${i} / ${n} 次`,
       btTastes: { atk: '辣', def: '酸', spa: '涩', spd: '苦', spe: '甜', all: '全部口味' },
+      // The Rainbow Pokéblock forecast in the game's tastes window
+      gtTitle: '彩虹方块预测',
+      gtTip: '每只宝可梦吃第几颗彩虹方块会抽到什么口味，是事先定好的：只看它自己吃过几颗，喂给别的宝可梦不影响它。推荐来自 PokeCatch Online 攻略站的图鉴：喜欢的口味喂到 +20%，讨厌的口味放在用不到的那项（−20%）。加成最多给 2 项、合计不超过 +20%，所以也可以分给「或分摊」的两项。',
+      gtRoles: { P: '物攻手', S: '特攻手', p: '双刀偏物攻', s: '双刀偏特攻', m: '双刀均衡' },
+      gtStats: { atk: '攻击', def: '防御', spa: '特攻', spd: '特防', spe: '速度' },
+      gtRecLine: (role, like, dislike) => `${role}：${like}，${dislike}`,
+      gtLike: (s) => `喜欢 ${s} +20%`, gtDislike: (s) => `讨厌 ${s} −20%`,
+      gtSplit: (a, b) => `或分摊 ${a} + ${b}（合计 +20%）`,
+      gtTaste: (taste, stat) => `${taste}（${stat}）`,
+      gtCell: (up, dn) => `喜欢 ${up} · 讨厌 ${dn}`,
+      gtHateAt: (n, look) => `讨厌对上：${n ? `第 ${n} 颗` : `前 ${look} 颗都没有`}`,
+      gtBothAt: (n, look) => `完全符合：${n ? `第 ${n} 颗` : `前 ${look} 颗都没有`}`,
+      gtDone: '已经是推荐的口味：再喂彩虹方块，讨厌的口味一定会换掉',
+      gtHateDone: '讨厌的口味已经对了：再喂彩虹方块会先把它换掉',
+      gtWhich: '有几只一模一样，分不出是哪一只，所以不预测',
+      gtOff: '游戏抽口味的方式和预期对不上，先不预测',
       btCandySub: (type, best) => `今日 ${type}${best ? ` · 记录第 ${best} 层` : ''}`,
       btNoDay: '在游戏里打开一次「活动」页', btRunning: '糖果工厂这一局结束后再计算和应用',
       btStep: (lv, r) => (r ? `${r} 阶` : `Lv.${lv}`), btBar: (p) => `最后一条血打掉 ${p}%`,
@@ -568,7 +583,7 @@
     },
     en: {
       title: 'PokeCatch Tools', tabChapter: 'Chapter', tabHunt: 'Hunt', tabDex: 'Dex', tabShiny: 'Shiny', tabSlots: 'Casino', tabMine: 'Mining', tabBattle: 'Battles',
-      aHelp: 'Help', aClose: 'Close', aResize: 'Resize', aRemove: 'Remove',
+      aHelp: 'Help', aClose: 'Close', aSheet: 'Drag to move it up or down; tap for full height', aRemove: 'Remove',
       indoor: 'Indoors', other: 'Needs another time or weather', uncaught: 'Not caught', unknown: 'Unavailable',
       last: (s, n) => `Last target at step ${s}, ${n} to go`, lastHere: 'This is the last target step',
       noneAhead: 'No targets ahead', noneChapter: 'No targets here at this time and weather',
@@ -805,7 +820,6 @@
       ugSendTo: (b) => `${b}: send now`, ugStart: (f) => `from floor ${f}`,
       ugBackTo: (b) => `${b}: once back`,
       ugAny: 'any three the others leave', ugTwinTip: (lv, sum) => `Lv.${lv} · stat total ${sum}`,
-      ugShiny: ' (shiny)',
       ugNowTag: 'Now', ugBackTag: 'Once back', rankTip: (r) => `Rank ${r}`, monShiny: 'Shiny',
       ugApplyTip: "Puts these three in the bay's team with the start floor; it does not send them", ugApplyAway: 'Once the bay is back',
       ugFromPick: (n) => `Pick start floor ${n} on the Underground screen`, ugFromSoon: (n) => `Start floor ${n} is picked once you open the Underground screen`, ugApplyStale: 'One of this team has gone or left the PC: work it out again.',
@@ -846,6 +860,22 @@
       btRaids: 'Events', btBloc: 'Pokéblock boss', btCandy: 'Candy Factory', btPlayed: 'Done today',
       btRunsToday: (i, n) => `Played ${i} of ${n} today`,
       btTastes: { atk: 'Spicy', def: 'Sour', spa: 'Dry', spd: 'Bitter', spe: 'Sweet', all: 'All flavours' },
+      // The Rainbow Pokéblock forecast in the game's tastes window
+      gtTitle: 'Rainbow Pokéblock forecast',
+      gtTip: 'What each Rainbow Pokéblock draws for a Pokémon is set in advance: it depends only on how many that Pokémon has had, and feeding another Pokémon does not change it. The pick is the PokeCatch Online guide’s Pokédex recommendation: the liked taste fed up to +20%, the disliked one on the stat it does not use (−20%). Boosts go to at most two stats, +20% in all, so they can also be split over the two under “or split”.',
+      gtRoles: { P: 'Physical attacker', S: 'Special attacker', p: 'Mixed, physical', s: 'Mixed, special', m: 'Mixed, balanced' },
+      gtStats: { atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' },
+      gtRecLine: (role, like, dislike) => `${role}: ${like}, ${dislike}`,
+      gtLike: (s) => `like ${s} +20%`, gtDislike: (s) => `dislike ${s} −20%`,
+      gtSplit: (a, b) => `or split ${a} + ${b} (+20% in all)`,
+      gtTaste: (taste, stat) => `${taste} (${stat})`,
+      gtCell: (up, dn) => `Likes ${up} · dislikes ${dn}`,
+      gtHateAt: (n, look) => `Right dislike: ${n ? `block ${n}` : `not in the next ${look}`}`,
+      gtBothAt: (n, look) => `Both right: ${n ? `block ${n}` : `not in the next ${look}`}`,
+      gtDone: 'Already the recommended tastes: another Rainbow Pokéblock always changes its dislike',
+      gtHateDone: 'Its dislike is already right: another Rainbow Pokéblock changes it first',
+      gtWhich: 'Several are exactly alike and it cannot tell which this is: no forecast',
+      gtOff: 'The game draws tastes differently than expected: no forecast',
       btCandySub: (type, best) => `Today ${type}${best ? ` · record: floor ${best}` : ''}`,
       btNoDay: 'Open the Event page in the game once', btRunning: 'Work it out and apply once this Candy Factory run ends',
       btStep: (lv, r) => (r ? `Rank ${r}` : `Lv.${lv}`), btBar: (p) => `${p}% of its last bar`,
@@ -10605,7 +10635,7 @@
 #cc-panel .cc-iconbtn .cc-ico{width:18px;height:18px}
 #cc-panel .cc-grab{display:none;flex:none;justify-content:center;align-items:center;width:100%;height:16px;padding:0;border:0;background:var(--head);cursor:grab;touch-action:none}
 #cc-panel .cc-grab i{width:38px;height:4px;border-radius:2px;background:var(--line2)}
-#cc-panel .cc-resize{position:absolute;left:14px;right:14px;bottom:0;height:7px;cursor:ns-resize;touch-action:none;z-index:1}
+#cc-panel .cc-resize{position:absolute;left:14px;right:14px;bottom:0;height:7px;padding:0;border:0;background:none;cursor:ns-resize;touch-action:none;z-index:1}
 #cc-panel .cc-resize::after{content:"";position:absolute;left:50%;bottom:2px;width:38px;height:3px;margin-left:-19px;border-radius:2px;background:var(--line2);opacity:0;transition:opacity .15s}
 #cc-panel:hover .cc-resize::after{opacity:1}
 #cc-panel .cc-tabs{display:grid;grid-template-columns:repeat(${TABS.length},minmax(0,1fr));gap:4px;padding:0 8px 8px;background:var(--head);border-bottom:1px solid var(--line);user-select:none}
@@ -11094,14 +11124,36 @@
 .dexcard .cc-dexadd svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .dexcard .cc-dexadd:hover{border-color:#f6c445}
 .dexcard .cc-dexadd.cc-in{border-color:#f6c445;color:#f6c445}
-/* Phones: a sheet above the game's bottom bar, half the screen high or tall (.cc-full); tabs show only the open one's name */
+.gt-modal .cc-gt{color:var(--text-2,#c3c9d8);font-size:var(--fs-sm,18px);line-height:1.35}
+.gt-modal .cc-gt-h{display:flex;align-items:center;gap:var(--s2,8px);margin:var(--s4,16px) 0 var(--s2,8px);font:inherit;font-size:var(--fs-caption,16px);color:var(--muted,#9aa3bb);text-transform:uppercase;letter-spacing:.06em}
+.gt-modal .cc-gt-rec{display:flex;align-items:center;gap:var(--s3,12px);padding:var(--s2,8px) var(--s3,12px);border-radius:var(--r-sm,10px);background:var(--sunken,#10131f)}
+.gt-modal .cc-gt-rec>img{flex:0 0 auto;width:40px;height:40px;image-rendering:pixelated}
+.gt-modal .cc-gt-rec span{white-space:nowrap}
+.gt-modal .cc-gt-rec b{color:var(--text,#eef1f8);font-weight:400}
+.gt-modal .cc-gt-rec small{display:block;font-size:var(--fs-caption,16px);color:var(--muted,#9aa3bb)}
+.gt-modal .cc-gt .cc-up{color:var(--green,#4cc96a)}
+.gt-modal .cc-gt .cc-dn{color:var(--danger-text,#ff8a8a)}
+.gt-modal .cc-gt .cc-gt-warn{color:var(--yellow,#ffcb05)}
+.gt-modal .cc-gt-ds{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s2,8px);margin-top:var(--s2,8px)}
+.gt-modal .cc-gt-d{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:10px 2px 6px;border:2px solid transparent;border-radius:var(--r-sm,10px);background:var(--panel-2,#252a3d);font-size:var(--fs-micro,14px);line-height:1.2;white-space:nowrap;overflow:hidden}
+.gt-modal .cc-gt-d .n{position:absolute;top:4px;left:6px;font-family:var(--font-pixel,inherit);color:var(--muted,#9aa3bb)}
+.gt-modal .cc-gt-d img{width:32px;height:32px;image-rendering:pixelated}
+.gt-modal .cc-gt-d small{font-size:inherit}
+.gt-modal .cc-gt-d.cc-hate{border-color:var(--green,#4cc96a)}
+.gt-modal .cc-gt-d.cc-both{border-color:var(--yellow,#ffcb05);background:var(--panel-3,#2e3550)}
+.gt-modal .cc-gt-sum,.gt-modal .cc-gt-note{margin:var(--s2,8px) 0 0;font-size:var(--fs-caption,16px);color:var(--muted,#9aa3bb);text-align:center}
+.gt-modal .cc-gt-sum span{white-space:nowrap}
+.gt-modal .cc-gt-sum i{display:inline-block;width:10px;height:10px;margin-right:4px;border:2px solid var(--green,#4cc96a);border-radius:3px;vertical-align:-1px}
+.gt-modal .cc-gt-sum i.cc-best{border-color:var(--yellow,#ffcb05)}
+/* Phones: a sheet above the game's bottom bar, moved up by its grabber or head (--cc-lift) and sized by its bottom edge; half the screen high or tall (.cc-full); tabs show only the open one's name */
 @media ${PHONE}{
 #cc-btn{right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px))}
-#cc-panel{left:8px!important;right:8px!important;top:auto!important;bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;width:auto;height:62vh;height:62dvh;max-height:calc(100vh - 100px);max-height:calc(100dvh - 100px - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px));border-radius:16px;transition:height .2s ease}
+#cc-panel{left:8px!important;right:8px!important;top:auto!important;bottom:calc(84px + env(safe-area-inset-bottom,0px) + var(--cc-lift,0px))!important;width:auto;height:62vh;height:62dvh;max-height:calc(100vh - 100px - var(--cc-lift,0px));max-height:calc(100dvh - 100px - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px) - var(--cc-lift,0px));border-radius:16px;transition:height .2s ease,bottom .2s ease}
 #cc-panel.cc-full{height:calc(100vh - 100px);height:calc(100dvh - 100px - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px))}
 #cc-panel.cc-drag{transition:none}
 #cc-panel .cc-grab{display:flex}
-#cc-panel .cc-resize{display:none}
+#cc-panel .cc-resize{position:relative;left:auto;right:auto;bottom:auto;flex:none;height:18px}
+#cc-panel .cc-resize::after{bottom:7px;opacity:1}
 #cc-panel .cc-head{height:38px;cursor:default}
 #cc-panel .cc-logo{width:22px;height:22px}
 #cc-panel .cc-tabs{display:flex;gap:4px;padding:0 6px 6px}
@@ -11184,7 +11236,7 @@
     btn.innerHTML = `<img src="${PX.emblem}" alt="">`;
     panel = document.createElement('div');
     panel.id = 'cc-panel';
-    panel.innerHTML = `<button class="cc-grab" type="button" data-ta="aResize"><i></i></button>
+    panel.innerHTML = `<button class="cc-grab" type="button" data-ta="aSheet"><i></i></button>
 <div class="cc-head"><img class="cc-logo" src="${PX.emblem}" alt=""><b class="cc-title" data-t="title"></b><span class="cc-gap"></span><button class="cc-updchip" type="button" data-upd hidden></button><button class="cc-iconbtn" type="button" data-set>${ico('sliders')}</button><button class="cc-iconbtn" type="button" data-x data-ta="aClose">${ico('x')}</button></div>
 <div class="cc-status"><div class="cc-statebar" data-state="off"><button class="cc-state" type="button" data-run><span class="cc-statei"><span data-state-icon></span><i class="cc-dot"></i></span><span class="cc-statet"><b data-state-title></b><small class="cc-stat"></small></span></button><button class="cc-radd cc-power" type="button" data-power hidden></button></div></div>
 <nav class="cc-tabs">${TABS.map(([k, label, src]) => `<button type="button" data-tab="${k}"><span class="cc-tabi">${pxi(src, 32)}${k === 'queue' ? '<small class="cc-qbadge" data-q-count hidden></small>' : ''}</span><span data-t="${label}"></span></button>`).join('')}</nav>
@@ -11201,7 +11253,7 @@
   <div class="cc-poprow"><span data-t="setAuthor"></span><span><a class="cc-link" href="https://github.com/${REPO.split('/')[0]}" target="_blank" rel="noopener">${REPO.split('/')[0]}</a><a class="cc-link" href="https://github.com/${REPO}" target="_blank" rel="noopener" data-t="setStar"></a></span></div>
 </div>
 <div class="cc-tip" data-tip role="tooltip" hidden></div>
-<div class="cc-resize" aria-hidden="true"></div>`;
+<button class="cc-resize" type="button" tabindex="-1" aria-hidden="true"></button>`;
     root.append(btn, panel);
     hydrate(panel.querySelector('.cc-tabs'));
     body = panel.querySelector('.cc-body');
@@ -11492,7 +11544,7 @@
     if (pos) Object.assign(panel.style, { left: pos.x + 'px', top: pos.y + 'px', right: 'auto', bottom: 'auto' });
     const bpos = store.get('btnPos', null);
     if (bpos) place(btn, +bpos.x || 0, +bpos.y || 0);
-    // The head drags the panel, by mouse or touch; on a phone it sizes the sheet instead (below)
+    // The head drags the panel, by mouse or touch; on a phone it moves the sheet up and down instead (below)
     const head = panel.querySelector('.cc-head');
     head.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || e.target.closest('button') || matchMedia(PHONE).matches) return;
@@ -11507,20 +11559,24 @@
       head.addEventListener('pointermove', move); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
       e.preventDefault();
     });
-    // Heights you set: on a computer the panel's, by its bottom edge; on a phone the sheet's, by its grabber or head.
-    // Without one the panel is 520px high and the sheet half the screen; a tap on the grabber switches the sheet to the
-    // full height and back.
+    // Heights you set, by the bottom edge: on a computer the panel's; on a phone the sheet's, its top staying put.
+    // Without one the panel has its default height and the sheet half the screen; a tap on the grabber switches the
+    // sheet to the full height and back. The sheet's grabber and head move it up and down: sheetLift is how far above
+    // the game's bottom bar it sits.
     const grab = panel.querySelector('.cc-grab'), sizer = panel.querySelector('.cc-resize'), phoneQ = matchMedia(PHONE);
-    let sheetFull = !!store.get('sheetFull', false), sheetH = +store.get('sheetH', 0) || 0, panelH = +store.get('panelH', 0) || 0, sheetMoved = false;
+    let sheetFull = !!store.get('sheetFull', false), sheetH = +store.get('sheetH', 0) || 0, panelH = +store.get('panelH', 0) || 0;
+    let sheetLift = Math.max(0, +store.get('sheetLift', 0) || 0), sheetMoved = false;
     const applyHeight = () => {
       const phone = phoneQ.matches, h = phone ? (sheetFull ? 0 : sheetH) : panelH;
       panel.classList.toggle('cc-full', phone && sheetFull);
       panel.style.height = h ? h + 'px' : '';
+      panel.style.setProperty('--cc-lift', (phone && !sheetFull ? sheetLift : 0) + 'px');
     };
     applyHeight();
     phoneQ.addEventListener('change', applyHeight);
     sizer.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || phoneQ.matches) return;
+      if (e.button !== 0) return;
+      if (phoneQ.matches) { sheetSize(e); return; }
       // Pinned by its top, so the bottom edge follows the pointer
       const r = panel.getBoundingClientRect(), y0 = e.clientY, vh = document.documentElement.clientHeight || innerHeight;
       place(panel, r.left, r.top);
@@ -11535,38 +11591,60 @@
       e.preventDefault();
     });
     grab.onclick = () => { if (sheetMoved) sheetMoved = false; else { sheetFull = !sheetFull; store.set('sheetFull', sheetFull); applyHeight(); } };
-    // The sheet stays at the height it is let go at; let go under 150px it closes and keeps the height it had
-    const sheetDrag = (e) => {
+    // The sheet's bottom edge: down as far as the game's bottom bar, up to 180px high
+    const sheetSize = (e) => {
+      const y0 = e.clientY, h0 = panel.offsetHeight, lift0 = sheetFull ? 0 : sheetLift;
+      let moved = false;
+      const move = (ev) => {
+        if (!moved && Math.abs(ev.clientY - y0) < 6) return;
+        moved = true;
+        panel.classList.add('cc-drag');
+        panel.classList.remove('cc-full');
+        const h = Math.round(Math.max(180, Math.min(h0 + lift0, h0 + ev.clientY - y0)));
+        panel.style.height = h + 'px';
+        panel.style.setProperty('--cc-lift', lift0 + h0 - h + 'px');
+      };
+      const up = () => {
+        sizer.removeEventListener('pointermove', move); sizer.removeEventListener('pointerup', up); sizer.removeEventListener('pointercancel', up);
+        panel.classList.remove('cc-drag');
+        if (!moved) return;
+        sheetH = Math.round(parseFloat(panel.style.height)); sheetLift = Math.max(0, lift0 + h0 - sheetH); sheetFull = false;
+        store.set('sheetFull', false); store.set('sheetH', sheetH); store.set('sheetLift', sheetLift);
+        applyHeight();
+      };
+      try { sizer.setPointerCapture(e.pointerId); } catch {}
+      sizer.addEventListener('pointermove', move); sizer.addEventListener('pointerup', up); sizer.addEventListener('pointercancel', up);
+      e.preventDefault();
+    };
+    // The grabber and head move the sheet at its height, its top stopping where that height would start to shrink
+    const sheetMove = (e) => {
       const b = e.target.closest('button');
       if (e.button !== 0 || (b && b !== grab) || !phoneQ.matches) return;
-      const el = e.currentTarget, y0 = e.clientY, h0 = panel.offsetHeight;
       sheetMoved = false;
+      if (sheetFull) return;
+      const el = e.currentTarget, y0 = e.clientY, lift0 = sheetLift;
+      const room = Math.max(0, parseFloat(getComputedStyle(panel).maxHeight) + lift0 - panel.offsetHeight);
       const move = (ev) => {
         if (!sheetMoved && Math.abs(ev.clientY - y0) < 6) return;
         sheetMoved = true;
         panel.classList.add('cc-drag');
-        panel.classList.remove('cc-full');
-        panel.style.height = Math.max(60, h0 - (ev.clientY - y0)) + 'px';
+        sheetLift = Math.round(Math.max(0, Math.min(room, lift0 - (ev.clientY - y0))));
+        panel.style.setProperty('--cc-lift', sheetLift + 'px');
       };
       const up = () => {
         el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
         panel.classList.remove('cc-drag');
-        if (!sheetMoved) return;
-        const h = panel.offsetHeight;
-        if (h < 150) { applyHeight(); setOpen(false); return; }
-        sheetFull = false; sheetH = Math.max(180, Math.round(h));
-        store.set('sheetFull', false); store.set('sheetH', sheetH);
-        applyHeight();
+        if (sheetMoved) store.set('sheetLift', sheetLift);
       };
       try { el.setPointerCapture(e.pointerId); } catch {}
       el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
       e.preventDefault();
     };
-    grab.addEventListener('pointerdown', sheetDrag);
-    head.addEventListener('pointerdown', sheetDrag);
+    grab.addEventListener('pointerdown', sheetMove);
+    head.addEventListener('pointerdown', sheetMove);
     if (store.get('open', false)) { panel.classList.add('cc-open'); requestAnimationFrame(keepOnScreen); }
     loadNames(lang);
-    watchDex();
+    watchPage();
   }
 
   // The automatic mode: one at a time, so picking one turns the others off
@@ -11750,9 +11828,7 @@
     b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[inQ ? 'check' : 'plus']}</svg>${inQ ? T().cardIn : T().cardAdd}`;
     b.classList.toggle('cc-in', inQ);
   }
-  let dexRaf = 0;
   function decorateDex() {
-    dexRaf = 0;
     document.querySelectorAll('.dexcard-modal:not(.pl-modal):not(.mon-modal) .dexcard').forEach((card) => {
       const sum = card.querySelector('.dc-head .dc-sum');
       const id = dexIdOf(card);
@@ -11770,8 +11846,124 @@
       paintDexBtn(b);
     });
   }
-  function watchDex() {
-    const observer = new MutationObserver(() => { if (!dexRaf) dexRaf = requestAnimationFrame(decorateDex); });
+
+  // ---------- Tastes: the Rainbow Pokéblock forecast in the game's tastes window ----------
+  // The PokeCatch Online guide's taste pick for each Pokémon (EEEEEEEEdison/pokecatch-online-guide: tasteRec in
+  // docs/.vitepress/data/pokedex-full.json at 846b677), grouped by role and second taste. The letter is the role: P a
+  // physical attacker, S a special one, p and s a mixed attacker leaning physical or special, m a balanced one; the
+  // digit, the second taste's place in TASTE_KEYS. The first taste is the role's attack stat, maxed alone; the
+  // disliked one, the other attack stat.
+  const TASTE_KEYS = ['atk', 'def', 'spa', 'spd', 'spe'];
+  const TASTE_REC = 'P1:10,11,13,14,16,17,19,27,28,29,30,31,32,33,34,46,47,62,66,67,74,75,76,79,84,88,90,95,98,99,104,105,108,109,110,111,112,118,127,140,141,158,159,160,167,168,185,190,194,195,204,205,206,207,208,209,210,211,212,213,216,217,220,221,227,231,232,236,246,247,248,258,259,260,261,262,263,265,266,268,274,276,286,287,290,292,293,294,296,297,300,302,303,304,305,306,307,308,316,317,318,327,328,329,336,338,341,342,347,348,353,354,355,356,359,369,371,372,374,376,377,389,396,397,399,400,401,402,403,404,405,408,409,410,412,418,430,431,434,435,438,442,443,444,447,449,450,451,454,455,463,464,473,477,498,499,500,504,505,506,507,508,509,519,520,522,524,525,526,531,532,533,534,538,539,543,544,551,552,554,557,558,559,560,564,565,566,568,569,572,585,588,589,594,597,598,599,600,602,610,611,614,619,621,622,623,624,625,626,627,628,629,630,633,634,636,650,651,652,659,660,661,662,664,674,675,679,680,686,687,688,689,696,697,710,711,712,713,41201,41202,58501,58502,58503,71001,71002,71003,71102,71103,72081,72121,72141,72481,72601,73021,73031,73061 P3:15,21,23,24,39,41,48,56,68,83,89,106,107,119,130,133,136,143,147,148,149,161,197,214,234,235,237,313,349,352,427,446,475,529,530,708,709,71301,73541 P4:18,20,22,42,50,51,52,53,57,61,77,78,85,115,123,128,142,162,169,215,241,244,250,264,277,288,289,291,301,330,335,373,383,398,419,424,428,432,445,452,461,466,470,472,486,494,510,521,523,542,545,550,553,555,567,573,586,601,612,620,632,638,639,644,663,676,701,717,718,52101,55001,58601,58602,58603,64501,64601,64801,67601,67602,67603,67604,67605,67606,67607,67608,67609,70151,71101,71151,71271,71421,71501,72571,73081,73591,73731,74281,74451,74751 S1:80,81,82,102,103,114,116,117,120,129,138,139,175,177,183,184,191,201,202,203,218,219,222,223,224,245,267,278,279,285,299,309,320,321,324,331,332,360,361,362,363,364,365,366,368,415,416,433,436,437,462,465,471,481,485,489,495,496,501,502,503,511,513,515,527,535,536,546,548,556,562,563,570,595,604,605,607,608,609,613,631,666,667,684,703,719,721,20101,20102,20103,20104,20105,20106,20107,20108,20109,20110,20111,20112,20113,20114,20115,20116,20117,20118,20119,20120,20121,20122,20123,20124,20125,20126,20127,35101,35102,35103,41302,47901,47902,47903,47904,47905,55501,66601,66602,66603,66604,66605,66606,66607,66608,66609,66610,66611,66612,66613,66614,66615,66616,66617,66618,66619,70031,70091,70801,75311 S3:1,2,3,4,5,12,35,36,37,43,44,45,54,55,72,86,92,96,97,113,131,134,137,155,156,163,164,165,166,170,171,173,174,176,179,180,181,182,186,187,188,192,199,200,226,228,238,242,252,255,270,271,272,280,281,282,283,284,314,315,322,323,325,326,337,344,345,346,350,357,358,378,393,394,395,406,413,420,421,422,423,439,440,456,458,467,468,476,488,517,518,574,575,576,577,578,579,582,583,584,590,591,592,593,606,618,653,654,656,669,670,671,672,673,677,682,683,691,692,693,694,698,699,700,704,705,706,714,720,42101,42201,42301,59201,59301,66901,66902,66903,66904,67001,67002,67003,67004,67101,67102,67103,67104,71811,72001,73231 S4:6,25,26,38,49,63,64,65,93,94,100,101,121,122,124,125,135,145,146,150,151,157,178,189,193,196,229,239,243,253,254,310,311,312,370,380,381,382,385,386,407,417,429,441,457,469,474,479,480,482,483,484,490,491,492,493,497,512,514,516,528,547,549,561,571,587,596,615,617,635,637,641,642,643,647,648,655,657,658,668,678,695,702,715,38601,38602,38603,49201,49301,49302,49303,49304,49305,49306,49307,49308,49309,49310,49311,49312,49313,49314,49315,49316,64101,64201,64602,66801,67801,70062,70181,70651,70941,71502,72291,72541,72821,73101,73621,73801,73811,73821,77191,90025,90225 m1:132,379,453 m4:640 p1:7,8,69,257,275,298,351,375,387,388,537,580,685,690,707 p3:9,40,87,144,240,333,334,343 p4:59,198,319,478,581,645,73191,73761,73831,74481 s1:70,91,152,153,154,225,230,256,273,339,340,367,390,391,411,414,540,541,603,616,665,681,41301,68101,73341,74601 s3:58,71,172,233,269,295,425,426,459,460,17201 s4:60,73,126,249,251,384,392,448,487,646,649,716,48701,64901,64902,64903,64904,70061,73841';
+  let tasteRecs = null;
+  function tasteRecOf(id) {
+    if (!tasteRecs) {
+      tasteRecs = new Map();
+      for (const group of TASTE_REC.split(' ')) {
+        const [code, ids] = group.split(':');
+        for (const n of ids.split(',')) tasteRecs.set(+n, code);
+      }
+    }
+    let code = tasteRecs.get(id) ?? tasteRecs.get(NS.FORMS?.baseOf?.(id));
+    // One the guide has not rated: its better attack stat, with no second taste
+    const stats = NS.Game.DEX?.[id]?.stats;
+    if (!code && stats) code = stats.atk >= stats.spa ? 'P' : 'S';
+    if (!code) return null;
+    const up = 'Ppm'.includes(code[0]) ? 'atk' : 'spa';
+    return { role: code[0], up, dn: up === 'atk' ? 'spa' : 'atk', sub: TASTE_KEYS[code[1]] ?? null };
+  }
+  const ownMons = () => NS?.Game?.S?.mons || [];
+  // A Rainbow Pokéblock draws through TASTES.draw from the tastes the Pokémon has, on Game.fixedRoll('taste',
+  // '<uid>:<n>', slot), n the Rainbow Pokéblocks it had before (its td): the game's useMystery. Its draws are set
+  // ahead, and only its own blocks move them on.
+  const TASTE_LOOK = 99;   // draws looked through for the first right one
+  function tasteDraws(m, n, t = m.taste || null) {
+    const out = [], from = Math.max(0, Math.floor(+m.td || 0));
+    for (let i = 0; i < n; i++) {
+      const key = `${m.uid}:${from + i}`;
+      let slot = 0;
+      t = NS.TASTES.draw(t, () => NS.Game.fixedRoll('taste', key, slot++));
+      out.push({ up: Object.keys(t.up)[0], dn: t.h });
+    }
+    return out;
+  }
+  // The save's tastes drawn again from none, each Pokémon's blocks in turn: the forecast shows only while every one
+  // comes out as the save holds it. One from another trainer drew on that trainer's rolls, so it is left out.
+  let tasteCheck = { key: null, ok: true };
+  function tastesAgree() {
+    const mons = ownMons().filter((m) => m.taste?.h && !m.ot && Math.floor(+m.td || 0) > 0);
+    const key = mons.map((m) => `${m.uid}:${m.td}:${m.taste.h}`).join(' ');
+    if (key !== tasteCheck.key) tasteCheck = { key, ok: mons.every((m) => tasteDraws({ uid: m.uid }, Math.floor(+m.td)).at(-1).dn === m.taste.h) };
+    return tasteCheck.ok;
+  }
+  // The Pokémon a game card shows: its species and shininess by its sprite, then its level, its HP and its wins;
+  // none when several are alike in all of them
+  function monOfCard(card) {
+    const id = dexIdOf(card);
+    if (!id) return null;
+    const shiny = [...card.querySelectorAll('.dc-hero img')].some((img) => /assets\/pokemon\/(?:[\w-]+\/)*shiny\//.test(img.getAttribute('src') || ''));
+    const text = (el) => (el?.textContent || '').replace(/\s/g, '');
+    const lv = +text(card.querySelector('.dc-fact .lvl')).replace(/\D/g, '');
+    const hp = text(card.querySelector('.dc-fact .hp-now'));
+    const wins = text(card.querySelectorAll('.dc-history .dc-fact b')[4]).replace(/\D/g, '');
+    let fit = ownMons().filter((m) => m.id === id && !!m.shiny === shiny && (!lv || m.level === lv));
+    if (fit.length > 1 && hp) fit = fit.filter((m) => { const h = NS.Game.cardHp?.(m); return !h || `${h.cur}/${h.max}` === hp; });
+    if (fit.length > 1 && wins) fit = fit.filter((m) => String(m.wins ?? '') === wins);
+    return fit.length === 1 ? fit[0] : null;
+  }
+  // The block under the window's Rainbow Pokéblock: the guide's pick, the next draws (edged green where the dislike
+  // is the pick's, gold where both tastes are), and the first block to get the dislike right, then both
+  function tasteHTML(id, m) {
+    const t = T(), rec = tasteRecOf(id);
+    const icon = (k) => `<img src="${esc(itemSrc(NS.TASTES.ITEM[k]))}" alt="">`;
+    const name = (k) => t.gtTaste(t.btTastes[k], t.gtStats[k]);
+    const draws = m && tastesAgree() ? tasteDraws(m, TASTE_LOOK) : null;
+    const now = draws && rec && m.taste?.h === rec.dn ? (m.taste.up?.[rec.up] > 0 ? t.gtDone : t.gtHateDone) : '';
+    // The heading's help is the game's own button: its page script opens and places the tip
+    const head = `<h5 class="cc-gt-h">${t.gtTitle}${NS.UI?.helpTip ? NS.UI.helpTip(esc(t.gtTitle), esc(t.gtTip)) : ''}</h5>`
+      + (rec ? `<div class="cc-gt-rec">${icon(rec.up)}<div>${t.gtRecLine(`<b>${t.gtRoles[rec.role]}</b>`,
+        `<span class="cc-up">${t.gtLike(t.gtStats[rec.up])}</span>`, `<span class="cc-dn">${t.gtDislike(t.gtStats[rec.dn])}</span>`)}`
+        + `${rec.sub ? `<small>${t.gtSplit(t.gtStats[rec.up], t.gtStats[rec.sub])}</small>` : ''}${now ? `<small class="cc-gt-warn">${now}</small>` : ''}</div></div>` : '');
+    if (!draws) return `${head}<p class="cc-gt-note">${m ? t.gtOff : t.gtWhich}</p>`;
+    const hateAt = rec ? draws.findIndex((d) => d.dn === rec.dn) + 1 : 0;
+    const bothAt = rec ? draws.findIndex((d) => d.dn === rec.dn && d.up === rec.up) + 1 : 0;
+    const cells = draws.slice(0, 5).map((d, i) => {
+      const hate = !!rec && d.dn === rec.dn, both = hate && d.up === rec.up;
+      return `<div class="cc-gt-d${both ? ' cc-both' : hate ? ' cc-hate' : ''}" title="${esc(t.gtCell(name(d.up), name(d.dn)))}">`
+        + `<span class="n">${i + 1}</span>${icon(d.up)}<span class="cc-up">↑${t.gtStats[d.up]}</span><small class="cc-dn">↓${t.gtStats[d.dn]}</small></div>`;
+    }).join('');
+    return `${head}<div class="cc-gt-ds">${cells}</div>`
+      + (rec ? `<p class="cc-gt-sum"><span><i></i>${t.gtHateAt(hateAt, TASTE_LOOK)}</span> · <span><i class="cc-best"></i>${t.gtBothAt(bothAt, TASTE_LOOK)}</span></p>` : '');
+  }
+  // The game opens a Pokémon's tastes window from its card, which it closes first: that card's Pokémon
+  let tasteCard = null;
+  function decorateTastes() {
+    const card = document.querySelector('.mon-card'), id = card && dexIdOf(card);
+    if (id) tasteCard = { id, uid: monOfCard(card)?.uid ?? null };
+    const body = document.querySelector('.gt-modal .modal-body');
+    if (!body || !tasteCard || !NS?.TASTES?.draw) return;
+    const m = (tasteCard.uid && ownMons().find((x) => x.uid === tasteCard.uid)) || null;
+    const state = [lang, tasteCard.id, m?.uid, m?.td, m?.taste?.h, Object.keys(m?.taste?.up || {})].join('|');
+    let el = body.querySelector('.cc-gt');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'cc-gt';
+      body.append(el);
+    }
+    if (el.dataset.state === state) return;   // identical writes would retrigger the page observer
+    el.dataset.state = state;
+    el.innerHTML = tasteHTML(tasteCard.id, m);
+  }
+
+  // ---------- The game's page: our additions to its cards, put back as it redraws them ----------
+  let pageRaf = 0;
+  function decoratePage() {
+    pageRaf = 0;
+    decorateDex();
+    decorateTastes();
+  }
+  function watchPage() {
+    const observer = new MutationObserver(() => { if (!pageRaf) pageRaf = requestAnimationFrame(decoratePage); });
     observer.observe(document.body, { childList: true, subtree: true });
   }
 
@@ -12819,12 +13011,12 @@ ${prizes}`;
     const more = chips.length - max;
     return `<div class="cc-ugl">${chips.slice(0, max).join('')}${more > 0 ? `<span class="cc-ugi cc-dim">+${more}</span>` : ''}${sum.money ? `<span class="cc-ugm">${big(sum.money)} ₽</span>` : ''}</div>`;
   }
-  // Several of one species among these: the shiny ones marked so, each with its level and stat total on hover
+  // Several of one species among these: each with its level and stat total on hover (a shiny one shows by its sprite)
   function ugTwins(mons) {
     const G = NS.Game, t = T(), by = new Map(), out = new Map();
     const total = (m) => { try { return Object.values(G.statsOf(m)).reduce((s, v) => s + (+v || 0), 0); } catch { return 0; } };
     for (const m of mons) { if (!by.has(m.id)) by.set(m.id, new Map()); by.get(m.id).set(m.uid, m); }
-    for (const set of by.values()) if (set.size > 1) for (const m of set.values()) out.set(m.uid, { mark: m.shiny ? t.ugShiny : '', tip: t.ugTwinTip(+m.level || 1, total(m)) });
+    for (const set of by.values()) if (set.size > 1) for (const m of set.values()) out.set(m.uid, t.ugTwinTip(+m.level || 1, total(m)));
     return out;
   }
   // Why one of the teams cannot go now, '' when it can: it left your PC, went today since, or is on a Candy Factory run
@@ -12841,9 +13033,9 @@ ${prizes}`;
     return `<div class="cc-ugmems">${mons.map((m) => {
       const tag = candy.has(m.uid) ? t.ugInCandy : party.has(m.uid) ? t.ugInParty : buddy && m.uid === buddy ? t.ugBuddy : '', tw = twins?.get(m.uid), r = rankOf(m);
       const out = why ? why(m) : candy.has(m.uid) ? tag : '';
-      const tip = [rawName(m.id) + (tw ? tw.mark : ''), tw ? tw.tip : `Lv.${+m.level || 1}`, m.shiny && !tw?.mark && t.monShiny, r && t.rankTip(RANKS[r] || r), out || tag].filter(Boolean).join(' · ');
+      const tip = [rawName(m.id), tw || `Lv.${+m.level || 1}`, m.shiny && t.monShiny, r && t.rankTip(RANKS[r] || r), out || tag].filter(Boolean).join(' · ');
       const sub = `${slim ? '' : `Lv.${+m.level || 1}`}${tag ? `<em>${tag}</em>` : ''}`;
-      return `<span class="cc-ugmem${out ? ' cc-ugout' : ''}" title="${esc(tip)}"><span class="cc-pic">${spr(m.id, 30, 26, !!m.shiny)}${shinyBadge(m)}${rankBadge(r)}</span><span><b>${nameOf(m.id)}${tw ? tw.mark : ''}</b>${sub ? `<small>${sub}</small>` : ''}</span></span>`;
+      return `<span class="cc-ugmem${out ? ' cc-ugout' : ''}" title="${esc(tip)}"><span class="cc-pic">${spr(m.id, 30, 26, !!m.shiny)}${shinyBadge(m)}${rankBadge(r)}</span><span><b>${nameOf(m.id)}</b>${sub ? `<small>${sub}</small>` : ''}</span></span>`;
     }).join('')}</div>`;
   }
   // Each bay once: a free one as a line, with what its team as it stands gets leaving next on known seeds (ugNextRun);
@@ -13002,8 +13194,8 @@ ${prizes}`;
     const note = held && !from ? `<div class="cc-ugn${soon ? '' : ' cc-ugy'}">${esc(soon ? t.ugFromSoon(x.start) : t.ugFromPick(x.start))}</div>` : '';
     return [held && (from || soon) ? doneHTML(t.btApplied) : `<button type="button" class="cc-radd" data-ug-apply="${x.bay}" title="${esc(t.ugApplyTip)}">${t.btApply}</button>`, note];
   }
-  // A team's names, each kept whole when they wrap, marked when the teams hold several of its species
-  const ugNames = (mons, twins) => mons.map((m) => { const tw = twins?.get(m.uid); return `<i${tw ? ` title="${esc(tw.tip)}"` : ''}>${nameOf(m.id)}${tw ? tw.mark : ''}</i>`; }).join(lang === 'zh' ? '、' : ', ');
+  // A team's names, each kept whole when they wrap
+  const ugNames = (mons) => mons.map((m) => `<i>${nameOf(m.id)}</i>`).join(lang === 'zh' ? '、' : ', ');
   // This trainer's expeditions on one game day (ugLogDays), the deepest first: the day ugLogAt holds, else the latest.
   // Times are when each left.
   function ugLogHTML() {

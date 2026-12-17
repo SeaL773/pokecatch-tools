@@ -8080,3 +8080,135 @@ test('Arceus: with no fight to work out, the Events page still shows it as the g
   assert.equal(card(), '');
   assert.deepEqual(g.wbCalls, []);
 });
+
+// ---------- Tastes: the Rainbow Pokéblock forecast ----------
+const TASTE_ORDER = ['atk', 'def', 'spa', 'spd', 'spe'];
+// The game's TASTES (v0.6.247) as far as the forecast reads it: draw (a disliked taste other than the one held, then
+// a liked one other than that, at +10 %) and each taste's Pokéblock
+const GAME_TASTES = {
+  ORDER: TASTE_ORDER,
+  ITEM: { atk: 'taste-spicy', def: 'taste-sour', spa: 'taste-dry', spd: 'taste-bitter', spe: 'taste-sweet' },
+  draw(prev, rnd = Math.random) {
+    const dis = TASTE_ORDER.filter((k) => k !== prev?.h), h = dis[Math.floor(rnd() * dis.length)];
+    const like = TASTE_ORDER.filter((k) => k !== h), up = like[Math.floor(rnd() * like.length)];
+    return { h, up: { [up]: 9 }, sw: {}, n: 0 };
+  },
+};
+// The save's Pokémon, the game's rolls (its fixedRoll for trainer 1:2) and card HP, then the Pokédex card and tastes
+// sections as the page runs them
+function tasteGame(mons) {
+  const g = game({ more: () => ({ TASTES: GAME_TASTES }) });
+  Object.assign(g.state, { trainer: { since: 1, id: 2 }, mons });
+  Object.assign(g.ns.Game, {
+    fixedRoll: (key, n, slot = 0) => eggHash01(`1:2|${key}|${n}|${slot}`),
+    cardHp: (m) => ({ cur: m.hp, max: m.maxHp }),
+    DEX: { 99001: { stats: { atk: 60, spa: 95 } } },
+  });
+  panelLoad(g, { esc: escLine(), itemSrc: 'const itemSrc = (id) => `i/${id}.png`;' },
+    source.slice(source.indexOf('  // ---------- Pokédex: "add to queue"'), source.indexOf("  // ---------- The game's page:")));
+  return g;
+}
+// The game's useMystery: its draw on fixedRoll('taste', '<uid>:<td>', slot++) from the tastes held, then td + 1
+function feedRainbow(g, m) {
+  const key = `${m.uid}:${m.td || 0}`;
+  let slot = 0;
+  m.taste = GAME_TASTES.draw(m.taste || null, () => g.ns.Game.fixedRoll('taste', key, slot++));
+  m.td = (m.td || 0) + 1;
+}
+const tasteOf = (m) => ({ up: Object.keys(m.taste.up)[0], dn: m.taste.h });
+const forecast = (g, i, n) => JSON.parse(g.run(`JSON.stringify(tasteDraws(ownMons()[${i}], ${n}))`));
+test("tastes: the forecast is the game's own next draws, and only that Pokémon's Rainbow Pokéblocks move it on", () => {
+  const g = tasteGame([{ uid: 'pal', id: 484, td: 1, taste: { h: 'def', up: { spd: 9 } } }, { uid: 'exe', id: 103 }]);
+  const [pal, exe] = g.state.mons, palAhead = forecast(g, 0, 6), exeAhead = forecast(g, 1, 2);
+  for (const want of exeAhead) {
+    feedRainbow(g, exe);
+    assert.deepEqual(tasteOf(exe), want);
+  }
+  assert.deepEqual(forecast(g, 0, 6), palAhead);
+  for (const want of palAhead) {
+    feedRainbow(g, pal);
+    assert.deepEqual(tasteOf(pal), want);
+  }
+});
+test("tastes: the window's block gives the guide's pick, edges the draws that fit it and counts the blocks to them", () => {
+  const g = tasteGame([{ uid: 'pal', id: 484 }]);
+  feedRainbow(g, g.state.mons[0]);   // one Rainbow Pokéblock had, its tastes as the game drew them
+  // The game's draws from here, on a copy: Palkia is a special attacker, so Sp. Atk liked and Attack disliked
+  const copy = { ...g.state.mons[0] }, draws = [];
+  for (let n = 0; n < 99; n++) {
+    feedRainbow(g, copy);
+    draws.push(tasteOf(copy));
+  }
+  const hateAt = draws.findIndex((d) => d.dn === 'atk') + 1, bothAt = draws.findIndex((d) => d.dn === 'atk' && d.up === 'spa') + 1;
+  const html = g.run('tasteHTML(484, ownMons()[0])');
+  assert.match(html, /特攻手/);
+  assert.match(html, /class="cc-gt-rec"><img src="i\/taste-dry\.png"/);
+  assert.match(html, /喜欢 特攻 \+20%/);
+  assert.match(html, /讨厌 攻击 −20%/);
+  assert.match(html, /或分摊 特攻 \+ 速度（合计 \+20%）/);
+  const at = (n) => (n ? `第 ${n} 颗` : '前 99 颗都没有');
+  assert.equal(html.match(/class="cc-gt-sum">(.*?)<\/p>/)?.[1].replace(/<[^>]*>/g, ''), `讨厌对上：${at(hateAt)} · 完全符合：${at(bothAt)}`);
+  const marks = draws.slice(0, 5).map((d) => (d.dn !== 'atk' ? '' : d.up === 'spa' ? 'cc-both' : 'cc-hate'));
+  assert.ok(marks.some(Boolean));
+  assert.deepEqual([...html.matchAll(/class="cc-gt-d(?: ([^"]*))?"/g)].map((m) => m[1] || ''), marks);
+  assert.doesNotMatch(html, /cc-gt-warn|cc-gt-note/);
+});
+test('tastes: one at the pick is warned off another Rainbow Pokéblock; one not told apart, or a save the draws do not give, gets no forecast', () => {
+  const g = tasteGame([
+    { uid: 'k', id: 64602, taste: { h: 'atk', up: { spa: 9, def: 3 } } },   // likes Sp. Atk, dislikes Attack: the pick
+    { uid: 'h', id: 64602, taste: { h: 'atk', up: { spe: 9 } } },           // the dislike only
+    { uid: 'r', id: 6 },
+  ]);
+  assert.match(g.run('tasteHTML(64602, ownMons()[0])'), /class="cc-gt-warn">已经是推荐的口味：再喂彩虹方块，讨厌的口味一定会换掉</);
+  assert.match(g.run('tasteHTML(64602, ownMons()[1])'), /class="cc-gt-warn">讨厌的口味已经对了：再喂彩虹方块会先把它换掉</);
+  const which = g.run('tasteHTML(64602, null)');
+  assert.match(which, /特攻手/);
+  assert.match(which, /有几只一模一样，分不出是哪一只/);
+  assert.doesNotMatch(which, /cc-gt-ds/);
+  // A save's tastes drawn again from none: one from another trainer drew on that trainer's rolls and does not count
+  const r = g.state.mons[2], other = (k) => TASTE_ORDER.find((x) => x !== k);
+  feedRainbow(g, r);
+  feedRainbow(g, r);
+  const traded = { uid: 't', id: 6, ot: 'Ann' };
+  feedRainbow(g, traded);
+  traded.taste = { ...traded.taste, h: other(traded.taste.h) };
+  g.state.mons.push(traded);
+  assert.match(g.run('tasteHTML(6, ownMons()[2])'), /cc-gt-ds/);
+  r.taste = { ...r.taste, h: other(r.taste.h) };
+  const off = g.run('tasteHTML(6, ownMons()[2])');
+  assert.match(off, /游戏抽口味的方式和预期对不上，先不预测/);
+  assert.doesNotMatch(off, /cc-gt-ds/);
+});
+test("tastes: the card's Pokémon is told by its sprite, level, HP and wins; two alike in all of them are not guessed", () => {
+  const g = tasteGame([
+    { uid: 'a', id: 103, level: 100, hp: 300, maxHp: 300, wins: 1234 },
+    { uid: 'b', id: 103, level: 100, hp: 250, maxHp: 300, wins: 9 },
+    { uid: 'c', id: 103, level: 100, hp: 300, maxHp: 300, wins: 9 },
+    { uid: 'd', id: 103, level: 100, hp: 300, maxHp: 300, wins: 9 },
+    { uid: 's', id: 103, level: 100, hp: 300, maxHp: 300, wins: 9, shiny: true },
+    { uid: 'l', id: 103, level: 60, hp: 300, maxHp: 300, wins: 9 },
+  ]);
+  // The card as the game draws it: the art sprite (a shiny's under shiny/), Lv., HP, and its history with the wins fifth
+  g.run(`var cardOf = (o) => ({
+    querySelectorAll: (sel) => (sel === '.dc-hero img' ? [{ getAttribute: () => 'assets/pokemon/art/' + (o.shiny ? 'shiny/' : '') + '103.gif' }]
+      : sel === '.dc-history .dc-fact b' ? ['3 Dec', 'Route 1', 'Kanto', 'Red', o.wins].map((textContent) => ({ textContent })) : []),
+    querySelector: (sel) => ({ '.dc-fact .lvl': { textContent: 'Lv. ' + (o.lv || 100) }, '.dc-fact .hp-now': { textContent: o.hp } })[sel] || null,
+  })`);
+  const uid = (o) => g.run(`monOfCard(cardOf(${JSON.stringify(o)}))?.uid ?? null`);
+  assert.equal(uid({ hp: '250/300', wins: '9' }), 'b');
+  assert.equal(uid({ hp: '300/300', wins: '1,234' }), 'a');
+  assert.equal(uid({ hp: '300/300', wins: '9' }), null);
+  assert.equal(uid({ hp: '300/300', wins: '9', shiny: true }), 's');
+  assert.equal(uid({ lv: 60, hp: '300/300', wins: '9' }), 'l');
+});
+test("tastes: the guide's pick by role, the other attack disliked; a form it lacks takes its species' pick, a species it lacks its better attack", () => {
+  const g = tasteGame([]);
+  const rec = (id) => JSON.parse(g.run(`JSON.stringify(tasteRecOf(${id}))`));
+  assert.deepEqual(rec(589), { role: 'P', up: 'atk', dn: 'spa', sub: 'def' });   // Escavalier
+  assert.deepEqual(rec(6), { role: 'S', up: 'spa', dn: 'atk', sub: 'spe' });     // Charizard
+  assert.deepEqual(rec(640), { role: 'm', up: 'atk', dn: 'spa', sub: 'spe' });   // Virizion
+  g.ns.FORMS.baseOf = (id) => (id >= 10000 ? Math.floor(id / 100) : id);
+  assert.deepEqual(rec(64699), { role: 's', up: 'spa', dn: 'atk', sub: 'spe' }); // a Kyurem form
+  assert.deepEqual(rec(99001), { role: 'S', up: 'spa', dn: 'atk', sub: null });
+  assert.equal(rec(99002), null);
+});
