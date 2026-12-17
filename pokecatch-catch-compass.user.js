@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.3
+// @version      6.12.4
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, the teams to send to the Underground with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -210,7 +210,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.3';
+  const VERSION = '6.12.4';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -478,18 +478,17 @@
       ugTeamsStale: '已经过了一天，重新计算一下。', ugPlanFail: '计算失败，请重试。',
       ugOutCandy: '在糖果工厂里：这趟跑完才能派', ugOutUsed: '今天已经派过', ugOutGone: '已不在电脑里',
       ugNoneLeft: '今天的次数用完了。', ugNoTeam: '可派的宝可梦不足 3 只。', ugNoBay: '还没有栏位抽到下一条通道。',
-      ugDeep: (f, exact) => (exact ? `${f} 层` : `约 ${f} 层`), ugDeepTip: (list) => (list.length ? `估计：${list.length} 次模拟的平均，最浅第 ${Math.min(...list)} 层，最深第 ${Math.max(...list)} 层` : '估计'),
-      ugAvgTip: (g) => `${g}：平均数量（估计）`,
+      ugDeep: (f) => `${f} 层`,
       ugSendTo: (b) => `${b}现在派`, ugStart: (f) => `${f} 层出发`,
       ugBackTo: (b) => `${b}回来后派`,
-      ugOrder: '派遣建议', ugAny: '任选计划外的 3 只', ugTwinTip: (lv, sum) => `Lv.${lv} · 能力值总和 ${sum}`,
-      ugRest: '剩下最强的三只', ugShiny: '(闪)',
+      ugAny: '任选计划外的 3 只', ugTwinTip: (lv, sum) => `Lv.${lv} · 能力值总和 ${sum}`,
+      ugShiny: '(闪)',
       ugNowTag: '现在派', ugBackTag: '回来后派', rankTip: (r) => `等阶 ${r}`, monShiny: '异色',
       ugApplyTip: '把这三只放进这个栏位的队伍并选好出发层，不会派出', ugApplyAway: '栏位回来后才能应用',
       ugFromPick: (n) => `出发层要在地下页选第 ${n} 层`, ugFromSoon: (n) => `打开地下页时自动选第 ${n} 层出发`, ugApplyStale: '这支队伍有宝可梦已经派出或不在电脑里，请重新计算。',
       ugMore: (n) => `今天还能派 ${n} 次：栏位出发后再算`, ugReplan: '有栏位抽到了新通道，重新计算一下',
-      ugMoved: '没按顺序派，结果变了，请重新计算', ugInOrder: '按编号顺序派，结果才准',
-      ugNth: (i) => `第 ${i} 个派`, ugExactTip: '确切结果',
+      ugMoved: '没按顺序派，结果变了，请重新计算',
+      ugNth: (i) => `第 ${i} 个派`,
       ugIfNext: (f) => `现在派出：到第 ${f} 层`, ugIfNextTip: '现在这支队伍派出后的结果',
       ugInParty: '队伍中', ugBuddy: '伙伴', ugInCandy: '糖果工厂',
       ugLog: '挖矿记录', ugLogNone: '还没有记录', ugLogDay: (d, today) => (today ? `${d}（今天）` : d), ugRuns: (n) => `共 ${n} 次`, ugLogPrev: '前一天', ugLogNext: '后一天',
@@ -497,10 +496,9 @@
       ugStill: '还会拿到', ugGot: '带回',
       ugFossil: '化石', ugFossilN: (n) => `已复活 ${n} 只`, ugFossilNext: '下一只异色', ugFossilAt: (k) => (k === 1 ? '就是下一只' : `往后第 ${k} 只`),
       ugGeodeNext: '晶洞接下来开出', ugGeodeHeld: (n) => `持有 ${n} 个`,
-      ugLater: '后面几次', ugLaterFrom: (b) => `预计 ${b}回来后派`, ugLaterTip: '估计：按各条通道的机会平均',
-      ugLaterNote: '这几次的通道出发时才抽。按游戏的抽法和各栏位回来的先后（一回来就派）算出每条通道的机会，按期望排好队伍：同一只不会派两次，强队留给能多拿的那一次。轮到时重新计算。',
-      ugAhead: '接下来的晶洞', ugAheadFrom: '还没定队伍的从哪层出发算', ugAheadAt: (s) => `从第 ${s} 层出发`, ugAheadNone: '这几层没有晶洞',
-      ugAheadBest: '最优层数', ugAheadBestTip: '这一次从这层出发，开出的晶洞折成碎片最多',
+      ugRound: '都回来后再派', ugRoundOut: '这一轮都派出去了：等所有栏位都回来并领取后，再点「重新计算」', ugLaterTip: '估计：按游戏的抽法算出的机会',
+      ugAhead: '接下来的晶洞', ugAheadAt: (s) => `从第 ${s} 层出发`, ugAheadNone: '这几层没有晶洞',
+      ugAheadBestTip: '这一次从这层出发，开出的晶洞折成碎片最多',
       ugFossilOut: (n) => `探险中的队伍带回的 ${n} 只里就有`,
       btLegends: '传说', btElite: '精英·传说', btLeague: '精英·联盟', btGyms: '开荒', btMega: '超级团体战',
       btTabs: { raid: '活动', zone: '传说', elite: '精英', mega: '超级', league: '联盟', gym: '开荒' },
@@ -560,10 +558,10 @@
         pachi: '中间的洞留住弹珠时会给一件道具，第几颗给什么是定好的。金框是好奖品，「…」后面是更往后的好奖品。',
         push: '下一件奖品是什么、从哪里掉，由游戏的固定随机数定好，所以能列出接下来每一件和还要投多少枚。胡地进化石另算，每计满 3300 枚从正中间掉下。',
         ugToday: '派遣次数每天巴黎时间午夜恢复，每只宝可梦每天只能去一次。空闲栏位下面是现在的队伍派出后的结果。',
-        ugAhead: '每次探险掉什么，出发时由它的编号定好，和派谁、去哪条通道都无关，队伍只决定能走多深。这里按顺序列出今天剩下每一次会出的晶洞：有派遣建议的，算到那支队伍能到的层数（后面几次按各条通道的机会平均）；其余的假定走到你到过的最深层。每一行写着从第几层出发：有派遣建议的按建议，其余的默认取最优层数（开出的晶洞折成碎片最多的那层），也可以在右上角统一选一个。传说和至尊晶洞标出层数。',
+        ugAhead: '每次探险掉什么，出发时由它的编号定好，和派谁、去哪条通道都无关，队伍只决定能走多深。这里按顺序列出今天剩下每一次会出的晶洞：有派遣建议的，算到那支队伍能到的层数（后面几轮按各条通道的机会平均）；其余的假定走到你到过的最深层。每一行写着从第几层出发：有派遣建议的按建议，其余的取最优层数（开出的晶洞折成碎片最多的那层）。传说和至尊晶洞标出层数。',
         ugFossil: '复活的化石是不是异色，由存档里的化石计数事先定好，所以能算出往后第几只是异色。',
         ugGeode: '晶洞开出哪颗宝石，由存档里这一档已开的数量事先定好，所以能列出接下来每一颗。宝石从你拥有的宝可梦的属性里抽，抓到新属性后可能会变。金框比晶洞高一档，蓝框还会掉超级进化石，绿框是手上的晶洞现在开就会得到的。',
-        ugPlan: '用照搬游戏代码的模拟（不存档）为每个栏位的下一条通道找出要派的队伍，同一只宝可梦不会派两次。灰色的现在派不出去，鼠标移上去看原因。\n层数和战利品是确切结果，前提是按编号顺序派，并用「应用」设好队伍顺序和出发层。\n还会把今天剩下的每一次都排上：后面几次的通道出发时才抽，就按游戏的抽法和各栏位回来的先后算出每条通道的机会，按期望安排队伍（所有晶洞按碎片价值算，传说和至尊另加），强队留给能多拿的那一次。',
+        ugPlan: '用照搬游戏代码的模拟（不存档）为每个栏位的下一条通道找出要派的队伍，同一只宝可梦不会派两次。灰色的现在派不出去，鼠标移上去看原因。\n每一次掉什么由编号定好，所以派哪几个栏位、按什么顺序派也一起挑好了：按编号顺序派，并用「应用」设好队伍顺序和出发层，结果才准。\n还会把今天剩下的每一次都排上：一轮派完，等所有栏位都回来再派下一轮，那时每条通道都已知道，重新计算就能挑出最合适的搭配。后面几轮的通道出发时才抽，就按游戏的抽法算出每条通道的机会，按期望安排队伍（所有晶洞按碎片价值算，传说和至尊另加），强队留给能多拿的那一次。',
         battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍。「应用」像在游戏里选队一样换上它，道馆换的是主队伍。传说区域、精英和超级团体战还会试禁用招式（只留能让对手中毒、灼伤或麻痹的招式），明显更好、另测 120 场仍然更好才列出，胜率按那 120 场算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。追捕队列换队时不设禁用。',
       },
     },
@@ -802,18 +800,17 @@
       ugTeamsStale: 'A new day began since: work it out again.', ugPlanFail: 'Could not work it out; try again.',
       ugOutCandy: 'On a Candy Factory run: can go once it ends', ugOutUsed: 'Already went today', ugOutGone: 'No longer in your PC',
       ugNoneLeft: 'No expeditions left today.', ugNoTeam: 'Fewer than 3 Pokémon can go.', ugNoBay: 'No bay has drawn its next tunnel yet.',
-      ugDeep: (f, exact) => (exact ? `floor ${f}` : `~floor ${f}`), ugDeepTip: (list) => (list.length ? `Estimate: the mean of ${list.length} simulated runs, from floor ${Math.min(...list)} to ${Math.max(...list)}` : 'Estimate'),
-      ugAvgTip: (g) => `${g}: average count (estimate)`,
+      ugDeep: (f) => `floor ${f}`,
       ugSendTo: (b) => `${b}: send now`, ugStart: (f) => `from floor ${f}`,
       ugBackTo: (b) => `${b}: once back`,
-      ugOrder: 'What to send', ugAny: 'any three the others leave', ugTwinTip: (lv, sum) => `Lv.${lv} · stat total ${sum}`,
-      ugRest: 'best three left', ugShiny: ' (shiny)',
+      ugAny: 'any three the others leave', ugTwinTip: (lv, sum) => `Lv.${lv} · stat total ${sum}`,
+      ugShiny: ' (shiny)',
       ugNowTag: 'Now', ugBackTag: 'Once back', rankTip: (r) => `Rank ${r}`, monShiny: 'Shiny',
       ugApplyTip: "Puts these three in the bay's team with the start floor; it does not send them", ugApplyAway: 'Once the bay is back',
       ugFromPick: (n) => `Pick start floor ${n} on the Underground screen`, ugFromSoon: (n) => `Start floor ${n} is picked once you open the Underground screen`, ugApplyStale: 'One of this team has gone or left the PC: work it out again.',
       ugMore: (n) => `${n} more today: work it out again once a bay leaves`, ugReplan: 'A bay drew a new tunnel: work it out again',
-      ugMoved: 'Sent out of order, so the results changed: work it out again', ugInOrder: 'Send in the numbered order for these results',
-      ugNth: (i) => `Send ${ordinal(i)}`, ugExactTip: 'Exact result',
+      ugMoved: 'Sent out of order, so the results changed: work it out again',
+      ugNth: (i) => `Send ${ordinal(i)}`,
       ugIfNext: (f) => `If sent now: floor ${f}`, ugIfNextTip: 'What the current team gets if sent now',
       ugInParty: 'In party', ugBuddy: 'Buddy', ugInCandy: 'Candy run',
       ugLog: 'Mining record', ugLogNone: 'No record yet', ugLogDay: (d, today) => (today ? `${d} (today)` : d), ugRuns: (n) => `${n} ${n > 1 ? 'runs' : 'run'}`, ugLogPrev: 'Day before', ugLogNext: 'Day after',
@@ -821,10 +818,9 @@
       ugStill: 'Still to come', ugGot: 'Bringing back',
       ugFossil: 'Fossils', ugFossilN: (n) => `${n} revived`, ugFossilNext: 'Next shiny', ugFossilAt: (k) => (k === 1 ? 'the next one' : `the ${ordinal(k)} from now`),
       ugGeodeNext: 'Next from geodes', ugGeodeHeld: (n) => `${n} held`,
-      ugLater: 'Later runs', ugLaterFrom: (b) => `likely once ${b} is back`, ugLaterTip: "Estimate: averaged on each tunnel's chance",
-      ugLaterNote: "Their tunnels are drawn as the bays leave. Each tunnel's chance comes from how the game draws them and the order the bays come back in (each sent again once back); the teams are set on those odds, no Pokémon going twice, and a strong team waits for the run it brings the most on. Work it out again when each comes up.",
-      ugAhead: 'Geodes ahead', ugAheadFrom: 'Start floor for runs with no team yet', ugAheadAt: (s) => `from floor ${s}`, ugAheadNone: 'No geodes on these floors',
-      ugAheadBest: 'Best floor', ugAheadBestTip: 'The start floor whose geodes come to the most shards on this run',
+      ugRound: 'Once every bay is back', ugRoundOut: 'This round is out: once every bay is back and collected, work it out again', ugLaterTip: 'Estimate: each tunnel’s chance by how the game draws them',
+      ugAhead: 'Geodes ahead', ugAheadAt: (s) => `from floor ${s}`, ugAheadNone: 'No geodes on these floors',
+      ugAheadBestTip: 'The start floor whose geodes come to the most shards on this run',
       ugFossilOut: (n) => `among the ${n} the expeditions out bring back`,
       btLegends: 'Legends', btElite: 'Elite legends', btLeague: 'Elite leagues', btGyms: 'Next gyms', btMega: 'Mega Raids',
       btTabs: { raid: 'Events', zone: 'Legends', elite: 'Elite', mega: 'Mega', league: 'Leagues', gym: 'Next gyms' },
@@ -884,10 +880,10 @@
         pachi: 'The middle hole sometimes keeps a ball and gives an item; what each kept ball gives is fixed. Gold marks a good prize; after the “…” come good prizes further on.',
         push: 'The game fixes ahead which prize comes next and where it falls, so each one to come and the medals until it are listed. Alakazite counts apart and falls from the middle every 3,300 medals.',
         ugToday: 'Expeditions refill at midnight Paris time; each Pokémon can go once a day. Under a free bay: what its current team gets if sent now.',
-        ugAhead: 'What an expedition brings is fixed by its number as it leaves, whoever goes and whichever tunnel; the team only decides how deep it gets. Listed in order: the geodes of each run left today. A run with a team planned counts down to the floor that team gets (a later run: on its tunnel’s odds); the others as if down to your deepest floor yet. Each row says the floor it starts from: the plan’s for a run with a team, else by default the best floor (the one whose geodes come to the most shards), or the one picked at the top right for all. Legendary and Supreme geodes show their floors.',
+        ugAhead: 'What an expedition brings is fixed by its number as it leaves, whoever goes and whichever tunnel; the team only decides how deep it gets. Listed in order: the geodes of each run left today. A run with a team planned counts down to the floor that team gets (in a later round: on its tunnel’s odds); the others as if down to your deepest floor yet. Each row says the floor it starts from: the plan’s for a run with a team, else the best floor (the one whose geodes come to the most shards). Legendary and Supreme geodes show their floors.',
         ugFossil: 'Whether a revived fossil is shiny is fixed in advance by the fossil count in your save, so the next shiny is known.',
         ugGeode: 'Which gem a geode gives is fixed in advance by how many of that kind you have opened, so each one to come is listed. Gems are drawn from the types of the Pokémon you own, so a new type caught can change them. Gold: a tier above its geode; blue: a Mega Stone too; green: what the geodes you hold give now.',
-        ugPlan: 'Uses a port of the game’s own simulation (nothing saved) to find the team each bay sends to its next tunnel, no Pokémon going twice. Faded ones cannot go now: hover for why.\nFloors and loot are exact if you send in the numbered order, with Apply setting the team order and start floor.\nIt also plans every run left today: the later runs’ tunnels are drawn as the bays leave, so by how the game draws them and the order the bays come back in, each tunnel’s chance is worked out, and the teams are set to bring the most on those odds (every geode by its shards, legendary and Supreme ones counting extra), a strong team waiting for the run it brings the most on.',
+        ugPlan: 'Uses a port of the game’s own simulation (nothing saved) to find the team each bay sends to its next tunnel, no Pokémon going twice. Faded ones cannot go now: hover for why.\nWhat a run brings is fixed by its number, so it also picks which bays send and in what order: send in the numbered order, with Apply setting the team order and start floor, for these results.\nIt also plans every run left today, round by round: once a round is sent, wait till every bay is back before sending the next, so every tunnel is known by then and working it out again finds the best match. The later rounds’ tunnels are drawn as the bays leave, so by how the game draws them each tunnel’s chance is worked out, and the teams are set to bring the most on those odds (every geode by its shards, legendary and Supreme ones counting extra), a strong team waiting for the run it brings the most on.',
         battle: 'Work it out simulates the fight on a copy of your save and finds the best team in your PC. Apply puts it in as the game’s team picker does; for a gym, as your main team. For legend zones, Elite and Mega Raids it also tries banning moves (keeping only those that can poison, burn or paralyse the foe) and lists the bans when they clearly help and still do on 120 other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). The hunt queue puts teams in without bans.',
       },
     },
@@ -947,6 +943,7 @@
   let extraMin = clampExtra(store.get('extraMin', 0), 0);
   let extraMax = clampExtra(store.get('extraMax', 2), 2);
   store.del('previewOpen');   // the encounter preview is gone
+  store.del('ugAheadFrom');   // the geodes ahead's start floor pick is gone
   let dropsOpen = store.get('dropsOpen', true) !== false;
   // The Pokédex view lives only in this page: the national Pokédex, every status
   let dexScope = 'national', dexFilter = 'all', dexQuery = '', dexForms = false, dexPage = 0, dexOpen = null;
@@ -6655,16 +6652,14 @@
   const ugValue = (g) => (g.geodes + g.legend * UG_LEGEND) * UG_GEODE + g.floors;
   // What a run on its own seed brings, in ugValue's terms, from its own loot: the geodes of the floors it clears (a plate
   // counting as a geode of its tier, as on average; a Supreme one only while Mega Evolution is open) and those floors;
-  // with its floors and the whole of that loot (ugTally), to show, and how long it takes (ugDur)
+  // with its floors and the whole of that loot (ugTally), to show
   function ugRun(r, floors, start) {
     const sum = ugTally(Array.isArray(r?.loot) ? r.loot : [], floors), W = ugGeodeW(), g = [...sum.geodes];
     for (const p of sum.plates) if (Number.isInteger(p?.t) && p.t >= 0 && p.t < g.length) g[p.t]++;
     if (!ugMegaOpen()) g[4] = 0;
     const gain = floors < start ? { legend: 0, geodes: 0, floors: 0 } : { legend: g[3] + g[4], geodes: g.reduce((s, k, t) => s + k * (W[t] || 0), 0), floors: floors - start + 1 };
-    return { floors, value: ugValue(gain), sum, ms: ugDur(r) };
+    return { floors, value: ugValue(gain), sum };
   }
-  // How long a run takes, as the game sets its end as it leaves: to its last step and one more, STEP_MS each
-  const ugDur = (r) => (Math.max(+r?.end || 0, +(r?.at?.[r.at.length - 1] ?? r?.steps) || 0) + 1) * (+UGC().STEP_MS || 0);
   // The loot of floors from..to added up as the game pays it out
   function ugTally(floors, to) {
     const sum = { money: 0, shards: 0, items: {}, geodes: [0, 0, 0, 0, 0], fossils: [], plates: [] };
@@ -6805,13 +6800,13 @@
   }
   const ugMean = (list) => list.reduce((sum, v) => sum + v, 0) / Math.max(1, list.length);
   // A three's run on a number from a start floor (known seeds), by the odds of the tunnels it may go to ([key, chance]
-  // each): what it brings, its floors, its geodes by tier and how long it takes, each on those odds; its loot when the
+  // each): what it brings, its floors and its geodes by tier, each on those odds; its loot when the
   // tunnel is known (sum), and the most floors it gets in any (top)
   async function ugOn(mons, odds, start, n, job) {
     const rs = [];
     for (const [th] of odds) rs.push(await ugSim(mons, th, start, n, job));
     const w = (f) => odds.reduce((s, [, p], i) => s + p * f(rs[i]), 0);
-    return { value: w((r) => r.value), floors: w((r) => r.floors), ms: w((r) => r.ms), geodes: [0, 1, 2, 3, 4].map((t) => w((r) => r.sum.geodes[t])), sum: rs.length === 1 ? rs[0].sum : null, top: Math.max(...rs.map((r) => r.floors)) };
+    return { value: w((r) => r.value), floors: w((r) => r.floors), geodes: [0, 1, 2, 3, 4].map((t) => w((r) => r.sum.geodes[t])), sum: rs.length === 1 ? rs[0].sum : null, top: Math.max(...rs.map((r) => r.floors)) };
   }
   function ugThrees(list) {
     const out = [];
@@ -6931,7 +6926,7 @@
       }
       for (const mons of ugOrders(first).slice(1)) await play(mons, best.start);
       const r = best.r, floors = Math.round(r.floors);
-      return { mons: best.mons, start: best.start, nums: [n], at: [floors], floors, value: r.value, sum: r.sum, geodes: r.geodes, ms: r.ms };
+      return { mons: best.mons, start: best.start, nums: [n], at: [floors], floors, value: r.value, sum: r.sum, geodes: r.geodes };
     };
     const settle = exact ? teamExact : team;
     if (!find) return { top: null, pick, team: settle };
@@ -6977,11 +6972,12 @@
     finally { clearInterval(beat); ugJob = null; render(true); }
   }
   // ---- What to send: a team for each bay's known tunnel ----
-  // Each bay free now sends now, each bay out sends once back, and the runs after go as bays come back, to tunnels drawn
+  // Each bay free now sends now, each bay out sends once back, and the runs after go round after round, to tunnels drawn
   // as they leave. So the plan takes the bays whose next tunnel is known in that order (of the bays out, the first back
   // first), UG_HOLD at most and no more than the runs left today, and gives each a three, no Pokémon going twice. While
   // the server seeds expeditions none is known before it leaves, so no run is worth more than another and no bay waits;
-  // on known seeds that order is the one they leave in, each on its number, and the runs after are planned too (ugDayPlan).
+  // on known seeds the bays wait till all are back, each run leaving on its number, so the plan also picks the order
+  // they leave in, and the rounds after are planned too (ugDayPlan).
   const UG_HOLD = 6, UG_TURNS = 2;
   function ugPlanned(st) {
     const out = (b) => (b.slot && !b.prog?.done ? +b.slot.end || 0 : 0);
@@ -7039,31 +7035,29 @@
     // Free bays first, then those out in the order they come back; k 0: the bay keeps its tunnel's team
     return { steps: bays.map((b, i) => {
       const team = chosen.get(i);
-      return { bay: b.bay, th: b.th, k: kept.has(i) ? 0 : null, mons: team?.mons || null, start: team?.start || 1, floors: team?.floors || 0, at: team?.at || [], seed: b.seed, sum: team?.sum || null };
+      return { bay: b.bay, th: b.th, k: kept.has(i) ? 0 : null, mons: team?.mons || null, start: team?.start || 1, floors: team?.floors || 0, seed: b.seed };
     }) };
   }
   // ---- The day's plan (known seeds) ----
-  // Which bay sends each run left today, each bay sending again as soon as it is back: the plan's bays first, in its
-  // order (ugPlanned), then each time the bay back first (of two at once, the first). A run lasts as long as its team's
-  // (ms) when known, else as long as the others on average.
-  function ugSends(st, planned, ms) {
-    const now = gameNow(), D = ugMean(ms.filter((x) => x > 0)) || 1, out = [];
-    const free = ugBays(st).map((b) => (b.slot && !b.prog?.done ? Math.max(now, +b.slot.end || 0) : now));
-    for (let k = 0; k < st.left; k++) {
-      let b = k < planned.length ? planned[k].bay : 0;
-      if (k >= planned.length) for (let i = 1; i < free.length; i++) if (free[i] < free[b]) b = i;
-      out.push(b);
-      free[b] = Math.max(now, free[b]) + (ms[k] || D);
+  // Which bay sends each run left today, the bays going in rounds, a round once every bay of the one before is back: the
+  // plan's bays first, in its order, then each bay once a round, in turn, as far as the runs left go. { sends: the bay
+  // of each run, rounds: the runs starting a round after the first }
+  function ugSends(st, first) {
+    const all = ugBays(st).map((b) => b.bay), sends = [...first], rounds = [];
+    while (sends.length < st.left && all.length) {
+      rounds.push(sends.length);
+      for (const b of all) if (sends.length < st.left) sends.push(b);
     }
-    return out;
+    return { sends, rounds };
   }
   // Each run's tunnel odds on those sends, by the game's draws. A run goes to its bay's next tunnel, drawn anew first
   // (X) when another bay shows it (its expedition's tunnel, else its next) and is out or comes before it; as it leaves,
   // the game draws the bay's next (H): each tunnel alike of those it is not leaving for, no other bay shows and no
   // other bay has next; when that leaves none, of those it is not leaving for and no other bay shows; then of those it
   // is not leaving for. A bay with no next draws one as it is needed, of those no other bay shows or has next. A bay
-  // back shows its expedition's tunnel till it sends again. [key, chance] pairs for each run, likeliest first.
-  function ugOdds(st, sends) {
+  // back shows its expedition's tunnel till it is collected, as every bay is by a run starting a round (rounds).
+  // [key, chance] pairs for each run, likeliest first.
+  function ugOdds(st, sends, rounds = []) {
     const themes = st.C.THEMES.map((x) => x.key), bays = ugBays(st);
     const draw = (...lists) => {
       for (let v = lists.length; v >= 0; v--) {
@@ -7076,7 +7070,12 @@
     const shown = (w, b) => others(w, b).map((o) => w.slot[o] || w.next[o]).filter(Boolean);
     const nexts = (w, b) => others(w, b).map((o) => w.next[o]).filter(Boolean);
     let worlds = [{ next: bays.map((x) => x.next), slot: bays.map((x) => x.slot?.theme || null), p: 1 }];
-    return sends.map((b) => {
+    return sends.map((b, k) => {
+      if (rounds.includes(k)) {
+        const by = new Map();
+        for (const w of worlds) { const id = `${w.next}`, had = by.get(id); if (had) had.p += w.p; else by.set(id, { next: w.next, slot: w.slot.map(() => null), p: w.p }); }
+        worlds = [...by.values()];
+      }
       const odds = new Map(), after = new Map();
       for (const w of worlds) {
         const mine = w.next[b], clash = mine && others(w, b).some((o) => (w.slot[o] || w.next[o]) === mine && (w.slot[o] || o < b));
@@ -7096,53 +7095,81 @@
   }
   // A run's loot is fixed by its number whatever the team (ugLoot): the team only decides how deep it gets, so how much
   // of it comes back. So on known seeds the plan takes every run left today, the k-th from now on S.under.n + k: first
-  // the plan's bays (ugPlanned), each to its known tunnel, then the runs after, from the bays as they come back
-  // (ugSends), each to the tunnel its bay draws, on the odds the game's draws give it (ugOdds). A three counts on a run
-  // by what it brings there (ugRun) on those odds (ugOn). Each run gets a three, no Pokémon going twice, to bring the
-  // most in all: first each run in turn takes the three bringing the most there of those left (a tunnel's search,
-  // ugTunnel, on its odds); then, while two runs gain a common geode's worth at least by trading teams (each playing
-  // from its own start floor, in its own order), the two gaining the most trade, if they still do once both play each
-  // start floor and order on their new runs; then each run that traded searches again among the Pokémon the others
-  // leave; UG_DAY rounds at most. So a strong team waits for the run it brings the most on, and a weaker one goes
-  // where it does about as well (less than a common geode is well within how the odds swing). A run takes longer the
-  // deeper it gets, and the sends turn on how long each takes, so the odds are then worked out again on the teams'
-  // runs; the runs whose odds change play again and search again, for one more round. later: the runs after the
-  // plan's bays, each with its bay, its tunnel's odds, and its floors and geodes by tier on those odds.
+  // the plan's bays (ugPlanned), each to its known tunnel, then the rounds after (ugSends), each run to the tunnel its
+  // bay draws, on the odds the game's draws give it (ugOdds). A three counts on a run by what it brings there (ugRun)
+  // on those odds (ugOn). Each run gets a three, no Pokémon going twice, to bring the most in all: first each run in
+  // turn takes the three bringing the most there of those left (a tunnel's search, ugTunnel, on its odds); then, while
+  // a move gains a common geode's worth at least, the one gaining the most is made, if it still does once its teams
+  // play each start floor and order on their runs: two runs trading teams; two runs of the plan's bays trading bays,
+  // keeping their teams or trading them too (the bays wait till all are back, so leave in any order, each on any of
+  // their numbers); a run of the plan's bays going from a bay it leaves out (fewer runs left than bays). Then each run
+  // that moved searches again among the Pokémon the others leave; UG_DAY rounds at most. So a strong team waits for the
+  // run it brings the most on, and a weaker one goes where it does about as well (less than a common geode is well
+  // within how the odds swing). The later rounds' odds turn on the order the first leaves in, so they are then worked
+  // out again; the runs whose odds change play again and search again, and trade teams once more, the order now kept.
+  // later: the runs after the plan's bays, each with its round, its bay, its tunnel's odds, and its floors and geodes
+  // by tier on those odds.
   const UG_DAY = 3;
   async function ugDayPlan(st, pool, starts, n0, job) {
     const planned = ugPlanned(st), B = planned.length;
     if (!B) return null;
     const one = ugOneX(starts), least = UG_GEODE * (ugGeodeW()[0] || 1), byUid = new Map(pool.map((p) => [p.mon.uid, p]));
-    const runs = Array.from({ length: st.left }, (_, k) => ({ n: n0 + k, bay: planned[k]?.bay ?? null, odds: k < B ? [[planned[k].next, 1]] : null, search: null, team: null }));
+    const runs = Array.from({ length: st.left }, (_, k) => ({ n: n0 + k, bay: planned[k]?.bay ?? null, odds: k < B ? [[planned[k].next, 1]] : null, round: 1, team: null }));
+    // The bays the plan leaves out, each to its known tunnel
+    const spare = ugBays(st).filter((b) => b.next && !planned.some((p) => p.bay === b.bay)).map((b) => ({ bay: b.bay, odds: [[b.next, 1]] }));
     const lay = () => {
-      const sends = ugSends(st, planned, runs.map((r) => r.team?.ms || 0)), odds = ugOdds(st, sends);
-      runs.forEach((r, k) => { if (k >= B) { r.bay = sends[k]; r.odds = odds[k]; } });
+      const { sends, rounds } = ugSends(st, runs.slice(0, B).map((r) => r.bay)), odds = ugOdds(st, sends, rounds);
+      runs.forEach((r, k) => { if (k >= B) { r.bay = sends[k]; r.odds = odds[k]; r.round = 1 + rounds.filter((i) => i <= k).length; } });
     };
-    const search = async (r) => (r.search ||= await ugTunnel(r.odds, pool, starts, [r.n], job, false));
+    // A run's search, by its number and odds
+    const searches = new Map();
+    const search = (r) => {
+      const id = `${r.n}|${JSON.stringify(r.odds)}`;
+      if (!searches.has(id)) searches.set(id, ugTunnel(r.odds, pool, starts, [r.n], job, false));
+      return searches.get(id);
+    };
     const taken = (r) => new Set(runs.flatMap((x) => (x !== r && x.team ? x.team.mons.map((m) => m.uid) : [])));
     const find = async (r) => { const s = await search(r), got = await s.pick(taken(r)); return got && s.team(got); };
     const settle = async (r, mons) => (await search(r)).team({ ps: mons.map((m) => byUid.get(m.uid)) });
-    const on = async (r, t) => (await ugOn(t.mons, r.odds, t.start, r.n, job)).value;
+    const on = async (r, odds, t) => (await ugOn(t.mons, odds, t.start, r.n, job)).value;
     const sims = (list) => list.reduce((s, r) => s + one * (r.odds?.length || 1), 0);
     const ids = (t) => t.mons.map((m) => m.uid).join();
-    const trade = async () => {
+    const movable = (r) => r.round === 1;
+    const trade = async (reorder) => {
       for (let round = 0; round < UG_DAY; round++) {
         const moved = new Set(), tried = new Set();
         for (;;) {
-          const have = runs.filter((r) => r.team);
-          job.total = Math.max(job.total, job.done + 2 * have.length * have.length);
+          const have = runs.filter((r) => r.team), mine = reorder ? have.filter(movable) : [];
+          job.total = Math.max(job.total, job.done + 2 * have.length * have.length + 4 * mine.length * (mine.length + spare.length));
           let best = null;
+          // A move: each run's bay, tunnel and team after it, and the spare bay the first trades with
+          const offer = async (list, s = null) => {
+            const id = list.map((x) => `${x.r.n}:${x.bay}:${ids(x.t)}`).join('|') + (s ? `|${s.bay}` : '');
+            if (tried.has(id)) return;
+            let gain = 0;
+            for (const x of list) gain += (await on(x.r, x.odds, x.t)) - x.r.team.value;
+            if (gain >= least && (!best || gain > best.gain)) best = { id, gain, list, s };
+          };
           for (let i = 0; i < have.length; i++) for (let j = i + 1; j < have.length; j++) {
-            const a = have[i], b = have[j], id = `${a.n}:${ids(a.team)}|${b.n}:${ids(b.team)}`;
-            if (tried.has(id)) continue;
-            const gain = (await on(a, b.team)) + (await on(b, a.team)) - a.team.value - b.team.value;
-            if (gain >= least && (!best || gain > best.gain)) best = { a, b, id, gain };
+            const a = have[i], b = have[j];
+            await offer([{ r: a, bay: a.bay, odds: a.odds, t: b.team }, { r: b, bay: b.bay, odds: b.odds, t: a.team }]);
+            if (!mine.includes(a) || !mine.includes(b)) continue;
+            for (const [ta, tb] of [[a.team, b.team], [b.team, a.team]]) await offer([{ r: a, bay: b.bay, odds: b.odds, t: ta }, { r: b, bay: a.bay, odds: a.odds, t: tb }]);
           }
+          for (const a of mine) for (const s of spare) await offer([{ r: a, bay: s.bay, odds: s.odds, t: a.team }], s);
           if (!best) break;
-          const { a, b } = best, ta = await settle(a, b.team.mons), tb = await settle(b, a.team.mons);
           tried.add(best.id);
-          if (ta.value + tb.value - a.team.value - b.team.value < least) continue;
-          a.team = ta; b.team = tb; moved.add(a); moved.add(b);
+          const { list, s } = best, was = list.map((x) => ({ bay: x.r.bay, odds: x.r.odds, value: x.r.team.value }));
+          if (s) [s.bay, s.odds] = [list[0].r.bay, list[0].r.odds];
+          for (const x of list) [x.r.bay, x.r.odds] = [x.bay, x.odds];
+          const got = [];
+          for (const x of list) got.push(await settle(x.r, x.t.mons));
+          if (got.reduce((sum, t, i) => sum + t.value - was[i].value, 0) < least) {
+            list.forEach((x, i) => { [x.r.bay, x.r.odds] = [was[i].bay, was[i].odds]; });
+            if (s) [s.bay, s.odds] = [list[0].bay, list[0].odds];
+            continue;
+          }
+          list.forEach((x, i) => { x.r.team = got[i]; moved.add(x.r); });
         }
         if (!moved.size) return;
         job.total = Math.max(job.total, job.done + sims([...moved]));
@@ -7157,7 +7184,7 @@
       if (k === B) { lay(); job.total = Math.max(job.total, job.done + sims(runs.slice(B))); }
       r.team = await find(r);
     }
-    await trade();
+    await trade(true);
     if (st.left > B) {
       const was = runs.map((r) => JSON.stringify(r.odds));
       lay();
@@ -7165,19 +7192,18 @@
       if (redo.length) {
         job.total = Math.max(job.total, job.done + sims(redo));
         for (const r of redo) {
-          r.search = null;
           if (r.team) r.team = await settle(r, r.team.mons);
           const t = await find(r);
           if (t && (!r.team || t.value > r.team.value)) r.team = t;
         }
-        await trade();
+        await trade(false);
       }
     }
-    const steps = planned.map((b, k) => {
-      const t = runs[k].team;
-      return { bay: b.bay, th: b.next, k: t ? 0 : null, mons: t?.mons || null, start: t?.start || 1, floors: t?.floors || 0, at: t?.at || [], seed: runs[k].n, sum: t?.sum || null };
+    const steps = runs.slice(0, B).map((r) => {
+      const t = r.team;
+      return { bay: r.bay, th: r.odds[0][0], k: t ? 0 : null, mons: t?.mons || null, start: t?.start || 1, floors: t?.floors || 0, seed: r.n };
     });
-    const later = runs.slice(B).filter((r) => r.team).map((r) => ({ seed: r.n, bay: r.bay, odds: r.odds, mons: r.team.mons, start: r.team.start, floors: r.team.floors, geodes: r.team.geodes }));
+    const later = runs.slice(B).filter((r) => r.team).map((r) => ({ seed: r.n, round: r.round, bay: r.bay, odds: r.odds, mons: r.team.mons, start: r.team.start, floors: r.team.floors, geodes: r.team.geodes }));
     return { steps, later };
   }
   // The plan's bays still to send, at most as many as the runs left today. A bay leaves the plan once it has gone since
@@ -7210,8 +7236,15 @@
     const allowed = (m) => { try { return G.can(m, 'region', 'sinnoh') == null; } catch { return false; } };
     return !mons.some((m) => !m || st.used[m.uid] || candy.has(m.uid) || !allowed(m)) && ugCanGo(mons.map((mon) => ({ mon })));
   }
-  // The plan's bays that send now: each free now (or back) whose three can still go, whatever the others do
-  const ugGoNow = (st, bays, live) => live.steps.filter((x) => { const b = bays.find((y) => y.bay === x.bay); return !!b && !(b.slot && !b.prog?.done) && ugStepOk(st, x); });
+  // The plan's bays that send now: each free now (or back) whose three can still go, whatever the others do; on known
+  // seeds, as each leaves on its number, only those first in the order to send them
+  const ugGoNow = (st, bays, live) => {
+    const now = (x) => { const b = bays.find((y) => y.bay === x.bay); return !!b && !(b.slot && !b.prog?.done) && ugStepOk(st, x); };
+    if (live.steps[0]?.seed == null) return live.steps.filter(now);
+    const go = [];
+    for (const x of live.steps) { if (!now(x)) break; go.push(x); }
+    return go;
+  };
   // ---- Apply: a bay's planned team put in it, as the Underground screen's team picker does; never sent ----
   // A bay's team lives in the save (S.eventTeams['under:<bay>']), a Pokémon in one bay's team at most. Only Apply goes
   // through Game.eventTeam, which makes the team in the save when missing; anything shown reads S.eventTeams. Its start
@@ -10933,7 +10966,8 @@
 #cc-panel .cc-ugredo{margin-bottom:8px}
 #cc-panel .cc-kv>span small{display:block;font-size:11px;color:var(--faint)}
 #cc-panel .cc-uga{padding:8px 0;border-top:1px solid var(--line)}
-#cc-panel .cc-label+.cc-uga,#cc-panel .cc-ugh+.cc-uga{border-top:0}
+#cc-panel .cc-label+.cc-uga,#cc-panel .cc-ugh+.cc-uga,#cc-panel .cc-ugs>.cc-uga:first-child{border-top:0}
+#cc-panel .cc-ugs>.cc-uga:first-child{padding-top:0}
 #cc-panel .cc-ugw{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:12px}
 #cc-panel .cc-ugsub{margin-top:-4px;font-size:11px;color:var(--faint)}
 #cc-panel .cc-ughd{display:flex;align-items:center;gap:6px;min-width:0;min-height:20px}
@@ -10951,11 +10985,6 @@
 #cc-panel .cc-ugfoot>.cc-radd{height:28px}
 #cc-panel .cc-ugdays{margin:0 0 8px}
 #cc-panel .cc-uglater{margin-top:2px;padding-top:10px;border-top:1px solid var(--line)}
-#cc-panel .cc-uglater+.cc-ugn+.cc-uga{border-top:0}
-#cc-panel .cc-ugfrom{flex:none;height:26px;margin:-2px 0;padding:0 22px 0 8px;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa4bc' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 6px center/12px 12px;color:var(--text);border:1px solid var(--line);border-radius:8px;font:500 12px system-ui,"PingFang SC","Microsoft YaHei",sans-serif;appearance:none;-webkit-appearance:none;color-scheme:dark;cursor:pointer}
-#cc-panel .cc-ugfrom:hover{border-color:var(--line2)}
-#cc-panel .cc-ugfrom:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(246,196,69,.14)}
-#cc-panel .cc-ugfrom option{background:var(--card);color:var(--text)}
 #cc-panel .cc-done{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:600;color:var(--good);white-space:nowrap}
 #cc-panel .cc-done .cc-ico{width:13px;height:13px}
 #cc-panel .cc-bt{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:10px;background:var(--card2)}
@@ -11083,8 +11112,7 @@
 #cc-panel .cc-power{height:30px;padding:0 8px}
 #cc-panel .cc-mode button,#cc-panel .cc-mode .cc-stepseg{height:34px}
 #cc-panel .cc-pop{top:40px}
-#cc-panel .cc-search,#cc-panel .cc-dextop select,#cc-panel .cc-ugfrom{font-size:16px}
-#cc-panel .cc-ugfrom{height:30px}
+#cc-panel .cc-search,#cc-panel .cc-dextop select{font-size:16px}
 #cc-panel .cc-bets{display:none}
 #cc-panel .cc-btab{display:table}
 #cc-panel .cc-btab-cost{display:inline}
@@ -11336,12 +11364,6 @@
       if (!keep) return;
       if (keep.value !== '') setPushKeep(keep.value);
       keep.value = pushKeep; render(true);
-    });
-    // The start floor the geodes ahead count from for runs with no team yet, or each run's best (ugAheadHTML)
-    body.addEventListener('change', (e) => {
-      const from = e.target.closest?.('[data-ug-ahead]');
-      if (!from) return;
-      ugAheadFrom = from.value ? +from.value : null; store.set('ugAheadFrom', ugAheadFrom); render(true);
     });
     // A click may open the pusher (its table's first frame is watched), and its ×N button changes how fast the launcher
     // sweeps: seen before the game's own handler
@@ -12766,8 +12788,8 @@ ${prizes}`;
   const UG_THEME_LOOK = { flooded: ['🌊', '#3b8fe0'], volcanic: ['🌋', '#ff7a3a'], crystal: ['💎', '#7fd4ff'], dark: ['🌑', '#8a6ad8'], ancient: ['🏛️', '#c9a24a'], galleries: ['⛏️', '#c08a4a'] };
   const ugThemeTag = (key) => { const look = UG_THEME_LOOK[key], name = esc(ugThemeName(key)); return look ? `<span class="cc-ugth" style="--th:${look[1]}"><i>${look[0]}</i>${name}</span>` : name; };
   const ugThemeText = (key) => { const look = UG_THEME_LOOK[key], name = esc(ugThemeName(key)); return look ? `${look[0]} ${name}` : name; };
-  // A run's tunnel odds ([key, chance] each), as text: each tunnel with its chance
-  const ugOddsText = (odds) => (odds || []).map(([k, p]) => `${ugThemeText(k)} ${Math.round(p * 100)}%`).join(' / ');
+  // A run's tunnel odds ([key, chance] each): each tunnel's tag with its chance
+  const ugOddsTags = (odds) => (odds || []).map(([k, p]) => `${ugThemeTag(k)} ${Math.round(p * 100)}%`).join(' / ');
   const ugHM = (ms) => { const m = Math.max(1, Math.ceil(ms / 60000)); return T().shHM(Math.floor(m / 60), m % 60); };
   // Loot as icons: geodes from the legendary down, plates, fossils and shards, then items by the game's price
   function ugChips(sum, max = 9) {
@@ -12797,16 +12819,17 @@ ${prizes}`;
     const t = T();
     return !NS.Game.getMon(m.uid) ? t.ugOutGone : st.used[m.uid] ? t.ugOutUsed : candy.has(m.uid) ? t.ugOutCandy : '';
   }
-  // A team as tiles: each one's sprite with its rank, name and level, marking who leaves the party or the buddy spot (the
-  // game takes them out when sent) or is on a Candy Factory run; faded, who cannot go now (why, as ugOut has it; else
-  // who is on a Candy Factory run), all of it on hover
-  function ugTeamHTML(mons, twins, why = null) {
+  // A team as tiles: each one's sprite with its rank, name and level (slim: the level on hover only), marking who leaves
+  // the party or the buddy spot (the game takes them out when sent) or is on a Candy Factory run; faded, who cannot go
+  // now (why, as ugOut has it; else who is on a Candy Factory run), all of it on hover
+  function ugTeamHTML(mons, twins, why = null, slim = false) {
     const t = T(), S = NS.Game.S, party = new Set(S.team || []), buddy = S.buddy?.uid, candy = ugCandy();
     return `<div class="cc-ugmems">${mons.map((m) => {
       const tag = candy.has(m.uid) ? t.ugInCandy : party.has(m.uid) ? t.ugInParty : buddy && m.uid === buddy ? t.ugBuddy : '', tw = twins?.get(m.uid), r = rankOf(m);
       const out = why ? why(m) : candy.has(m.uid) ? tag : '';
       const tip = [rawName(m.id) + (tw ? tw.mark : ''), tw ? tw.tip : `Lv.${+m.level || 1}`, m.shiny && !tw?.mark && t.monShiny, r && t.rankTip(RANKS[r] || r), out || tag].filter(Boolean).join(' · ');
-      return `<span class="cc-ugmem${out ? ' cc-ugout' : ''}" title="${esc(tip)}"><span class="cc-pic">${spr(m.id, 30, 26, !!m.shiny)}${shinyBadge(m)}${rankBadge(r)}</span><span><b>${nameOf(m.id)}${tw ? tw.mark : ''}</b><small>Lv.${+m.level || 1}${tag ? `<em>${tag}</em>` : ''}</small></span></span>`;
+      const sub = `${slim ? '' : `Lv.${+m.level || 1}`}${tag ? `<em>${tag}</em>` : ''}`;
+      return `<span class="cc-ugmem${out ? ' cc-ugout' : ''}" title="${esc(tip)}"><span class="cc-pic">${spr(m.id, 30, 26, !!m.shiny)}${shinyBadge(m)}${rankBadge(r)}</span><span><b>${nameOf(m.id)}${tw ? tw.mark : ''}</b>${sub ? `<small>${sub}</small>` : ''}</span></span>`;
     }).join('')}</div>`;
   }
   // Each bay once: a free one as a line, with what its team as it stands gets leaving next on known seeds (ugNextRun);
@@ -12839,10 +12862,9 @@ ${prizes}`;
     }).join('');
     return `<div class="cc-sec"><div class="cc-label"><span>${t.ugToday}</span><span class="cc-meta">${t.ugLeft(st.left, st.perDay)}</span>${helpBtn('ugToday')}</div>${rows}</div>`;
   }
-  // What to send (ugPlanHTML): a team for each bay whose next tunnel is known. On known seeds its run is exact, else
-  // depths are estimates: the average of the sample runs, each on hover. A Pokémon that cannot go now shows faded, why
-  // on hover (ugOut). A bay that has drawn a tunnel since while runs are left today asks to work it out again, as does
-  // an expedition leaving out of the plan's order on known seeds (the runs after it changed).
+  // What to send (ugPlanHTML): a team for each bay whose next tunnel is known. A Pokémon that cannot go now shows faded,
+  // why on hover (ugOut). A bay that has drawn a tunnel since while runs are left today asks to work it out again, as
+  // does an expedition leaving out of the plan's order on known seeds (the runs after it changed).
   function ugTeamsHTML(st) {
     const t = T();
     const btn = ugJob ? `<button type="button" class="cc-radd" data-ug="stop">${t.ugStop}</button>`
@@ -12857,60 +12879,55 @@ ${prizes}`;
     else {
       const bays = ugBays(st), live = ugLive(st), go = ugGoNow(st, bays, live), candy = ugCandy(), why = (m) => ugOut(st, m, candy);
       const twins = ugTwins([...ugBest.plan.steps, ...(ugBest.plan.later || [])].flatMap((x) => x.mons || [])), note = (s) => `<div class="cc-ugn cc-ugy cc-ugredo">${s}</div>`;
-      body = (ugBest.day !== st.day ? note(t.ugTeamsStale) : live.moved && st.left ? note(t.ugMoved) : live.since && st.left ? note(t.ugReplan) : '')
+      // On known seeds the plan foresees each run leaving in its order, the tunnels they draw too: it asks to work it out
+      // again once one leaves out of it, or once the round is out (when every bay is back, its tunnels all known)
+      const redo = ugBest.day !== st.day ? t.ugTeamsStale : !st.left ? '' : live.moved ? t.ugMoved
+        : ugBest.n == null ? (live.since ? t.ugReplan : '') : live.steps.length ? '' : t.ugRoundOut;
+      body = (redo ? note(redo) : '')
         + (st.left ? ugPlanHTML(st, bays, live, go, twins, why) : `<div class="cc-empty">${t.ugNoneLeft}</div>`);
     }
     return `<div class="cc-sec"><div class="cc-label"><span>${t.ugPlan}</span>${helpBtn('ugPlan')}${btn}</div>${bar}${body}</div>`;
   }
-  // What to send (ugLive): each planned bay with its team and start floor, marked to send now or once back, and how deep
-  // that team gets and what it brings: on known seeds its own run (floors and loot), numbered in the order to send
-  // them, gone once one leaves out of it; else on average in the game's simulate, with the geodes that brings on
-  // average (estimates both). Then on known seeds the day's later runs (ugDayPlan), numbered as they leave from now,
-  // each with the bay likely to send it, its tunnel's odds, how deep its team gets and its geodes on those odds
-  // (estimates). Any runs left today beyond these go to tunnels the bays draw as they leave, so they are worked out then.
+  // What to send (ugLive): each planned bay with its tunnel and team, marked to send now or once back, numbered on known
+  // seeds in the order to send them (gone once one leaves out of it). Then on known seeds the day's later runs
+  // (ugDayPlan), numbered as they leave from now, round after round once every bay is back, each with the bay likely to
+  // send it, its tunnel's odds (estimates) and its team; still there once the plan's bays have all left. Any runs left
+  // today beyond these go to tunnels the bays draw as they leave, so they are worked out then.
   function ugPlanHTML(st, bays, live, go, twins, why) {
-    const t = T(), { steps } = live;
-    if (!steps.length) return '';
-    const now = NS.Game.time(), exact = ugBest.n != null, sure = exact && !live.moved;
-    const html = steps.map((x, i) => {
+    const t = T(), { steps } = live, exact = ugBest.n != null;
+    const n = ugSeedNext(st), later = (ugBest.plan.later || []).filter((h) => h.seed >= n);
+    if (!steps.length && !later.length) return '';
+    const row = (head, tag, body, now) => `<div class="cc-uga${now ? ' cc-ugnow' : ''}"><div class="cc-ugw"><div class="cc-ughd"><b>${head}</b>${tag}</div>${body}</div></div>`;
+    let html = steps.map((x, i) => {
       const b = bays.find((y) => y.bay === x.bay), out = !!b?.slot && !b.prog?.done, bay = t.ugBay(x.bay + 1), first = go.includes(x);
       const tag = first ? `<span class="cc-pill cc-gold" title="${esc(t.ugSendTo(bay))}">${t.ugNowTag}</span>`
         : out ? `<span class="cc-pill" title="${esc(t.ugBackTo(bay))}">${t.ugBackTag}</span>` : '';
-      const sub = [exact && t.ugNth(i + 1), x.k == null && (x.mons ? t.ugRest : t.ugAny), out && t.ugIn(ugHM(b.slot.end - now)), x.mons && x.start > 1 && t.ugStart(x.start)].filter(Boolean).join(' · ');
       const [apply, note] = x.mons ? ugApplyHTML(st, x, out) : ['', ''];
-      const loot = !exact ? ugExpectHTML(x.start, x.floors) : sure && x.sum ? ugChips(x.sum) : '';
-      const team = x.mons ? `${ugTeamHTML(x.mons, twins, why)}<div class="cc-ugfoot">${loot}${apply}</div>${note}` : '';
-      const deep = !x.mons || (exact && !sure) ? '' : exact ? `<b class="cc-ugd" title="${esc(t.ugExactTip)}">${t.ugDeep(x.floors, true)}</b>`
-        : `<b class="cc-ugd" title="${esc(t.ugDeepTip(x.at || []))}">${t.ugDeep(x.floors)}</b>`;
-      return `<div class="cc-uga${first ? ' cc-ugnow' : ''}"><div class="cc-ugw"><div class="cc-ughd"><b>${bay} · ${ugThemeTag(x.th)}</b>${tag}${deep}</div>${sub ? `<small class="cc-ugsub">${sub}</small>` : ''}${team}</div></div>`;
+      const body = x.mons ? `${ugTeamHTML(x.mons, twins, why, true)}${apply ? `<div class="cc-ugfoot">${apply}</div>` : ''}${note}` : `<div class="cc-ugn">${t.ugAny}</div>`;
+      return row([exact && t.ugNth(i + 1), bay, ugThemeTag(x.th)].filter(Boolean).join(' · '), tag, body, first);
     }).join('');
-    const n = ugSeedNext(st), later = (ugBest.plan.later || []).filter((h) => h.seed >= n), rest = later.map((h) => {
-      const sub = [h.bay != null && t.ugLaterFrom(t.ugBay(h.bay + 1)), ugOddsText(h.odds), h.start > 1 && t.ugStart(h.start)].filter(Boolean).join(' · ');
-      return `<div class="cc-uga"><div class="cc-ugw"><div class="cc-ughd"><b>${t.ugNth(h.seed - n + 1)}</b><b class="cc-ugd" title="${esc(t.ugLaterTip)}">${t.ugDeep(h.floors)}</b></div><small class="cc-ugsub">${sub}</small>${ugTeamHTML(h.mons, twins, why)}<div class="cc-ugfoot">${ugAvgChips(h.geodes)}</div></div></div>`;
-    }).join(''), more = live.more - later.length;
-    return `<div class="cc-ugs"><div class="cc-ugh"><b>${t.ugOrder}</b></div>${exact ? `<div class="cc-ugn">${t.ugInOrder}</div>` : ''}${html}${rest ? `<div class="cc-ugh cc-uglater"><b>${t.ugLater}</b></div><div class="cc-ugn">${t.ugLaterNote}</div>${rest}` : ''}${more > 0 ? `<div class="cc-ugn">${t.ugMore(more)}</div>` : ''}</div>`;
+    // Each round under its line, but the first one left once the plan's bays have all left
+    let round = steps.length ? 1 : later[0].round;
+    for (const h of later) {
+      if (h.round !== round) { round = h.round; html += `<div class="cc-ugh cc-uglater"><b>${t.ugRound}</b></div>`; }
+      const odds = `<span title="${esc(t.ugLaterTip)}">${ugOddsTags(h.odds)}</span>`;
+      html += row([t.ugNth(h.seed - n + 1), h.bay != null && t.ugBay(h.bay + 1), odds].filter(Boolean).join(' · '), '', ugTeamHTML(h.mons, twins, why, true));
+    }
+    const more = live.more - later.length;
+    return `<div class="cc-ugs">${html}${more > 0 ? `<div class="cc-ugn">${t.ugMore(more)}</div>` : ''}</div>`;
   }
   // The floors of an expedition's legendary and Supreme geodes ({ f, t } each), by the game's icon for each tier
   const ugLegendHTML = (list) => [4, 3].map((i) => list.filter((x) => x.t === i).map((x) => x.f)).map((fs, j) => (fs.length
     ? `<div class="cc-ugleg" title="${esc(ugGeodeName(4 - j))}"><img src="${esc(ugGeodeSrc(4 - j))}" alt="">${esc(T().ugFloors(fs.join(lang === 'zh' ? '、' : ', '), fs.length))}</div>` : '')).join('');
-  // Geodes by tier on average, as icons, the dearest first (estimates)
-  function ugAvgChips(at) {
-    const t = T(), chips = [4, 3, 2, 1, 0].filter((i) => at[i] >= 0.05).map((i) => `<span class="cc-ugi" title="${esc(t.ugAvgTip(ugGeodeName(i)))}"><img src="${esc(ugGeodeSrc(i))}" alt=""><small>≈${at[i] < 10 ? at[i].toFixed(1) : Math.round(at[i])}</small></span>`);
-    return chips.length ? `<div class="cc-ugl">${chips.join('')}</div>` : '';
-  }
-  // The geodes a run from a start floor to a floor brings on average (an estimate, while the server seeds expeditions:
-  // it draws the loot as one leaves)
-  const ugExpectHTML = (start, floors) => ugAvgChips(floors >= start ? ugExpect(start).tiers[floors - 1] || [] : []);
   // ---- The runs left today, ahead: the geodes each brings (known seeds) ----
   // Each run left today leaves on its number (the k-th from now on S.under.n + k), which fixes its loot whatever the team
   // and tunnel (the port's ugLoot): its geodes by tier (a plate not had yet comes as the plate, so it is left out), the
   // legendary and Supreme ones by floor. A run the plan sends counts the floors its team gets there (exact while sent in
   // the plan's order), a later run of the day's plan the floors its team gets there on its tunnel's odds (ugDayPlan);
-  // any other down to your deepest floor yet, UG_AHEAD floors at least, from the start floor picked here (ugAheadFrom),
-  // else from its own best: the start whose geodes come to the most shards (ugGeodeW), the shallower of equals. Each
-  // row names only the floor it starts from.
+  // any other down to your deepest floor yet, UG_AHEAD floors at least, from its own best start: the one whose geodes
+  // come to the most shards (ugGeodeW), the shallower of equals. Each row names only the floor it starts from.
   const UG_AHEAD = 50;
-  let ugAheadFrom = store.get('ugAheadFrom', null), ugAheadMemo = { stamp: '', map: new Map() };
+  let ugAheadMemo = { stamp: '', map: new Map() };
   // A run's geodes on its number from a start floor to a floor: { g: the count by tier, top: the legendary and Supreme
   // ones by floor }, null without the port. Cached as ugExpect is.
   function ugAheadGeodes(n, start, to) {
@@ -12936,25 +12953,23 @@ ${prizes}`;
     const by = new Map();
     if (live && !live.moved) for (const x of live.steps) if (x.mons && x.seed != null) by.set(x.seed, { x, tag: t.ugBay(x.bay + 1) });
     for (const h of plan?.later || []) if (h.seed >= n0) by.set(h.seed, { x: h, tag: null });
-    const fixed = starts.includes(ugAheadFrom) ? ugAheadFrom : null, W = ugGeodeW();
+    const W = ugGeodeW();
     const toOf = (s) => Math.min(+st.C.FLOORS || Infinity, Math.max(st.best, s + UG_AHEAD));
     const worth = (geo) => (geo ? geo.g.reduce((sum, c, i) => sum + c * W[i], 0) : -1);
     let rows = '';
     for (let k = 0; k < st.left; k++) {
       const n = n0 + k, p = by.get(n);
-      let s = p ? p.x.start : fixed;
+      let s = p ? p.x.start : null;
       if (s == null) {
         let most = -Infinity;
         for (const a of starts) { const v = worth(ugAheadGeodes(n, a, toOf(a))); if (v > most) { most = v; s = a; } }
       }
       const f = p ? p.x.floors : toOf(s), geo = f >= s ? ugAheadGeodes(n, s, f) : { g: [0, 0, 0, 0, 0], top: [] };
       if (!geo) return '';
-      const sum = { money: 0, shards: 0, items: {}, fossils: [], plates: [], geodes: geo.g }, best = !p && fixed == null;
+      const sum = { money: 0, shards: 0, items: {}, fossils: [], plates: [], geodes: geo.g }, best = !p;
       rows += `<div class="cc-uga"><div class="cc-ugw"><div class="cc-ughd"><b>${t.ugNth(k + 1)}</b>${p?.tag ? `<span class="cc-pill">${esc(p.tag)}</span>` : ''}<b class="cc-ugd"${best ? ` title="${esc(t.ugAheadBestTip)}"` : ''}>${t.ugAheadAt(s)}</b></div>${geo.g.some(Boolean) ? ugChips(sum) + ugLegendHTML(geo.top) : `<div class="cc-ugn">${t.ugAheadNone}</div>`}</div></div>`;
     }
-    const opts = [['', t.ugAheadBest], ...starts.map((s) => [s, t.ugStart(s)])];
-    const pick = `<select class="cc-ugfrom" data-ug-ahead aria-label="${esc(t.ugAheadFrom)}" title="${esc(t.ugAheadFrom)}">${opts.map(([v, label]) => `<option value="${v}"${(v === '' ? fixed == null : v === fixed) ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>`;
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugAhead}</span>${helpBtn('ugAhead')}${pick}</div>${rows}</div>`;
+    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugAhead}</span>${helpBtn('ugAhead')}</div>${rows}</div>`;
   }
   // A bay's Apply and what to say under it: the button while the bay is free or back, its three can still go and it is
   // not set as planned (its team, and the start floor the game sends it from, or that floor still to pick once the
@@ -12990,7 +13005,7 @@ ${prizes}`;
       const meta = [e.th && ugThemeText(e.th), e.from > 1 && t.ugStart(e.from), time(e.at)].filter(Boolean).join(' · ');
       // The geodes it brought, the legendary first; nothing else of its loot
       const geodes = (e.g || []).map((n, i) => [i, n]).filter(([, n]) => n > 0).reverse().map(([i, n]) => `<span class="cc-ugi" title="${esc(ugGeodeName(i))}"><img src="${esc(ugGeodeSrc(i))}" alt="">${n > 1 ? `<small>×${big(n)}</small>` : ''}</span>`).join('');
-      return `<div class="cc-ugtm cc-uglog"><span class="cc-ugsp">${e.mons.map((m) => `<span class="cc-pic">${spr(m.id, 30, 26, m.s)}${shinyBadge({ shiny: m.s })}${rankBadge(m.r)}</span>`).join('')}</span><b class="cc-ugd">${t.ugDeep(e.floors, true)}</b><span class="cc-ugnm">${ugNames(e.mons)}</span>${meta ? `<small class="cc-ugst">${meta}</small>` : ''}${geodes ? `<span class="cc-ugl cc-uglg">${geodes}</span>` : ''}</div>`;
+      return `<div class="cc-ugtm cc-uglog"><span class="cc-ugsp">${e.mons.map((m) => `<span class="cc-pic">${spr(m.id, 30, 26, m.s)}${shinyBadge({ shiny: m.s })}${rankBadge(m.r)}</span>`).join('')}</span><b class="cc-ugd">${t.ugDeep(e.floors)}</b><span class="cc-ugnm">${ugNames(e.mons)}</span>${meta ? `<small class="cc-ugst">${meta}</small>` : ''}${geodes ? `<span class="cc-ugl cc-uglg">${geodes}</span>` : ''}</div>`;
     }).join('');
     return `<div class="cc-sec"><div class="cc-label"><span>${t.ugLog}</span><span class="cc-meta">${t.ugRuns(runs.length)}</span></div>${pager}${rows}</div>`;
   }

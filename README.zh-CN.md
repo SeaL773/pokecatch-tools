@@ -45,8 +45,8 @@
 <td valign="top"><img src="docs/pusher-zh.png" width="100%" alt="推币机：台面上哪些奖品正在推、哪些拿不到了，接下来的奖品和大奖，带设为目标按钮"><p align="center"><b>推币机</b><br>接下来的奖品，自动投币</p></td>
 </tr>
 <tr>
-<td valign="top"><img src="docs/mining-zh.png" width="100%" alt="地下页：今天还能派几次，每个栏位该派的队伍，写着队员和预计层数"><p align="center"><b>地下</b><br>每个栏位配好队伍</p></td>
-<td valign="top"><img src="docs/dayplan-zh.png" width="100%" alt="地下页的后面几次：每一次预计哪个栏位派、各条通道的机会、队伍和平均能拿的晶洞"><p align="center"><b>全天计划</b><br>今天每一次，按通道机会排好队伍</p></td>
+<td valign="top"><img src="docs/mining-zh.png" width="100%" alt="地下页：今天还能派几次，每一次按编号顺序写着栏位、通道和队伍"><p align="center"><b>地下</b><br>每个栏位配好队伍，排好先后</p></td>
+<td valign="top"><img src="docs/dayplan-zh.png" width="100%" alt="地下页的后面几轮：等所有栏位都回来再派，每一次写着栏位、各条通道的机会和队伍"><p align="center"><b>全天计划</b><br>今天每一次，一轮一轮排好</p></td>
 <td valign="top"><img src="docs/geodes-zh.png" width="100%" alt="地下页的接下来的晶洞：今天剩下每一次从第几层出发、会出哪些晶洞，传说和至尊晶洞标出层数"><p align="center"><b>接下来的晶洞</b><br>每次出什么，从最优层数出发</p></td>
 </tr>
 <tr>

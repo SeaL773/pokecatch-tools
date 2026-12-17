@@ -45,8 +45,8 @@ If PokeCatch Tools helps you, please [give it a star on GitHub](https://github.c
 <td valign="top"><img src="docs/pusher-en.png" width="100%" alt="Coin Pusher: the prizes on the table being pushed or lost, the prizes to come and the jackpots, with Set as goal buttons"><p align="center"><b>Coin Pusher</b><br>Prizes ahead, and Auto drop</p></td>
 </tr>
 <tr>
-<td valign="top"><img src="docs/mining-en.png" width="100%" alt="Mining tab: the sends left today, and the team each bay sends with its members and the floor it reaches"><p align="center"><b>Mining</b><br>A team for every bay</p></td>
-<td valign="top"><img src="docs/dayplan-en.png" width="100%" alt="Mining, Later runs: each run after the bays' current ones, with the bay likely to send it, its tunnel's odds, the team and the geodes it brings on average"><p align="center"><b>Day plan</b><br>Every run today, on the tunnels' odds</p></td>
+<td valign="top"><img src="docs/mining-en.png" width="100%" alt="Mining tab: the sends left today, and each run numbered in the order to send, with its bay, its tunnel and the team"><p align="center"><b>Mining</b><br>A team for every bay, in the best order</p></td>
+<td valign="top"><img src="docs/dayplan-en.png" width="100%" alt="Mining, the rounds after the first, sent once every bay is back: each run with its bay, its tunnel's odds and the team"><p align="center"><b>Day plan</b><br>Every run today, round by round</p></td>
 <td valign="top"><img src="docs/geodes-en.png" width="100%" alt="Mining, Geodes ahead: each run left today with the floor it starts from and the geodes it brings, legendary and Supreme ones by floor"><p align="center"><b>Geodes ahead</b><br>What each run brings, from its best floor</p></td>
 </tr>
 <tr>
