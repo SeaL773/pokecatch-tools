@@ -46,7 +46,7 @@
 </tr>
 <tr>
 <td valign="top"><img src="docs/mining-zh.png" width="100%" alt="地下页：今天还能派几次，每一次按编号顺序写着栏位、通道和队伍"><p align="center"><b>地下</b><br>每个栏位配好队伍，排好先后</p></td>
-<td valign="top"><img src="docs/dayplan-zh.png" width="100%" alt="地下页的后面几轮：等所有栏位都回来再派，每一次写着栏位、各条通道的机会和队伍"><p align="center"><b>全天计划</b><br>今天每一次，一轮一轮排好</p></td>
+<td valign="top"><img src="docs/dayplan-zh.png" width="100%" alt="地下页的后面几轮：等所有栏位都回来再派，每一次写着栏位、可能去的通道图标（可能性大的在前，越小越暗）和队伍"><p align="center"><b>全天计划</b><br>今天每一次，一轮一轮排好</p></td>
 <td valign="top"><img src="docs/geodes-zh.png" width="100%" alt="地下页的接下来的晶洞：今天剩下每一次从第几层出发、会出哪些晶洞，传说和至尊晶洞标出层数"><p align="center"><b>接下来的晶洞</b><br>每次出什么，从最优层数出发</p></td>
 </tr>
 <tr>

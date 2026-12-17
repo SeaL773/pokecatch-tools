@@ -46,7 +46,7 @@ If PokeCatch Tools helps you, please [give it a star on GitHub](https://github.c
 </tr>
 <tr>
 <td valign="top"><img src="docs/mining-en.png" width="100%" alt="Mining tab: the sends left today, and each run numbered in the order to send, with its bay, its tunnel and the team"><p align="center"><b>Mining</b><br>A team for every bay, in the best order</p></td>
-<td valign="top"><img src="docs/dayplan-en.png" width="100%" alt="Mining, the rounds after the first, sent once every bay is back: each run with its bay, its tunnel's odds and the team"><p align="center"><b>Day plan</b><br>Every run today, round by round</p></td>
+<td valign="top"><img src="docs/dayplan-en.png" width="100%" alt="Mining, the rounds after the first, sent once every bay is back: each run with its bay, the tunnels it may go to as icons (likeliest first, fainter the less likely) and the team"><p align="center"><b>Day plan</b><br>Every run today, round by round</p></td>
 <td valign="top"><img src="docs/geodes-en.png" width="100%" alt="Mining, Geodes ahead: each run left today with the floor it starts from and the geodes it brings, legendary and Supreme ones by floor"><p align="center"><b>Geodes ahead</b><br>What each run brings, from its best floor</p></td>
 </tr>
 <tr>

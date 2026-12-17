@@ -1019,10 +1019,12 @@ test('Pokédex: a trainer Mega challenge without weather names the trainer, the 
   assert.equal(g.of(74481, 'megaRaid')[0].done, true);
   assert.deepEqual(g.touched, []);
 });
+// The one queue button as the panel draws it
+const queueBtnSource = source.slice(source.indexOf('  function queueBtn('), source.indexOf('\n  }\n', source.indexOf('  function queueBtn(')) + 4);
 // The Pokédex tab as the panel draws it: its Pokémon and its Mega Stones (icons and sprites stubbed; its Pokémon rows
 // too, else only their sources)
 const dexTabSource = source.slice(source.indexOf('  const esc = '), source.indexOf('\n', source.indexOf('  const esc = ')))
-  + '\n' + source.slice(source.indexOf('  function queueBtn('), source.indexOf('\n  }\n', source.indexOf('  function queueBtn(')) + 4)
+  + '\n' + queueBtnSource
   + '\n' + source.slice(source.indexOf('  function dexHTML('), source.indexOf('  // The shiny tab: wild shinies, or eggs'));
 const dexRowSource = source.slice(source.indexOf('  function dexRowHTML('), source.indexOf('  function dexHTML('));
 function dexTab(g, rows = false) {
@@ -5964,7 +5966,7 @@ test('underground exact runs: in the solo game each bay free now is played on ea
   // geodes ahead; then the round once both bays are back
   const t = (k) => g.run(`T().${k}`), html = ugTab(g).run('ugTeamsHTML(ugState())');
   const heads = [...html.matchAll(/class="cc-ugh(?:d| cc-uglater)"><b>(.*?)<\/b>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
-  assert.deepEqual(heads, [`${t('ugNth(1)')} · ${t('ugBay(1)')} · 🌋Volcaniques`, `${t('ugNth(2)')} · ${t('ugBay(2)')} · 🌊Inondées`, t('ugRound'), `${t('ugNth(3)')} · ${t('ugBay(1)')} · 🌑Sombres 100%`]);
+  assert.deepEqual(heads, [`${t('ugNth(1)')} · ${t('ugBay(1)')} · 🌋Volcaniques`, `${t('ugNth(2)')} · ${t('ugBay(2)')} · 🌊Inondées`, t('ugRound'), `${t('ugNth(3)')} · ${t('ugBay(1)')} · 🌑Sombres`]);
   assert.ok(!html.includes(t('ugDeep(36)')) && !html.includes('₽'));
 });
 // The solo game on number 7, its one bay to Volcanic next and 2 runs a day: the s's get 10 floors each, the w's 3. Every
@@ -6071,11 +6073,11 @@ test('underground exact runs: sent in the plan’s order, the round’s other ru
   // Bay 0 leaves first, on 7, as planned, and draws its next tunnel: bay 1 is still to send on 8
   Object.assign(g.state.under, { n: 8, sent: 1, slots: [slot('e1', 0, 'volcanic')], next: { 0: 'dark', 1: 'flooded' } });
   let h = html();
-  assert.deepEqual([notes(h), heads(h)], [[], [`${t('ugNth(1)')} · ${t('ugBay(2)')} · 🌊Inondées`, t('ugRound'), `${t('ugNth(2)')} · ${t('ugBay(1)')} · 🌑Sombres 100%`]]);
+  assert.deepEqual([notes(h), heads(h)], [[], [`${t('ugNth(1)')} · ${t('ugBay(2)')} · 🌊Inondées`, t('ugRound'), `${t('ugNth(2)')} · ${t('ugBay(1)')} · 🌑Sombres`]]);
   // Bay 1 then, on 8: the round is out
   Object.assign(g.state.under, { n: 9, sent: 2, slots: [slot('e1', 0, 'volcanic'), slot('e2', 1, 'flooded')], next: { 0: 'dark', 1: 'dark' } });
   h = html();
-  assert.deepEqual([notes(h), heads(h)], [['ugRoundOut'], [`${t('ugNth(1)')} · ${t('ugBay(1)')} · 🌑Sombres 100%`]]);
+  assert.deepEqual([notes(h), heads(h)], [['ugRoundOut'], [`${t('ugNth(1)')} · ${t('ugBay(1)')} · 🌑Sombres`]]);
 });
 test('underground exact runs: a bay is marked to send now only once each run before it in the order can go too, so none leaves out of it', async () => {
   const g = ugExactGame();
@@ -6333,7 +6335,7 @@ async function computeOf(g, key) {
 const btRowSource = source.slice(source.indexOf('  function btCutWhy('), source.indexOf('  // The Battles page: tabs'));
 const escSource = source.slice(source.indexOf('  const esc = '), source.indexOf('\n', source.indexOf('  const esc = ')));
 function rowOf(g, pick) {
-  if (!g.run('typeof btRowHTML === "function"')) g.run(`${g.run('typeof esc') === 'function' ? '' : escSource}\n${g.run('typeof ico') === 'function' ? '' : "const ico = () => '';"}\nconst nameOf = (id) => String(id), spr = () => '', sprRank = () => '', doneHTML = (s) => s, num = String, ugHM = () => '';\n${btRowSource}`);
+  if (!g.run('typeof btRowHTML === "function"')) g.run(`${g.run('typeof esc') === 'function' ? '' : escSource}\n${g.run('typeof ico') === 'function' ? '' : "const ico = () => '';"}\n${g.run('typeof queueBtn') === 'function' ? '' : queueBtnSource}\nconst nameOf = (id) => String(id), spr = () => '', sprRank = () => '', doneHTML = (s) => s, num = String, ugHM = () => '';\n${btRowSource}`);
   return g.run(`btRowHTML(btFights().find(${pick}))`);
 }
 // A result of a fight worked out (now or best) as its chance shows on the Battles page, its details in the tip
@@ -6452,6 +6454,20 @@ test('battles: once the team in the game changes after it was worked out, the ca
   assert.ok(row().includes(g.run('T().btApplied')) && !row().includes(g.run('T().btMoved')));
   g.state.eventTeams['zone:145'].splice(0, 1, 'w11');   // a member swapped in the game
   assert.ok(row().includes(g.run('T().btMoved')) && !row().includes(g.run('T().btApplied')));
+});
+test('battles: a legend zone\'s row queues its legend as the Pokédex does, and takes it out again', async () => {
+  const g = battleGame({ need: () => 100, mons: fillers() });
+  const LZ = g.ns.LegendZones;
+  LZ.zoneOf = (id) => (id === 145 ? LZ.get(145) : null);
+  // The queue button's click, as the panel takes it
+  g.run(source.slice(source.indexOf('  function addToQueue('), source.indexOf('  // ---------- Pokédex: "add to queue" button')));
+  const row = () => rowOf(g, '(x) => x.key === "zone:145"');
+  assert.match(row(), /data-queue-row="145" data-queue-id="145" aria-pressed="false"/);
+  g.run('toggleQueueRow(145, 145)');
+  assert.deepEqual(JSON.parse(g.values.get('cc-queue')).map((e) => [e.id, e.reg]), [[145, 'unova']]);
+  assert.match(row(), /data-queue-row="145" data-queue-id="145" aria-pressed="true"/);
+  g.run('toggleQueueRow(145, 145)');
+  assert.deepEqual(JSON.parse(g.values.get('cc-queue')), []);
 });
 test('battles: when no team wins, the team from the box coming closest is still offered, full, and Apply puts it in', async () => {
   // Every run asks 1000 power, more than any team has: the zone's team, Kyurem alone (100), takes a tenth of the
