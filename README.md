@@ -46,7 +46,9 @@ If PokeCatch Tools helps you, please [give it a star on GitHub](https://github.c
 </tr>
 </table>
 
-The Shiny tab also has **Eggs**: the next eggs and what each takes to be shiny, the next shiny egg by tier, and the shiny each Battle Tower egg hatches. **Mining** also shows each team's exact floors and loot and the gems each geode gives next, and **Battles** the moves worth banning in a fight, which **Apply bans** sets once and **Put back** undoes. Each section's **?** explains it in full.
+The Shiny tab also has **Eggs**: the next eggs and what each takes to be shiny, the next shiny egg by tier, and the shiny each Battle Tower egg hatches. **Mining** also shows each team's exact floors and loot, the geodes each run left today brings, a plan for the whole day (the later runs' tunnels on the odds the game draws them with, a strong team kept for the run it brings the most on), and the gems each geode gives next; **Battles** shows the moves worth banning in a fight, which **Apply bans** sets once and **Put back** undoes. Each section's **?** explains it in full.
+
+Battles and Mining play their fights in a port of the game's own battle code, checked against the game's as they go (a port that runs apart is turned off and the game's is used), so teams are worked out several times faster. Of two teams that do as well, the one with shinies is picked.
 
 ## Install
 

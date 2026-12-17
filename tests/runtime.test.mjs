@@ -5531,6 +5531,27 @@ test('underground teams: each bay sends the three going deepest in its next tunn
   const out = await ugTeamsOf(g);
   assert.deepEqual(ugSent(out.plan), [[0, 'volcanic', 0, ['a1', 'a2', 'a3'], 90], [1, 'flooded', 0, ['c1', 'c2', 'c3'], 60]]);
 });
+// The Underground's runs in the battle port (btEngine().ugSim) are held to the game's simulate: the first runs of a page,
+// and one in UG_ENG_EVERY after, are played both ways and the game's run taken, so a port that tells a run apart from
+// the game's, or fails, is turned off before its floors can reach the plan.
+test("underground teams: the port of the game's simulate is held to it, so one that runs apart from it, or fails, is turned off and the plan stays the game's", async () => {
+  const deep = {};
+  for (const i of [1, 2, 3]) Object.assign(deep, { [`a${i}`]: { volcanic: 30, flooded: 5 }, [`b${i}`]: { volcanic: 10, flooded: 10 }, [`c${i}`]: { volcanic: 3, flooded: 20 } });
+  const plan = async (port) => {
+    const g = ugGame({ simulate: ugDepths(deep), ug: { THEMES: UG_TWO }, under: { extra: 1, next: { 0: 'volcanic', 1: 'flooded' } },
+      mons: [1, 2, 3].flatMap((i) => [ugMon(`a${i}`, 300), ugMon(`b${i}`, 200), ugMon(`c${i}`, 100)]) });
+    if (port) g.run(`btEng = { ugSim: ${port} }`);
+    const out = await ugTeamsOf(g);
+    return { sent: JSON.stringify(ugSent(out.plan)), on: g.run('ugEngOn') };
+  };
+  const game = await plan(null);
+  assert.equal(game.sent, JSON.stringify([[0, 'volcanic', 0, ['a1', 'a2', 'a3'], 90], [1, 'flooded', 0, ['c1', 'c2', 'c3'], 60]]));
+  // One playing as the game's stays on; one with the tunnels swapped, or failing, is turned off
+  const depths = (swap) => `(team, theme) => ({ floors: team.reduce((sum, m) => sum + ${JSON.stringify(deep)}[m.uid][${swap ? "theme.key === 'volcanic' ? 'flooded' : 'volcanic'" : 'theme.key'}], 0) })`;
+  assert.deepEqual(await plan(depths(false)), { sent: game.sent, on: true });
+  assert.deepEqual(await plan(depths(true)), { sent: game.sent, on: false });
+  assert.deepEqual(await plan('() => { throw new Error("port"); }'), { sent: game.sent, on: false });
+});
 test("underground teams: no three the game's team picker keeps from going together is played, two plain ones of a kind or Zekrom with Black Kyurem", async () => {
   // Black Kyurem (64601) and Zekrom (644) go deepest, then two plain Dragonite (149) and a shiny one. As the game's
   // holdsOne has it, Zekrom never goes with Black Kyurem, and a team holds one plain Dragonite and a shiny one besides.
@@ -5894,7 +5915,7 @@ test('underground sample runs: the same all game day whatever number the game is
   assert.deepEqual(seedsOf(plays.slice(seen)), day1.map((s) => s.replace('d1', 'd2')));
 });
 // The Underground tab's bays and teams as the panel draws them; sprites, ranks and help buttons stubbed
-const ugTabSource = source.slice(source.indexOf('  const ugGeodeSrc = '), source.indexOf("  // The floors of an expedition's legendary"));
+const ugTabSource = source.slice(source.indexOf('  const ugGeodeSrc = '), source.indexOf('  // The geodes a run from a start floor to a floor brings on average'));
 function ugTab(g) {
   if (g.run('typeof ugTeamsHTML') !== 'function') {
     panelLoad(g, {
@@ -5923,10 +5944,12 @@ function ugExactGame(plays = []) {
   g.document.querySelector = () => null;
   return g;
 }
-test('underground exact runs: in the solo game each bay is played on the number it leaves with, its three in the order they go in, and sends the run bringing the most by its own loot', async () => {
+test('underground exact runs: in the solo game each bay is played on the number it leaves with, its three in the order they go in, and sends the run bringing the most by its own loot; the day\'s later run in the one tunnel its bay can draw', async () => {
   const plays = [], g = ugExactGame(plays);
   const out = await ugTeamsOf(g);
-  assert.deepEqual([out.n, [...new Set(plays)].sort()], [7, ['flooded:8', 'volcanic:7']]);
+  // Bay 0 on number 7, bay 1 on 8; the third run today (9) from bay 0, back first, to the one tunnel no bay shows as it
+  // leaves: Dark
+  assert.deepEqual([out.n, [...new Set(plays)].sort()], [7, ['dark:9', 'flooded:8', 'volcanic:7']]);
   // Bay 0 sends the a's with a3 leading; bay 1 the b's, fewer floors than the c's but a rare geode on each
   assert.deepEqual(Array.from(out.plan.steps, (x) => [x.bay, x.seed, Array.from(x.mons, (m) => m.uid), x.floors, Array.from(x.sum.geodes), x.sum.money]),
     [[0, 7, ['a3', 'a1', 'a2'], 36, [0, 0, 0, 0, 0], 3600], [1, 8, ['b1', 'b2', 'b3'], 21, [0, 0, 21, 0, 0], 0]]);
@@ -5941,6 +5964,39 @@ test('underground exact runs: in the solo game each bay is played on the number 
   assert.ok(html.includes(t('ugInOrder')) && html.includes(t('ugNth(1)')) && html.includes(t('ugNth(2)')));
   assert.ok(html.includes(`>${t('ugDeep(36, true)')}</b>`) && !html.includes(t('ugDeep(36)')));
   assert.ok(html.includes('geode-rare.png" alt=""><small>×21</small>') && html.includes('3600 ₽'));
+});
+// The solo game on number 7, its one bay to Volcanic next and 2 runs a day: the s's get 10 floors each, the w's 3. Every
+// floor brings 100 ₽, but on number 8 when rich each floor from the 20th a legendary geode.
+function ugHoldGame(rich) {
+  const depth = { s: 10, w: 3 };
+  const simulate = async (team, _theme, _start, seed) => {
+    const floors = team.reduce((sum, m) => sum + depth[m.uid[0]], 0);
+    return { floors, loot: Array.from({ length: floors }, (_, i) => [rich && seed === 8 && i + 1 >= 20 ? { k: 'geode', t: 3 } : { k: 'money', n: 100 }]) };
+  };
+  return ugGame({ seeded: true, simulate, under: { n: 7, next: { 0: 'volcanic' } }, mons: [1, 2, 3].flatMap((i) => [ugMon(`s${i}`, 300), ugMon(`w${i}`, 100)]) });
+}
+test('underground day plan: on known seeds every run left today gets a team, a strong one kept for a later run whose deep floors only it reaches, its bay sending the best three left', async () => {
+  const kept = (await ugTeamsOf(ugHoldGame(true))).plan;
+  assert.deepEqual(Array.from(kept.steps, (x) => [ugUids(x), x.floors]), [[['w1', 'w2', 'w3'], 9]]);
+  // The later run from its one bay, to the one tunnel there is, with the strong team's floors and legendary geodes there
+  assert.deepEqual(Array.from(kept.later, (h) => [h.seed, h.bay, Array.from(h.odds, ([k, p]) => `${k}:${p}`), ugUids(h), h.floors, h.geodes[3]]),
+    [[8, 0, ['volcanic:1'], ['s1', 's2', 's3'], 30, 11]]);
+  // Nothing better later: the strong team goes now, the other on the later run
+  const sent = (await ugTeamsOf(ugHoldGame(false))).plan;
+  assert.deepEqual(Array.from(sent.steps, (x) => [ugUids(x), x.floors]), [[['s1', 's2', 's3'], 30]]);
+  assert.deepEqual(Array.from(sent.later, (h) => [h.seed, ugUids(h), h.floors]), [[8, ['w1', 'w2', 'w3'], 9]]);
+});
+// Four bays, all free, to Dark, Crystal, Volcanic and Ancient next, of six tunnels; eight runs a day
+test('underground day plan: later runs go from the bay back first, to tunnels on the odds the game\'s draws give them, a bay drawing anew a tunnel another bay shows', () => {
+  const THEMES = ['flooded', 'volcanic', 'crystal', 'dark', 'ancient', 'galleries'].map((key) => ({ key, name: key, types: [] }));
+  const g = ugGame({ seeded: true, ug: { THEMES, PER_DAY: 6 }, under: { n: 7, extra: 3, next: { 0: 'dark', 1: 'crystal', 2: 'volcanic', 3: 'ancient' } } });
+  // The four bays now, their runs lasting 4, 1, 3 and 2; then each run from the bay back first, lasting as they do on average
+  assert.deepEqual(JSON.parse(g.run('JSON.stringify(ugSends(ugState(), ugPlanned(ugState()), [4, 1, 3, 2]))')), [0, 1, 2, 3, 1, 3, 2, 1]);
+  // Bay 0 leaving draws Flooded or Galleries, the two no bay shows or has next, and bay 1 then the other; bays 2 and 3,
+  // with every tunnel shown or next, either of the two no bay shows. Back, bay 2's and 3's next is the tunnel bay 0's or
+  // 1's expedition shows, so each draws anew: the one tunnel no bay shows or has next
+  const odds = JSON.parse(g.run('JSON.stringify(ugOdds(ugState(), [0, 1, 2, 3, 0, 1, 2, 3]))')).map((list) => Object.fromEntries(list));
+  assert.deepEqual(odds, [{ dark: 1 }, { crystal: 1 }, { volcanic: 1 }, { ancient: 1 }, { flooded: 0.5, galleries: 0.5 }, { flooded: 0.5, galleries: 0.5 }, { volcanic: 1 }, { ancient: 1 }]);
 });
 test('underground exact runs: one leaving out of the plan’s order changes the runs after it; a free bay shows what its team as it stands gets if sent now', async () => {
   const g = ugExactGame();
@@ -6491,31 +6547,29 @@ test('battles: past Elite V the ✦ step is listed and played as the game plays 
   assert.deepEqual(seen1[0], [1, undefined, 5]);
   assert.equal(g1.state.elite, undefined);
 });
-// The battle port (btEngine) on the fake, put in place of the one the page makes: a port that plays the fake's own steps
-// to the legend's step agrees with the game; one ending those runs the other way, or failing, must not reach the odds.
+// The battle port (btEngine) on the fake, put in place of the one the page makes: a port that plays the fake's own
+// battles agrees with the game; one ending them the other way, or failing, must not reach the odds; one meeting a
+// branch it does not play leaves that run to the game and stays on.
 test('battles: an Elite fight\'s battle port is held to the game\'s steps, so one that ends runs apart from them, or fails, is turned off before it changes the odds shown', async () => {
   // Mewtwo and five others make 150: a run asking 100 is won, one in three asks 200 and is lost
   const search = async (port) => {
     const g = battleGame({ elite: true, need: (seed) => (seed % 3 === 0 ? 200 : 100), mons: [{ uid: 'mewtwo', id: 150, power: 100 }, ...fillers()] });
-    if (port) g.run(`btEng = { run: ${port} }`);
+    if (port) g.run(`btEng = { fight: ${port} }`);
     const res = await battleOf(g, 'elite');
-    return { best: JSON.stringify([res.best.uids, res.best.wins, res.best.n, res.best.prog, res.best.steps]), on: g.run('btEng') != null };
+    return { best: JSON.stringify([res.best.uids, res.best.wins, res.best.n, res.best.prog, res.best.steps]), on: g.run('btTrialEng.elite.on') };
   };
-  const plays = (won, lost) => `(adv, max) => {
-    let steps = 0, end = null;
-    while (!end && steps < max) {
-      const ev = NS.Adventure.step();
-      steps++;
-      if (ev.some((e) => e.type === 'victory')) end = '${won}';
-      else if (ev.some((e) => e.type === 'fled')) end = '${lost}';
-    }
-    return { win: end === 'win', end, steps, ties: 0 };
+  const plays = (flip) => `(adv, max) => {
+    let steps = 0, ev = [];
+    while (steps < max && !ev.some((e) => e.type === 'victory' || e.type === 'fled')) { ev = NS.Adventure.step(); steps++; }
+    if (${flip}) ev = ev.some((e) => e.type === 'victory') ? [{ type: 'fled' }] : [{ type: 'victory' }];
+    return { ev, steps, ties: 0 };
   }`;
   const game = await search(null);
   assert.match(game.best, /^\[\["mewtwo","f1","f2","f3","f4","f5"\],40,60,/);
-  assert.deepEqual(await search(plays('win', 'lose')), { best: game.best, on: true });
-  assert.deepEqual(await search(plays('lose', 'win')), { best: game.best, on: false });
+  assert.deepEqual(await search(plays(false)), { best: game.best, on: true });
+  assert.deepEqual(await search(plays(true)), { best: game.best, on: false });
   assert.deepEqual(await search('() => { throw new Error("port"); }'), { best: game.best, on: false });
+  assert.deepEqual(await search('() => { throw Object.assign(new Error("gone"), { unported: true }); }'), { best: game.best, on: true });
 });
 // The game's update hook (Update.between) on the fake: called in the same step as a lost fight's team goes down, as the
 // game's defeat does. Its boot.js names the build given (or fails to load, or stalls until the check gives it up), the
@@ -7667,6 +7721,29 @@ test('battles: a Battle Tower run of an earlier week is not under way; a Tower t
   assert.deepEqual([old.fresh.from, old.fresh.left, old.cont], [1, 2, null]);
   const held = await battleOf(towerGame({ mons: towerMons(2), hold: true }), 'tower');
   assert.equal(held.closed, true);
+});
+// The Battle Tower's runs in the battle port (btEngine().tower) are held to the game's steps: the first runs of a page,
+// and one in BT_ENG_EVERY after, are played both ways and the game's run taken, so a port that ends a run apart from
+// the game's, or fails, is turned off before its floors can reach what is shown.
+test("battles: the Battle Tower's port is held to the game's steps, so one that ends runs apart from them, or fails, is turned off and the floors shown stay the game's", async () => {
+  const search = async (port) => {
+    const mons = towerMons(6);
+    const g = towerGame({ mons, run: { week: '2026-11-30', floor: 5, mons: mons.map((m, i) => ({ uid: `t:${m.uid}`, id: m.id, hp: i ? 0 : 1 })) } });
+    if (port) g.run(`btEng = { tower: ${port} }`);
+    const res = await battleOf(g, 'tower');
+    return { shown: JSON.stringify([res.fresh, res.cont].map((x) => [x.floor, x.lo, x.hi, x.from, x.left])), on: g.run('btTrialEng.tower.on') };
+  };
+  // A port playing the game's steps, its end reported some floors higher
+  const plays = (more) => `(adv, max) => {
+    let steps = 0, end = null;
+    while (!end && adv.tower && steps < max) { end = (NS.Adventure.step() || []).find((e) => e.type === 'towerEnd') || null; steps++; }
+    return { end: end && { ...end, floor: end.floor + ${more} }, steps, ties: 0 };
+  }`;
+  const game = await search(null);
+  assert.equal(game.shown, JSON.stringify([[13, 12, 14, 1, 6], [7, 6, 8, 5, 1]]));
+  assert.deepEqual(await search(plays(0)), { shown: game.shown, on: true });
+  assert.deepEqual(await search(plays(5)), { shown: game.shown, on: false });
+  assert.deepEqual(await search('() => { throw new Error("port"); }'), { shown: game.shown, on: false });
 });
 
 // Today's raid on a fake game, kept as the game's Raids module keeps it: its record in the save, which its getters set
