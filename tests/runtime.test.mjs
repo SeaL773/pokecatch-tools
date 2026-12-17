@@ -5998,6 +5998,22 @@ test('underground day plan: later runs go from the bay back first, to tunnels on
   const odds = JSON.parse(g.run('JSON.stringify(ugOdds(ugState(), [0, 1, 2, 3, 0, 1, 2, 3]))')).map((list) => Object.fromEntries(list));
   assert.deepEqual(odds, [{ dark: 1 }, { crystal: 1 }, { volcanic: 1 }, { ancient: 1 }, { flooded: 0.5, galleries: 0.5 }, { flooded: 0.5, galleries: 0.5 }, { volcanic: 1 }, { ancient: 1 }]);
 });
+// The geodes ahead on numbers 7 and 8, your deepest floor 100: on 7 a common geode on each floor from floor 1, from a
+// deeper start a rare one on each floor instead; on 8 a rare one on each floor from any start
+const ugAheadSource = source.slice(source.indexOf('  // ---- The runs left today, ahead'), source.indexOf('  // A bay\'s Apply and what to say under it'));
+test('underground geodes ahead: a run with no team counts from the start whose geodes come to the most shards, not the most geodes, unless a start is picked', () => {
+  const g = ugTab(ugGame({ seeded: true, ug: { START_FLOORS: [25, 50] }, under: { n: 7, best: 100 } }));
+  panelLoad(g, {}, ugAheadSource);
+  g.run('btEng = { ugLoot: (to, theme, start, n) => Array.from({ length: to }, (_, i) => (i + 1 < start ? [] : [{ k: \'geode\', t: n === 7 && start === 1 ? 0 : 2 }])) }');
+  const t = (k) => g.run(`T().${k}`), view = () => {
+    const html = g.run('ugAheadHTML(ugState())');
+    return [[...html.matchAll(/class="cc-ugd"[^>]*>([^<]*)</g)].map((m) => m[1]), html.match(/<option value="([^"]*)" selected>/)?.[1]];
+  };
+  // From floor 25 on 7: 76 rare geodes (25,840 shards) over 100 common ones (10,000); from floor 1 on 8
+  assert.deepEqual(view(), [[t('ugAheadRange(25, 100)'), t('ugAheadRange(1, 100)')], '']);
+  g.run('ugAheadFrom = 50');
+  assert.deepEqual(view(), [[t('ugAheadRange(50, 100)'), t('ugAheadRange(50, 100)')], '50']);
+});
 test('underground exact runs: one leaving out of the plan’s order changes the runs after it; a free bay shows what its team as it stands gets if sent now', async () => {
   const g = ugExactGame();
   await ugTeamsOf(g);
