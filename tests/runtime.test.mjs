@@ -6532,6 +6532,17 @@ test('battles: of two teams doing as well, the one without Pokémon out on an ex
   assert.deepEqual(Array.from(res.best.uids), ['kyurem2', 'f1', 'f2', 'f3', 'f4', 'f5']);
   assert.equal(g.run('btApply("zone:145")'), true);
 });
+test('battles: of two teams doing as well, the one with the shiny Pokémon: a plain one in the team in place gives way to a shiny one of it as strong, whether the game counts the two one kind or two', async () => {
+  // Every run asks 140 power. The team in place, a plain Kyurem with five others, gets there; the shiny Kyurem in the box
+  // is as strong, so the box's one of that kind is the shiny one and the plain one in place is not among them
+  const team = ['kyurem', 'f1', 'f2', 'f3', 'f4', 'f5'], shiny = ['kyurem-s', 'f1', 'f2', 'f3', 'f4', 'f5'];
+  const mons = () => [{ uid: 'kyurem', id: 646, power: 100 }, { uid: 'kyurem-s', id: 646, power: 100, shiny: true }, ...fillers()];
+  assert.deepEqual(Array.from((await battleOf(battleGame({ need: () => 140, zoneTeam: team, mons: mons() }))).best.uids), shiny);
+  // As the game counts most Pokémon (beingOf), a shiny one a kind apart from the plain ones: both among the box's
+  const g = battleGame({ need: () => 140, zoneTeam: team, mons: mons() });
+  g.ns.Game.beingOf = (m) => m && `${m.shiny ? 'shiny' : 'mon'}:${m.id}`;
+  assert.deepEqual(Array.from((await battleOf(g)).best.uids), shiny);
+});
 test('battles: a zone shut now by its time window is played as when it next opens, the game\'s clock put back after; one that does not open says so', async () => {
   // The zone opens in five hours; until then the game sends the team out at the first step, which no team gets past
   const opens = Date.now() + 5 * 3600e3;

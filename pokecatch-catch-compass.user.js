@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.2
+// @version      6.12.3
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, the teams to send to the Underground with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -210,7 +210,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.2';
+  const VERSION = '6.12.3';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -8004,17 +8004,14 @@
       if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); }
     }
     // Of each kind the strongest in the box and the strongest out, so one out never hides one that can fight now; of two
-    // as strong a shiny one, unless the other needs less training (cost). A plain one kept has the strongest shiny one of
-    // its kind as its twin (twin), which the search tries in its place at the end (btSearch)
-    const keyOf = (p) => { const k = kind(p.mon); return k && k + (p.out ? '|out' : ''); }, keep = new Map(), shiny = new Map();
+    // as strong a shiny one, unless the other needs less training (cost)
+    const keyOf = (p) => { const k = kind(p.mon); return k && k + (p.out ? '|out' : ''); }, keep = new Map();
     out.sort((a, b) => b.value - a.value || !!b.mon.shiny - !!a.mon.shiny);
     for (const p of out) {
       const key = keyOf(p), top = key && keep.get(key);
-      if (key && p.mon.shiny && !shiny.has(key)) shiny.set(key, p);
       if (key && (!top || (cost && p.value === top.value && (cost.get(p.mon.uid) || 0) < (cost.get(top.mon.uid) || 0)))) keep.set(key, p);
     }
-    return out.filter((p) => { const key = keyOf(p); return !key || keep.get(key) === p; })
-      .map((p) => { const s = !p.mon.shiny && shiny.get(keyOf(p)); return s ? { ...p, twin: s.mon.uid } : p; });
+    return out.filter((p) => { const key = keyOf(p); return !key || keep.get(key) === p; });
   }
   // The stats of each of a pool as the game's battles reckon them in this fight, summed, by uid. The game's own
   // reckoning rates each Pokémon at its full rank and level; in a fight its stats count its rank only up to the Elite
@@ -8172,11 +8169,25 @@
     let bar = cur;
     if (cur && full.length > now.length) { const filled = await final(full); if (!beats(cur, filled)) bar = filled; }
     if (bar && !beats(top, bar)) top = bar;
-    // A plain one's shiny twin (btPool) in its place, each place in turn, taken when the team does as well with it on
-    // these runs: of two teams doing as well, the one with the shiny Pokémon
-    const twins = new Map(pool.filter((p) => p.twin && mons.has(p.twin)).map((p) => [p.mon.uid, p.twin]));
+    // A plain one's shiny copy in its place, each place in turn, taken when the team does as well with it on these
+    // runs: of two teams doing as well, the one with the shiny Pokémon. Its copy: the same Pokémon shiny, one that can
+    // fight here, the strongest as this fight reckons it (btParts), in the box unless the plain one is out (with home,
+    // in the box only). For any plain one in the team: the one in place too, which the pool leaves out once a shiny one
+    // of its kind is as strong (btPool), and one the game tells apart from its shiny ones (beingOf: a kind each)
+    const foes = btFoes(f), outs = new Set(btAwayMons().map((m) => m?.uid)), worth = new Map();
+    const shinies = (box || [...G.allMons(), ...btAwayMons()]).filter((m) => m?.shiny && mons.has(m.uid) && btCan(f, m));
+    const copyOf = (u, team) => {
+      const m = mons.get(u);
+      let pick = null;
+      for (const s of m && !m.shiny ? shinies : []) {
+        if (s.id !== m.id || team.includes(s.uid) || (outs.has(s.uid) && (use.home || !outs.has(u)))) continue;
+        if (!worth.has(s.uid)) worth.set(s.uid, +btParts(btAtTier(f, s), foes).value || 0);
+        if (!pick || worth.get(s.uid) > worth.get(pick)) pick = s.uid;
+      }
+      return pick;
+    };
     for (let i = 0; i < top.uids.length; i++) {
-      const s = twins.get(top.uids[i]), team = s && top.uids.map((u, j) => (j === i ? s : u));
+      const s = copyOf(top.uids[i], top.uids), team = s && top.uids.map((u, j) => (j === i ? s : u));
       if (!team || !btFits(f, team, box)) continue;
       job.total += nf;
       const alt = await final(team);
