@@ -37,16 +37,26 @@ If PokeCatch Tools helps you, please [give it a star on GitHub](https://github.c
 <tr>
 <td valign="top"><img src="docs/stones-en.png" width="100%" alt="Mega Stones view: where each stone comes from and the wins its wild drop still needs, with a Queue button"><p align="center"><b>Mega Stones</b><br>Where each stone comes from</p></td>
 <td valign="top"><img src="docs/shiny-en.png" width="100%" alt="Shiny tab: who the next wild shiny can be, by battles to go, each with its chance and a Pick button"><p align="center"><b>Shiny</b><br>Who the next shiny can be</p></td>
-<td valign="top"><img src="docs/casino-en.png" width="100%" alt="Slots: one card per bet, with the spins until 777, BAR and the Pokémon trio"><p align="center"><b>Casino</b><br>What the slots and pachinko pay, and the best bet for your money</p></td>
+<td valign="top"><img src="docs/eggs-en.png" width="100%" alt="Eggs view: the number of the next shiny egg of each kind, the next 16 eggs and who lays them, and the shiny each Battle Tower egg hatches"><p align="center"><b>Eggs</b><br>The next eggs, and which come shiny</p></td>
 </tr>
 <tr>
+<td valign="top"><img src="docs/casino-en.png" width="100%" alt="Slots: one card per bet, with the spins until 777, BAR and the Pokémon trio"><p align="center"><b>Slots</b><br>What they pay, and the best bet for your money</p></td>
+<td valign="top"><img src="docs/pachinko-en.png" width="100%" alt="Pachinko: the prizes won so far, and what each of the next balls into the middle hole gives, the rarer ones framed"><p align="center"><b>Pachinko</b><br>What the middle hole gives next</p></td>
 <td valign="top"><img src="docs/pusher-en.png" width="100%" alt="Coin Pusher: the prizes on the table being pushed or lost, the prizes to come and the jackpots, with Set as goal buttons"><p align="center"><b>Coin Pusher</b><br>Prizes ahead, and Auto drop</p></td>
+</tr>
+<tr>
 <td valign="top"><img src="docs/mining-en.png" width="100%" alt="Mining tab: the sends left today, and the team each bay sends with its members and the floor it reaches"><p align="center"><b>Mining</b><br>A team for every bay</p></td>
+<td valign="top"><img src="docs/dayplan-en.png" width="100%" alt="Mining, Later runs: each run after the bays' current ones, with the bay likely to send it, its tunnel's odds, the team and the geodes it brings on average"><p align="center"><b>Day plan</b><br>Every run today, on the tunnels' odds</p></td>
+<td valign="top"><img src="docs/geodes-en.png" width="100%" alt="Mining, Geodes ahead: each run left today with the floor it starts from and the geodes it brings, legendary and Supreme ones by floor"><p align="center"><b>Geodes ahead</b><br>What each run brings, from its best floor</p></td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/gems-en.png" width="100%" alt="Mining, the next gems: for each geode, the gems it opens into next, the ones a tier above or with a Mega Stone framed"><p align="center"><b>Geode gems</b><br>What each geode opens into next</p></td>
 <td valign="top"><img src="docs/battles-en.png" width="100%" alt="Battles tab, Next gyms: the next gym's opponents and level cap, your odds at today's levels and trained to the cap, and the best team with an Apply button"><p align="center"><b>Battles</b><br>Your odds and the best team</p></td>
+<td valign="top"><img src="docs/elite-en.png" width="100%" alt="Battles, Elite: a region's legends at their next Elite tier, the odds of your current team and of the best one, with an Apply button"><p align="center"><b>Elite</b><br>Your odds at each legend's next tier</p></td>
 </tr>
 </table>
 
-The Shiny tab also has **Eggs**: the next eggs and what each takes to be shiny, the next shiny egg by tier, and the shiny each Battle Tower egg hatches. **Mining** also shows each team's exact floors and loot, the geodes each run left today brings, a plan for the whole day (the later runs' tunnels on the odds the game draws them with, a strong team kept for the run it brings the most on), and the gems each geode gives next; **Battles** shows the moves worth banning in a fight, which **Apply bans** sets once and **Put back** undoes. Each section's **?** explains it in full.
+**Mining** also shows each team's exact floors and loot; **Battles** shows the moves worth banning in a fight, which **Apply bans** sets once and **Put back** undoes. Each section's **?** explains it in full.
 
 Battles and Mining play their fights in a port of the game's own battle code, checked against the game's as they go (a port that runs apart is turned off and the game's is used), so teams are worked out several times faster. Of two teams that do as well, the one with shinies is picked.
 

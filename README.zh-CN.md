@@ -37,16 +37,26 @@
 <tr>
 <td valign="top"><img src="docs/stones-zh.png" width="100%" alt="超级石页：每块超级石的获取途径，以及野生掉落还要赢几场，带加入按钮"><p align="center"><b>超级石</b><br>每块超级石在哪拿</p></td>
 <td valign="top"><img src="docs/shiny-zh.png" width="100%" alt="异色页：下一只野生异色可以是哪几只，按场次切换，每只写着出现概率，带选定按钮"><p align="center"><b>异色</b><br>下一只异色可以是谁</p></td>
-<td valign="top"><img src="docs/casino-zh.png" width="100%" alt="老虎机：每个倍率一张卡片，写着 777、BAR 和三连宝可梦还要几转"><p align="center"><b>游戏城</b><br>老虎机和弹珠台出什么，按你的钱哪个倍率最划算</p></td>
+<td valign="top"><img src="docs/eggs-zh.png" width="100%" alt="孵蛋：各档下一颗异色蛋的编号，接下来 16 颗蛋各是谁，以及对战塔的蛋各孵出哪只异色"><p align="center"><b>孵蛋</b><br>接下来的蛋，哪颗是异色</p></td>
 </tr>
 <tr>
+<td valign="top"><img src="docs/casino-zh.png" width="100%" alt="老虎机：每个倍率一张卡片，写着 777、BAR 和三连宝可梦还要几转"><p align="center"><b>老虎机</b><br>出什么，按你的钱哪个倍率最划算</p></td>
+<td valign="top"><img src="docs/pachinko-zh.png" width="100%" alt="弹珠台：已经拿到的奖品，以及接下来每次进中间洞给什么，稀有的加了框"><p align="center"><b>弹珠台</b><br>中间洞接下来给什么</p></td>
 <td valign="top"><img src="docs/pusher-zh.png" width="100%" alt="推币机：台面上哪些奖品正在推、哪些拿不到了，接下来的奖品和大奖，带设为目标按钮"><p align="center"><b>推币机</b><br>接下来的奖品，自动投币</p></td>
+</tr>
+<tr>
 <td valign="top"><img src="docs/mining-zh.png" width="100%" alt="地下页：今天还能派几次，每个栏位该派的队伍，写着队员和预计层数"><p align="center"><b>地下</b><br>每个栏位配好队伍</p></td>
+<td valign="top"><img src="docs/dayplan-zh.png" width="100%" alt="地下页的后面几次：每一次预计哪个栏位派、各条通道的机会、队伍和平均能拿的晶洞"><p align="center"><b>全天计划</b><br>今天每一次，按通道机会排好队伍</p></td>
+<td valign="top"><img src="docs/geodes-zh.png" width="100%" alt="地下页的接下来的晶洞：今天剩下每一次从第几层出发、会出哪些晶洞，传说和至尊晶洞标出层数"><p align="center"><b>接下来的晶洞</b><br>每次出什么，从最优层数出发</p></td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/gems-zh.png" width="100%" alt="地下页的晶洞接下来开出：每种晶洞接下来的宝石，比晶洞高一档或带超级石的加了框"><p align="center"><b>晶洞宝石</b><br>每种晶洞接下来开出什么</p></td>
 <td valign="top"><img src="docs/battles-zh.png" width="100%" alt="对战页的开荒：下一个道馆的对手和等级上限，现在的等级和练到上限后的胜率，最佳队伍带应用按钮"><p align="center"><b>对战</b><br>胜率和最佳队伍</p></td>
+<td valign="top"><img src="docs/elite-zh.png" width="100%" alt="对战页的精英：一个地区的传说和下一档精英，现在的队伍和最佳队伍的胜率，带应用按钮"><p align="center"><b>精英</b><br>每只传说下一档的胜率</p></td>
 </tr>
 </table>
 
-异色页还有 **孵蛋**：接下来的蛋各是什么、怎样才是异色，各档下一颗异色蛋，以及对战塔的蛋各孵出哪只异色。**地下** 页还给出每支队伍确切的层数和战利品、今天剩下每一次会出的晶洞、全天的派遣安排（后面几次的通道按游戏的抽法算出机会，强队留给能多拿的那一次），以及每种晶洞接下来开出的宝石；**对战** 页还会给出值得禁用的招式，点 **应用禁用** 设一次，**还原禁用** 撤销。每个区块的 **?** 都有详细说明。
+**地下** 页还给出每支队伍确切的层数和战利品；**对战** 页还会给出值得禁用的招式，点 **应用禁用** 设一次，**还原禁用** 撤销。每个区块的 **?** 都有详细说明。
 
 **对战** 和 **地下** 页的战斗用照搬游戏对战代码的模拟来算，边算边和游戏本身的结果核对（对不上就停用，改用游戏的），算队伍快了几倍。两支队伍打得一样好时，优先用有异色的那支。
 
