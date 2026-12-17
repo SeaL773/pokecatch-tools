@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.1
+// @version      6.12.2
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, the teams to send to the Underground with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -210,7 +210,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.1';
+  const VERSION = '6.12.2';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -499,8 +499,8 @@
       ugGeodeNext: '晶洞接下来开出', ugGeodeHeld: (n) => `持有 ${n} 个`,
       ugLater: '后面几次', ugLaterFrom: (b) => `预计 ${b}回来后派`, ugLaterTip: '估计：按各条通道的机会平均',
       ugLaterNote: '这几次的通道出发时才抽。按游戏的抽法和各栏位回来的先后（一回来就派）算出每条通道的机会，按期望排好队伍：同一只不会派两次，强队留给能多拿的那一次。轮到时重新计算。',
-      ugAhead: '接下来的晶洞', ugAheadFrom: '还没定队伍的从哪层出发算', ugAheadRange: (s, f, about) => (about ? `第 ${s} 层到约 ${f} 层` : `第 ${s}–${f} 层`), ugAheadNone: '这几层没有晶洞',
-      ugAheadBest: '各次最优', ugAheadBestTip: '这一次从这层出发，开出的晶洞折成碎片最多',
+      ugAhead: '接下来的晶洞', ugAheadFrom: '还没定队伍的从哪层出发算', ugAheadAt: (s) => `从第 ${s} 层出发`, ugAheadNone: '这几层没有晶洞',
+      ugAheadBest: '最优层数', ugAheadBestTip: '这一次从这层出发，开出的晶洞折成碎片最多',
       ugFossilOut: (n) => `探险中的队伍带回的 ${n} 只里就有`,
       btLegends: '传说', btElite: '精英·传说', btLeague: '精英·联盟', btGyms: '开荒', btMega: '超级团体战',
       btTabs: { raid: '活动', zone: '传说', elite: '精英', mega: '超级', league: '联盟', gym: '开荒' },
@@ -560,7 +560,7 @@
         pachi: '中间的洞留住弹珠时会给一件道具，第几颗给什么是定好的。金框是好奖品，「…」后面是更往后的好奖品。',
         push: '下一件奖品是什么、从哪里掉，由游戏的固定随机数定好，所以能列出接下来每一件和还要投多少枚。胡地进化石另算，每计满 3300 枚从正中间掉下。',
         ugToday: '派遣次数每天巴黎时间午夜恢复，每只宝可梦每天只能去一次。空闲栏位下面是现在的队伍派出后的结果。',
-        ugAhead: '每次探险掉什么，出发时由它的编号定好，和派谁、去哪条通道都无关，队伍只决定能走多深。这里按顺序列出今天剩下每一次会出的晶洞：有派遣建议的，算到那支队伍能到的层数（后面几次按各条通道的机会平均）；其余的算到你到过的最深层，出发层默认各取开出晶洞折成碎片最多的那层，也可以在右上角统一选一个。传说和至尊晶洞标出层数。',
+        ugAhead: '每次探险掉什么，出发时由它的编号定好，和派谁、去哪条通道都无关，队伍只决定能走多深。这里按顺序列出今天剩下每一次会出的晶洞：有派遣建议的，算到那支队伍能到的层数（后面几次按各条通道的机会平均）；其余的假定走到你到过的最深层。每一行写着从第几层出发：有派遣建议的按建议，其余的默认取最优层数（开出的晶洞折成碎片最多的那层），也可以在右上角统一选一个。传说和至尊晶洞标出层数。',
         ugFossil: '复活的化石是不是异色，由存档里的化石计数事先定好，所以能算出往后第几只是异色。',
         ugGeode: '晶洞开出哪颗宝石，由存档里这一档已开的数量事先定好，所以能列出接下来每一颗。宝石从你拥有的宝可梦的属性里抽，抓到新属性后可能会变。金框比晶洞高一档，蓝框还会掉超级进化石，绿框是手上的晶洞现在开就会得到的。',
         ugPlan: '用照搬游戏代码的模拟（不存档）为每个栏位的下一条通道找出要派的队伍，同一只宝可梦不会派两次。灰色的现在派不出去，鼠标移上去看原因。\n层数和战利品是确切结果，前提是按编号顺序派，并用「应用」设好队伍顺序和出发层。\n还会把今天剩下的每一次都排上：后面几次的通道出发时才抽，就按游戏的抽法和各栏位回来的先后算出每条通道的机会，按期望安排队伍（所有晶洞按碎片价值算，传说和至尊另加），强队留给能多拿的那一次。',
@@ -823,8 +823,8 @@
       ugGeodeNext: 'Next from geodes', ugGeodeHeld: (n) => `${n} held`,
       ugLater: 'Later runs', ugLaterFrom: (b) => `likely once ${b} is back`, ugLaterTip: "Estimate: averaged on each tunnel's chance",
       ugLaterNote: "Their tunnels are drawn as the bays leave. Each tunnel's chance comes from how the game draws them and the order the bays come back in (each sent again once back); the teams are set on those odds, no Pokémon going twice, and a strong team waits for the run it brings the most on. Work it out again when each comes up.",
-      ugAhead: 'Geodes ahead', ugAheadFrom: 'Start floor for runs with no team yet', ugAheadRange: (s, f, about) => (about ? `floor ${s} to ~${f}` : `floors ${s}–${f}`), ugAheadNone: 'No geodes on these floors',
-      ugAheadBest: 'Best for each', ugAheadBestTip: 'The start floor whose geodes come to the most shards on this run',
+      ugAhead: 'Geodes ahead', ugAheadFrom: 'Start floor for runs with no team yet', ugAheadAt: (s) => `from floor ${s}`, ugAheadNone: 'No geodes on these floors',
+      ugAheadBest: 'Best floor', ugAheadBestTip: 'The start floor whose geodes come to the most shards on this run',
       ugFossilOut: (n) => `among the ${n} the expeditions out bring back`,
       btLegends: 'Legends', btElite: 'Elite legends', btLeague: 'Elite leagues', btGyms: 'Next gyms', btMega: 'Mega Raids',
       btTabs: { raid: 'Events', zone: 'Legends', elite: 'Elite', mega: 'Mega', league: 'Leagues', gym: 'Next gyms' },
@@ -884,7 +884,7 @@
         pachi: 'The middle hole sometimes keeps a ball and gives an item; what each kept ball gives is fixed. Gold marks a good prize; after the “…” come good prizes further on.',
         push: 'The game fixes ahead which prize comes next and where it falls, so each one to come and the medals until it are listed. Alakazite counts apart and falls from the middle every 3,300 medals.',
         ugToday: 'Expeditions refill at midnight Paris time; each Pokémon can go once a day. Under a free bay: what its current team gets if sent now.',
-        ugAhead: 'What an expedition brings is fixed by its number as it leaves, whoever goes and whichever tunnel; the team only decides how deep it gets. Listed in order: the geodes of each run left today. A run with a team planned counts down to the floor that team gets (a later run: on its tunnel’s odds); the others down to your deepest floor yet, each from the start floor whose geodes come to the most shards, or all from the one picked at the top right. Legendary and Supreme geodes show their floors.',
+        ugAhead: 'What an expedition brings is fixed by its number as it leaves, whoever goes and whichever tunnel; the team only decides how deep it gets. Listed in order: the geodes of each run left today. A run with a team planned counts down to the floor that team gets (a later run: on its tunnel’s odds); the others as if down to your deepest floor yet. Each row says the floor it starts from: the plan’s for a run with a team, else by default the best floor (the one whose geodes come to the most shards), or the one picked at the top right for all. Legendary and Supreme geodes show their floors.',
         ugFossil: 'Whether a revived fossil is shiny is fixed in advance by the fossil count in your save, so the next shiny is known.',
         ugGeode: 'Which gem a geode gives is fixed in advance by how many of that kind you have opened, so each one to come is listed. Gems are drawn from the types of the Pokémon you own, so a new type caught can change them. Gold: a tier above its geode; blue: a Mega Stone too; green: what the geodes you hold give now.',
         ugPlan: 'Uses a port of the game’s own simulation (nothing saved) to find the team each bay sends to its next tunnel, no Pokémon going twice. Faded ones cannot go now: hover for why.\nFloors and loot are exact if you send in the numbered order, with Apply setting the team order and start floor.\nIt also plans every run left today: the later runs’ tunnels are drawn as the bays leave, so by how the game draws them and the order the bays come back in, each tunnel’s chance is worked out, and the teams are set to bring the most on those odds (every geode by its shards, legendary and Supreme ones counting extra), a strong team waiting for the run it brings the most on.',
@@ -12896,7 +12896,8 @@ ${prizes}`;
   // legendary and Supreme ones by floor. A run the plan sends counts the floors its team gets there (exact while sent in
   // the plan's order), a later run of the day's plan the floors its team gets there on its tunnel's odds (ugDayPlan);
   // any other down to your deepest floor yet, UG_AHEAD floors at least, from the start floor picked here (ugAheadFrom),
-  // else from its own best: the start whose geodes come to the most shards (ugGeodeW), the shallower of equals.
+  // else from its own best: the start whose geodes come to the most shards (ugGeodeW), the shallower of equals. Each
+  // row names only the floor it starts from.
   const UG_AHEAD = 50;
   let ugAheadFrom = store.get('ugAheadFrom', null), ugAheadMemo = { stamp: '', map: new Map() };
   // A run's geodes on its number from a start floor to a floor: { g: the count by tier, top: the legendary and Supreme
@@ -12923,7 +12924,7 @@ ${prizes}`;
     const t = T(), n0 = ugSeedNext(st), starts = ugStarts(st), plan = ugBest?.day === st.day ? ugBest.plan : null, live = plan ? ugLive(st) : null;
     const by = new Map();
     if (live && !live.moved) for (const x of live.steps) if (x.mons && x.seed != null) by.set(x.seed, { x, tag: t.ugBay(x.bay + 1) });
-    for (const h of plan?.later || []) if (h.seed >= n0) by.set(h.seed, { x: h, tag: null, about: true });
+    for (const h of plan?.later || []) if (h.seed >= n0) by.set(h.seed, { x: h, tag: null });
     const fixed = starts.includes(ugAheadFrom) ? ugAheadFrom : null, W = ugGeodeW();
     const toOf = (s) => Math.min(+st.C.FLOORS || Infinity, Math.max(st.best, s + UG_AHEAD));
     const worth = (geo) => (geo ? geo.g.reduce((sum, c, i) => sum + c * W[i], 0) : -1);
@@ -12938,7 +12939,7 @@ ${prizes}`;
       const f = p ? p.x.floors : toOf(s), geo = f >= s ? ugAheadGeodes(n, s, f) : { g: [0, 0, 0, 0, 0], top: [] };
       if (!geo) return '';
       const sum = { money: 0, shards: 0, items: {}, fossils: [], plates: [], geodes: geo.g }, best = !p && fixed == null;
-      rows += `<div class="cc-uga"><div class="cc-ugw"><div class="cc-ughd"><b>${t.ugNth(k + 1)}</b>${p?.tag ? `<span class="cc-pill">${esc(p.tag)}</span>` : ''}<b class="cc-ugd"${best ? ` title="${esc(t.ugAheadBestTip)}"` : ''}>${t.ugAheadRange(s, f, !!p?.about)}</b></div>${geo.g.some(Boolean) ? ugChips(sum) + ugLegendHTML(geo.top) : `<div class="cc-ugn">${t.ugAheadNone}</div>`}</div></div>`;
+      rows += `<div class="cc-uga"><div class="cc-ugw"><div class="cc-ughd"><b>${t.ugNth(k + 1)}</b>${p?.tag ? `<span class="cc-pill">${esc(p.tag)}</span>` : ''}<b class="cc-ugd"${best ? ` title="${esc(t.ugAheadBestTip)}"` : ''}>${t.ugAheadAt(s)}</b></div>${geo.g.some(Boolean) ? ugChips(sum) + ugLegendHTML(geo.top) : `<div class="cc-ugn">${t.ugAheadNone}</div>`}</div></div>`;
     }
     const opts = [['', t.ugAheadBest], ...starts.map((s) => [s, t.ugStart(s)])];
     const pick = `<select class="cc-ugfrom" data-ug-ahead aria-label="${esc(t.ugAheadFrom)}" title="${esc(t.ugAheadFrom)}">${opts.map(([v, label]) => `<option value="${v}"${(v === '' ? fixed == null : v === fixed) ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>`;

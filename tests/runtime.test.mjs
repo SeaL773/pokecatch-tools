@@ -6010,9 +6010,9 @@ test('underground geodes ahead: a run with no team counts from the start whose g
     return [[...html.matchAll(/class="cc-ugd"[^>]*>([^<]*)</g)].map((m) => m[1]), html.match(/<option value="([^"]*)" selected>/)?.[1]];
   };
   // From floor 25 on 7: 76 rare geodes (25,840 shards) over 100 common ones (10,000); from floor 1 on 8
-  assert.deepEqual(view(), [[t('ugAheadRange(25, 100)'), t('ugAheadRange(1, 100)')], '']);
+  assert.deepEqual(view(), [[t('ugAheadAt(25)'), t('ugAheadAt(1)')], '']);
   g.run('ugAheadFrom = 50');
-  assert.deepEqual(view(), [[t('ugAheadRange(50, 100)'), t('ugAheadRange(50, 100)')], '50']);
+  assert.deepEqual(view(), [[t('ugAheadAt(50)'), t('ugAheadAt(50)')], '50']);
 });
 test('underground exact runs: one leaving out of the plan’s order changes the runs after it; a free bay shows what its team as it stands gets if sent now', async () => {
   const g = ugExactGame();
