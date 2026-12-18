@@ -6064,8 +6064,9 @@ test('underground geodes ahead: a run with no team counts from the start whose g
   panelLoad(g, {}, ugAheadSource);
   g.run('btEng = { ugLoot: (to, theme, start, n) => Array.from({ length: to }, (_, i) => (i + 1 < start ? [] : [{ k: \'geode\', t: n === 7 && start === 1 ? 0 : 2 }])) }');
   const t = (k) => g.run(`T().${k}`), view = () => [...g.run('ugAheadHTML(ugState())').matchAll(/class="cc-ugd"[^>]*>([^<]*)</g)].map((m) => m[1]);
-  // From floor 25 on 7: 76 rare geodes (25,840 shards) over 100 common ones (10,000); from floor 1 on 8
-  assert.deepEqual(view(), [t('ugAheadAt(25)'), t('ugAheadAt(1)')]);
+  // From floor 25 on 7: 76 rare geodes (25,840 shards) over 100 common ones (10,000); from floor 1 on 8. Both down to
+  // your deepest floor, 100, which the row says it counts to
+  assert.deepEqual(view(), [t('ugAheadIf(25, 100)'), t('ugAheadIf(1, 100)')]);
 });
 test('underground exact runs: one leaving out of the plan’s order changes the runs after it; a free bay shows what its team as it stands gets if sent now', async () => {
   const g = ugExactGame();
