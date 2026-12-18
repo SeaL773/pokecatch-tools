@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.9
+// @version      6.12.10
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, the teams to send to the Underground with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -210,7 +210,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.9';
+  const VERSION = '6.12.10';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -480,6 +480,10 @@
       ugNoneLeft: '今天的次数用完了。', ugNoTeam: '可派的宝可梦不足 3 只。', ugNoBay: '还没有栏位抽到下一条通道。',
       ugDeep: (f) => `${f} 层`,
       ugSendTo: (b) => `${b}现在派`, ugStart: (f) => `${f} 层出发`,
+      ugReach: (s, f, about) => `${s} → ${about ? '≈' : ''}${f} 层`,
+      ugReachTip: '从这一层出发，打到这一层；带回的东西在出发时按编号就定了，照推荐的顺序派出就是这些',
+      ugReachAboutTip: '估计：这支队伍几次抽样派遣平均打到的层数；收获由服务器在出发时抽',
+      ugReachLaterTip: '估计：按各通道的机会，这支队伍平均打到的层数',
       ugBackTo: (b) => `${b}回来后派`,
       ugAny: '任选计划外的 3 只', ugTwinTip: (lv, sum) => `Lv.${lv} · 能力值总和 ${sum}`,
       ugNowTag: '现在派', ugBackTag: '回来后派', rankTip: (r) => `等阶 ${r}`, monShiny: '异色',
@@ -489,6 +493,7 @@
       ugMoved: '没按顺序派，结果变了，请重新计算',
       ugNth: (i) => `第 ${i} 个派`,
       ugIfNext: (f) => `现在派出：到第 ${f} 层`, ugIfNextTip: '现在这支队伍派出后的结果',
+      ugIfNth: (i, f) => `第 ${i} 个派出：到第 ${f} 层`, ugIfNthTip: '按推荐的顺序派出时，现在这支队伍的结果',
       ugInParty: '队伍中', ugBuddy: '伙伴', ugInCandy: '糖果工厂',
       ugLog: '挖矿记录', ugLogNone: '还没有记录', ugLogDay: (d, today) => (today ? `${d}（今天）` : d), ugRuns: (n) => `共 ${n} 次`, ugLogPrev: '前一天', ugLogNext: '后一天',
       ugFloors: (fs) => `${fs}\u00a0层`,
@@ -818,6 +823,10 @@
       ugNoneLeft: 'No expeditions left today.', ugNoTeam: 'Fewer than 3 Pokémon can go.', ugNoBay: 'No bay has drawn its next tunnel yet.',
       ugDeep: (f) => `floor ${f}`,
       ugSendTo: (b) => `${b}: send now`, ugStart: (f) => `from floor ${f}`,
+      ugReach: (s, f, about) => `floor ${s} → ${about ? '≈' : ''}${f}`,
+      ugReachTip: 'From this floor down to that one; what a run brings is set by its number as it leaves, so this is it while sent in the plan’s order',
+      ugReachAboutTip: 'Estimate: the floor this team gets to on average over sample runs; the server draws the loot as it leaves',
+      ugReachLaterTip: 'Estimate: the floor this team gets to on average, by each tunnel’s chance',
       ugBackTo: (b) => `${b}: once back`,
       ugAny: 'any three the others leave', ugTwinTip: (lv, sum) => `Lv.${lv} · stat total ${sum}`,
       ugNowTag: 'Now', ugBackTag: 'Once back', rankTip: (r) => `Rank ${r}`, monShiny: 'Shiny',
@@ -827,6 +836,7 @@
       ugMoved: 'Sent out of order, so the results changed: work it out again',
       ugNth: (i) => `Send ${ordinal(i)}`,
       ugIfNext: (f) => `If sent now: floor ${f}`, ugIfNextTip: 'What the current team gets if sent now',
+      ugIfNth: (i, f) => `Sent ${ordinal(i)}: floor ${f}`, ugIfNthTip: 'What the current team gets when the bays go in the plan’s order',
       ugInParty: 'In party', ugBuddy: 'Buddy', ugInCandy: 'Candy run',
       ugLog: 'Mining record', ugLogNone: 'No record yet', ugLogDay: (d, today) => (today ? `${d} (today)` : d), ugRuns: (n) => `${n} ${n > 1 ? 'runs' : 'run'}`, ugLogPrev: 'Day before', ugLogNext: 'Day after',
       ugFloors: (fs, n) => `${n > 1 ? 'floors' : 'floor'} ${fs}`,
@@ -6765,14 +6775,16 @@
   // sample run, and the UG_TRY bringing the most there on the search's others too, by what each brings (ugValue). From
   // there it plays all UG_SURE. A team's Pokémon go strongest first: the order hardly matters, as they fight one at a
   // time. On a known seed (ugSeeded) each run is exact: a bay's search plays its threes on its own seed alone, by what
-  // each run brings (ugRun), taking any gain, for up to UG_XROUNDS rounds; its team then plays each start floor you
-  // have opened, and each order it can go in from the best of those (who leads each fight changes the run).
+  // each run brings (ugRun), taking any gain, for up to UG_XROUNDS rounds, all from the first floor; its team then plays
+  // each start floor you have opened, as do the UG_ALTS threes after it (how deep a team gets from a deeper start turns
+  // on the team: the floors there and who it meets), and the best of those plays each order it can go in from its best
+  // start (who leads each fight changes the run).
   const UG_CANDS = 10, UG_FLOOR = 0.6, UG_SEEDS = 12, UG_KEEP = 3, UG_ROUNDS = 3, UG_STEP = 0.01, UG_XROUNDS = 4;
-  const UG_NUMS = 3, UG_FINAL = 4, UG_TRY = 2, UG_SURE = 12;
+  const UG_NUMS = 3, UG_FINAL = 4, UG_TRY = 2, UG_SURE = 12, UG_ALTS = 3;
   // The simulations a search takes, about, and with a team's start floor, for the progress bar
   const UG_PICK = UG_SEEDS + 3 * UG_KEEP * (UG_NUMS - 1) + 2 * 3 * UG_CANDS + (UG_FINAL + UG_FINAL / 2) * UG_NUMS;
   const ugOne = (starts) => UG_PICK + starts.length - 1 + UG_TRY * (UG_NUMS - 1) + UG_SURE - UG_NUMS;
-  const ugOneX = (starts) => UG_SEEDS + UG_XROUNDS * 3 * UG_CANDS + starts.length + 5;
+  const ugOneX = (starts) => UG_SEEDS + UG_XROUNDS * 3 * UG_CANDS + (1 + UG_ALTS) * starts.length + 5;
   let ugBest = null, ugJob = null;
   // The sample runs a team is played on: UG_SURE seeds of the panel's own for the game day, a search's first UG_NUMS.
   // While the server seeds expeditions the numbers ahead are no better (a seed is its secret, drawn as one leaves), and
@@ -6813,8 +6825,11 @@
     if (r && !tied && JSON.stringify(r) !== JSON.stringify(game)) ugEngOn = false;
     return game;
   }
+  // What sets how a Pokémon does on a run, for the runs kept: its species, level and rank, and its stats as the game
+  // works them out (its tastes and all)
+  const ugMonKey = (m) => { let s = ''; try { s = Object.values(NS.Game.statsOf(m) || {}).join('/'); } catch {} return `${m.uid}:${m.id}:${m.level}:${m.rank || 0}:${s}`; };
   async function ugSim(team, themeKey, start, n, job) {
-    const ids = team.map((m) => `${m.uid}:${m.id}:${m.level}:${m.rank || 0}`);
+    const ids = team.map(ugMonKey);
     const key = `${(job.exact ? ids : ids.sort()).join(',')}|${themeKey}|${start}|${n}`, memo = (job.memo ||= new Map());
     if (memo.has(key)) return memo.get(key);
     const rest = Date.now() - ugInputAt < UG_BUSY ? Math.min(UG_REST, job.last || 0) : 0;
@@ -6916,8 +6931,11 @@
       for (const x of last) for (const n of most) await on(x, n);
       if (last.length) cur = last.sort((a, b) => mean(b, most) - mean(a, most) || mean(b, more) - mean(a, more))[0];
       if (cur && !found.includes(cur)) found.push(cur);
-      // With the runs it was played on, the first ones: its start floor plays the rest
-      return cur && { ps: [...cur.ps].sort((a, b) => b.power - a.power), at: nums.filter((n) => cur.by.has(n)).map((n) => cur.by.get(n)) };
+      // With the runs it was played on, the first ones: its start floor plays the rest; on a known seed with the UG_ALTS
+      // threes of the Pokémon free that bring the most after it
+      const out = (x) => ({ ps: [...x.ps].sort((a, b) => b.power - a.power), at: nums.filter((n) => x.by.has(n)).map((n) => x.by.get(n)) });
+      const alts = exact && cur ? [...played.values()].filter((x) => x !== cur && x.by.has(nums[0]) && x.ps.every((p) => !taken.has(p.mon.uid))).sort((a, b) => b.by.get(nums[0]) - a.by.get(nums[0])).slice(0, UG_ALTS) : [];
+      return cur && { ...out(cur), alts: alts.map(out) };
     };
     // A three found, from the start floor you have opened bringing the most on average on the search's runs, then
     // played from there on all of them: each deeper start on the first run, the UG_TRY bringing the most there on the
@@ -6945,18 +6963,22 @@
       for (const n of nums.slice(at.length)) at.push(await ugSim(mons, key, best.start, n, job));
       return { mons, start: best.start, nums, at, floors: Math.round(ugMean(at)), value: ugValue(gain(best.start, at)) };
     };
-    // On a known seed: the three from each start floor you have opened, while it gets past the floor it starts on (in a
-    // tunnel it may go to), then in each other order from the best of those; the run bringing the most (ugRun, on the
-    // odds) is the team's, in its order, with its geodes by tier and how long it takes on those odds
+    // On a known seed: the three, and the others its search found (pick), from each start floor you have opened while
+    // it gets past the floor it starts on (in a tunnel it may go to), then the best of those in each other order from
+    // its best start; the run bringing the most (ugRun, on the odds) is the team's, in its order, with its geodes by tier
+    // and how long it takes on those odds
     const teamExact = async (x) => {
-      const n = nums[0], first = lead(x.ps);
+      const n = nums[0];
       let best = null;
       const play = async (mons, s) => { const r = await ugOn(mons, odds, s, n, job); if (!best || r.value > best.r.value) best = { mons, start: s, r }; return r; };
-      for (const s of starts) {
-        const r = await play(first, s);
-        if (s > 1 && r.top < s) break;   // it falls on the floor it starts on: deeper starts are no better
+      for (const y of [x, ...(x.alts || [])]) {
+        const first = lead(y.ps);
+        for (const s of starts) {
+          const r = await play(first, s);
+          if (s > 1 && r.top < s) break;   // it falls on the floor it starts on: deeper starts are no better
+        }
       }
-      for (const mons of ugOrders(first).slice(1)) await play(mons, best.start);
+      for (const mons of ugOrders(best.mons).slice(1)) await play(mons, best.start);
       const r = best.r, floors = Math.round(r.floors);
       return { mons: best.mons, start: best.start, nums: [n], at: [floors], floors, value: r.value, sum: r.sum, geodes: r.geodes };
     };
@@ -7132,9 +7154,10 @@
   // on those odds (ugOn). Each run gets a three, no Pokémon going twice, to bring the most in all: first each run in
   // turn takes the three bringing the most there of those left (a tunnel's search, ugTunnel, on its odds); then, while
   // a move gains a common geode's worth at least, the one gaining the most is made, if it still does once its teams
-  // play each start floor and order on their runs: two runs trading teams; two runs of the plan's bays trading bays,
-  // keeping their teams or trading them too (the bays wait till all are back, so leave in any order, each on any of
-  // their numbers); a run of the plan's bays going from a bay it leaves out (fewer runs left than bays). Then each run
+  // play each start floor and order on their runs: two runs trading teams, or one Pokémon each way (one of the plan's
+  // bays among the two, each keeping its bay); two runs of the plan's bays trading bays, keeping their teams or trading
+  // them too (the bays wait till all are back, so leave in any order, each on any of their numbers); a run of the plan's
+  // bays going from a bay it leaves out (fewer runs left than bays). Then each run
   // that moved searches again among the Pokémon the others leave; UG_DAY rounds at most. So a strong team waits for the
   // run it brings the most on, and a weaker one goes where it does about as well (less than a common geode is well
   // within how the odds swing). The later rounds' odds turn on the order the first leaves in, so they are then worked
@@ -7171,8 +7194,9 @@
       for (let round = 0; round < UG_DAY; round++) {
         const moved = new Set(), tried = new Set();
         for (;;) {
-          const have = runs.filter((r) => r.team), mine = reorder ? have.filter(movable) : [];
-          job.total = Math.max(job.total, job.done + 2 * have.length * have.length + 4 * mine.length * (mine.length + spare.length));
+          const have = runs.filter((r) => r.team), mine = reorder ? have.filter(movable) : [], firsts = have.filter(movable).length;
+          const swaps = 9 * (firsts * (have.length - firsts) + (firsts * (firsts - 1)) / 2);
+          job.total = Math.max(job.total, job.done + 2 * have.length * have.length + 4 * mine.length * (mine.length + spare.length) + 2 * swaps);
           let best = null;
           // A move: each run's bay, tunnel and team after it, and the spare bay the first trades with
           const offer = async (list, s = null) => {
@@ -7185,8 +7209,14 @@
           for (let i = 0; i < have.length; i++) for (let j = i + 1; j < have.length; j++) {
             const a = have[i], b = have[j];
             await offer([{ r: a, bay: a.bay, odds: a.odds, t: b.team }, { r: b, bay: b.bay, odds: b.odds, t: a.team }]);
-            if (!mine.includes(a) || !mine.includes(b)) continue;
-            for (const [ta, tb] of [[a.team, b.team], [b.team, a.team]]) await offer([{ r: a, bay: b.bay, odds: b.odds, t: ta }, { r: b, bay: a.bay, odds: a.odds, t: tb }]);
+            if (mine.includes(a) && mine.includes(b)) for (const [ta, tb] of [[a.team, b.team], [b.team, a.team]]) await offer([{ r: a, bay: b.bay, odds: b.odds, t: ta }, { r: b, bay: a.bay, odds: a.odds, t: tb }]);
+            // One Pokémon each way, each run keeping its bay and start floor: one a run does about as well without may
+            // bring more on another
+            if (!movable(a) && !movable(b)) continue;
+            for (const p of a.team.mons) for (const q of b.team.mons) {
+              const ta = a.team.mons.map((m) => (m === p ? q : m)), tb = b.team.mons.map((m) => (m === q ? p : m));
+              if (ugCanGo(ta.map((mon) => ({ mon }))) && ugCanGo(tb.map((mon) => ({ mon })))) await offer([{ r: a, bay: a.bay, odds: a.odds, t: { mons: ta, start: a.team.start } }, { r: b, bay: b.bay, odds: b.odds, t: { mons: tb, start: b.team.start } }]);
+            }
           }
           for (const a of mine) for (const s of spare) await offer([{ r: a, bay: s.bay, odds: s.odds, t: a.team }], s);
           if (!best) break;
@@ -7233,7 +7263,7 @@
     }
     const steps = runs.slice(0, B).map((r) => {
       const t = r.team;
-      return { bay: r.bay, th: r.odds[0][0], k: t ? 0 : null, mons: t?.mons || null, start: t?.start || 1, floors: t?.floors || 0, seed: r.n };
+      return { bay: r.bay, th: r.odds[0][0], k: t ? 0 : null, mons: t?.mons || null, start: t?.start || 1, floors: t?.floors || 0, seed: r.n, sum: t?.sum || null };
     });
     const later = runs.slice(B).filter((r) => r.team).map((r) => ({ seed: r.n, round: r.round, bay: r.bay, odds: r.odds, mons: r.team.mons, start: r.team.start, floors: r.team.floors, geodes: r.team.geodes }));
     return { steps, later };
@@ -7339,18 +7369,21 @@
       if (!b || (b.slot && !b.prog?.done) || x.start !== start || !ugHolds(x) || ugPickFrom(st, bay, start)) ugFromWant.delete(bay);
     }
   }
-  // ---- A free bay's team as it stands, leaving next (known seeds) ----
-  // The run the team in a free bay's picker makes as the next expedition to leave, from the start floor picked for it:
-  // played in the background once for what sets it (the three in their order, their levels and ranks, the tunnel, the
-  // start floor, the number), one at a time, and drawn once known. null while it is worked out or cannot go.
+  // ---- A free bay's team as it stands, on the run it leaves on (known seeds) ----
+  // The run the team in a free bay's picker makes, from the start floor picked for it, on the number it leaves on: a
+  // bay of the plan's on its step's, as the plan's bays go in its order (the k-th of them on S.under.n + k - 1), any
+  // other as the next to leave. Played in the background once for what sets it (the three in their order and stats,
+  // the tunnel, the start floor, the number), one at a time, and drawn once known, with its number (n). null while it
+  // is worked out or cannot go.
   const ugNextRuns = new Map();
   let ugNextBusy = false;
   function ugNextRun(st, b) {
     if (!ugSeeded() || b.slot || !b.next) return null;
     const uids = ugTeamOf(b.bay), mons = uids.map((u) => NS.Game.getMon(u));
     if (uids.length !== (+st.C.TEAM || 3) || mons.some((m) => !m) || !ugStepOk(st, { mons })) return null;
-    const from = ugFromOf(st, b.bay), n = ugSeedNext(st);
-    const key = `${mons.map((m) => `${m.uid}:${m.id}:${m.level}:${m.rank || 0}`).join(',')}|${b.next}|${from}|${n}|${st.day}`;
+    const live = ugLive(st), x = live.moved ? null : live.by.get(b.bay);
+    const from = ugFromOf(st, b.bay), n = x?.seed != null ? x.seed : ugSeedNext(st);
+    const key = `${mons.map(ugMonKey).join(',')}|${b.next}|${from}|${n}|${st.day}`;
     if (ugNextRuns.has(key) || ugNextBusy) return ugNextRuns.get(key) || null;
     ugNextBusy = true;
     ugNextRuns.set(key, null);
@@ -7359,7 +7392,7 @@
       try {
         await ugTask();
         const r = await ugPlay(mons, NS.Underground.themeOf(b.next), from, n);
-        run = { ...ugRun(r, Math.max(0, Math.floor(+r?.floors || 0)), from), start: from };
+        run = { ...ugRun(r, Math.max(0, Math.floor(+r?.floors || 0)), from), start: from, n };
       } catch {}
       if (ugNextRuns.size > 30) ugNextRuns.clear();
       ugNextRuns.set(key, run);
@@ -7735,10 +7768,11 @@
   const btSize = (f) => (f.kind === 'bloc' ? NS.CONFIG.BLOC_BOSS?.TEAM : f.kind === 'candy' ? NS.CONFIG.CANDY_RUN?.TEAM : f.kind === 'raid' ? NS.CONFIG.RAID?.MINE : 0) || NS.CONFIG.TEAM_SIZE || 6;
   // The game's team rules, asked of its own functions: one of each Pokémon (of each species in Elite fights and Elite
   // Leagues), one Mega, no pair it keeps apart (Reshiram with White Kyurem, Zekrom with Black Kyurem), and in Elite
-  // fights and Elite Leagues one legendary or mythical at most. The daily modes' pickers ask only who may go; a raid's
-  // keeps your two to its rules for a zone. Asked of the box given (the gym planner's, trained), else of yours.
+  // fights and Elite Leagues one legendary or mythical at most. Every team the game holds keeps to the first three: its
+  // team pickers drop what breaks them, the daily modes' too, and a Pokémon made a Mega drops another Mega from each team
+  // holding it; a raid's keeps your two to its rules for a zone. Asked of the box given (the gym planner's, trained),
+  // else of yours.
   function btFits(f, uids, box = null) {
-    if (btDaily(f)) return true;
     const G = NS.Game, check = () => (btElite(f) || f.kind === 'league' ? G.eliteTeam(uids).length === uids.length
       : uids.every((u, i) => !G.holdsOne(uids.slice(0, i), G.getMon(u))));
     const S = G.S;
@@ -8125,13 +8159,16 @@
   // neither wins any, come closer. Rounds of swaps start within a cap on the time from the starts played, or with sure,
   // while the best loses some runs, until none does better (BT_ROUNDS at most): so the best found does not hang on how
   // fast the device is. A fight the queue plays again and again (btFarmed) goes on to them past a best winning every
-  // run, for a faster one. A best winning every run, where no swap can win more, is played on more runs and swapped on
-  // those it loses (below). The gym planner gives a box of its own (trained, box) to search with its
-  // own player (play, holding those and more), with no team in place weighed, and a cap of its own; with the training
-  // each Pokémon needs (cost, uid to amount), of two doing as well the one stronger by its stats in this fight wins
-  // (btStats: at the cap, so a raised Pokémon beats a fresh catch of a higher level but weaker kind, which falls behind
-  // past this gym), then the one needing less training; swaps go on while a team winning every run needs any, and its
-  // own starts and candidates (yours at their levels) are tried too.
+  // run, for a faster one, each round trying the best a Pokémon short too (each one, the weakest first), without its
+  // weakest two, three and on, and short of a full team a Pokémon more: where a team fights all at once against a foe
+  // whose health is the same however many come (a legend zone's), one far weaker than the rest can cost more steps than
+  // it brings. A best winning every run, where no swap can win more, is
+  // played on more runs and swapped on those it loses (below). The gym planner gives a box of its own (trained, box) to
+  // search with its own player (play, holding those and more), with no team in place weighed, and a cap of its own;
+  // with the training each Pokémon needs (cost, uid to amount), of two doing as well the one stronger by its stats in
+  // this fight wins (btStats: at the cap, so a raised Pokémon beats a fresh catch of a higher level but weaker kind,
+  // which falls behind past this gym), then the one needing less training; swaps go on while a team winning every run
+  // needs any, and its own starts and candidates (yours at their levels) are tried too.
   async function btSearch(f, job, use = {}) {
     const G = NS.Game, A = NS.Adventure, base = use.play ? null : JSON.parse(JSON.stringify(G.S)), box = use.box || null;
     const when = btWhen(f);
@@ -8166,7 +8203,7 @@
     // followed, and once none follows only the final runs are left
     const nf = candy ? BT_CANDY_FINAL : BT_FINAL, round = (k) => k * screen + Math.min(BT_KEEP, k) * confirm;
     const finals = (team) => new Set([team ? team.join() : null, ...(now.length ? [now.join()] : []), ...(now.length && full.length > now.length ? [full.join()] : [])]).size * nf;
-    job.total = job.runs + round(starts.length) + 2 * round(size * Math.max(1, cands.length - size)) + finals(null);
+    job.total = job.runs + round(starts.length) + 2 * round(size * Math.max(1, cands.length - size) + (btFarmed(f) ? 2 * size : 0)) + finals(null);
     let best = await btTop(starts, score, before, screen, confirm);
     const t0 = Date.now();
     for (let r = 0; r < BT_ROUNDS && !(best.s === 1 && !outN(best.team) && !costOf(best.team) && !btFarmed(f)) && ((use.sure && best.s < 1) || Date.now() - t0 < (use.cap ?? BT_CAP)); r++) {
@@ -8175,12 +8212,22 @@
         const team = best.team.map((x, j) => (j === i ? u : x));
         if (!best.team.includes(u) && btFits(f, team, box)) { next.push(team); moves.push([i, u]); }
       }
-      // The swaps doing better than the best on the first runs made together, the best first, one a place: a team far
-      // from the best gets there in fewer rounds
+      // A fight the queue plays again and again: the best a Pokémon short, each one, the weakest by the game's matchup
+      // reckoning first (which a tie keeps); without its weakest two, three and on, as each one alone may not be faster
+      // by enough; and short of a full team a Pokémon more
+      if (btFarmed(f)) {
+        const worth = new Map(pool.map((p) => [p.mon.uid, +p.value || 0])), weak = [...best.team].sort((a, b) => (worth.get(a) || 0) - (worth.get(b) || 0));
+        const without = (out) => best.team.filter((u) => !out.includes(u));
+        if (weak.length > 1) for (const u of weak) next.push(without([u]));
+        for (let k = 2; k < weak.length; k++) next.push(without(weak.slice(0, k)));
+        if (best.team.length < size) for (const u of cands) if (!best.team.includes(u) && btFits(f, [...best.team, u], box)) next.push([...best.team, u]);
+      }
+      // The swaps (first in next) doing better than the best on the first runs made together, the best first, one a
+      // place: a team far from the best gets there in fewer rounds
       const was = { team: best.team, ...(await score(best.team, 0, screen)) };
       const more = (few) => {
         const team = [...best.team], done = new Set(), out = [];
-        for (const k of [...few.keys()].filter((k) => before(few[k], was)).sort((a, b) => (before(few[a], few[b]) ? -1 : before(few[b], few[a]) ? 1 : 0))) {
+        for (const k of [...few.keys()].filter((k) => k < moves.length && before(few[k], was)).sort((a, b) => (before(few[a], few[b]) ? -1 : before(few[b], few[a]) ? 1 : 0))) {
           const [i, u] = moves[k], t = team.map((x, j) => (j === i ? u : x));
           if (done.has(i) || team.includes(u) || !btFits(f, t, box)) continue;
           team.splice(0, team.length, ...t); done.add(i);
@@ -13038,18 +13085,19 @@ ${prizes}`;
       return `<span class="cc-ugmem${out ? ' cc-ugout' : ''}" title="${esc(tip)}"><span class="cc-pic">${spr(m.id, 30, 26, !!m.shiny)}${shinyBadge(m)}${rankBadge(r)}</span><span><b>${nameOf(m.id)}</b>${sub ? `<small>${sub}</small>` : ''}</span></span>`;
     }).join('')}</div>`;
   }
-  // Each bay once: a free one as a line, with what its team as it stands gets leaving next on known seeds (ugNextRun);
-  // one out with its expedition (where it is, its team, what is still to come, all of it once back), as the game
-  // settled it: the floors its result holds as collecting checks them (ugTop)
+  // Each bay once: a free one as a line, with what its team as it stands gets on known seeds on the run it leaves on
+  // (ugNextRun: the k-th of the plan's order, else the next); one out with its expedition (where it is, its team, what is
+  // still to come, all of it once back), as the game settled it: the floors its result holds as collecting checks them
+  // (ugTop)
   function ugTodayHTML(st) {
     const t = T(), now = NS.Game.time(), name = (key) => (key ? ugThemeText(key) : t.ugUnknownTheme);
     // Times on the game's clock, which may run off the device's
     const rows = ugBays(st).map((b) => {
       const s = b.slot;
       if (!s) {
-        const run = ugNextRun(st, b);
+        const run = ugNextRun(st, b), nth = run ? run.n - ugSeedNext(st) + 1 : 0;
         return `<div class="cc-kv"><span>${t.ugBay(b.bay + 1)} · ${name(b.next)}</span><b class="cc-okc">${t.ugFree}</b></div>${run
-          ? `<div class="cc-ugfoot"><span class="cc-ugn" title="${esc(t.ugIfNextTip)}">${t.ugIfNext(run.floors)}</span>${ugChips(run.sum)}</div>` : ''}`;
+          ? `<div class="cc-ugfoot"><span class="cc-ugn" title="${esc(nth > 1 ? t.ugIfNthTip : t.ugIfNextTip)}">${nth > 1 ? t.ugIfNth(nth, run.floors) : t.ugIfNext(run.floors)}</span>${ugChips(run.sum)}</div>` : ''}`;
       }
       if (!s.res || !Array.isArray(s.mons)) {
         const state = b.prog?.done ? `<b class="cc-okc">${t.ugBack}</b>` : `<b>${t.ugIn(ugHM(s.end - now))}</b>`;
@@ -13095,22 +13143,29 @@ ${prizes}`;
     return `<div class="cc-sec"><div class="cc-label"><span>${t.ugPlan}</span>${helpBtn('ugPlan')}${btn}</div>${bar}${body}</div>`;
   }
   // What to send (ugLive): each planned bay with its tunnel and team, marked to send now or once back, numbered on known
-  // seeds in the order to send them (gone once one leaves out of it). Then on known seeds the day's later runs
-  // (ugDayPlan), numbered as they leave from now, round after round once every bay is back, each with the bay likely to
-  // send it, its tunnel's odds (estimates) and its team; still there once the plan's bays have all left. Any runs left
-  // today beyond these go to tunnels the bays draw as they leave, so they are worked out then.
+  // seeds in the order to send them (gone once one leaves out of it), with its start floor and the floors it gets to and,
+  // on its number, what it brings (exact while sent in that order, an estimate on server seeds). Then on known seeds the
+  // day's later runs (ugDayPlan), numbered as they leave from now, round after round once every bay is back, each with
+  // the bay likely to send it, its tunnel's odds and the floors it gets to on them (estimates) and its team; still there
+  // once the plan's bays have all left. Any runs left today beyond these go to tunnels the bays draw as they leave, so
+  // they are worked out then.
   function ugPlanHTML(st, bays, live, go, twins, why) {
     const t = T(), { steps } = live, exact = ugBest.n != null;
     const n = ugSeedNext(st), later = (ugBest.plan.later || []).filter((h) => h.seed >= n);
     if (!steps.length && !later.length) return '';
-    const row = (head, tag, body, now) => `<div class="cc-uga${now ? ' cc-ugnow' : ''}"><div class="cc-ugw"><div class="cc-ughd"><b>${head}</b>${tag}</div>${body}</div></div>`;
+    // A row's floors at its right, from its start floor to those it gets to: exact on known seeds while sent in the plan's
+    // order, with what the run brings by its number under its team; else an estimate; none once the order is broken
+    const deep = (s, f, tip, about = false) => `<b class="cc-ugd" title="${esc(tip)}">${t.ugReach(s, f, about)}</b>`;
+    const row = (head, tag, body, now, right = '') => `<div class="cc-uga${now ? ' cc-ugnow' : ''}"><div class="cc-ugw"><div class="cc-ughd"><b>${head}</b>${tag}${right}</div>${body}</div></div>`;
     let html = steps.map((x, i) => {
       const b = bays.find((y) => y.bay === x.bay), out = !!b?.slot && !b.prog?.done, bay = t.ugBay(x.bay + 1), first = go.includes(x);
       const tag = first ? `<span class="cc-pill cc-gold" title="${esc(t.ugSendTo(bay))}">${t.ugNowTag}</span>`
         : out ? `<span class="cc-pill" title="${esc(t.ugBackTo(bay))}">${t.ugBackTag}</span>` : '';
       const [apply, note] = x.mons ? ugApplyHTML(st, x, out) : ['', ''];
-      const body = x.mons ? `${ugTeamHTML(x.mons, twins, why, true)}${apply ? `<div class="cc-ugfoot">${apply}</div>` : ''}${note}` : `<div class="cc-ugn">${t.ugAny}</div>`;
-      return row([exact && t.ugNth(i + 1), bay, ugThemeTag(x.th)].filter(Boolean).join(' · '), tag, body, first);
+      const loot = exact && !live.moved && x.sum ? ugChips(x.sum) : '';
+      const right = !x.mons || (exact && live.moved) ? '' : exact ? deep(x.start, x.floors, t.ugReachTip) : deep(x.start, x.floors, t.ugReachAboutTip, true);
+      const body = x.mons ? `${ugTeamHTML(x.mons, twins, why, true)}${loot || apply ? `<div class="cc-ugfoot">${loot}${apply}</div>` : ''}${note}` : `<div class="cc-ugn">${t.ugAny}</div>`;
+      return row([exact && t.ugNth(i + 1), bay, ugThemeTag(x.th)].filter(Boolean).join(' · '), tag, body, first, right);
     }).join('');
     // Each round under its line, but the first one left once the plan's bays have all left
     let round = steps.length ? 1 : later[0].round;
@@ -13118,7 +13173,7 @@ ${prizes}`;
       if (h.round !== round) { round = h.round; html += `<div class="cc-ugh cc-uglater"><b>${t.ugRound}</b></div>`; }
       // A tunnel it surely goes to in the head, as for the plan's bays; else those it may go to on a line of their own
       const sure = h.odds.length === 1 ? h.odds[0][0] : null;
-      html += row([t.ugNth(h.seed - n + 1), h.bay != null && t.ugBay(h.bay + 1), sure && ugThemeTag(sure)].filter(Boolean).join(' · '), '', `${sure ? '' : ugOddsHTML(h.odds)}${ugTeamHTML(h.mons, twins, why, true)}`);
+      html += row([t.ugNth(h.seed - n + 1), h.bay != null && t.ugBay(h.bay + 1), sure && ugThemeTag(sure)].filter(Boolean).join(' · '), '', `${sure ? '' : ugOddsHTML(h.odds)}${ugTeamHTML(h.mons, twins, why, true)}`, false, deep(h.start, h.floors, t.ugReachLaterTip, true));
     }
     const more = live.more - later.length;
     return `<div class="cc-ugs">${html}${more > 0 ? `<div class="cc-ugn">${t.ugMore(more)}</div>` : ''}</div>`;

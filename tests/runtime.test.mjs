@@ -5962,12 +5962,15 @@ test('underground exact runs: in the solo game each bay free now is played on ea
   assert.equal(g.run('ugHolds(ugPlanOf(ugState()).get(0))'), true);
   g.state.eventTeams['under:0'] = ['a1', 'a2', 'a3'];
   assert.equal(g.run('ugHolds(ugPlanOf(ugState()).get(0))'), false);
-  // Drawn numbered in the order to send, each with its bay and tunnel and its team, the floors and loot left to the
-  // geodes ahead; then the round once both bays are back
+  // Drawn numbered in the order to send, each with its bay and tunnel, its team, its start floor and the floors it gets
+  // to, and what it brings on its number; then the round once both bays are back, its floors an estimate
   const t = (k) => g.run(`T().${k}`), html = ugTab(g).run('ugTeamsHTML(ugState())');
   const heads = [...html.matchAll(/class="cc-ugh(?:d| cc-uglater)"><b>(.*?)<\/b>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
   assert.deepEqual(heads, [`${t('ugNth(1)')} · ${t('ugBay(1)')} · 🌋Volcaniques`, `${t('ugNth(2)')} · ${t('ugBay(2)')} · 🌊Inondées`, t('ugRound'), `${t('ugNth(3)')} · ${t('ugBay(1)')} · 🌑Sombres`]);
-  assert.ok(!html.includes(t('ugDeep(36)')) && !html.includes('₽'));
+  const later = out.plan.later[0];
+  assert.deepEqual([...html.matchAll(/class="cc-ugd"[^>]*>([^<]*)</g)].map((m) => m[1]), [t('ugReach(1, 36)'), t('ugReach(1, 21)'), t(`ugReach(${later.start}, ${later.floors}, true)`)]);
+  // The a's 36 floors of 100 ₽ on number 7; the b's 21 rare geodes on 8
+  assert.ok(html.includes(`${g.run('big(3600)')} ₽`) && html.includes('×21'));
 });
 // The solo game on number 7, its one bay to Volcanic next and 2 runs a day: the s's get 10 floors each, the w's 3. Every
 // floor brings 100 ₽, but on number 8 when rich each floor from the 20th a legendary geode.
@@ -5989,6 +5992,31 @@ test('underground day plan: on known seeds every run left today gets a team, a s
   const sent = (await ugTeamsOf(ugHoldGame(false))).plan;
   assert.deepEqual(Array.from(sent.steps, (x) => [ugUids(x), x.floors]), [[['s1', 's2', 's3'], 30]]);
   assert.deepEqual(Array.from(sent.later, (h) => [h.seed, ugUids(h), h.floors]), [[8, ['w1', 'w2', 'w3'], 9]]);
+});
+test('underground exact runs: the threes just behind the best from the first floor play each start floor too, as one may get far deeper from a deeper start', async () => {
+  // One run left today, from floor 1 or 25. From the first floor the x's get 10 floors each and y 9; from the 25th the
+  // x's 1 each and y 40: the three x's go deepest from the first floor, two x's and y far deeper from the 25th
+  const simulate = async (team, _theme, start) => {
+    const floors = start === 1 ? team.reduce((sum, m) => sum + (m.uid[0] === 'x' ? 10 : 9), 0) : start - 1 + team.reduce((sum, m) => sum + (m.uid[0] === 'x' ? 1 : 40), 0);
+    return { floors, loot: Array.from({ length: floors }, () => [{ k: 'money', n: 100 }]) };
+  };
+  const g = ugGame({ seeded: true, simulate, ug: { PER_DAY: 1, START_FLOORS: [25] }, under: { n: 7, next: { 0: 'volcanic' } },
+    mons: [ugMon('x1', 300), ugMon('x2', 300), ugMon('x3', 300), ugMon('y1', 200)] });
+  const [x] = (await ugTeamsOf(g)).plan.steps;
+  assert.deepEqual([x.start, x.floors, ugUids(x).filter((u) => u[0] === 'y')], [25, 66, ['y1']]);
+});
+test('underground day plan: two runs trade one Pokémon each way when that brings more in all, as when a later run needs one of the first round\'s three far more', async () => {
+  // Every floor brings a common geode. On number 7 (its bay now) a, b and c get 10 floors each, d 9, e and f 1; on 8
+  // (the bay again once back) a gets 20, the others 2 at most. Each run in turn taking its best three leaves 8 with d, e
+  // and f, and the two trading teams gains nothing; a for d brings 18 floors more in all.
+  const depth = { 7: { a: 10, b: 10, c: 10, d: 9, e: 1, f: 1 }, 8: { a: 20, b: 2, c: 2, d: 1, e: 2, f: 2 } };
+  const simulate = async (team, _theme, _start, seed) => {
+    const floors = team.reduce((sum, m) => sum + depth[seed][m.uid], 0);
+    return { floors, loot: Array.from({ length: floors }, () => [{ k: 'geode', t: 0 }]) };
+  };
+  const g = ugGame({ seeded: true, simulate, under: { n: 7, next: { 0: 'volcanic' } }, mons: ['a', 'b', 'c', 'd', 'e', 'f'].map((u) => ugMon(u, 100)) });
+  const { plan } = await ugTeamsOf(g);
+  assert.deepEqual([...Array.from(plan.steps, (x) => [ugUids(x), x.floors]), ...Array.from(plan.later, (h) => [ugUids(h), h.floors])], [[['b', 'c', 'd'], 29], [['a', 'e', 'f'], 24]]);
 });
 // Four bays, all free, to Dark, Crystal, Volcanic and Ancient next, of six tunnels; eight runs a day
 test('underground day plan: later runs go round after round once every bay is back, to tunnels on the odds the game\'s draws give them, a bay drawing anew a tunnel a bay out or before it shows', () => {
@@ -6052,6 +6080,8 @@ test('underground exact runs: one leaving out of the plan’s order changes the 
   assert.equal(moved(), true);
   const t = (k) => g.run(`T().${k}`), html = ugTab(g).run('ugTeamsHTML(ugState())');
   assert.ok(html.includes(t('ugMoved')));
+  // Bay 0's floors and loot on number 7 are gone with it
+  assert.ok(!html.includes(t('ugReach(1, 36)')) && !html.includes(' ₽'));
   // Bay 0's team as it stands, a3 leading, leaves on 8 if sent now: 30 floors, worked out in the background
   g.state.eventTeams['under:0'] = ['a3', 'a1', 'a2'];
   const next = () => g.run('ugNextRun(ugState(), ugBays(ugState()).find((b) => b.bay === 0))');
@@ -6062,6 +6092,28 @@ test('underground exact runs: one leaving out of the plan’s order changes the 
   }
   assert.deepEqual([next().floors, next().start, next().sum.money], [30, 1, 3000]);
   assert.ok(g.run('ugTodayHTML(ugState())').includes(`${t('ugIfNext(30)')}</span>`));
+});
+test('underground exact runs: a free bay of the plan’s shows what its team as it stands gets on the number it leaves on in the plan’s order, not on the next one', async () => {
+  const plays = [], g = ugExactGame(plays);
+  await ugTeamsOf(g);
+  // Both bays take their planned teams: bay 0 leaves first, on 7; bay 1 second, on 8
+  assert.equal(g.run('ugApply(0)'), true);
+  assert.equal(g.run('ugApply(1)'), true);
+  const run = async (bay) => {
+    const next = () => g.run(`ugNextRun(ugState(), ugBays(ugState()).find((b) => b.bay === ${bay}))`);
+    next();
+    for (let i = 0; i < 50 && g.run('ugNextBusy'); i++) {
+      await new Promise((resolve) => setImmediate(resolve));
+      for (const [id, x] of [...g.timers]) { g.timers.delete(id); x.fn(); }
+    }
+    return next();
+  };
+  plays.length = 0;
+  const first = await run(0), second = await run(1);
+  assert.deepEqual([plays, first.floors, second.floors], [['volcanic:7', 'flooded:8'], 36, 21]);
+  const t = (k) => g.run(`T().${k}`), html = ugTab(g).run('ugTodayHTML(ugState())');
+  assert.ok(html.includes(`${t('ugIfNext(36)')}</span>`));
+  assert.ok(html.includes(`${t('ugIfNth(2, 21)')}</span>`));
 });
 test('underground exact runs: sent in the plan’s order, the round’s other runs stand with no call to work it out again; once the round is out it asks for that when every bay is back, the later round still shown', async () => {
   const g = ugExactGame();
@@ -6408,6 +6460,14 @@ test('battles: of teams winning every run, a fight the queue plays again and aga
   g.state.adv.speed = 4;
   assert.ok(scoreOf(g, '(x) => x.kind === "zone"', 'now').includes(g.run('T().btWonSecs(60, 60, 6)')));
   assert.ok(scoreOf(g, '(x) => x.kind === "zone"', 'best').includes(g.run('T().btWonSecs(60, 60, 3)')));
+});
+test('battles: in a fight the queue plays again and again, a team a Pokémon or two short is offered when it wins as often and faster', async () => {
+  // Every run asks 140 power, and each Pokémon in the team adds a step to settle a battle. Four strong ones (40 each,
+  // 160) win every run alone in four steps; the six strongest (those four and two others, 180) win them in six
+  const strong = [101, 102, 103, 104].map((id) => ({ uid: `s${id}`, id, power: 40 }));
+  const r = await battleOf(battleGame({ need: () => 140, pace: (team) => team.length, mons: [...strong, ...fillers()] }));
+  assert.deepEqual(Array.from(r.best.uids).sort(), strong.map((m) => m.uid));
+  assert.equal(r.best.wins, 60);
 });
 test('battles: the copy of the save a team plays on keeps your Megas, so the game finds a Mega for each Mega Stone used and puts none back with a message on screen', async () => {
   // Venusaurite used on the Mega Venusaur in the box (a Mega's id from 70000), too weak to be in any team kept
@@ -7655,7 +7715,9 @@ function dailyGame({ mons, teams = {}, played = false }) {
   Object.assign(G, {
     sandbox: (state, fn) => { const real = G.S; G.S = state; try { return fn(); } finally { G.S = real; } },
     awayDice: (seed) => ({ seed: +String(seed).split('|').pop() }), setDice: (d) => { dice = d; },
-    getMon, allMons: () => [...G.S.mons], underMons: () => [], isLegend: () => false, beingOf: (m) => m && `mon:${m.id}`, speciesOf: (m) => m && `sp:${m.id}`,
+    getMon, allMons: () => [...G.S.mons], underMons: () => [], isLegend: () => false, speciesOf: (m) => m && `sp:${m.id}`,
+    // As the game's: every Mega (an id from 70000) one being, so a team holds one Mega
+    beingOf: (m) => m && (m.id >= 70000 ? 'mega' : `mon:${m.id}`), holdsOne: (list, m) => list.some((u) => G.beingOf(getMon(u)) === G.beingOf(m)),
     eventTeam: (key) => (G.S.eventTeams[key] ||= []),
   });
   Object.assign(g.ns.Adventure, {
@@ -7715,6 +7777,12 @@ test('battles: a Candy Factory team in place short of a full one is offered full
   const res = await battleOf(g, 'candy');
   assert.deepEqual(Array.from(res.now.uids), ['a1', 'a2', 'a3', 'a4', 'a5']);
   assert.deepEqual(Array.from(res.best.uids), ['a1', 'a2', 'a3', 'a4', 'a5', 'w']);
+});
+test('battles: a Candy Factory team holds one Mega, as every team picker of the game keeps it to', async () => {
+  // Two Megas far stronger than the rest: a team of both would get furthest, but the game keeps one Mega a team
+  const mons = [...Array.from({ length: 6 }, (_, i) => ({ uid: `c${i + 1}`, id: 201 + i, power: 10 * (i + 1) })), { uid: 'm1', id: 70001, power: 300 }, { uid: 'm2', id: 70002, power: 290 }];
+  const res = await battleOf(dailyGame({ mons }), 'candy');
+  assert.deepEqual(Array.from(res.best.uids).sort(), ['c2', 'c3', 'c4', 'c5', 'c6', 'm1']);
 });
 test('battles: a daily mode is played for the day once its plays a day are used, one more for each region of its MORE whose League is won', () => {
   const g = dailyGame({ mons: fillers(), played: true });
