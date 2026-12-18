@@ -2,14 +2,13 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.12
-// @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, the teams to send to the Underground with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
+// @version      6.12.13
+// @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
 // @author       SeaL773
 // @copyright    2026, SeaL773 (https://github.com/SeaL773)
 // @match        https://pokecatch-online.app/*
-// @match        https://pokecatch-online.pages.dev/*
 // @icon         https://pokecatch-online.app/assets/items/poke-ball.png
 // @grant        none
 // @run-at       document-start
@@ -59,7 +58,6 @@
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   // Covers slow CSS, vendor and language downloads plus boot.js's bounded waits.
   const MAX_WAIT_MS = 180000;
-  if (location.origin !== GAME_ORIGIN) return; // pages.dev only redirects to the game origin.
   const mainURL = (node) => {
     const raw = node.tagName === 'SCRIPT' ? node.src
       : node.tagName === 'LINK' && node.rel === 'preload' && node.as === 'script' ? node.href : '';
@@ -75,8 +73,13 @@
     console.warn('[PokeCatch Tools / PokeCatch 工具箱] 已停用：游戏构建未验证、加载超时或脚本启动过晚。请更新插件并刷新。Disabled: unverified game build, load timeout or late injection. Update the userscript and reload.');
     stoppedNotice();
   };
+  // A copy from Greasy Fork: its address there, the @downloadURL Greasy Fork writes in place of ours into the header of
+  // the copies it serves, as the manager keeps that header (GM_info, given under @grant none too); else null. Such a
+  // copy updates from Greasy Fork only, as its rules ask: it never asks GitHub, and every link to update it goes there.
+  let gfURL = null;
+  try { gfURL = /^\/\/ @downloadURL +(https:\/\/(?:update\.)?greasyfork\.org\/\S+\.user\.js)\s*$/m.exec(GM_info.scriptMetaStr)?.[1] || null; } catch {}
   // The userscript's own address (@downloadURL): opened, the manager shows its update page
-  const INSTALL_URL = 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js';
+  const INSTALL_URL = gfURL || 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js';
   // How long a page this version is off on waits before asking that address again (it is cached about as long)
   const RECHECK_MS = 5 * 60000;
   // Whether a version checked against the game build running is out: the script at its own address, fetched as text
@@ -104,10 +107,10 @@
     setTimeout(ask, last ? Math.min(RECHECK_MS, Math.max(0, last.at + RECHECK_MS - Date.now())) : 0);
   }
   // Turned off, the script touches nothing of the game; the page says so where it matters. Under a game build other
-  // than BUILD (boot.js's window.BUILD), with a link to update the userscript; once a version checked against that build
-  // is out (updateCheck), the notice says so, shown again if it was closed. While a backup of game loops it switched
-  // (for hunting with the tab hidden, or a held shiny waiting) is still stored, as it cannot put them back and the
-  // game goes on looping as they were left.
+  // than BUILD (boot.js's window.BUILD), with a link to update the userscript; for a copy from GitHub, once a version
+  // checked against that build is out (updateCheck), the notice says so, shown again if it was closed. While a backup
+  // of game loops it switched (for hunting with the tab hidden, or a held shiny waiting) is still stored, as it cannot
+  // put them back and the game goes on looping as they were left.
   function stoppedNotice() {
     const other = typeof window.BUILD === 'string' && window.BUILD !== BUILD;
     let zh = /^zh/i.test(navigator.language || ''), loops = false;
@@ -140,8 +143,9 @@
         line(zh ? `PokeCatch 工具箱新版 v${ready} 已适配这次游戏更新：` : `PokeCatch Tools ${ready} is out for this game update: `,
           link(zh ? '更新插件' : 'Update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
       } else if (other) {
-        line(zh ? 'PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布，这里每 5 分钟查一次，出来了会提示；也可以现在' : 'PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour; this notice checks every 5 minutes and says so once it is out. You can also ',
-          link(zh ? '更新插件' : 'update the userscript'), zh ? '试试，装好后刷新游戏。' : ' now, then reload the game.');
+        const head = zh ? 'PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布' : 'PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour';
+        if (gfURL) line(head + (zh ? '，过一会儿' : ': in a while, '), link(zh ? '更新插件' : 'update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
+        else line(head + (zh ? '，这里每 5 分钟查一次，出来了会提示；也可以现在' : '; this notice checks every 5 minutes and says so once it is out. You can also '), link(zh ? '更新插件' : 'update the userscript'), zh ? '试试，装好后刷新游戏。' : ' now, then reload the game.');
       }
       if (loops) {
         line(zh
@@ -155,7 +159,7 @@
       document.body.append(box);
     };
     if (document.body) show(); else document.addEventListener('DOMContentLoaded', show, { once: true });
-    if (other) updateCheck(window.BUILD, (ver) => { ready = ver; show(); });
+    if (other && !gfURL) updateCheck(window.BUILD, (ver) => { ready = ver; show(); });
   }
   if ([...document.scripts].some(mainURL)) { warn(); return; }
 
@@ -167,7 +171,7 @@
     settled = true;
     if (observer) observer.disconnect();
     clearTimeout(deadline);
-    if (allowed) start(); else if (!quiet) warn();
+    if (allowed) start(gfURL); else if (!quiet) warn();
   };
   // Pages without the game's boot script (such as /privacy) are not the game: stop quietly.
   const checkGamePage = () => {
@@ -205,12 +209,12 @@
   observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'href', 'rel', 'as'] });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', checkGamePage, { once: true });
   else checkGamePage();
-})(function () {
+})(function (gfURL) {
   'use strict';
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.12';
+  const VERSION = '6.12.13';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -11315,12 +11319,14 @@
   let searchForms = false;   // the search's Forms switch: other forms listed too, as in the Pokédex
   const els = {};
   const MODES = ['off', 'chapter', 'items', 'steps', 'queue'];
-  // A newer release on GitHub: the latest release's tag, asked without cookies or referrer and kept in the store, at
-  // most every UPDATE_EVERY (a failed ask waits as long); Check now asks at once. A newer version is told once in a
-  // toast, the first time it is seen, and stays in the head's chip, which opens the install link where the userscript
-  // manager offers the update.
-  const REPO = 'SeaL773/pokecatch-tools', UPDATE_EVERY = 6 * 3600e3;
-  const INSTALL_URL = `https://raw.githubusercontent.com/${REPO}/main/pokecatch-catch-compass.user.js`;
+  // A newer version: for a copy from GitHub, the latest release's tag there; for one from Greasy Fork (gfURL, from the
+  // boot gate), the @version of its header there (its .meta.js), never asking GitHub, as Greasy Fork's rules ask. Asked
+  // without cookies or referrer and kept in the store, at most every UPDATE_EVERY (from Greasy Fork once a day, the most
+  // its rules allow; a failed ask waits as long); Check now asks at once. A newer version is told once in a toast, the
+  // first time it is seen, and stays in the head's chip, which opens the install link where the userscript manager
+  // offers the update.
+  const REPO = 'SeaL773/pokecatch-tools', UPDATE_EVERY = (gfURL ? 24 : 6) * 3600e3;
+  const INSTALL_URL = gfURL || `https://raw.githubusercontent.com/${REPO}/main/pokecatch-catch-compass.user.js`;
   const VER_TAG = /^v?\d{1,4}(\.\d{1,4}){0,3}$/;
   const verParts = (v) => String(v).replace(/^v/i, '').split('.').map(Number);
   function isNewer(tag, cur) {
@@ -11332,14 +11338,22 @@
   let update = updateOf(store.get('update', null)), updateAsking = false;
   let updateFailed = false;   // whether Check now's last ask failed
   const newVersion = () => (update?.tag && isNewer(update.tag, VERSION) ? update.tag.replace(/^v/i, '') : null);
+  // The newest version's tag at the copy's source (v and its number), or null when it names none
+  function latestTag() {
+    const opts = { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' };
+    if (gfURL) {
+      return fetch(gfURL.replace(/\.user\.js$/, '.meta.js'), opts).then((r) => (r.ok ? r.text() : ''))
+        .then((s) => { const v = /^\/\/ @version +(\S+)\s*$/m.exec(s)?.[1]; return v ? `v${v}` : null; });
+    }
+    return fetch(`https://api.github.com/repos/${REPO}/releases/latest`, opts).then((r) => (r.ok ? r.json() : null)).then((j) => j?.tag_name ?? null);
+  }
   function checkUpdate(now = false) {
     if (updateAsking || (!now && update && Math.abs(Date.now() - update.at) < UPDATE_EVERY)) return;
     updateAsking = true;
     let ok = false;
     const keep = (tag) => { update = { at: Date.now(), tag }; store.set('update', update); };
-    fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => { ok = typeof j?.tag_name === 'string' && VER_TAG.test(j.tag_name); keep(ok ? j.tag_name : update?.tag ?? null); }, () => keep(update?.tag ?? null))
+    latestTag()
+      .then((tag) => { ok = typeof tag === 'string' && VER_TAG.test(tag); keep(ok ? tag : update?.tag ?? null); }, () => keep(update?.tag ?? null))
       .finally(() => {
         updateAsking = false;
         if (now) updateFailed = !ok;

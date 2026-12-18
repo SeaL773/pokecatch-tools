@@ -5393,9 +5393,9 @@ test("build check: any of the game's own bundles passes under the verified BUILD
 });
 // The boot gate on a page whose game bundle is already in under another build than BUILD (or, given BUILD, under it
 // but too late): the notices it puts on the page as text, the asks it makes of the network, its timers, on a faked clock
-// and storage. Each answer is a script's text; null fails the ask.
-function refusedPage({ build = 'ffffffffff', stored = {}, answers = [], lang = 'zh-CN' } = {}) {
-  const wrapper = source.slice(source.indexOf('(function runOnVerifiedBuild(start) {'), source.indexOf('})(function () {'));
+// and storage. Each answer is a script's text; null fails the ask. gm: the manager's GM_info, none when not given.
+function refusedPage({ build = 'ffffffffff', stored = {}, answers = [], lang = 'zh-CN', gm = null } = {}) {
+  const wrapper = source.slice(source.indexOf('(function runOnVerifiedBuild(start) {'), source.indexOf('})(function (gfURL) {'));
   const values = new Map(Object.entries(stored)), asks = [], timers = new Map(), shown = [];
   let id = 0, now = Date.UTC(2026, 11, 14, 12), started = false;
   const text = (e) => (typeof e === 'string' ? e : (e.textContent || '') + e.children.map(text).join(''));
@@ -5423,6 +5423,7 @@ function refusedPage({ build = 'ffffffffff', stored = {}, answers = [], lang = '
       return { ok: true, text: async () => a };
     },
     start: () => { started = true; },
+    ...(gm ? { GM_info: gm } : {}),
   };
   vm.runInNewContext(`${wrapper}})(start);`, ctx);
   // Runs the timers due within ms in their order, each ask's answer read before the next
@@ -5487,6 +5488,80 @@ test('build check: on another game build the script stays off, and its notice as
   await late.advance(60 * 60000);
   assert.deepEqual([late.asks.length, late.timers.size, late.started()], [0, 0, false]);
   assert.match(late.notices()[0], /^PokeCatch 工具箱这次没有启动（游戏可能更新了）。/);
+});
+test("build check: a copy from Greasy Fork (the @downloadURL Greasy Fork writes into its header) stays off on another game build without asking anything, as Greasy Fork's rules ask, and links to its own address there; one whose header names ours on GitHub asks there as before", async () => {
+  const GF = 'https://update.greasyfork.org/scripts/612345/PokeCatch%20Tools.user.js';
+  const URL0 = 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js';
+  const head = (url) => ({ scriptMetaStr: `// ==UserScript==\n// @name         PokeCatch Tools\n// @version      6.12.13\n// @downloadURL ${url}\n// @updateURL ${url.replace(/\.user\.js$/, '.meta.js')}\n// ==/UserScript==\n` });
+  // A version for this build found before (kept by a copy from GitHub) is not told: Greasy Fork may not have it yet
+  const p = refusedPage({ gm: head(GF), stored: { 'cc-updateCheck': JSON.stringify({ build: 'ffffffffff', at: Date.UTC(2026, 11, 14, 11), ver: '6.12.14' }) } });
+  await p.advance(24 * 3600e3);
+  assert.deepEqual([p.asks.length, p.timers.size, p.started()], [0, 0, false]);
+  assert.deepEqual(p.notices(), ['PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布，过一会儿更新插件，装好后刷新游戏。×']);
+  assert.deepEqual(p.links(), [GF]);
+  const en = refusedPage({ gm: head(GF), lang: 'en-US' });
+  await en.advance(0);
+  assert.deepEqual(en.notices(), ['PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour: in a while, update the userscript, then reload the game.×']);
+  const gh = refusedPage({ gm: head(URL0) });
+  await gh.advance(0);
+  assert.equal(gh.asks.length, 1);
+  assert.ok(gh.asks[0].url.startsWith(`${URL0}?t=`));
+  assert.deepEqual(gh.links(), [URL0]);
+});
+// The panel's check for a newer version on a faked clock, store and network, for a copy from GitHub or from Greasy Fork
+// (gfURL): the asks it makes, the version it finds, the toasts it shows. Each answer is the text asked for; null fails.
+function updatePanel({ gfURL = null, answers = [], version = '6.12.13' } = {}) {
+  const block = source.slice(source.indexOf('  // A newer version: for a copy from GitHub'), source.indexOf('  function mountUI(root) {'));
+  const values = new Map(), asks = [], toasts = [];
+  let now = Date.UTC(2026, 11, 14, 12);
+  const t = { updFail: 'fail', updToast: (v) => `toast ${v}`, updUpToDate: (v) => `latest ${v}` };
+  const ctx = {
+    gfURL, VERSION: version, Date: { now: () => now }, T: () => t, showToast: (s) => toasts.push(s), render() {},
+    store: { get: (k, d) => (values.has(k) ? values.get(k) : d), set: (k, v) => values.set(k, v) },
+    fetch: async (url, opts) => {
+      asks.push({ url, opts });
+      const a = answers.shift();
+      if (a == null) throw new TypeError('Failed to fetch');
+      return { ok: true, text: async () => a, json: async () => JSON.parse(a) };
+    },
+  };
+  const api = vm.runInNewContext(`${block}; ({ checkUpdate, newVersion, INSTALL_URL, update: () => update })`, ctx);
+  const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
+  return { ...api, asks, toasts, settle, later: (ms) => { now += ms; } };
+}
+test("updates: a copy from GitHub asks for its latest release there at most every 6 hours; one from Greasy Fork asks only its own header there, at most once a day, as Greasy Fork's rules ask, and its update link goes there; Check now asks at once", async () => {
+  const gh = updatePanel({ answers: [JSON.stringify({ tag_name: 'v6.12.14' }), JSON.stringify({ tag_name: 'v6.12.15' })] });
+  gh.checkUpdate(); await gh.settle();
+  assert.deepEqual(gh.asks.map((a) => a.url), ['https://api.github.com/repos/SeaL773/pokecatch-tools/releases/latest']);
+  assert.deepEqual([gh.asks[0].opts.credentials, gh.asks[0].opts.referrerPolicy], ['omit', 'no-referrer']);
+  assert.deepEqual([gh.newVersion(), gh.toasts], ['6.12.14', ['toast 6.12.14']]);
+  assert.equal(gh.INSTALL_URL, 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js');
+  gh.later(6 * 3600e3 - 1); gh.checkUpdate(); await gh.settle();
+  assert.equal(gh.asks.length, 1);
+  gh.later(1); gh.checkUpdate(); await gh.settle();
+  assert.deepEqual([gh.asks.length, gh.newVersion()], [2, '6.12.15']);
+  const GF = 'https://update.greasyfork.org/scripts/612345/PokeCatch%20Tools.user.js';
+  const meta = (v) => `// ==UserScript==\n// @name         PokeCatch Tools\n// @version      ${v}\n// ==/UserScript==\n`;
+  const gf = updatePanel({ gfURL: GF, answers: [meta('6.12.14'), meta('6.12.15'), meta('6.12.16')] });
+  gf.checkUpdate(); await gf.settle();
+  assert.deepEqual(gf.asks.map((a) => a.url), ['https://update.greasyfork.org/scripts/612345/PokeCatch%20Tools.meta.js']);
+  assert.deepEqual([gf.newVersion(), gf.update().tag, gf.INSTALL_URL, gf.toasts], ['6.12.14', 'v6.12.14', GF, ['toast 6.12.14']]);
+  gf.later(24 * 3600e3 - 1); gf.checkUpdate(); await gf.settle();
+  assert.equal(gf.asks.length, 1);
+  gf.checkUpdate(true); await gf.settle();
+  assert.deepEqual([gf.asks.length, gf.newVersion(), gf.toasts.at(-1)], [2, '6.12.15', 'toast 6.12.15']);
+  gf.later(24 * 3600e3); gf.checkUpdate(); await gf.settle();
+  assert.deepEqual([gf.asks.length, gf.newVersion()], [3, '6.12.16']);
+  assert.ok(gf.asks.every((a) => a.url.startsWith('https://update.greasyfork.org/')));
+});
+// Greasy Fork refuses a version whose @name or @description, in any language, runs past 100 or 500 characters, or whose
+// code passes 2 MB (in characters): synced from GitHub, the copies installed from there would stay on the last one taken
+test("greasy fork: every @name and @description fits Greasy Fork's limits, and the script its size limit", () => {
+  const head = source.slice(0, source.indexOf('// ==/UserScript=='));
+  const keys = [...head.matchAll(/^\/\/ @(name|description)(?::[\w-]+)? +(.+)$/gm)];
+  assert.ok(keys.length >= 4);
+  for (const [line, key, value] of keys) assert.ok([...value].length <= { name: 100, description: 500 }[key], line.slice(0, 40));
+  assert.ok(source.length <= 2 * 1024 * 1024);
 });
 // The Underground on a fake game, the game's simulate faked; every wall roll draws money or a geode of the given tier
 // alike. Each simulation yields a turn to the page in between. The game is linked to an account and, as before the solo

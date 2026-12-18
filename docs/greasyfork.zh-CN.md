@@ -1,0 +1,97 @@
+**[Poke'Catch](https://pokecatch-online.app/) 的工具箱面板：自动重玩帮你抓，提前看到异色和游戏城的结果，每场对战前算好胜率。**
+
+> **按游戏规则，本工具属于作弊工具。** 从 Poke'Catch v0.6.0 起，替你玩、提前读取抽取结果都算作弊，本工具两样都有。一旦确认作弊，存档清零（账号保留）；再犯，或清零的存档又回来，永久封号。作弊得来的宝可梦拿去交换也算作弊。使用风险自负，另见下面的须知。
+
+源代码、更新说明和问题反馈：[github.com/SeaL773/pokecatch-tools](https://github.com/SeaL773/pokecatch-tools)。觉得好用的话，请到那里点个 Star，让更多玩家找到它。
+
+## 功能一览
+
+<table>
+<tr>
+<td width="33%"><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/chapter-zh.png" width="100%" alt="本章页：路线上目标会出现的步加了金框，下面写着最后目标在第几步、还剩几步；本章宝可梦里两只设为目标"><br><b>本章</b><br>本章刷什么，目标在第几步</td>
+<td width="33%"><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/queue-zh.png" width="100%" alt="追捕页：自动卡片里的关、重玩本章、追捕队列三个模式，下面是四只宝可梦的队列"><br><b>追捕</b><br>自动重玩，按队列抓到为止</td>
+<td width="33%"><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/dex-zh.png" width="100%" alt="图鉴页：已拥有的数量，每只宝可梦写着在哪一章、什么时段、大约几场一遇，还没有的带加入按钮"><br><b>图鉴</b><br>每只宝可梦怎么拿</td>
+</tr>
+<tr>
+<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/stones-zh.png" width="100%" alt="超级石页：每块超级石的获取途径，以及野生掉落还要赢几场，带加入按钮"><br><b>超级石</b><br>每块超级石在哪拿</td>
+<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/shiny-zh.png" width="100%" alt="异色页：下一只野生异色可以是哪几只，按场次切换，每只写着出现概率，带选定按钮"><br><b>异色</b><br>下一只异色可以是谁</td>
+<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/eggs-zh.png" width="100%" alt="孵蛋：各档下一颗异色蛋的编号，接下来 16 颗蛋各是谁，以及对战塔的蛋各孵出哪只异色"><br><b>孵蛋</b><br>接下来的蛋，哪颗是异色</td>
+</tr>
+<tr>
+<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/casino-zh.png" width="100%" alt="老虎机：每个倍率一张卡片，写着 777、BAR 和三连宝可梦还要几转"><br><b>老虎机</b><br>出什么，按你的钱哪个倍率最划算</td>
+<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/pachinko-zh.png" width="100%" alt="弹珠台：已经拿到的奖品，以及接下来每次进中间洞给什么，稀有的加了框"><br><b>弹珠台</b><br>中间洞接下来给什么</td>
+<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/pusher-zh.png" width="100%" alt="推币机：台面上哪些奖品正在推、哪些拿不到了，接下来的奖品和大奖，带设为目标按钮"><br><b>推币机</b><br>接下来的奖品，自动投币</td>
+</tr>
+<tr>
+<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/mining-zh.png" width="100%" alt="地下页：今天还能派几次，每一次按编号顺序写着栏位、通道和队伍"><br><b>地下</b><br>每个栏位配好队伍，排好先后</td>
+<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/dayplan-zh.png" width="100%" alt="地下页的后面几轮：等所有栏位都回来再派，每一次写着栏位、可能去的通道图标（可能性大的在前，越小越暗）和队伍"><br><b>全天计划</b><br>今天每一次，一轮一轮排好</td>
+<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/geodes-zh.png" width="100%" alt="地下页的接下来的晶洞：今天剩下每一次从第几层出发、会出哪些晶洞，传说和至尊晶洞标出层数"><br><b>接下来的晶洞</b><br>今天剩下每一次会出什么</td>
+</tr>
+<tr>
+<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/gems-zh.png" width="100%" alt="地下页的晶洞接下来开出：每种晶洞接下来的宝石，比晶洞高一档或带超级石的加了框"><br><b>晶洞宝石</b><br>每种晶洞接下来开出什么</td>
+<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/battles-zh.png" width="100%" alt="对战页的开荒：下一个道馆的对手和等级上限，现在的等级和练到上限后的胜率，最佳队伍带应用按钮"><br><b>对战</b><br>胜率和最佳队伍</td>
+<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/elite-zh.png" width="100%" alt="对战页的精英：一个地区的传说和下一档精英，现在的队伍和最佳队伍的胜率，带应用按钮"><br><b>精英</b><br>每只传说下一档的胜率</td>
+</tr>
+</table>
+
+**地下** 页还给出每支队伍确切的层数和战利品；**对战** 页还会给出值得禁用的招式（打一场战斗用的，以及让对战塔打得更高的），点 **应用禁用** 设一次，**还原禁用** 撤销。每个区块的 **?** 都有详细说明。
+
+游戏自己的 **口味** 窗口里还多一块 **彩虹方块预测**：[PokeCatch Online 攻略站](https://eeeeeeeedison.github.io/pokecatch-online-guide/)推荐的口味，接下来 5 颗彩虹方块各抽到什么，以及第几颗讨厌的口味对上、第几颗完全符合。
+
+**对战** 和 **地下** 页的战斗用照搬游戏对战代码的模拟来算，边算边和游戏本身的结果核对（对不上就停用，改用游戏的），算队伍快了几倍。两支队伍打得一样好时，优先用有异色的那支。队列反复刷的战斗里，少一两只的队伍只要赢得一样多、打得更快，就推荐它：传说区域的 Boss 同时对付全队，带几只它的血量都一样，明显弱于其他成员的那只只会拖慢速度。
+
+## 安装
+
+1. 装一个油猴管理器：[Tampermonkey](https://www.tampermonkey.net/) 或 [Violentmonkey](https://violentmonkey.github.io/)。手机上用能装它的浏览器，比如安卓上的 Firefox。
+2. 点上方的 **安装此脚本**，在管理器里确认。
+3. 打开或刷新 [Poke'Catch](https://pokecatch-online.app/)，点右下角的红色工具箱。
+
+Chrome 或 Edge 装完没反应：打开扩展的详情页，开启 **允许用户脚本**（Allow User Scripts）。
+
+管理器会从 Greasy Fork 自动更新；**设置** 里能看到版本，点 **检查更新** 马上检查，改动见[更新说明](https://github.com/SeaL773/pokecatch-tools/releases)。想更快拿到更新：在 Tampermonkey 的 **设置** → **脚本更新** 里，把 **检查间隔** 设为 **每6小时**（看不到时先把 **配置模式** 改为 **高级**）。
+
+## 自动操作
+
+在 **追捕** 页的 **自动** 卡片里选模式。顶部状态条显示正在做什么，**暂停** / **继续** 一键切换。第一次使用前，先点面板里的 **我知道了**。
+
+| 功能 | 位置 | 作用 |
+| --- | --- | --- |
+| **重玩本章** | 追捕 · 自动 | 抓到目标、拿到道具或走过第 N 步后重玩 |
+| **追捕队列** | 追捕 · 自动 | 去最合适的章节，按顺序拿完队列 |
+| **精英 ✦** | 对战 · 精英 | 把精英 V 之后的异色传说，或盖诺赛克各卡带的异色团体战加入队列；追捕队列换上最佳队伍反复打，直到抓到 |
+| **异色定位** | 异色 | 让下一只野生异色落在你选的那只上；这一轮还有异色要打时，其他模式等这一场打完 |
+| **吃果子** | 追捕 · 果子 | 按目标吃稀有度果子，让增益果子保持生效 |
+| **自动投币** | 游戏城 · 推币机 | 按落点投币，推你设为目标的奖品 |
+
+每次操作随机间隔 1.5–4 秒，用的都是游戏自己的按钮。
+
+## 须知
+
+- **会留下记录。** 游戏同步的存档里记着每一轮、每件道具和每只捕获。
+- **可能显眼。** 重玩比手动快得多，随机等待也掩盖不了；异色定位会反复重开章节。
+- **看得到。** 脚本的钩子、面板、加进游戏窗口的内容（图鉴卡片上的按钮、口味窗口里的预测）和存储键，页面上的任何代码都看得到。
+- **不作保证。** 服务器检查什么，客户端看不到；不保证不会被检测或处罚。
+- **服务器警告。** 游戏显示带封号倒计时的红色横幅时，脚本不会自行停用，是否继续由你决定。
+
+## 隐私
+
+- **不自己改存档。** 变化都走游戏自己的功能；**应用** 按钮像游戏的选队界面一样设队伍，**应用禁用** 像游戏的招式界面一样设禁用。
+- **只给建议的地方只给建议。** 老虎机和弹珠台从不转动；推币机只在 **自动投币** 打开时投币；地下从不派遣；对战在沙盒里的存档副本上计算，副本不存档也不上传。
+- **只用自己的键。** 设置和队列存在 `cc-*` 下，另有几个和孵蛋观星共用的键。
+- **网络。** 只访问游戏自己的文件，外加最多一天一次向 Greasy Fork 查新版本。没有统计；`@grant none`。
+- **只在核验过的构建上运行。** 游戏更新后保持停用，直到发布适配的版本；停用时只在页面顶部显示一条提示，附更新链接。
+
+## 常见问题
+
+- **游戏更新后按钮不见了：** 新版一般在游戏更新后半小时内发布。点页面顶部提示里的 **更新插件**（或在管理器里检查更新），装好后刷新游戏。
+- **游戏开着时才装的：** 刷新一下游戏。
+- **游戏在另一个标签页打开了：** 只有拿到游戏的那个标签页能用，另一个标签页的面板不保存改动。
+- **原来装的是按图索骥：** 不用管，更新时自动改名，设置、目标和队列都保留。
+- **原来装的是孵蛋观星：** 卸载它，改用 **孵蛋**。
+- 还有别的问题？请[提 issue](https://github.com/SeaL773/pokecatch-tools/issues)，或在本脚本的反馈区留言。
+
+## 许可证
+
+[MIT](https://github.com/SeaL773/pokecatch-tools/blob/main/LICENSE) © 2026 [SeaL773](https://github.com/SeaL773)。可以使用、修改、转发或出售本脚本。任何副本和改版都必须保留版权和许可证声明，也请注明原作者并附上[原仓库](https://github.com/SeaL773/pokecatch-tools)链接。
+
+作者 SeaL773。与 Poke'Catch、任天堂、Game Freak 及 The Pokémon Company 无关。
