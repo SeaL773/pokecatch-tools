@@ -56,7 +56,7 @@ If PokeCatch Tools helps you, please [give it a star on GitHub](https://github.c
 </tr>
 </table>
 
-**Mining** also shows each team's exact floors and loot; **Battles** shows the moves worth banning in a fight, which **Apply bans** sets once and **Put back** undoes. Each section's **?** explains it in full.
+**Mining** also shows each team's exact floors and loot; **Battles** shows the moves worth banning in a fight, and those that take the Battle Tower higher, which **Apply bans** sets once and **Put back** undoes. Each section's **?** explains it in full.
 
 The game's own **Tastes** window also gets a **Rainbow Pokéblock forecast**: the tastes the [PokeCatch Online guide](https://eeeeeeeedison.github.io/pokecatch-online-guide/) recommends, what each of the next 5 Rainbow Pokéblocks draws, and the first block that gets the dislike right, then both.
 

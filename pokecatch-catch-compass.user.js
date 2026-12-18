@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.11
+// @version      6.12.12
 // @description  Poke'Catch toolbox: what each chapter lets you catch now and has given you so far, a full Pokédex and every Mega Stone with every source, a hunting queue that travels and replays on its own, the next wild shiny and steering it to a target, the next daycare eggs, the Game Corner slot results, what the pachinko's middle hole gives next, the Coin Pusher's next prizes and drops that push them in, the teams to send to the Underground with a mining record and the next gems of each geode, your odds in legend, Elite, gym and Mega Raid fights with the best team from your PC and the moves worth banning, and today's raid with its allies, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -210,7 +210,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.11';
+  const VERSION = '6.12.12';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -550,6 +550,9 @@
       btTower: '对战塔', btTowerBest: (n) => `本周记录第 ${n} 层`, btTowerNone: '本周还没有记录', btTowerAt: (n) => `这一局在第 ${n} 层`,
       btTowerCont: '这一局', btTowerFresh: '重新开始', btTowerFrom: (floor, n) => `从第 ${floor} 层起，${n} 只能上场`,
       btTowerRuns: (n, mean, lo, hi) => `${n} 局：平均到第 ${mean} 层，最低第 ${lo} 层，最高第 ${hi} 层`, btTowerNo: '对战塔现在不能开始',
+      btTowerBanWho: (n, r) => `${n} 只等阶 ${r} 及以下的：攻击招式只用能让对手中毒或灼伤的`,
+      btTowerBanWhen: '新的一局开始前「应用禁用」；开始后就可以「还原禁用」，这一局仍按禁用打到底', btTowerBanBack: '这一局已按禁用开始，可以「还原禁用」了',
+      btTowerBanStale: '存档和计算时不一样了（开始了新的一局，或手动改过禁用），请重新计算',
       btRaid: (r) => `${r}团体战`, btRaidTries: (n) => `今天挑战 ${n} 次`, btRaidPityReady: '已就绪', btRaidDone: '今天已抓到',
       btDraw: '今日抽签', btDrawSub: (n) => `${n} 场里抽 1 场`, btDrawTip: '每天从打败过联盟的地区里抽一场', btDrawn: '抽中', btDrawReroll: '还能重抽 1 次', btDrawRerolled: '今天已重抽',
       btRaidsIdle: (n) => `${n} 场团体战`, btRaidsLoad: '在游戏里打开一次「活动」页来加载',
@@ -583,7 +586,7 @@
         ugFossil: '复活的化石是不是异色，由存档里的化石计数事先定好，所以能算出往后第几只是异色。',
         ugGeode: '晶洞开出哪颗宝石，由存档里这一档已开的数量事先定好，所以能列出接下来每一颗。宝石从你拥有的宝可梦的属性里抽，抓到新属性后可能会变。金框比晶洞高一档，蓝框还会掉超级进化石，绿框是手上的晶洞现在开就会得到的。',
         ugPlan: '用照搬游戏代码的模拟（不存档）为每个栏位的下一条通道找出要派的队伍，同一只宝可梦不会派两次。灰色的现在派不出去，鼠标移上去看原因。\n每一次掉什么由编号定好，所以派哪几个栏位、按什么顺序派也一起挑好了：按编号顺序派，并用「应用」设好队伍顺序和出发层，结果才准。\n还会把今天剩下的每一次都排上：一轮派完，等所有栏位都回来再派下一轮，那时每条通道都已知道，重新计算就能挑出最合适的搭配。后面几轮的通道出发时才抽，就按游戏的抽法算出每条通道的机会，按期望安排队伍（所有晶洞按碎片价值算，传说和至尊另加），强队留给能多拿的那一次。',
-        battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍。「应用」像在游戏里选队一样换上它，道馆换的是主队伍。传说区域、精英和超级团体战还会试禁用招式（只留能让对手中毒、灼伤或麻痹的招式），明显更好、另测 120 场仍然更好才列出，胜率按那 120 场算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。追捕队列换队时不设禁用。',
+        battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍。「应用」像在游戏里选队一样换上它，道馆换的是主队伍。传说区域、精英和超级团体战还会试禁用招式（只留能让对手中毒、灼伤或麻痹的招式），明显更好、另测 120 场仍然更好才列出，胜率按那 120 场算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。对战塔会试让等阶 II 及以下的宝可梦攻击招式只用能让对手中毒或灼伤的，同样的局数平均高 1 层以上才列出；对战塔每一局按开始时的禁用打到底，所以新的一局开始前「应用禁用」，开始后就可以「还原禁用」。追捕队列换队时不设禁用。',
       },
     },
     en: {
@@ -893,6 +896,9 @@
       btTower: 'Battle Tower', btTowerBest: (n) => `week's record: floor ${n}`, btTowerNone: 'No record this week', btTowerAt: (n) => `this run on floor ${n}`,
       btTowerCont: 'This run', btTowerFresh: 'Start over', btTowerFrom: (floor, n) => `from floor ${floor}, ${n} Pokémon able to fight`,
       btTowerRuns: (n, mean, lo, hi) => `${n} runs: floor ${mean} on average, ${lo} at worst, ${hi} at best`, btTowerNo: 'The Battle Tower can’t start now',
+      btTowerBanWho: (n, r) => `${n} Pokémon of rank ${r} or below: damaging moves cut to those that can poison or burn`,
+      btTowerBanWhen: 'Apply bans before a run starts; once it has, you can Put back and the run keeps them to its end', btTowerBanBack: 'This run started with them: you can Put back now',
+      btTowerBanStale: 'The save has changed since it was worked out (a run started, or bans were changed by hand): work it out again',
       btRaid: (r) => `${r} raid`, btRaidTries: (n) => `${n} ${n === 1 ? 'try' : 'tries'} today`, btRaidPityReady: 'ready', btRaidDone: 'Caught today',
       btDraw: 'Today’s draw', btDrawSub: (n) => `1 of ${n} raids`, btDrawTip: 'One raid a day, drawn from the regions whose League you have beaten', btDrawn: 'Drawn', btDrawReroll: '1 reroll left', btDrawRerolled: 'Rerolled today',
       btRaidsIdle: (n) => `${n} raid${n === 1 ? '' : 's'}`, btRaidsLoad: 'Open the game’s Event page once to load them',
@@ -926,7 +932,7 @@
         ugFossil: 'Whether a revived fossil is shiny is fixed in advance by the fossil count in your save, so the next shiny is known.',
         ugGeode: 'Which gem a geode gives is fixed in advance by how many of that kind you have opened, so each one to come is listed. Gems are drawn from the types of the Pokémon you own, so a new type caught can change them. Gold: a tier above its geode; blue: a Mega Stone too; green: what the geodes you hold give now.',
         ugPlan: 'Uses a port of the game’s own simulation (nothing saved) to find the team each bay sends to its next tunnel, no Pokémon going twice. Faded ones cannot go now: hover for why.\nWhat a run brings is fixed by its number, so it also picks which bays send and in what order: send in the numbered order, with Apply setting the team order and start floor, for these results.\nIt also plans every run left today, round by round: once a round is sent, wait till every bay is back before sending the next, so every tunnel is known by then and working it out again finds the best match. The later rounds’ tunnels are drawn as the bays leave, so by how the game draws them each tunnel’s chance is worked out, and the teams are set to bring the most on those odds (every geode by its shards, legendary and Supreme ones counting extra), a strong team waiting for the run it brings the most on.',
-        battle: 'Work it out simulates the fight on a copy of your save and finds the best team in your PC. Apply puts it in as the game’s team picker does; for a gym, as your main team. For legend zones, Elite and Mega Raids it also tries banning moves (keeping only those that can poison, burn or paralyse the foe) and lists the bans when they clearly help and still do on 120 other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). The hunt queue puts teams in without bans.',
+        battle: 'Work it out simulates the fight on a copy of your save and finds the best team in your PC. Apply puts it in as the game’s team picker does; for a gym, as your main team. For legend zones, Elite and Mega Raids it also tries banning moves (keeping only those that can poison, burn or paralyse the foe) and lists the bans when they clearly help and still do on 120 other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). For the Battle Tower it tries cutting the damaging moves of Pokémon of rank II or below to those that can poison or burn, listed when the same runs go a floor higher on average; a Tower run keeps the bans its Pokémon held as it started, to its end, so Apply bans before a run starts, and once it has you can Put back. The hunt queue puts teams in without bans.',
       },
     },
   };
@@ -7557,8 +7563,9 @@
   // A Candy Factory run goes on until the team falls, so fewer of them and fewer candidates; its floors count out of BT_TOP
   const BT_CANDY_SCREEN = 3, BT_CANDY_CONFIRM = 6, BT_CANDY_CANDS = 4, BT_CANDY_FINAL = 12, BT_TOP = 1000;
   // A Battle Tower run also goes on until no Pokémon is left: as many as the time allows, at least BT_TOWER_MIN and at
-  // most BT_TOWER_RUNS, for a fresh run and as many again for the run under way
-  const BT_TOWER_MIN = 4, BT_TOWER_RUNS = 30;
+  // most BT_TOWER_RUNS, for a fresh run and as many again for the run under way. With its bans tried (btTowerBans), at
+  // least BT_TOWER_BAN_MIN fresh and as many with them, offered when they go BT_TOWER_BAN_SURE floors higher on average
+  const BT_TOWER_MIN = 4, BT_TOWER_RUNS = 30, BT_TOWER_BAN_MIN = 8, BT_TOWER_BAN_SURE = 1;
   // Of two teams winning as often, the one winning in this share of the other's game time or less counts as faster:
   // each loop of a raid throws one ball, and a fight the queue plays again and again gives more wins an hour with it
   const BT_FASTER = 0.97;
@@ -8050,15 +8057,17 @@
   // How far the Battle Tower goes this week. The game fields its team itself, the strongest standing, so there is no team
   // to find: fresh runs from floor 1, then, with a run under way this week, that run gone on from where it stands, each
   // as many as half the time allows (all of it with no run under way), on the same seeds. Closed when the game does not
-  // start a run now.
+  // start a run now. Fresh runs play the box with the Tower's bans put back (btTowerPlain). With no run under way, its
+  // bans (btTowerBans) are played too, on as many fresh runs on the same seeds, the fresh runs then taking half the time.
   async function btTowerSearch(f, job) {
-    const G = NS.Game, base = JSON.stringify({ ...G.S, muted: true }), t0 = Date.now(), under = G.S.tower?.run?.week === f.week;
+    const G = NS.Game, base = btTowerPlain(), t0 = Date.now(), under = G.S.tower?.run?.week === f.week;
+    const bans = under ? null : btTowerBans(base);
     let slice = Date.now();
-    const series = async (fresh, until) => {
+    const series = async (fresh, until, state = base, min = BT_TOWER_MIN, max = BT_TOWER_RUNS) => {
       const rs = [];
-      for (let i = 0; i < BT_TOWER_RUNS && (i < BT_TOWER_MIN || Date.now() < until); i++) {
+      for (let i = 0; i < max && (i < min || Date.now() < until); i++) {
         if (job.stop) throw new Error('stopped');
-        const r = btTrial('tower', (s, use) => btTowerTrial(f, s, i, fresh, use), () => JSON.parse(base));
+        const r = btTrial('tower', (s, use) => btTowerTrial(f, s, i, fresh, use), () => JSON.parse(state));
         job.runs++;
         if (!r) return null;
         rs.push(r);
@@ -8067,9 +8076,68 @@
       const floors = rs.map((r) => r.floor);
       return { n: rs.length, floor: floors.reduce((s, x) => s + x, 0) / rs.length, lo: Math.min(...floors), hi: Math.max(...floors), from: rs[0].from, left: rs[0].left };
     };
-    const fresh = await series(true, t0 + (under ? BT_MS / 2 : BT_MS));
+    if (bans) job.total = 2 * BT_TOWER_BAN_MIN;
+    const fresh = await series(true, t0 + (under || bans ? BT_MS / 2 : BT_MS), base, bans ? BT_TOWER_BAN_MIN : BT_TOWER_MIN);
     if (!fresh) return { closed: true, at: Date.now() };
-    return { fresh, cont: under ? await series(false, t0 + BT_MS) : null, at: Date.now() };
+    if (under) return { fresh, cont: await series(false, t0 + BT_MS), at: Date.now() };
+    let ban = null;
+    if (bans) {
+      job.total = job.runs + fresh.n;
+      const x = await series(true, 0, btTowerWith(base, bans), fresh.n, fresh.n);
+      if (x && x.floor >= fresh.floor + BT_TOWER_BAN_SURE) ban = { ...x, bans };
+    }
+    return { fresh, cont: null, ban, at: Date.now() };
+  }
+  // The save as it stands with the Battle Tower's bans put back: those Apply bans set for it (btTowerBan) and its
+  // Pokémon still hold
+  function btTowerPlain() {
+    const S = JSON.parse(JSON.stringify({ ...NS.Game.S, muted: true }));
+    for (const m of S.mons || []) {
+      const o = m && banSet[m.uid];
+      if (o?.tw && banSame(m.ban, o.set)) { if (o.was.length) m.ban = [...o.was]; else delete m.ban; }
+    }
+    return JSON.stringify(S);
+  }
+  // The save given (btTowerPlain) with the bans given set
+  function btTowerWith(base, bans) {
+    const S = JSON.parse(base);
+    for (const m of S.mons || []) if (m && bans[m.uid]) m.ban = [...bans[m.uid].ban];
+    return JSON.stringify(S);
+  }
+  // The Battle Tower's bans (game v0.6.x) on the save given (btTowerPlain), as btBanTry gives a team's (uid → { ban: all
+  // it would set aside, its own too; cut: those cut; k; keep }), else null. A run of the Tower plays copies of the box
+  // made as it starts (Tower.newRun), each holding the bans its Pokémon holds then, all run long whatever the box holds
+  // after. High in the Tower one of rank BT_TOWER_WEAK or below does little with its strongest move, where a burn or a
+  // poison takes an eighth of a foe's health a turn whoever dealt it: so of those the game fields (the strongest of each
+  // kind) at the level of its top floors (less its MARGIN), each of those ranks cuts its damaging moves to those burning
+  // or poisoning BT_TOWER_DOT_MIN% of the time at least, as the game caps a damaging move's chance (capOf). One knowing
+  // none of those, or only those, keeps its moves, as does one out on an expedition, which Apply bans cannot reach.
+  // Played over the floors on a box, no other cut did better: status moves cut to burns and poisons, to sleep, or none
+  // at all; the strong ones' moves cut as well; a lower chance kept.
+  const BT_TOWER_WEAK = 2, BT_TOWER_DOT_MIN = 20;
+  function btTowerBans(base) {
+    const G = NS.Game, ST = NS.STATUS, TW = NS.Tower, C = NS.CONFIG.TOWER || {};
+    if (!ST?.MOVES || typeof TW?.newRun !== 'function' || typeof G.learnAllOf !== 'function' || typeof G.movePower !== 'function' || typeof G.rankOf !== 'function') return null;
+    const lv = C.MARGIN == null ? 0 : (+C.LEVEL_MAX || 100) - C.MARGIN, S = JSON.parse(base);
+    let srcs = [];
+    try {
+      G.sandbox(S, () => {
+        try { TW.finish(); srcs = (TW.newRun()?.mons || []).filter((m) => (+m.level || 1) >= lv).map((m) => m.src); }
+        finally { try { TW.finish(); } catch {} }
+      });
+    } catch { return null; }
+    const box = new Map((S.mons || []).map((m) => [m?.uid, m])), fx = (k) => ST.MOVES[k] || null, out = {};
+    const cap = (k) => { try { const c = +ST.capOf(k); return Number.isFinite(c) ? c : Infinity; } catch { return Infinity; } };
+    for (const u of srcs) {
+      const m = box.get(u);
+      if (!m || G.rankOf(m) > BT_TOWER_WEAK) continue;
+      const own = strList(m.ban);
+      let dmg;
+      try { dmg = [...new Set((G.learnAllOf(m) || []).filter((x) => x[0] <= (+m.level || 1)).map((x) => x[1]))].filter((k) => !own.includes(k) && G.movePower(k, m) > 0); } catch { continue; }
+      const keep = dmg.filter((k) => BT_BAN_DOT.includes(fx(k)?.[0]) && Math.min(+fx(k)[1] || 0, cap(k)) >= BT_TOWER_DOT_MIN);
+      if (keep.length && keep.length < dmg.length) { const cut = dmg.filter((k) => !keep.includes(k)); out[u] = { ban: [...own, ...cut], cut, k: 'd', keep }; }
+    }
+    return Object.keys(out).length ? out : null;
   }
   // Pokémon out on an expedition are the box's too: the search may pick them, the game fields them once collected
   const btAwayMons = () => { try { return NS.Game.underMons() || []; } catch { return []; } };
@@ -9501,12 +9569,13 @@
   // Apply bans (btApply with bans) puts the best team in and sets on those Pokémon the bans it was worked out with,
   // once, as the game's moves screen sets bans. Nothing changes them after: those Pokémon fight so everywhere. banSet
   // keeps what each had and what was set, so Put back gives each what it had while its bans are still those set; one
-  // changed by hand since is yours, and left as you set it.
+  // changed by hand since is yours, and left as you set it. Those set for the Battle Tower (btTowerBan) are marked tw,
+  // so its card still offers Put back once the run they were set for has started.
   const banSame = (a, b) => { const x = strList(a), y = strList(b); return x.length === y.length && x.every((k) => y.includes(k)); };
   function banSetOf(v) {
     const out = {};
     for (const [u, o] of Object.entries(v && typeof v === 'object' ? v : {})) {
-      if (o && typeof o === 'object') out[u] = { was: strList(o.was), set: strList(o.set), k: o.k === 's' ? 's' : 'd', keep: strList(o.keep) };
+      if (o && typeof o === 'object') out[u] = { was: strList(o.was), set: strList(o.set), k: o.k === 's' ? 's' : 'd', keep: strList(o.keep), ...(o.tw ? { tw: true } : {}) };
     }
     return out;
   }
@@ -9519,14 +9588,14 @@
   // As the game's moves screen sets them (none left, no list); saved by the caller, then its screens told (banTold)
   const banPut = (m, list) => { m.ban = list.length ? [...list] : undefined; };
   const banTold = (uids) => { for (const u of uids) try { window.dispatchEvent(new CustomEvent('mon-moves', { detail: u })); } catch {} };
-  // Sets the bans, giving those Pokémon changed; one already holding them is left as it is
-  function banApply(bans) {
+  // Sets the bans, giving those Pokémon changed; one already holding them is left as it is. tw: set for the Battle Tower
+  function banApply(bans, tw = false) {
     const G = NS.Game, done = [];
     for (const [u, o] of Object.entries(banSet)) { const m = G.getMon(u); if (m && !banSame(m.ban, o.set)) delete banSet[u]; }
     for (const [u, w] of Object.entries(bans)) {
       const m = G.getMon(u);
       if (!m || banSame(m.ban, w.ban)) continue;
-      banSet[u] = { was: banSet[u]?.was || strList(m.ban), set: [...w.ban], k: w.k, keep: w.keep };
+      banSet[u] = { was: banSet[u]?.was || strList(m.ban), set: [...w.ban], k: w.k, keep: w.keep, ...(tw ? { tw: true } : {}) };
       banPut(m, w.ban); done.push(u);
     }
     store.set('banSet', banSet);
@@ -10012,6 +10081,18 @@
     if (!('was' in r)) r.was = r.now;
     r.now = { ...pick };
     r.applied = which;
+    return true;
+  }
+  // Apply bans for the Battle Tower: its bans (btTowerBans) set once, as the game's moves screen sets them, and saved.
+  // Only with no run under way, a run holding the bans its Pokémon held as it started; and only on the box they were
+  // worked out on (each holding its own bans, or those to set), else the result is stale
+  function btTowerBan(key) {
+    const G = NS.Game, f = btFights().find((x) => x.key === key), r = btRes[key], bans = r?.ban?.bans;
+    if (!f || !bans || btJob) return false;
+    if (G.S.tower?.run?.week === f.week || !banFits(bans)) { r.stale = true; return false; }
+    const set = banApply(bans, true);
+    G.save();
+    banTold(set);
     return true;
   }
   // The search for a fight's kind
@@ -11548,6 +11629,8 @@
       if (e.target.closest('[data-bt-stop]')) { if (btJob) btJob.stop = true; render(true); return; }
       const bta = e.target.closest('[data-bt-apply]');
       if (bta) { btApply(bta.dataset.btApply, bta.dataset.btWhich || 'best', bta.dataset.btBans === '1'); render(true); return; }
+      const btw = e.target.closest('[data-tw-ban]');
+      if (btw) { btTowerBan(btw.dataset.twBan); render(true); return; }
       const btu = e.target.closest('[data-bt-unban]');
       if (btu) { banUndo(btu.dataset.btUnban.split(' ').filter(Boolean)); render(true); return; }
       const btv = e.target.closest('[data-bt-view]');
@@ -13489,9 +13572,10 @@ ${prizes}`;
     else if (r?.failed) body = `<div class="cc-btc">${t.btFail}</div>`;
     else if (f.kind === 'tower' && r) {
       // The run under way, then a fresh one: the floors cleared on average; on hover the runs with the lowest and
-      // highest, and where it starts from
-      const line = (label, x) => `<span class="cc-btk"><span class="cc-btl">${label}</span><b class="cc-btp cc-okc" title="${esc(`${t.btTowerRuns(x.n, Math.round(x.floor), x.lo, x.hi)} · ${t.btTowerFrom(x.from, x.left)}`)}">${esc(t.btFloor(Math.round(x.floor)))}</b></span><span></span><span class="cc-bte"></span>`;
-      body = r.closed ? `<div class="cc-btc">${t.btTowerNo}</div>` : `<div class="cc-btg">${r.cont ? line(t.btTowerCont, r.cont) : ''}${line(t.btTowerFresh, r.fresh)}</div>`;
+      // highest, and where it starts from. Then the Tower's bans (btTowerBanHTML)
+      const score = (x) => `<b class="cc-btp cc-okc" title="${esc(`${t.btTowerRuns(x.n, Math.round(x.floor), x.lo, x.hi)} · ${t.btTowerFrom(x.from, x.left)}`)}">${esc(t.btFloor(Math.round(x.floor)))}</b>`;
+      const line = (label, x) => btLineHTML(label, score(x), '<span></span>'), ban = btTowerBanHTML(f, r, score);
+      body = r.closed ? `<div class="cc-btc">${t.btTowerNo}</div>` : `<div class="cc-btg">${r.cont ? line(t.btTowerCont, r.cont) : ''}${line(t.btTowerFresh, r.fresh)}${ban.rows}</div>${ban.notes}`;
     }
     else if (f.kind === 'wb' && r && !r.none && !r.failed) {
       // The team the game sends next, then the best and Apply, or that it is the best, the rows settled by the team when
@@ -13533,8 +13617,10 @@ ${prizes}`;
       rows += btBanHTML(f, r);
       body = notes + (r.plan ? btPlanHTML(f, r) : '');
     }
-    // Not worked out (results go with the page): the bans Apply bans set on the team held, with Put back
+    // Not worked out (results go with the page): the bans Apply bans set on the team held, with Put back; for the Battle
+    // Tower, those set for it
     else if (btBanFight(f)) rows = btBanHTML(f, null);
+    else if (f.kind === 'tower') { const ban = btTowerBanHTML(f, null); rows = ban.rows; body = ban.notes; }
     // A gym's leader's team, its levels on the sprites, under the level cap there, heading the rows
     if (f.kind === 'gym') rows = btLineHTML(t.btFoeTeam, `<span class="cc-btl">${esc(t.btCap(f.cap))}</span>`, `<span class="cc-ugsp">${btGymTeam(f).map(([id, lv]) => `<span class="cc-pic" title="${esc(`${rawName(id)} Lv.${lv}`)}">${spr(id, 30, 26)}<i class="cc-lvb">${lv}</i></span>`).join('')}</span>`) + rows;
     return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${img ? `<img src="${esc(img)}" width="28" height="28" alt=""${imgTip ? ` title="${esc(imgTip)}"` : ''}>` : icon != null ? spr(icon, 32, 28, shiny) : ''}</span>${badge}<span class="cc-btname"><b>${name}</b><small>${sub}</small></span>${qBtn}${btn}</div>${rows ? `<div class="cc-btg">${rows}</div>` : ''}${body}</div>`;
@@ -13564,6 +13650,22 @@ ${prizes}`;
     return btHeadHTML(t.btBanHead)
       + btLineHTML(t.btBanWith, btScoreHTML(f, { wins: b.wins, n: b.n }), keeps(Object.entries(b.bans)), on ? undo || doneHTML(t.btApplied) : btApplyHTML(f, r.best.uids, 'best', t.btBanSet, true), true)
       + btLineHTML(t.btBanWithout, btScoreHTML(f, { wins: b.was, n: b.n }), '<span></span>');
+  }
+  // The Battle Tower's bans (btTowerBans) as rows of its card under their own heading: the floors fresh runs reach with
+  // them (score: as the card shows a run's), how many Pokémon they cut, then Apply bans or, once set, Put back; under
+  // them, when to set them. Without them (none doing better, not worked out, or a run under way, which holds the bans
+  // it started with whatever was worked out before), a row of those Apply bans set for the Tower and still held, with
+  // Put back, saying so once a run under way holds them.
+  function btTowerBanHTML(f, r, score = null) {
+    const t = T(), b = f.floor ? null : r?.ban, rank = BT_ROMAN[BT_TOWER_WEAK - 1] || BT_TOWER_WEAK;
+    const mine = banMine(Object.keys(banSet).filter((u) => banSet[u].tw));
+    const undo = mine.length ? `<button type="button" class="cc-radd" data-bt-unban="${esc(mine.join(' '))}">${t.btBanUndo}</button>` : '';
+    const who = (n) => `<span class="cc-btc">${esc(t.btTowerBanWho(n, rank))}</span>`, note = (s) => `<div class="cc-btc">${s}</div>`;
+    const stale = r?.stale ? `<div class="cc-btc cc-btlo">${t.btTowerBanStale}</div>` : '';
+    if (!b) return mine.length ? { rows: btLineHTML(t.btBanMine, '', who(mine.length), undo, true), notes: note(f.floor ? t.btTowerBanBack : t.btTowerBanWhen) + stale } : { rows: '', notes: stale };
+    const on = Object.entries(b.bans).every(([u, w]) => banSame(NS.Game.getMon(u)?.ban, w.ban));
+    const apply = `<button type="button" class="cc-radd" data-tw-ban="${esc(f.key)}"${btJob ? ' disabled' : ''}>${t.btBanSet}</button>`;
+    return { rows: btHeadHTML(t.btBanHead) + btLineHTML(t.btBanWith, score(b), who(Object.keys(b.bans).length), on ? undo || doneHTML(t.btApplied) : apply, true), notes: note(t.btTowerBanWhen) + stale };
   }
   // A gym planner's teams trained to the level cap, under their own heading, as the card's rows at their levels now are:
   // the team in place's, when the team worked out with was not the best trained (kept through Apply, which makes the

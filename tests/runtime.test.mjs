@@ -7810,11 +7810,12 @@ test('battles: a daily mode is played for the day once its plays a day are used,
 });
 
 // The Battle Tower on a fake game, kept as the game's Tower module keeps it: this week's run in the save, and a cache of
-// the run's Pokémon, read from the run the first time and emptied only by finish. A run starts as the game's starts it:
-// the one under way, else a fresh one from floor 1 with the whole box. On every second floor the first Pokémon
-// standing goes down; with none left the run ends, 0 to 2 floors further by its seed. Clearing a tenth floor above the
-// week's record posts it to the news feed, as the game does.
-function towerGame({ mons, run = null, hold = false }) {
+// the run's Pokémon, read from the run the first time and emptied only by finish. A run starts as the game's starts it
+// (newRun): the one under way, else a fresh one from floor 1 with the whole box, copies holding the bans their Pokémon
+// hold. On every second floor the first Pokémon standing goes down; with none left the run ends, 0 to 2 floors further
+// by its seed, and banFloors more for each copy holding tackle banned. Clearing a tenth floor above the week's record
+// posts it to the news feed, as the game does. mods: more of the game's modules.
+function towerGame({ mons, run = null, hold = false, banFloors = 0, mods = {} }) {
   const week = '2026-11-30', posts = [];
   let cache = null;
   const g = game({ more: () => ({
@@ -7824,7 +7825,13 @@ function towerGame({ mons, run = null, hold = false }) {
       weekKey: () => week,
       finish: () => { const S = g.ns.Game.S; S.tower ||= { best: null, run: null }; S.tower.run = null; cache = null; },
       left: () => [...own().values()].filter((m) => m.hp > 0).length,
+      newRun: () => {
+        const S = g.ns.Game.S;
+        cache = null;
+        return (S.tower.run = { week, floor: 1, mons: S.mons.map((m) => ({ uid: `t:${m.uid}`, src: m.uid, id: m.id, level: m.level, hp: 1, ...(m.ban?.length ? { ban: [...m.ban] } : {}) })) });
+      },
     },
+    ...mods,
   }) });
   const G = g.ns.Game, own = () => (cache ||= new Map((G.S.tower?.run?.mons || []).map((m) => [m.uid, m])));
   let dice = null;
@@ -7837,14 +7844,14 @@ function towerGame({ mons, run = null, hold = false }) {
     startTower: (_ignore, kind) => {
       const S = G.S;
       if (kind !== 'tower' || hold) return false;
-      S.tower.run ||= { week, floor: 1, mons: S.mons.map((m) => ({ uid: `t:${m.uid}`, id: m.id, hp: 1 })) };
+      S.tower.run ||= g.ns.Tower.newRun();
       S.adv.tower = { kind };
       return true;
     },
     step: () => {
       const S = G.S, run = S.tower.run, up = [...own().values()].filter((m) => m.hp > 0);
       if (!up.length) {
-        const floor = run.floor - 1 + (dice.seed % 3);
+        const floor = run.floor - 1 + (dice.seed % 3) + banFloors * run.mons.filter((m) => (m.ban || []).includes('tackle')).length;
         S.adv.tower = null;
         g.ns.Tower.finish();
         return [{ type: 'towerEnd', kind: 'tower', floor }];
@@ -7904,6 +7911,69 @@ test("battles: the Battle Tower's port is held to the game's steps, so one that 
   assert.deepEqual(await search(plays(0)), { shown: game.shown, on: true });
   assert.deepEqual(await search(plays(5)), { shown: game.shown, on: false });
   assert.deepEqual(await search('() => { throw new Error("port"); }'), { shown: game.shown, on: false });
+});
+// The Battle Tower's bans on the fake game (towerGame, each copy holding tackle banned taking a run banFloors on):
+// Seviper (rank 0, level 100) hits with tackle or sludge bomb, which poisons 30% of the time, and has glare banned
+// already; Zangoose (rank 0) knows tackle only; Swellow ranks V; Taillow is under the level of the Tower's top floors
+function towerBanGame(banFloors = 2) {
+  const status = { MOVES: { 'sludge-bomb': ['poison', 30], toxic: ['poison', 90], glare: ['paralysis', 100] }, capOf: (k) => (k === 'sludge-bomb' ? 30 : 75) };
+  const g = towerGame({ banFloors, mods: { STATUS: status }, mons: [
+    { uid: 'swe', id: 277, level: 100, rank: 5 }, { uid: 'sev', id: 336, level: 100, ban: ['glare'] },
+    { uid: 'zan', id: 335, level: 100 }, { uid: 'tai', id: 276, level: 50 },
+  ] });
+  const moves = { 277: ['aerial-ace', 'toxic'], 336: ['tackle', 'glare', 'sludge-bomb'], 335: ['tackle'], 276: ['tackle', 'sludge-bomb'] };
+  const power = { tackle: 40, 'sludge-bomb': 90, 'aerial-ace': 60 };
+  Object.assign(g.ns.Game, {
+    rankOf: (m) => m.rank || 0, learnAllOf: (m) => (moves[m.id] || []).map((k) => [1, k]), movePower: (k) => power[k] || 0,
+    getMon: (u) => g.ns.Game.S.mons.find((m) => m.uid === u) || null,
+  });
+  g.ns.CONFIG.TOWER = { MARGIN: 10, LEVEL_MAX: 100 };
+  return g;
+}
+const towerRunOf = (g) => ({ week: '2026-11-30', floor: 5, mons: g.state.mons.map((m) => ({ uid: `t:${m.uid}`, src: m.uid, id: m.id, hp: 1, ...(m.ban ? { ban: [...m.ban] } : {}) })) });
+test('battles: with no Battle Tower run under way, its weaker Pokémon at its top level cut their damaging moves to those that burn or poison, offered when the same runs go a floor higher; set marked for the Tower, they are put back for the runs without them, and Put back stays offered once a run holds them', async () => {
+  const g = towerBanGame(), key = 'tower:2026-11-30', sev = () => g.state.mons.find((m) => m.uid === 'sev');
+  const row = () => rowOf(g, '(x) => x.kind === "tower"');
+  const res = await battleOf(g, 'tower');
+  assert.deepEqual([res.fresh.n, res.fresh.floor, res.ban.n, res.ban.floor, res.ban.lo, res.ban.hi], [30, 9, 30, 11, 10, 12]);
+  assert.deepEqual(JSON.parse(JSON.stringify(res.ban.bans)), { sev: { ban: ['glare', 'tackle'], cut: ['tackle'], k: 'd', keep: ['sludge-bomb'] } });
+  assert.ok(row().includes(`data-tw-ban="${key}"`) && row().includes('1 只等阶 II 及以下的') && row().includes('新的一局开始前'));
+  // Apply bans: set and saved, marked for the Tower; then Put back offered
+  const saves = g.calls.length;
+  assert.equal(g.run(`btTowerBan("${key}")`), true);
+  assert.deepEqual(Array.from(sev().ban), ['glare', 'tackle']);
+  assert.equal(g.run('banSet.sev.tw'), true);
+  assert.ok(g.calls.slice(saves).some((c) => c[0] === 'save'));
+  assert.ok(row().includes('data-bt-unban="sev"') && !row().includes('data-tw-ban'));
+  // Worked out again: fresh runs play the box without them, which show as set
+  const again = await battleOf(g, 'tower');
+  assert.deepEqual([again.fresh.floor, again.ban.floor], [9, 11]);
+  assert.ok(row().includes('data-bt-unban="sev"') && !row().includes('data-tw-ban'));
+  // A run under way holds them: the page reloaded, Put back is offered saying so; worked out, none are tried
+  g.state.tower.run = towerRunOf(g);
+  g.run(`delete btRes["${key}"]; banSet = banSetOf(store.get("banSet", {}))`);
+  assert.ok(row().includes('data-bt-unban="sev"') && row().includes('这一局已按禁用开始'));
+  const under = await battleOf(g, 'tower');
+  assert.ok(under.cont && !('ban' in under));
+  assert.ok(row().includes('data-bt-unban="sev"') && !row().includes('data-tw-ban'));
+  g.run('banUndo(["sev"])');
+  assert.deepEqual(Array.from(sev().ban), ['glare']);
+  assert.ok(!row().includes('data-bt-unban'));
+});
+test('battles: Battle Tower bans going less than a floor higher on the same runs are not offered; worked out before a run started, or before bans changed by hand, Apply bans sets none and says to work it out again', async () => {
+  const none = await battleOf(towerBanGame(0), 'tower');
+  assert.deepEqual([none.fresh.n, none.ban], [30, null]);
+  const g = towerBanGame(), key = 'tower:2026-11-30', sev = () => g.state.mons.find((m) => m.uid === 'sev');
+  await battleOf(g, 'tower');
+  g.state.tower.run = towerRunOf(g);
+  assert.equal(g.run(`btTowerBan("${key}")`), false);
+  assert.deepEqual(Array.from(sev().ban), ['glare']);
+  assert.ok(rowOf(g, '(x) => x.kind === "tower"').includes('开始了新的一局，或手动改过禁用'));
+  g.state.tower.run = null;
+  g.run(`btRes["${key}"].stale = false`);
+  sev().ban = ['tackle'];
+  assert.equal(g.run(`btTowerBan("${key}")`), false);
+  assert.deepEqual(Array.from(sev().ban), ['tackle']);
 });
 
 // Today's raid on a fake game, kept as the game's Raids module keeps it: its record in the save, which its getters set
