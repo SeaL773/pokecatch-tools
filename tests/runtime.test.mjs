@@ -6531,11 +6531,15 @@ test('battles: of teams winning every run, a fight the queue plays again and aga
   assert.equal(r.best.wins, 60);
   assert.ok(['kyurem', 'jirachi'].every((u) => Array.from(r.best.uids).includes(u)));
   // A run is the step starting the legend's battle and those settling it: 5 steps against 3, each 2.8 s in the game at
-  // the pace of speed 4 (2.5): about 6 s against 3
+  // the pace of speed 4 (2.5): about 6 s against 3, in the tip and under the chance, where it shows why the best is
+  // picked over the team in place winning as often
   Object.assign(g.ns.CONFIG, { ACTION_MS: 2800, SPEEDS: [1, 4], SPEED_PACE: { 4: 2.5 } });
   g.state.adv.speed = 4;
-  assert.ok(scoreOf(g, '(x) => x.kind === "zone"', 'now').includes(g.run('T().btWonSecs(60, 60, 6)')));
-  assert.ok(scoreOf(g, '(x) => x.kind === "zone"', 'best').includes(g.run('T().btWonSecs(60, 60, 3)')));
+  const now = scoreOf(g, '(x) => x.kind === "zone"', 'now'), best = scoreOf(g, '(x) => x.kind === "zone"', 'best');
+  assert.ok(now.includes(g.run('T().btWonSecs(60, 60, 6)')));
+  assert.ok(best.includes(g.run('T().btWonSecs(60, 60, 3)')));
+  assert.ok(now.includes(`>${g.run('T().btSecs(6)')}</span>`));
+  assert.ok(best.includes(`>${g.run('T().btSecs(3)')}</span>`));
 });
 test('battles: in a fight the queue plays again and again, a team a Pokémon or two short is offered when it wins as often and faster', async () => {
   // Every run asks 140 power, and each Pokémon in the team adds a step to settle a battle. Four strong ones (40 each,

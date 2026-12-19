@@ -60,12 +60,12 @@
 
 游戏自己的 **口味** 窗口里还多一块 **彩虹方块预测**：[PokeCatch Online 攻略站](https://eeeeeeeedison.github.io/pokecatch-online-guide/)推荐的口味，接下来 5 颗彩虹方块各抽到什么，以及第几颗讨厌的口味对上、第几颗完全符合。
 
-**对战** 和 **地下** 页的战斗用照搬游戏对战代码的模拟来算，边算边和游戏本身的结果核对（对不上就停用，改用游戏的），算队伍快了几倍。两支队伍打得一样好时，优先用有异色的那支。队列反复刷的战斗里，少一两只的队伍只要赢得一样多、打得更快，就推荐它：传说区域的 Boss 同时对付全队，带几只它的血量都一样，明显弱于其他成员的那只只会拖慢速度。
+**对战** 和 **地下** 页的战斗用照搬游戏对战代码的模拟来算，边算边和游戏本身的结果核对（对不上就停用，改用游戏的），算队伍快了几倍。每个胜率下面写着按现在的游戏速度赢一场要多久。两支队伍打得一样好时，优先用有异色的那支。队列反复刷的战斗里，少几只（甚至只剩一只）的队伍只要赢得一样多、打得更快，就推荐它：传说区域的 Boss 同时对付全队，带几只它的血量都一样，明显弱于其他成员的那只只会拖慢速度。
 
 ## 安装
 
 1. 装一个油猴管理器：[Tampermonkey](https://www.tampermonkey.net/) 或 [Violentmonkey](https://violentmonkey.github.io/)。手机上用能装它的浏览器，比如安卓上的 Firefox。
-2. 点击 **[安装 PokeCatch 工具箱](https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js)**，在管理器里确认。
+2. 点击 **[安装 PokeCatch 工具箱](https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js)**，在管理器里确认；也可以从 [Greasy Fork](https://greasyfork.org/zh-CN/scripts/611549-pokecatch-tools) 安装。
 3. 打开或刷新 [Poke'Catch](https://pokecatch-online.app/)，点右下角的红色工具箱。
 
 > [!TIP]
