@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.19
+// @version      6.12.20
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -52,7 +52,7 @@
   'use strict';
   // Start only when the game's main script is inserted under the verified BUILD, before it executes.
   // BUILD and URL are deployment identifiers, not a digest of the response bytes.
-  const BUILD = '0bb92f2217';
+  const BUILD = '24b1964d85';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -214,7 +214,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.19';
+  const VERSION = '6.12.20';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -554,7 +554,7 @@
       otTip: '交换的结果在挂出时就由游戏定好了',
       otTips: { cap: '那时这档今天的异色交换已用完：退回，不算次数', back: '没有训练家会接：到期退回，不算次数。今天挂的异色在那之前占着今天的一次异色交换，撤回就能空出来，手续费不退' },
       otAsk: '接受率', otAskVal: (p, cost) => `${p}% · 平均约 ${cost} ₽ 成交一次`,
-      otAskTip: (lo, hi) => `挂出时游戏按这个概率决定会不会被拒绝：同一稀有度、已开放地区里能交换的基础物种，你有异色的越多，概率越低（${lo}% 到 ${hi}%）。手续费每挂一次付一次，不退，所以平均每成交一次花 手续费 ÷ 接受率`,
+      otAskTip: (lo, hi) => `挂出时游戏按这个概率决定有没有训练家接：同一稀有度、已开放地区里能交换的基础物种，你有异色的越多，概率越低（${lo}% 到 ${hi}%）。手续费每挂一次付一次，不退，所以平均每成交一次花 手续费 ÷ 接受率`,
       btCandySub: (type, best) => `今日 ${type}${best ? ` · 记录第 ${best} 层` : ''}`,
       btNoDay: '在游戏里打开一次「活动」页', btRunning: '糖果工厂这一局结束后再计算和应用',
       btStep: (lv, r) => (r ? `${r} 阶` : `Lv.${lv}`), btBar: (p) => `最后一条血打掉 ${p}%`,
@@ -12157,7 +12157,7 @@
   }
   const worldEndText = (e) => T()[{ done: 'otDone', cap: 'otCap', back: 'otBack' }[e.end]](
     new Date(e.at).toLocaleTimeString(lang === 'zh' ? 'zh-CN' : 'en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
-  // A shiny's chance a trainer takes it, as the game's Ce: from the first of WORLD_TRADE.SHINY_ASK to the second as you
+  // A shiny's chance a trainer takes it, as the game's Se: from the first of WORLD_TRADE.SHINY_ASK to the second as you
   // hold the shinies of more of the base species of its tier that trade, in the regions open
   const shinyAskRange = () => NS.CONFIG.WORLD_TRADE?.SHINY_ASK || [1, 1];
   function shinyAsk(tier) {
@@ -12167,14 +12167,14 @@
       && regs.has(G.regionOfDex(id)) && !G.DEX[id].legendary && !G.DEX[id].mythical && G.questTrade(id, true) && !G.DEX[id].unique && !G.DEX[id].mega);
     return lo + (hi - lo) * (pool.length ? pool.filter((id) => G.shinyGot(id)).length / pool.length : 0);
   }
-  // The post dialog's row under the game's own chance: the exact one, and a trade's cost on average at it, the post fee
-  // (half the game's tradeFee, as its Ha) over the chance
+  // The post dialog's row of the exact chance, which the game draws on but does not show, and a trade's cost on average
+  // at it: the post fee (half the game's tradeFee, as its Oa) over the chance
   function shinyAskHTML(id) {
     const t = T(), p = shinyAsk(NS.Game.tierIndex(id)), fee = Math.round(NS.Game.tradeFee({ id, shiny: true }) / 2);
     return `${t.otAsk}<b>${t.otAskVal(+(p * 100).toFixed(1), big(fee / p))}</b>`;
   }
-  // The game's Trade screen: a line under each of your world offers, and the exact chance in the dialog posting a
-  // shiny, whose chance row follows the demand one and shows for a shiny a trainer wants
+  // The game's Trade screen: a line under each of your world offers, and the exact chance in the dialog posting a shiny
+  // a trainer wants, after the game's demand row: its give box marked shiny, the demand (only the world trade's) not none
   function decorateTrade() {
     const btns = document.querySelectorAll('.ot-link [data-wd]'), ends = btns.length ? worldEnds() : null;
     for (const b of btns) {
@@ -12193,10 +12193,11 @@
       el.title = t.otTips[end.end] ? `${t.otTip}\n${t.otTips[end.end]}` : t.otTip;
       el.textContent = worldEndText(end);
     }
-    const acc = document.querySelector('.ot-dlg .dc-facts .ot-dem')?.closest('.dc-fact').nextElementSibling;
-    const img = acc && !acc.classList.contains('cc-otp') && acc.closest('.ot-dlg').querySelector('.ot-box.give img[data-id]');
+    const dem = document.querySelector('.ot-dlg .dc-facts .ot-dem:not(.d0)');
+    const give = dem?.closest('.ot-dlg').querySelector('.ot-box.give');
+    const img = give?.querySelector(':scope > .shiny-ico') && give.querySelector('img[data-id]');
     if (!img) return;
-    const facts = acc.parentElement, id = +img.dataset.id, state = `${lang}|${id}`;
+    const facts = dem.closest('.dc-facts'), id = +img.dataset.id, state = `${lang}|${id}`;
     let row = facts.querySelector('.cc-otp');
     if (row?.dataset.state === state) return;
     if (!row) {
