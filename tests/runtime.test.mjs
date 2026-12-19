@@ -7834,6 +7834,19 @@ test('battles: the Pokéblock boss is worked out exactly from today\'s boss, the
   assert.equal(g.run('btApply("bloc:2026-03-01")'), true);
   assert.deepEqual(Array.from(g.state.eventTeams.bloc), Array.from(res.best.uids));
 });
+test('battles: a Pokéblock boss team never pairs two Pokémon the game keeps apart, as Reshiram and White Kyurem', async () => {
+  // Ten that may go, and Reshiram and White Kyurem far stronger: a team of both would do most, but the game keeps them
+  // apart (CONFIG.TEAM_APART, which its holdsOne asks), so the best holds Reshiram, the stronger, which Apply keeps
+  const mons = [...Array.from({ length: 10 }, (_, i) => ({ uid: `b${i + 1}`, id: 101 + i, power: i + 1 })), { uid: 'res', id: 643, power: 40 }, { uid: 'kyw', id: 64602, power: 30 }];
+  const g = dailyGame({ mons });
+  const G = g.ns.Game, apart = [[643, [64602]], [644, [64601]]], being = G.holdsOne;
+  G.teamApart = (a, b) => !!a && !!b && apart.some(([x, ys]) => (a.id === x && ys.includes(b.id)) || (b.id === x && ys.includes(a.id)));
+  G.holdsOne = (list, m) => being(list, m) || list.some((u) => G.teamApart(m, G.getMon(u)));
+  const res = await battleOf(g, 'bloc'), uids = Array.from(res.best.uids);
+  assert.deepEqual([uids.length, uids.includes('res'), uids.includes('kyw')], [10, true, false]);
+  assert.equal(g.run('btApply("bloc:2026-03-01")'), true);
+  assert.deepEqual(Array.from(g.state.eventTeams.bloc), uids);
+});
 test('battles: Candy Factory runs start fresh from floor 1 even after today\'s, teams ranked by the floor reached; Apply waits while a run is under way', async () => {
   // Eight that may go, 10 to 80 power, and a far stronger one from across a link; a run gets a floor per 10 power, and
   // 0 to 2 more by its seed

@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.17
+// @version      6.12.18
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -214,7 +214,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.17';
+  const VERSION = '6.12.18';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -9792,8 +9792,9 @@
   }
   // The Pokéblock boss: the game settles its attack from the day and the team in order (BlocBoss.plan, which its attack
   // plays), so a team is worked out once, exactly. Ranked by how far the boss is taken (bars emptied, then the share of
-  // the last one), then fewer out on an expedition, then damage. Each place takes each of the strongest by matchup and
-  // the places swap, as the order sets when each strikes and the attack's dice.
+  // the last one), then fewer out on an expedition, then damage. Each place takes each of the strongest by matchup the
+  // game's team rules let in beside the rest (btFits: no pair it keeps apart, as Reshiram and White Kyurem), and the
+  // places swap, as the order sets when each strikes and the attack's dice.
   async function btBlocSearch(f, job) {
     const BB = NS.BlocBoss, pool = await btPool(f, btFoes(f), job), size = Math.min(btSize(f), pool.length), now = btTeamNow(f);
     if (!size) return { none: true, at: Date.now() };
@@ -9815,7 +9816,7 @@
     const better = (x, y) => !y || far(x) > far(y) + 1e-9 || (far(x) > far(y) - 1e-9 && (outN(x.uids) < outN(y.uids) || (outN(x.uids) === outN(y.uids) && x.dmg > y.dmg)));
     const fill = (start, home = false) => {
       const team = [];
-      for (const u of [...start, ...pool.filter((p) => !(home && p.out)).map((p) => p.mon.uid)]) if (team.length < size && !team.includes(u)) team.push(u);
+      for (const u of [...start, ...pool.filter((p) => !(home && p.out)).map((p) => p.mon.uid)]) if (team.length < size && !team.includes(u) && btFits(f, [...team, u])) team.push(u);
       return team;
     };
     let best = null;
@@ -9829,7 +9830,9 @@
       for (const m of tries) {
         const t = best.uids;
         if (m.u != null && t.includes(m.u)) continue;
-        const x = await play(m.u != null ? t.map((v, k) => (k === m.i ? m.u : v)) : t.map((v, k) => (k === m.i ? t[m.j] : k === m.j ? t[m.i] : v)));
+        const team = m.u != null ? t.map((v, k) => (k === m.i ? m.u : v)) : t.map((v, k) => (k === m.i ? t[m.j] : k === m.j ? t[m.i] : v));
+        if (m.u != null && !btFits(f, team)) continue;
+        const x = await play(team);
         if (better(x, best)) { best = x; moved = true; }
         if (Date.now() - t0 > BT_MS) break search;
       }
