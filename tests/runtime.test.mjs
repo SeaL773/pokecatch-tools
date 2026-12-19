@@ -5377,13 +5377,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  const warn ='));
-  const window = { BUILD: '24b1964d85' };
+  const window = { BUILD: 'e3c578d23d' };
   const verified = vm.runInNewContext(`(() => {\n${check}\nreturn verified; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => verified(new URL(href), script);
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=24b1964d85`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=24b1964d85`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=e3c578d23d`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=e3c578d23d`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -8444,43 +8444,48 @@ test("tastes: the guide's pick by role, the other attack disliked; a form it lac
   assert.equal(rec(99002), null);
 });
 
-// The game's world trade as the panel reads it: WorldTrade's shiny trades a day by rarity, the save's offers and count
-// of the day (kept since the game started the day over, once, unless reset is false), and the species a shiny's chance
-// runs over. A species' rarity is its id's hundreds less one: 1xx common, 2xx uncommon, 3xx rare
+// The game's world trade as the panel reads it: WorldTrade's shiny trades a day by rarity, the market's mood by the
+// hour (moods, by the hour's index: 1 unless given; its speed 1) and a trainer's delay for one of your shinies (delays,
+// by its uid and the species wanted), the save's offers and count of the day (kept since the game started the day
+// over, once, unless reset is false) and its Pokémon. A species' rarity is its id's hundreds less one: 1xx common, 2xx
+// uncommon, 3xx rare
 const tradeTier = (id) => Math.floor((id % 1e4) / 100) - 1;
-function tradeGame({ outs = [], worldDay, got = [], reset = true } = {}) {
-  const g = game({ more: () => ({ WorldTrade: { caps: () => [2, 2, 1], tier: (id) => Math.min(2, tradeTier(id)) } }) });
-  Object.assign(g.state, { worldOuts: outs, worldDay, ...(reset && { worldReset1912: 1 }) });
-  Object.assign(g.ns.Game, {
-    DEX: { 101: {}, 201: {}, 202: {}, 203: {}, 204: {}, 205: { legendary: true }, 206: {}, 207: {}, 208: { mega: true }, 209: { unique: true }, 210: {}, 10201: {} },
-    tierIndex: tradeTier, regionOfDex: (id) => (id === 206 ? 'johto' : 'kanto'), questTrade: (id) => id !== 207, shinyGot: (id) => got.includes(id),
-    tradeFee: (m) => [30000, 120000, 450000][Math.min(2, tradeTier(m.id))] * (m.shiny ? 5 : 1),
-  });
-  g.ns.CONFIG.WORLD_TRADE = { SHINY_ASK: [0.4, 0.1] };
-  g.ns.STORY.REGIONS = [{ key: 'kanto', open: true, dex: [101] }, { key: 'johto', open: false, dex: [206] }];
-  g.ns.FORMS.baseOf = (id) => (id === 210 ? 201 : id);
-  const cut = (from, to) => source.slice(source.indexOf(from), source.indexOf(to));
-  panelLoad(g, { big: cut('  const big = (n) => {', '  const itemSrc = ') }, cut('  // ---------- Trades:', "  // ---------- The game's page:"));
+function tradeGame({ outs = [], worldDay, reset = true, mons = [], moods = {}, delays = {} } = {}) {
+  const g = game({ more: () => ({ WorldTrade: {
+    caps: () => [2, 2, 1], tier: (id) => Math.min(2, tradeTier(id)), mood: (t) => moods[Math.floor(t / HOUR)] ?? 1, speed: () => 1,
+    delayMin: (m, want) => delays[`${m.uid}>${want}`] ?? null,
+  } }) });
+  Object.assign(g.state, { worldOuts: outs, worldDay, mons, ...(reset && { worldReset1912: 1 }) });
+  g.ns.CONFIG.WORLD_TRADE = { SHINY_ASK_DEMAND: [0, 0.15, 0.4, 0.7], SHINY_MIN: 3, SHINY_SLOW: 3, SHINY_LIFE: 180, JITTER: 0.2 };
+  panelLoad(g, {}, source.slice(source.indexOf('  // ---------- Trades:'), source.indexOf("  // ---------- The game's page:")));
   return g;
 }
 const MIN = 60000;
 const endsOf = (g, now) => Object.fromEntries(JSON.parse(g.run(`JSON.stringify([...worldEnds(${now})])`)));
 test('trades: each world offer ends as the game set it on posting, the shinies taken in the order they settle; one past the day\'s shiny trades of its rarity comes back uncounted, and one turned down comes back as it expires', () => {
-  // 09:00 in Paris: one of the day's common shiny trades used, and the rare one
-  const now = Date.UTC(2026, 11, 19, 8);
-  const shiny = (id, ready, no) => ({ id: `world-${id}`, mon: { id, shiny: true }, day: '2026-12-19', ready: now + ready * MIN, expires: now + 180 * MIN, ...(no && { no: true }) });
-  const g = tradeGame({ worldDay: { d: '2026-12-19', ns: [1, 0, 1] }, outs: [
-    shiny(103, 50),          // the third common one: none left by then
-    shiny(101, 20, true),    // turned down: back as it expires, leaving the last common one to 102
+  // 09:00 in Paris: one of the day's common shiny trades used, and the rare one; the market's mood 2 this hour, 0.3 the
+  // next and 3 the one after
+  const now = Date.UTC(2026, 11, 19, 8), h = now / HOUR;
+  const shiny = (id, ready, more) => ({ id: `world-${id}`, mon: { id, shiny: true }, day: '2026-12-19', ready: now + ready * MIN, expires: now + 180 * MIN, ...more });
+  const g = tradeGame({ worldDay: { d: '2026-12-19', ns: [1, 0, 1] }, moods: { [h]: 2, [h + 1]: 0.3, [h + 2]: 3 }, outs: [
+    shiny(103, 50),                   // the third common one: none left by then
+    shiny(101, 20, { no: true }),     // turned down as it went up, before v0.6.28: back as it expires, leaving the last common one to 102
     shiny(102, 40),
-    shiny(301, 30, true),    // turned down: back as it expires, the rare one used up or not
-    shiny(302, 35),          // taken, but the rare one is used up: back uncounted
+    shiny(301, 30, { no: true }),     // turned down: back as it expires, the rare one used up or not
+    shiny(302, 35),                   // taken, but the rare one is used up: back uncounted
+    // Its roll against its ask times the mood of the hour a trainer comes, at most 95%
+    shiny(203, 15, { ask: 0.4, roll: 0.5 }),     // 0.8: taken
+    shiny(204, 70, { ask: 0.4, roll: 0.5 }),     // 0.12: turned down
+    shiny(205, 130, { ask: 0.7, roll: 0.94 }),   // 0.95: taken, the day's second uncommon one
+    shiny(206, 140, { ask: 0.7, roll: 0.95 }),   // 0.95: turned down
     { id: 'world-201', mon: { id: 201 }, ready: 0, expires: now + 60 * MIN },   // no trainer takes it
     { id: 'world-202', mon: { id: 202 }, ready: now + 10 * MIN, expires: now + 60 * MIN },
   ] });
   assert.deepEqual(endsOf(g, now), {
     'world-101': { at: now + 180 * MIN, end: 'back' }, 'world-102': { at: now + 40 * MIN, end: 'done' }, 'world-103': { at: now + 50 * MIN, end: 'cap' },
     'world-301': { at: now + 180 * MIN, end: 'back' }, 'world-302': { at: now + 35 * MIN, end: 'cap' },
+    'world-203': { at: now + 15 * MIN, end: 'done' }, 'world-204': { at: now + 180 * MIN, end: 'back' },
+    'world-205': { at: now + 130 * MIN, end: 'done' }, 'world-206': { at: now + 180 * MIN, end: 'back' },
     'world-201': { at: now + 60 * MIN, end: 'back' }, 'world-202': { at: now + 10 * MIN, end: 'done' },
   });
   // The line under the one turned down: how it ends, and when
@@ -8503,13 +8508,33 @@ test('trades: a shiny counts against the shiny trades of the Paris day it went u
   assert.deepEqual(ends([[20, '2026-12-19']], { worldDay: { d: '2026-12-18', ns: [0, 0, 1] } }), ['done']);
   assert.deepEqual(ends([[20, '2026-12-19']], { reset: false }), ['done']);
 });
-test("trades: a shiny's chance is the game's, over the tradable base species of its rarity in the open regions, and the post dialog gives a trade's cost at it", () => {
-  // Uncommon: 201 to 204 count; a legend (205), one of a closed region (206), one that does not trade (207), a Mega
-  // (208), a unique one (209), a form (210, of 201) and a form's id (10201) do not, their shinies held or not
-  const g = tradeGame({ got: [201, 205, 206, 207, 208, 209, 210, 10201] });
-  assert.equal(g.run('shinyAsk(1)'), 0.4 + (0.1 - 0.4) / 4);
-  assert.equal(g.run('shinyAsk(0)'), 0.4);   // 101, its shiny not held
-  assert.equal(g.run('shinyAsk(2)'), 0.4);   // none of that rarity
-  // The post fee is half the game's trade fee: 300,000 ₽ a post, at 32.5% about 923,077 ₽ a trade
-  assert.equal(g.run('shinyAskHTML(202)'), '接受率<b>32.5% · 平均约 92.3 万 ₽ 成交一次</b>');
+test("trades: a shiny's chance is its demand's ask times the market's mood the hour a trainer comes, at most 95%, over the post's jitter; the post dialog gives it for each shiny it may offer", () => {
+  // The market's mood 2 the hour after h and the third, 1 otherwise
+  const h = Date.UTC(2026, 11, 19, 8) / HOUR, at = (min) => h * HOUR + min * MIN;
+  const g = tradeGame({
+    moods: { [h + 1]: 2, [h + 3]: 2 },
+    mons: [
+      { uid: 'a', id: 202, shiny: true, level: 50 }, { uid: 'b', id: 202, shiny: true, level: 50 }, { uid: 'c', id: 202, shiny: true, level: 50, rank: 2 },
+      { uid: 'd', id: 202, level: 50 }, { uid: 'e', id: 202, shiny: true, level: 40 }, { uid: 'f', id: 202, shiny: true, level: 50 },
+    ],
+    delays: { 'a>301': 5, 'b>301': 20, 'c>301': 5, 'd>301': 5, 'e>301': 5 },
+  });
+  const chance = (ask, d, now) => g.run(`takeChance(${ask}, ${d}, ${now})`);
+  near({
+    // A 5 minutes' delay: a trainer 15 minutes on, give or take a fifth, 12 to 18
+    first: chance(0.4, 5, at(0)),
+    next: chance(0.4, 5, at(50)),     // 62 to 68: the next hour's mood
+    most: chance(0.7, 5, at(50)),     // 1.4, at most 95%
+    half: chance(0.4, 5, at(45)),     // 57 to 63: half in each hour
+    // 60 minutes': 144 to 216 minutes on, at most 175. Posted at :30, 174 to 205 minutes after the hour: 6 of its 72 in
+    // the second hour, the rest in the third, the last 41 all at 175
+    capped: chance(0.4, 60, at(30)),
+  }, { first: 0.4, next: 0.8, most: 0.95, half: 0.6, capped: (6 * 0.4 + 66 * 0.8) / 72 });
+  // The dialog, at 3 bars of demand: the one shiny of that species, level and rank held
+  assert.equal(g.run(`postAskHTML(202, 50, 2, 301, 3, ${at(0)})`), '接受率<b>70%</b>');
+  assert.equal(g.run(`postAskHTML(202, 50, 2, 301, 2, ${at(0)})`), '接受率<b>40%</b>');
+  // Two alike but for their delays, 48 to 72 minutes on for b: half in the next hour, at 95%. f, no trainer would want,
+  // the one not shiny (d) and the one of another level (e) are not it
+  assert.equal(g.run(`postAskHTML(202, 50, 0, 301, 3, ${at(0)})`), '接受率<b>70–82.5%</b>');
+  assert.equal(g.run(`postAskHTML(202, 60, 0, 301, 3, ${at(0)})`), '');
 });
