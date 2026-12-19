@@ -5377,13 +5377,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  const warn ='));
-  const window = { BUILD: 'e3c578d23d' };
+  const window = { BUILD: '921f27e475' };
   const verified = vm.runInNewContext(`(() => {\n${check}\nreturn verified; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => verified(new URL(href), script);
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=e3c578d23d`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=e3c578d23d`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=921f27e475`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=921f27e475`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -8468,13 +8468,14 @@ test("tastes: the guide's pick by role, the other attack disliked; a form it lac
 // over, once, unless reset is false) and its Pokémon. A species' rarity is its id's hundreds less one: 1xx common, 2xx
 // uncommon, 3xx rare
 const tradeTier = (id) => Math.floor((id % 1e4) / 100) - 1;
-function tradeGame({ outs = [], worldDay, reset = true, mons = [], moods = {}, delays = {} } = {}) {
+function tradeGame({ outs = [], worldDay, reset = true, mons = [], moods = {}, speeds = {}, delays = {} } = {}) {
   const g = game({ more: () => ({ WorldTrade: {
-    caps: () => [2, 2, 1], tier: (id) => Math.min(2, tradeTier(id)), mood: (t) => moods[Math.floor(t / HOUR)] ?? 1, speed: () => 1,
-    delayMin: (m, want) => delays[`${m.uid}>${want}`] ?? null,
+    caps: () => [2, 2, 1], tier: (id) => Math.min(2, tradeTier(id)), mood: (t) => moods[Math.floor(t / HOUR)] ?? 1,
+    speed: (t) => speeds[Math.floor(t / HOUR)] ?? 1, delayMin: (m, want) => delays[`${m.uid}>${want}`] ?? null,
   } }) });
   Object.assign(g.state, { worldOuts: outs, worldDay, mons, ...(reset && { worldReset1912: 1 }) });
-  g.ns.CONFIG.WORLD_TRADE = { SHINY_ASK_DEMAND: [0, 0.15, 0.4, 0.7], SHINY_MIN: 3, SHINY_SLOW: 3, SHINY_LIFE: 180, JITTER: 0.2 };
+  g.ns.CONFIG.WORLD_TRADE = { SHINY_TICK: [0, 20, 8, 3], SHINY_TICK_FIRST: [0, 0.07, 0.17, 0.8], SHINY_TICK_DECAY: 0.82, SHINY_TICK_P: [0, 0.012, 0.012, 0.12],
+    SHINY_SURE: [0, 0, 0, 1], SHINY_TARGET: [180, 180, 90, 30], SHINY_AFTER: 0.25, SHINY_MIN: 3, SHINY_SLOW: 3, SHINY_LIFE: 180, JITTER: 0.2 };
   panelLoad(g, {}, source.slice(source.indexOf('  // ---------- Trades:'), source.indexOf("  // ---------- The game's page:")));
   return g;
 }
@@ -8526,33 +8527,69 @@ test('trades: a shiny counts against the shiny trades of the Paris day it went u
   assert.deepEqual(ends([[20, '2026-12-19']], { worldDay: { d: '2026-12-18', ns: [0, 0, 1] } }), ['done']);
   assert.deepEqual(ends([[20, '2026-12-19']], { reset: false }), ['done']);
 });
-test("trades: a shiny's chance is its demand's ask times the market's mood the hour a trainer comes, at most 95%, over the post's jitter; the post dialog gives it for each shiny it may offer", () => {
-  // The market's mood 2 the hour after h and the third, 1 otherwise
-  const h = Date.UTC(2026, 11, 19, 8) / HOUR, at = (min) => h * HOUR + min * MIN;
+test("trades: a shiny posted since v0.6.29 is taken at the first tick whose draw is under its chance, each tick over the market's speed in the hour it starts from; one sure at its target at the latest; one no tick takes by 5 minutes before it expires comes back", () => {
+  // Posted at 08:50 UTC, the market twice as fast from 09:00 to 10:00
+  const at = Date.UTC(2026, 11, 19, 8, 50), h = Math.floor(at / HOUR);
+  const tick = (n, id, more) => ({ id: `world-${n}`, mon: { id, shiny: true }, day: '2026-12-19', at, expires: at + 180 * MIN, ready: 0,
+    t0: 15, tx: 20, tp: 0, tf: 0, tr: 0.82, tt: 180, ta: 0.25, ...more });
+  const g = tradeGame({ worldDay: { d: '2026-12-19', ns: [0, 0, 0] }, speeds: { [h + 1]: 2 }, outs: [
+    tick(1, 101, { tf: 1 }),                             // its first tick, 15 minutes on at the speed it went up at
+    tick(2, 102),                                        // no tick ever takes it
+    tick(3, 201, { sure: true, tt: 30 }),                // sure: ticks at 15, 25 (at 2 from 09:00) and 35, past its target
+    // Even odds: the game's draws for world-7 are .617, .629, .953, .543 and .332, its fifth tick at 55
+    tick(7, 202, { tp: 0.5, tf: 0.5, tr: 1 }),
+    tick(4, 103, { tf: 1, tt: 10, ta: 0 }),              // its first tick past its target, at nothing, and none after
+    // world-8's draws .960 and .564: its first tick at 160 (11:30, at 1), the next past 175
+    tick(8, 104, { t0: 160, tp: 0.5, tf: 0.5, tr: 1 }),
+    tick(5, 105, { ready: at + 40 * MIN, no: false }),   // taken already: the game's answer
+  ] });
+  assert.deepEqual(endsOf(g, at + 5 * MIN), {
+    'world-1': { at: at + 15 * MIN, end: 'done' }, 'world-2': { at: at + 180 * MIN, end: 'back' }, 'world-3': { at: at + 30 * MIN, end: 'done' },
+    'world-7': { at: at + 55 * MIN, end: 'done' }, 'world-4': { at: at + 180 * MIN, end: 'back' }, 'world-8': { at: at + 180 * MIN, end: 'back' },
+    'world-5': { at: at + 40 * MIN, end: 'done' },
+  });
+});
+test("trades: a shiny's chance is that of any of its ticks taking it, over the post's jitter and the market's speed in the hour each tick starts from; one in high demand always, one nobody wants never; the post dialog gives it for each shiny it may offer", () => {
+  // Tick k's chance at a demand of n bars, a quarter of it from tick `past` on (past the target); K ticks' chance
+  const p = (k, n, past = Infinity) => Math.max(0.012, [0, 0.07, 0.17][n] * 0.82 ** k) * (k >= past ? 0.25 : 1);
+  const P = (K, n, past) => 1 - Array.from({ length: K }, (_, k) => 1 - p(k, n, past)).reduce((a, b) => a * b, 1);
+  // Hour h and the three after it at speed 1; s at 1 and the four after it at 2
+  const h = Date.UTC(2026, 11, 19, 8) / HOUR, s = h + 24, at = (hour, min) => hour * HOUR + min * MIN;
   const g = tradeGame({
-    moods: { [h + 1]: 2, [h + 3]: 2 },
+    speeds: { [s + 1]: 2, [s + 2]: 2, [s + 3]: 2, [s + 4]: 2 },
     mons: [
-      { uid: 'a', id: 202, shiny: true, level: 50 }, { uid: 'b', id: 202, shiny: true, level: 50 }, { uid: 'c', id: 202, shiny: true, level: 50, rank: 2 },
+      { uid: 'a', id: 202, shiny: true, level: 50, rank: 2 }, { uid: 'b', id: 202, shiny: true, level: 50 }, { uid: 'c', id: 202, shiny: true, level: 50 },
       { uid: 'd', id: 202, level: 50 }, { uid: 'e', id: 202, shiny: true, level: 40 }, { uid: 'f', id: 202, shiny: true, level: 50 },
     ],
-    delays: { 'a>301': 5, 'b>301': 20, 'c>301': 5, 'd>301': 5, 'e>301': 5 },
+    delays: { 'a>301': 5, 'b>301': 5, 'c>301': 20, 'd>301': 5, 'e>301': 5 },
   });
-  const chance = (ask, d, now) => g.run(`takeChance(${ask}, ${d}, ${now})`);
+  const chance = (n, d, now) => g.run(`takeChance(${n}, ${d}, ${now})`);
+  const one = (P(9, 1) + P(8, 1)) / 2;
   near({
-    // A 5 minutes' delay: a trainer 15 minutes on, give or take a fifth, 12 to 18
-    first: chance(0.4, 5, at(0)),
-    next: chance(0.4, 5, at(50)),     // 62 to 68: the next hour's mood
-    most: chance(0.7, 5, at(50)),     // 1.4, at most 95%
-    half: chance(0.4, 5, at(45)),     // 57 to 63: half in each hour
-    // 60 minutes': 144 to 216 minutes on, at most 175. Posted at :30, 174 to 205 minutes after the hour: 6 of its 72 in
-    // the second hour, the rest in the third, the last 41 all at 175
-    capped: chance(0.4, 60, at(30)),
-  }, { first: 0.4, next: 0.8, most: 0.95, half: 0.6, capped: (6 * 0.4 + 66 * 0.8) / 72 });
-  // The dialog, at 3 bars of demand: the one shiny of that species, level and rank held
-  assert.equal(g.run(`postAskHTML(202, 50, 2, 301, 3, ${at(0)})`), '接受率<b>70%</b>');
-  assert.equal(g.run(`postAskHTML(202, 50, 2, 301, 2, ${at(0)})`), '接受率<b>40%</b>');
-  // Two alike but for their delays, 48 to 72 minutes on for b: half in the next hour, at 95%. f, no trainer would want,
-  // the one not shiny (d) and the one of another level (e) are not it
-  assert.equal(g.run(`postAskHTML(202, 50, 0, 301, 3, ${at(0)})`), '接受率<b>70–82.5%</b>');
-  assert.equal(g.run(`postAskHTML(202, 60, 0, 301, 3, ${at(0)})`), '');
+    sure: chance(3, 5, at(h, 0)), none: chance(0, 5, at(h, 0)),
+    // A 5 minutes' delay: the first tick 15 minutes on, give or take a fifth (12 to 18), then one every 20 up to 175:
+    // 9 ticks up to 15, 8 past
+    one: chance(1, 5, at(h, 0)),
+    // Every 8 minutes: 21 ticks up to 15, 20 past; from the 11th, past the target at 90, at a quarter
+    two: chance(2, 5, at(h, 0)),
+    // Posted at :50, the first tick 62 to 68 minutes after s, in s + 1 at 2: then every 10 minutes up to 225, 17 ticks
+    // up to 65, 16 past
+    fast: chance(1, 5, at(s, 50)),
+    // At :46, 58 to 64: before 60 the first tick is at 1, the next 20 minutes on and then every 10 up to 221, 16 ticks;
+    // from 60 every 10 minutes, 17 up to 61 and 16 past
+    straddle: chance(1, 5, at(s, 46)),
+    // Posted at 2, the first tick 7.5 minutes on, give or take a fifth, then every 10: 17 ticks
+    posted: chance(1, 5, at(s + 1, 10)),
+  }, {
+    sure: 1, none: 0, one, two: (P(21, 2, 10) + P(20, 2, 10)) / 2, fast: (P(17, 1) + P(16, 1)) / 2,
+    straddle: (5 * P(16, 1) + P(17, 1)) / 6, posted: P(17, 1),
+  });
+  // The dialog: the one shiny of that species, level and rank held, at 3 bars of demand and at 1
+  const pc = (x) => +(x * 100).toFixed(1);
+  assert.equal(g.run(`postAskHTML(202, 50, 2, 301, 3, ${at(h, 0)})`), '接受率<b>100%</b>');
+  assert.equal(g.run(`postAskHTML(202, 50, 2, 301, 1, ${at(h, 0)})`), `接受率<b>${pc(one)}%</b>`);
+  // Two alike but for their delays: c's first tick 48 to 72 minutes on, 7 ticks up to 55 and 6 past. f, no trainer
+  // would want, the one not shiny (d) and the one of another level (e) are not it
+  assert.equal(g.run(`postAskHTML(202, 50, 0, 301, 1, ${at(h, 0)})`), `接受率<b>${pc((7 * P(7, 1) + 17 * P(6, 1)) / 24)}–${pc(one)}%</b>`);
+  assert.equal(g.run(`postAskHTML(202, 60, 0, 301, 1, ${at(h, 0)})`), '');
 });

@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.22
+// @version      6.12.23
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -52,7 +52,7 @@
   'use strict';
   // Start only when the game's main script is inserted under the verified BUILD, before it executes.
   // BUILD and URL are deployment identifiers, not a digest of the response bytes.
-  const BUILD = 'e3c578d23d';
+  const BUILD = '921f27e475';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -214,7 +214,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.22';
+  const VERSION = '6.12.23';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -555,7 +555,7 @@
       otTip: '交换的结果在挂出时就由游戏定好了',
       otTips: { cap: '那时这档今天的异色交换已用完：连同手续费退回，不算次数', back: '没有训练家会接：到期连同手续费退回，不算次数。今天挂的异色在那之前占着今天的一次异色交换；撤回能空出来，但手续费不退' },
       otAsk: '接受率',
-      otAskTip: (max) => `游戏按需求定一个概率，训练家来接时再乘以那个小时的市场热度（每小时一换，人人相同），最多 ${max}%。没人接的话，到期连同手续费退回。同种同级的这种异色你有好几只时，给出它们的范围`,
+      otAskTip: '挂出后训练家按需求隔一阵来看一次，每次有一定概率接下，看得越多概率越低；市场越热闹（每小时一换，人人相同）来得越勤。需求高的一定有人接。没人接的话，到期连同手续费退回。同种同级的这种异色你有好几只时，给出它们的范围',
       btCandySub: (type, best) => `今日 ${type}${best ? ` · 记录第 ${best} 层` : ''}`,
       btNoDay: '在游戏里打开一次「活动」页', btRunning: '糖果工厂这一局结束后再计算和应用',
       btStep: (lv, r) => (r ? `${r} 阶` : `Lv.${lv}`), btBar: (p) => `最后一条血打掉 ${p}%`,
@@ -910,7 +910,7 @@
       otTip: 'The game sets how a trade ends as you post it',
       otTips: { cap: "Today's shiny trades of its rarity will be used up by then: it comes back with its fee, not counted", back: "No trainer will take it: it comes back with its fee as it expires, not counted. Posted today, a shiny holds one of today's shiny trades until then; withdrawing it frees that, but its fee is not paid back" },
       otAsk: 'Chance',
-      otAskTip: (max) => `The game sets a chance by the demand and, as a trainer comes, multiplies it by that hour's market mood (it changes every hour, the same for everyone), at most ${max}%. Nobody takes it: it comes back with its fee as it expires. Holding several such shinies of this level, you get their range`,
+      otAskTip: "Once posted, trainers come by now and then as its demand sets, each with some chance to take it, lower the more have come; the busier the market (it changes every hour, the same for everyone), the more often. One in high demand is always taken. Nobody takes it: it comes back with its fee as it expires. Holding several such shinies of this level, you get their range",
       btCandySub: (type, best) => `Today ${type}${best ? ` · record: floor ${best}` : ''}`,
       btNoDay: 'Open the Event page in the game once', btRunning: 'Work it out and apply once this Candy Factory run ends',
       btStep: (lv, r) => (r ? `Rank ${r}` : `Lv.${lv}`), btBar: (p) => `${p}% of its last bar`,
@@ -8984,15 +8984,18 @@
         return out;
       }
       // A trainer's or a leader's last Pokémon down (So): the leader's record (gymRecord), the money (none at an
-      // event, in the Battle Tower or the Candy Factory, or against an Elite), a leader's badge with the eggs it hands
-      // out and the feats and keeps it counts for, a casino's coins
+      // event, in the Battle Tower or the Candy Factory, or against an Elite; a League trainer's bonus only the first
+      // time it is beaten, its lpay kept in leaguePaid, while the League is not won), a leader's badge with the eggs it
+      // hands out and the feats and keeps it counts for, a casino's coins
       function trainerDown(b, away) {
         gymRecord(b, true);
         const ch = adv.chapter, key = b.kind === 'gym' && `${ch}:${b.gym.leader}`;
         const paid = key && ((b.gym.badge && adv.badges.includes(b.gym.badge)) || adv.paidLeaders?.[key]);
         const lg = !!STORY.CHAPTERS[ch]?.league, won = (b.league || lg) && G.regionDone(STORY.regionOf(ch).key), again = lg && !won ? C.LEAGUE_TRAINERS.replayMoney : C.LEADER_REPLAY_MONEY;
-        const money = away ? 0 : Math.round((b.kind === 'gym' ? b.gym.reward * (lg ? C.LEAGUE_TRAINERS.reward : 1) * (paid ? again : 1) : C.TRAINER_MONEY(Math.max(...b.enemies.map((m) => m.level))) * (b.league ? (won ? C.LEAGUE_TRAINERS.moneyWon : C.LEAGUE_TRAINERS.money) : 1)) * fixed('behind', () => G.behindMoney(ch)) * C.MONEY_GAIN * fixed('moneyBuff', () => G.buffMult('money')));
+        const bonus = b.league && !won && !away && !(b.lpay && adv.leaguePaid?.[b.lpay]);
+        const money = away ? 0 : Math.round((b.kind === 'gym' ? b.gym.reward * (lg ? C.LEAGUE_TRAINERS.reward : 1) * (paid ? again : 1) : C.TRAINER_MONEY(Math.max(...b.enemies.map((m) => m.level))) * (b.league ? (bonus ? C.LEAGUE_TRAINERS.money : C.LEAGUE_TRAINERS.moneyWon) : 1)) * fixed('behind', () => G.behindMoney(ch)) * C.MONEY_GAIN * fixed('moneyBuff', () => G.buffMult('money')));
         if (key && !away) (adv.paidLeaders ||= {})[key] = 1;
+        if (bonus && b.lpay) (adv.leaguePaid ||= {})[b.lpay] = 1;
         G.earn(money);
         let badge = null;
         if (b.kind === 'gym' && !away && b.gym.badge && !adv.badges.includes(b.gym.badge)) { adv.badges.push(b.gym.badge); badge = b.gym; questEggs(); }
@@ -9267,7 +9270,7 @@
         const foes = w.team.map(([id, lv, rk]) => { const m = makeFoe(id, lv); if (rk) { m.rank = rk; m.hp = maxHp(m); } return m; });
         if (w.statMult > 1 || w.rank) for (const m of foes) { if (w.rank) m.rank = w.rank; if (w.statMult > 1) m.statMult = w.statMult; m.hp = maxHp(m); }
         const name = w.trainer ? STORY.trainerLabel(w.trainer) : STORY.trainerName(et);
-        startFight({ kind: 'trainer', enemies: foes, trainer: name, sprite: et.sprite, edge: undefined, power: w.gymTrainer ? C.GYM_TRAINERS.damage : w.power, league: w.league, tower: w.tower });
+        startFight({ kind: 'trainer', enemies: foes, trainer: name, sprite: et.sprite, edge: undefined, power: w.gymTrainer ? C.GYM_TRAINERS.damage : w.power, league: w.league, lpay: w.lpay, tower: w.tower });
         return [{ type: 'battleStart', kind: 'trainer', node: w, enemy: foes[0], enemies: foes, trainer: name }];
       }
 
@@ -12128,17 +12131,47 @@
   }
 
   // ---------- Trades: how each world offer ends, set by the game as it goes up ----------
-  // The game's world trade (build e3c578d23d: Screens.trade's Ge) sets an offer's end as it goes up: when a trainer
-  // comes (ready; none when that comes after it expires) and, for a shiny, its ask (by the demand, the game's ue) and
-  // the roll that trainer's answer is drawn on. At ready its Oa turns a shiny down (no) when the roll is at least its
-  // ask times the market's mood that hour (WorldTrade.mood, the same for everyone), at most TAKE_MAX; one posted before
-  // v0.6.28 had its no drawn as it went up. Its Aa then trades one taken, but a shiny that counts (Y: it settles on the
-  // Paris day it went up, its day; one with none, posted before v0.6.271, on any day) comes back uncounted with its fee
-  // once its rarity's shiny trades of that day are used up; traded, it is counted. One turned down or that no trainer
-  // takes comes back uncounted with its fee as it expires, a shiny holding one of the shiny trades of the day it went up
-  // until then. Withdrawn, one comes back uncounted and its fee is not paid back.
+  // The game's world trade (build 921f27e475: Screens.trade's Oa) sets an offer's end as it goes up. A normal one: when
+  // a trainer takes it (ready; none when that comes after it expires). A shiny: ticks from when it went up (at), the
+  // first t0 minutes on (tx when none) and then every tx, each over the market's speed in the hour it starts from
+  // (WorldTrade.speed, the same for everyone). As the game runs, its Je has the first tick whose draw (ie, on the offer's
+  // id and the tick's number) is under max(tp, tf × tr^k), times ta past its target tt, take it (ready); one sure is
+  // taken at that target, or 5 minutes before it expires, at the latest; none taken by then turns it down (no), as one
+  // nobody wants (no tick) is as it goes up. One posted on v0.6.28 is turned down at ready when its roll is at least its
+  // ask times the market's mood that hour (WorldTrade.mood), at most TAKE_MAX; one posted before had its no drawn as it
+  // went up. Its Za then trades one taken, but a shiny that counts (d: it settles on the Paris day it went up, its day;
+  // one with none, posted before v0.6.271, on any day) comes back uncounted with its fee once its rarity's shiny trades
+  // of that day are used up; traded, it is counted. One turned down or that no trainer takes comes back uncounted with
+  // its fee as it expires, a shiny holding one of the shiny trades of the day it went up until then. Withdrawn, one
+  // comes back uncounted and its fee is not paid back.
   const TAKE_MAX = 0.95;
-  const turnedDown = (o) => o.no ?? (o.ask != null && !!o.ready && o.roll >= Math.min(TAKE_MAX, o.ask * NS.WorldTrade.mood(o.ready)));
+  // A tick's draw (ie): FNV-1a of its text, mixed, over 2^32
+  function tickDraw(s) {
+    let h = 2166136261;
+    for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    h ^= h >>> 15;
+    h = Math.imul(h, 2246822507);
+    h ^= h >>> 13;
+    return (h >>> 0) / 4294967296;
+  }
+  // When the ticks of a shiny posted since v0.6.29 have a trainer take it, as Je finds it once the time comes: 0 for none
+  function tickReady(o) {
+    const W = NS.WorldTrade, end = o.expires - 5 * 6e4, top = o.tt ? o.at + o.tt * 6e4 : Infinity;
+    for (let t = o.at, k = 0; k < 1e3; k++) {
+      t += ((k === 0 && o.t0) || o.tx) * 6e4 / (W.speed(t) || 1);
+      if (o.sure && t > Math.min(top, end)) return Math.round(Math.min(top, end));
+      if (t > end) return 0;
+      if (tickDraw(`${o.id}:${k}`) < Math.max(o.tp, (o.tf ?? o.tp) * (o.tr ?? 0) ** k) * (t > top ? o.ta ?? 1 : 1)) return Math.round(t);
+    }
+    return 0;
+  }
+  // When a trainer takes an offer, 0 for none: the game's answer once it has one, else its ticks' or its roll's
+  function takenAt(o) {
+    if (o.no) return 0;
+    if (o.tx && !o.ready && o.no == null) return tickReady(o);
+    if (o.ask != null && o.no == null && o.ready && o.roll >= Math.min(TAKE_MAX, o.ask * NS.WorldTrade.mood(o.ready))) return 0;
+    return o.ready || 0;
+  }
   let parisDays = null;
   const parisDay = (ms) => (parisDays ||= new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' })).format(ms);
   // Each world offer's end by its id, { at, end } with end 'done', 'cap' or 'back': the shinies taken settle in the
@@ -12148,47 +12181,60 @@
   function worldEnds(now = Date.now()) {
     const S = NS.Game.S, W = NS.WorldTrade, caps = W.caps(), today = parisDay(now), outs = S.worldOuts || [];
     const used = S.worldReset1912 && S.worldDay?.d === today ? S.worldDay.ns : [0, 0, 0];
-    const left = new Map(), ends = new Map();
-    const taken = outs.filter((o) => o.ready && !turnedDown(o));
-    for (const o of outs) if (!taken.includes(o)) ends.set(o.id, { at: o.expires, end: 'back' });
-    for (const o of taken.sort((a, b) => a.ready - b.ready)) {
+    const left = new Map(), ends = new Map(), at = new Map(outs.map((o) => [o, takenAt(o)]));
+    for (const o of outs) if (!at.get(o)) ends.set(o.id, { at: o.expires, end: 'back' });
+    for (const o of outs.filter((x) => at.get(x)).sort((a, b) => at.get(a) - at.get(b))) {
+      const ready = at.get(o);
       let end = 'done';
-      const day = o.mon.shiny ? parisDay(Math.max(now, o.ready)) : null;
+      const day = o.mon.shiny ? parisDay(Math.max(now, ready)) : null;
       if (day && (o.day || day) === day) {
         const tier = W.tier(o.mon.id), key = `${day}:${tier}`;
         const n = left.get(key) ?? caps[tier] - (day === today ? used[tier] : 0);
         end = n <= 0 ? 'cap' : 'done';
         left.set(key, end === 'cap' ? n : n - 1);
       }
-      ends.set(o.id, { at: o.ready, end });
+      ends.set(o.id, { at: ready, end });
     }
     return ends;
   }
   const worldEndText = (e) => T()[{ done: 'otDone', cap: 'otCap', back: 'otBack' }[e.end]](
     new Date(e.at).toLocaleTimeString(lang === 'zh' ? 'zh-CN' : 'en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
-  // A shiny's chance a trainer takes it, posted at now at the ask of its demand, for a trainer's delay of d minutes
-  // (WorldTrade.delayMin): the game's Ge has the trainer come max(SHINY_MIN, d × SHINY_SLOW) minutes on over the
-  // market's speed now, times 1 ± JITTER, at most 5 minutes before it expires (SHINY_LIFE); the chance is the ask times
-  // the mood of the hour that falls in, at most TAKE_MAX, over all those times alike
-  function takeChance(ask, d, now) {
-    const C = NS.CONFIG.WORLD_TRADE, W = NS.WorldTrade, H = 3.6e6, M = 6e4;
-    const l = Math.max(C.SHINY_MIN || 0, d * (C.SHINY_SLOW || 1)) / (W.speed(now) || 1);
-    const lo = l * (1 - C.JITTER), hi = l * (1 + C.JITTER), top = Math.min(hi, C.SHINY_LIFE - 5);
-    const at = (h) => Math.min(TAKE_MAX, ask * W.mood(h * H));
-    // Past top, every time is top's; before, each hour's share
-    let sum = hi > top ? (hi - Math.max(lo, top)) * at(Math.floor((now + top * M) / H)) : 0;
-    for (let h = Math.floor((now + lo * M) / H); lo < top && h * H < now + top * M; h++) {
-      sum += (Math.min(top, ((h + 1) * H - now) / M) - Math.max(lo, (h * H - now) / M)) * at(h);
+  // A shiny's chance a trainer takes it, posted at now at a demand of n bars for a trainer's delay of d minutes
+  // (WorldTrade.delayMin), as Oa sets its ticks: the first max(SHINY_MIN, d × SHINY_SLOW) minutes on, times 1 ± JITTER,
+  // then every SHINY_TICK[n] (none: never), each over the market's speed in the hour it starts from, up to 5 minutes
+  // before SHINY_LIFE; tick k takes it at max(SHINY_TICK_P, SHINY_TICK_FIRST × SHINY_TICK_DECAY^k), times SHINY_AFTER
+  // past SHINY_TARGET; SHINY_SURE always. Over the jitter the ticks move together until one meets an hour's start, the
+  // target or the end, so the chance is summed piece by piece
+  function takeChance(n, d, now) {
+    const C = NS.CONFIG.WORLD_TRADE, W = NS.WorldTrade, M = 6e4, H = 36e5, tx = (C.SHINY_TICK?.[n] || 0) * M;
+    if (!tx) return 0;
+    if (C.SHINY_SURE?.[n]) return 1;
+    const tp = (Array.isArray(C.SHINY_TICK_P) ? C.SHINY_TICK_P[n] : C.SHINY_TICK_P) || 0, tf = C.SHINY_TICK_FIRST?.[n] ?? tp, tr = C.SHINY_TICK_DECAY || 0;
+    const end = now + (C.SHINY_LIFE - 5) * M, top = C.SHINY_TARGET?.[n] ? now + C.SHINY_TARGET[n] * M : Infinity, ta = C.SHINY_AFTER ?? 1;
+    const speeds = new Map(), speed = (t) => {
+      const h = Math.floor(t / H);
+      if (!speeds.has(h)) speeds.set(h, W.speed(h * H) || 1);
+      return speeds.get(h);
+    };
+    const first = Math.max(C.SHINY_MIN || 0, d * (C.SHINY_SLOW || 1)) * M / speed(now);
+    const ticks = (j) => { const ts = []; for (let t = now + first * j; t <= end; t += tx / speed(t)) ts.push(t); return ts; };
+    const chance = (j) => 1 - ticks(j).reduce((q, t, k) => q * (1 - Math.min(1, Math.max(tp, tf * tr ** k) * (t > top ? ta : 1))), 1);
+    let sum = 0;
+    for (let j = 1 - C.JITTER; j < 1 + C.JITTER; ) {
+      let dt = Infinity;
+      for (const t of ticks(j)) for (const b of [(Math.floor(t / H) + 1) * H, end, top]) if (b > t) dt = Math.min(dt, b - t);
+      const j2 = Math.min(1 + C.JITTER, j + dt / first);
+      sum += (j2 - j) * chance((j + j2) / 2);
+      j = j2;
     }
-    return sum / (hi - lo);
+    return sum / (2 * C.JITTER);
   }
   // The post dialog's row of the exact chance, which the game draws on but does not show, offering a shiny of that
   // species, level and rank for the species wanted at the demand of n bars it shows: for each such shiny you hold, as
   // the dialog does not say which it is, a range when they differ
   function postAskHTML(id, level, rank, want, n, now = Date.now()) {
-    const ask = NS.CONFIG.WORLD_TRADE.SHINY_ASK_DEMAND?.[n] ?? 1;
     const ps = (NS.Game.S.mons || []).filter((m) => m.id === id && m.shiny && m.level === level && (m.rank || 0) === rank)
-      .map((m) => NS.WorldTrade.delayMin(m, want)).filter((d) => d != null).map((d) => +(takeChance(ask, d, now) * 100).toFixed(1));
+      .map((m) => NS.WorldTrade.delayMin(m, want)).filter((d) => d != null).map((d) => +(takeChance(n, d, now) * 100).toFixed(1));
     if (!ps.length) return '';
     const lo = Math.min(...ps), hi = Math.max(...ps);
     return `${T().otAsk}<b>${lo === hi ? lo : `${lo}–${hi}`}%</b>`;
@@ -12229,7 +12275,7 @@
       facts.append(row);
     }
     row.dataset.state = html;
-    row.title = T().otAskTip(Math.round(TAKE_MAX * 100));
+    row.title = T().otAskTip;
     row.innerHTML = html;
   }
 
