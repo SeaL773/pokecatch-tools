@@ -60,7 +60,7 @@ If PokeCatch Tools helps you, please [give it a star on GitHub](https://github.c
 
 The game's own **Tastes** window also gets a **Rainbow Pokéblock forecast**: the tastes the [PokeCatch Online guide](https://eeeeeeeedison.github.io/pokecatch-online-guide/) recommends, what each of the next 5 Rainbow Pokéblocks draws, and the first block that gets the dislike right, then both.
 
-The game's own **Trade** screen shows under each of your offers how it ends and when, which the game settles as you post it. A shiny offer that will be refused can be withdrawn before then, so it does not count against the day's shiny trades; no fee is paid back either way. Posting a shiny also shows its exact chance of being accepted and what a trade costs on average.
+The game's own **Trade** screen shows under each of your offers how it ends and when, which the game settles as you post it. A shiny offer nobody will take holds one of the day's shiny trades until it expires; withdrawing it frees that, though no fee is paid back. Posting a shiny also shows its exact chance of being accepted and what a trade costs on average.
 
 Battles and Mining play their fights in a port of the game's own battle code, checked against the game's as they go (a port that runs apart is turned off and the game's is used), so teams are worked out several times faster. Each chance shows how long a win takes at your game speed. Of two teams that do as well, the one with shinies is picked. In a fight the queue plays again and again, a team with fewer Pokémon, down to one, is picked when it wins as often and faster: a legend zone's boss takes on the whole team at once and has the same health however many come, so one far weaker than the rest only slows it down.
 
@@ -93,7 +93,7 @@ Every move waits a random 1.5–4 seconds and uses the game's own controls.
 ## Good to know
 
 - **Automation leaves a trail.** The save the game syncs records every run, item and catch.
-- **So do withdrawals.** The save keeps your last trades, withdrawals among them: withdrawing just the shiny offers that would be refused shows there.
+- **So do withdrawals.** The save keeps your last trades, withdrawals among them: withdrawing just the offers nobody will take shows there.
 - **It can stand out.** Replaying much faster than by hand shows, and random waits do not hide it; steering restarts chapters many times.
 - **It can be seen.** The script's hook, its panel, what it adds to the game's windows (the button on Pokédex cards, the forecast in the Tastes window, the lines under your trade offers) and its storage keys are visible to any code on the page.
 - **No guarantees.** What the server checks is not visible from the client; nothing here guarantees against detection or penalties.

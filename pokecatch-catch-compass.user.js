@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.18
+// @version      6.12.19
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -52,7 +52,7 @@
   'use strict';
   // Start only when the game's main script is inserted under the verified BUILD, before it executes.
   // BUILD and URL are deployment identifiers, not a digest of the response bytes.
-  const BUILD = '725f2cd2bb';
+  const BUILD = '0bb92f2217';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -214,7 +214,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.18';
+  const VERSION = '6.12.19';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -549,11 +549,10 @@
       gtWhich: '有几只一模一样，分不出是哪一只，所以不预测',
       gtOff: '游戏抽口味的方式和预期对不上，先不预测',
       otDone: (at) => `${at} 会被接受`,
-      otNo: (at) => `${at} 会被拒绝`,
       otCap: (at) => `${at} 次数用完，会退回`,
       otBack: (at) => `${at} 没人接，到期退回`,
       otTip: '交换的结果在挂出时就由游戏定好了',
-      otTips: { no: '退回时算今天一次异色交换；在那之前撤回不算，手续费都不退', cap: '那时这档今天的异色交换已用完：退回，不算次数', back: '没有训练家会接：到期退回' },
+      otTips: { cap: '那时这档今天的异色交换已用完：退回，不算次数', back: '没有训练家会接：到期退回，不算次数。今天挂的异色在那之前占着今天的一次异色交换，撤回就能空出来，手续费不退' },
       otAsk: '接受率', otAskVal: (p, cost) => `${p}% · 平均约 ${cost} ₽ 成交一次`,
       otAskTip: (lo, hi) => `挂出时游戏按这个概率决定会不会被拒绝：同一稀有度、已开放地区里能交换的基础物种，你有异色的越多，概率越低（${lo}% 到 ${hi}%）。手续费每挂一次付一次，不退，所以平均每成交一次花 手续费 ÷ 接受率`,
       btCandySub: (type, best) => `今日 ${type}${best ? ` · 记录第 ${best} 层` : ''}`,
@@ -904,11 +903,10 @@
       gtWhich: 'Several are exactly alike and it cannot tell which this is: no forecast',
       gtOff: 'The game draws tastes differently than expected: no forecast',
       otDone: (at) => `Accepted at ${at}`,
-      otNo: (at) => `Refused at ${at}`,
       otCap: (at) => `Back at ${at}: trades used up`,
       otBack: (at) => `Back at ${at}: no taker`,
       otTip: 'The game sets how a trade ends as you post it',
-      otTips: { no: "Coming back, it counts as one of today's shiny trades; withdrawn before then it does not. No fee is paid back", cap: "Today's shiny trades of its rarity will be used up by then: it comes back, not counted", back: 'No trainer will take it: it comes back as it expires' },
+      otTips: { cap: "Today's shiny trades of its rarity will be used up by then: it comes back, not counted", back: "No trainer will take it: it comes back as it expires, not counted. Posted today, a shiny holds one of today's shiny trades until then; withdrawing it frees that, though no fee is paid back" },
       otAsk: 'Chance', otAskVal: (p, cost) => `${p}% · about ${cost} ₽ a trade on average`,
       otAskTip: (lo, hi) => `The chance the game draws against as you post: the more of the tradable base species of this rarity in the open regions you hold the shiny of, the lower it is (${lo}% down to ${hi}%). The fee is paid on every post and never given back, so a trade costs the fee ÷ the chance on average`,
       btCandySub: (type, best) => `Today ${type}${best ? ` · record: floor ${best}` : ''}`,
@@ -11302,7 +11300,6 @@
 .ot-link:has(>.cc-ot){flex-wrap:wrap}
 .ot-link>.cc-ot{flex:0 0 100%;text-align:center;font-size:var(--fs-caption,16px);line-height:1.35;color:var(--muted,#9aa3bb)}
 .ot-link .cc-ot-done{color:var(--green,#4cc96a)}
-.ot-link .cc-ot-no{color:var(--danger-text,#ff8a8a)}
 .ot-dlg .cc-otp b{color:var(--yellow,#ffcb05)}
 /* Phones: a sheet above the game's bottom bar, moved up by its grabber or head (--cc-lift) and sized by its bottom edge; half the screen high or tall (.cc-full); tabs show only the open one's name */
 @media ${PHONE}{
@@ -12127,32 +12124,38 @@
   }
 
   // ---------- Trades: how each world offer ends, set by the game as it goes up ----------
-  // The game's world trade (Screens.trade's Ut) sets an offer's end as it goes up: when a trainer takes it (ready; none
-  // when that comes after it expires) and, for a shiny, whether that trainer turns it down (no), drawn on Math.random
-  // against shinyAsk. At ready its ze settles it: a shiny once its tier's shiny trades of that Paris day are used up
-  // comes back uncounted, a refused one comes back counted, a taken one is traded and, a shiny, counted. One no
-  // trainer takes comes back as it expires. Withdrawn before ready, one comes back uncounted; no fee is paid back.
+  // The game's world trade (build 0bb92f2217: Screens.trade's Ne) sets an offer's end as it goes up: when a trainer
+  // takes it (ready; none when that comes after it expires) and, for a shiny, whether that trainer turns it down (no),
+  // drawn on Math.random against shinyAsk. At ready its Aa trades one taken, but a shiny that counts (W: it settles on
+  // the Paris day it went up, its day; one with none, posted before v0.6.271, on any day) comes back uncounted once its
+  // rarity's shiny trades of that day are used up; traded, it is counted. One turned down or that no trainer takes comes
+  // back uncounted as it expires, a shiny holding one of the shiny trades of the day it went up until then. Withdrawn,
+  // one comes back uncounted; no fee is paid back.
   let parisDays = null;
   const parisDay = (ms) => (parisDays ||= new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' })).format(ms);
-  // Each world offer's end by its id, { at, end } with end 'done', 'no', 'cap' or 'back': the shinies settle in the
-  // order of their ready times, each using one of its tier's shiny trades left on the Paris day it settles on
+  // Each world offer's end by its id, { at, end } with end 'done', 'cap' or 'back': the shinies taken settle in the
+  // order of their ready times, each that counts using one of its rarity's shiny trades left on the day it settles on.
+  // The day's count is the save's as WorldTrade.day (which writes it) reads it: on this build that starts the day over
+  // once (worldReset1912)
   function worldEnds(now = Date.now()) {
     const S = NS.Game.S, W = NS.WorldTrade, caps = W.caps(), today = parisDay(now), outs = S.worldOuts || [];
-    const used = S.worldDay?.d === today ? S.worldDay.ns : [0, 0, 0], left = new Map(), ends = new Map();
-    for (const o of outs) if (!o.ready) ends.set(o.id, { at: o.expires, end: 'back' });
-    for (const o of outs.filter((x) => x.ready).sort((a, b) => a.ready - b.ready)) {
+    const used = S.worldReset1912 && S.worldDay?.d === today ? S.worldDay.ns : [0, 0, 0];
+    const left = new Map(), ends = new Map();
+    for (const o of outs) if (!o.ready || o.no) ends.set(o.id, { at: o.expires, end: 'back' });
+    for (const o of outs.filter((x) => x.ready && !x.no).sort((a, b) => a.ready - b.ready)) {
       let end = 'done';
-      if (o.mon.shiny) {
-        const tier = W.tier(o.mon.id), day = parisDay(Math.max(now, o.ready)), key = `${day}:${tier}`;
+      const day = o.mon.shiny ? parisDay(Math.max(now, o.ready)) : null;
+      if (day && (o.day || day) === day) {
+        const tier = W.tier(o.mon.id), key = `${day}:${tier}`;
         const n = left.get(key) ?? caps[tier] - (day === today ? used[tier] : 0);
-        end = n <= 0 ? 'cap' : o.no ? 'no' : 'done';
+        end = n <= 0 ? 'cap' : 'done';
         left.set(key, end === 'cap' ? n : n - 1);
       }
       ends.set(o.id, { at: o.ready, end });
     }
     return ends;
   }
-  const worldEndText = (e) => T()[{ done: 'otDone', no: 'otNo', cap: 'otCap', back: 'otBack' }[e.end]](
+  const worldEndText = (e) => T()[{ done: 'otDone', cap: 'otCap', back: 'otBack' }[e.end]](
     new Date(e.at).toLocaleTimeString(lang === 'zh' ? 'zh-CN' : 'en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
   // A shiny's chance a trainer takes it, as the game's Ce: from the first of WORLD_TRADE.SHINY_ASK to the second as you
   // hold the shinies of more of the base species of its tier that trade, in the regions open

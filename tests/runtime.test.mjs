@@ -5377,13 +5377,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  const warn ='));
-  const window = { BUILD: '725f2cd2bb' };
+  const window = { BUILD: '0bb92f2217' };
   const verified = vm.runInNewContext(`(() => {\n${check}\nreturn verified; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => verified(new URL(href), script);
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=725f2cd2bb`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=725f2cd2bb`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=0bb92f2217`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=0bb92f2217`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -8444,12 +8444,13 @@ test("tastes: the guide's pick by role, the other attack disliked; a form it lac
   assert.equal(rec(99002), null);
 });
 
-// The game's world trade as the panel reads it: WorldTrade's shiny trades a day by rarity, the save's offers, and the
-// species a shiny's chance runs over. A species' rarity is its id's hundreds less one: 1xx common, 2xx uncommon, 3xx rare
+// The game's world trade as the panel reads it: WorldTrade's shiny trades a day by rarity, the save's offers and count
+// of the day (kept since the game started the day over, once, unless reset is false), and the species a shiny's chance
+// runs over. A species' rarity is its id's hundreds less one: 1xx common, 2xx uncommon, 3xx rare
 const tradeTier = (id) => Math.floor((id % 1e4) / 100) - 1;
-function tradeGame({ outs = [], worldDay, got = [] } = {}) {
+function tradeGame({ outs = [], worldDay, got = [], reset = true } = {}) {
   const g = game({ more: () => ({ WorldTrade: { caps: () => [2, 2, 1], tier: (id) => Math.min(2, tradeTier(id)) } }) });
-  Object.assign(g.state, { worldOuts: outs, worldDay });
+  Object.assign(g.state, { worldOuts: outs, worldDay, ...(reset && { worldReset1912: 1 }) });
   Object.assign(g.ns.Game, {
     DEX: { 101: {}, 201: {}, 202: {}, 203: {}, 204: {}, 205: { legendary: true }, 206: {}, 207: {}, 208: { mega: true }, 209: { unique: true }, 210: {}, 10201: {} },
     tierIndex: tradeTier, regionOfDex: (id) => (id === 206 ? 'johto' : 'kanto'), questTrade: (id) => id !== 207, shinyGot: (id) => got.includes(id),
@@ -8464,33 +8465,43 @@ function tradeGame({ outs = [], worldDay, got = [] } = {}) {
 }
 const MIN = 60000;
 const endsOf = (g, now) => Object.fromEntries(JSON.parse(g.run(`JSON.stringify([...worldEnds(${now})])`)));
-test('trades: each world offer ends as the game set it on posting, the shinies in the order they settle; one past the day\'s shiny trades of its rarity comes back uncounted', () => {
+test('trades: each world offer ends as the game set it on posting, the shinies taken in the order they settle; one past the day\'s shiny trades of its rarity comes back uncounted, and one turned down comes back as it expires', () => {
   // 09:00 in Paris: one of the day's common shiny trades used, and the rare one
   const now = Date.UTC(2026, 11, 19, 8);
-  const shiny = (id, ready, no) => ({ id: `world-${id}`, mon: { id, shiny: true }, ready: now + ready * MIN, expires: now + 180 * MIN, ...(no && { no: true }) });
+  const shiny = (id, ready, no) => ({ id: `world-${id}`, mon: { id, shiny: true }, day: '2026-12-19', ready: now + ready * MIN, expires: now + 180 * MIN, ...(no && { no: true }) });
   const g = tradeGame({ worldDay: { d: '2026-12-19', ns: [1, 0, 1] }, outs: [
-    shiny(102, 40),          // the second common one: none left by then
-    shiny(101, 20, true),    // refused first, using the last common one
-    shiny(301, 30, true),    // the rare one is used up: back uncounted, refused or not
+    shiny(103, 50),          // the third common one: none left by then
+    shiny(101, 20, true),    // turned down: back as it expires, leaving the last common one to 102
+    shiny(102, 40),
+    shiny(301, 30, true),    // turned down: back as it expires, the rare one used up or not
+    shiny(302, 35),          // taken, but the rare one is used up: back uncounted
     { id: 'world-201', mon: { id: 201 }, ready: 0, expires: now + 60 * MIN },   // no trainer takes it
     { id: 'world-202', mon: { id: 202 }, ready: now + 10 * MIN, expires: now + 60 * MIN },
   ] });
   assert.deepEqual(endsOf(g, now), {
-    'world-101': { at: now + 20 * MIN, end: 'no' }, 'world-102': { at: now + 40 * MIN, end: 'cap' }, 'world-301': { at: now + 30 * MIN, end: 'cap' },
+    'world-101': { at: now + 180 * MIN, end: 'back' }, 'world-102': { at: now + 40 * MIN, end: 'done' }, 'world-103': { at: now + 50 * MIN, end: 'cap' },
+    'world-301': { at: now + 180 * MIN, end: 'back' }, 'world-302': { at: now + 35 * MIN, end: 'cap' },
     'world-201': { at: now + 60 * MIN, end: 'back' }, 'world-202': { at: now + 10 * MIN, end: 'done' },
   });
-  // The line under the refused one: how it ends, and when
-  const at = new Date(now + 20 * MIN).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  assert.equal(g.run(`worldEndText(worldEnds(${now}).get('world-101'))`), `${at} 会被拒绝`);
+  // The line under the one turned down: how it ends, and when
+  const at = new Date(now + 180 * MIN).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  assert.equal(g.run(`worldEndText(worldEnds(${now}).get('world-101'))`), `${at} 没人接，到期退回`);
 });
-test('trades: a shiny settling after midnight in Paris counts against the new day, and a count the save keeps from an earlier day is none', () => {
-  // 23:30 in Paris, the day's rare shiny trade used since the offer went up
+test('trades: a shiny counts against the shiny trades of the Paris day it went up, settling that day; a count the save keeps from an earlier day is none, and the game starts the day over once', () => {
+  // 23:30 in Paris, the day's rare shiny trade used
   const now = Date.UTC(2026, 11, 19, 22, 30);
-  const endAt = (ready, worldDay = { d: '2026-12-19', ns: [0, 0, 1] }) => endsOf(tradeGame({ worldDay,
-    outs: [{ id: 'w', mon: { id: 301, shiny: true }, ready: now + ready * MIN, expires: now + 180 * MIN }] }), now).w.end;
-  assert.equal(endAt(20), 'cap');     // 23:50
-  assert.equal(endAt(60), 'done');    // 00:30, a new day
-  assert.equal(endAt(20, { d: '2026-12-18', ns: [0, 0, 1] }), 'done');
+  const ends = (outs, { worldDay = { d: '2026-12-19', ns: [0, 0, 1] }, reset } = {}) => {
+    const e = endsOf(tradeGame({ worldDay, reset, outs: outs.map(([ready, day], i) => ({ id: `w${i}`, mon: { id: 301, shiny: true },
+      ready: now + ready * MIN, expires: now + 180 * MIN, ...(day && { day }) })) }), now);
+    return outs.map((_, i) => e[`w${i}`].end);
+  };
+  assert.deepEqual(ends([[20, '2026-12-19']]), ['cap']);   // 23:50
+  // 00:30 and 00:40, a new day: posted the day before, neither counts
+  assert.deepEqual(ends([[60, '2026-12-19'], [70, '2026-12-19']]), ['done', 'done']);
+  // Posted before the game kept an offer's day: each counts against the day it settles on, the new day's one rare trade
+  assert.deepEqual(ends([[60], [70]]), ['done', 'cap']);
+  assert.deepEqual(ends([[20, '2026-12-19']], { worldDay: { d: '2026-12-18', ns: [0, 0, 1] } }), ['done']);
+  assert.deepEqual(ends([[20, '2026-12-19']], { reset: false }), ['done']);
 });
 test("trades: a shiny's chance is the game's, over the tradable base species of its rarity in the open regions, and the post dialog gives a trade's cost at it", () => {
   // Uncommon: 201 to 204 count; a legend (205), one of a closed region (206), one that does not trade (207), a Mega
