@@ -8466,9 +8466,9 @@ test('trades: each world offer ends as the game set it on posting, the shinies i
     'world-101': { at: now + 20 * MIN, end: 'no' }, 'world-102': { at: now + 40 * MIN, end: 'cap' }, 'world-301': { at: now + 30 * MIN, end: 'cap' },
     'world-201': { at: now + 60 * MIN, end: 'back' }, 'world-202': { at: now + 10 * MIN, end: 'done' },
   });
-  // The line under the refused one: when, and that withdrawn before then it stays out of the day's count
+  // The line under the refused one: how it ends, and when
   const at = new Date(now + 20 * MIN).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  assert.equal(g.run(`worldEndText(worldEnds(${now}).get('world-101'))`), `${at} 会被拒绝：退回，并算今天一次异色交换；在那之前撤回不算（手续费都不退）`);
+  assert.equal(g.run(`worldEndText(worldEnds(${now}).get('world-101'))`), `${at} 会被拒绝`);
 });
 test('trades: a shiny settling after midnight in Paris counts against the new day, and a count the save keeps from an earlier day is none', () => {
   // 23:30 in Paris, the day's rare shiny trade used since the offer went up

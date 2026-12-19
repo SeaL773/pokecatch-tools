@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.16
+// @version      6.12.17
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -214,7 +214,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.16';
+  const VERSION = '6.12.17';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -549,10 +549,11 @@
       gtWhich: '有几只一模一样，分不出是哪一只，所以不预测',
       gtOff: '游戏抽口味的方式和预期对不上，先不预测',
       otDone: (at) => `${at} 会被接受`,
-      otNo: (at) => `${at} 会被拒绝：退回，并算今天一次异色交换；在那之前撤回不算（手续费都不退）`,
-      otCap: (at) => `${at} 有人接，但那时这档今天的异色交换已用完：退回，不算次数`,
-      otBack: (at) => `没人会接：${at} 到期退回`,
-      otTip: '交换的结果在挂出时就由游戏定好了：什么时候有人接，异色的还有会不会被拒绝',
+      otNo: (at) => `${at} 会被拒绝`,
+      otCap: (at) => `${at} 次数用完，会退回`,
+      otBack: (at) => `${at} 没人接，到期退回`,
+      otTip: '交换的结果在挂出时就由游戏定好了',
+      otTips: { no: '退回时算今天一次异色交换；在那之前撤回不算，手续费都不退', cap: '那时这档今天的异色交换已用完：退回，不算次数', back: '没有训练家会接：到期退回' },
       otAsk: '接受率', otAskVal: (p, cost) => `${p}% · 平均约 ${cost} ₽ 成交一次`,
       otAskTip: (lo, hi) => `挂出时游戏按这个概率决定会不会被拒绝：同一稀有度、已开放地区里能交换的基础物种，你有异色的越多，概率越低（${lo}% 到 ${hi}%）。手续费每挂一次付一次，不退，所以平均每成交一次花 手续费 ÷ 接受率`,
       btCandySub: (type, best) => `今日 ${type}${best ? ` · 记录第 ${best} 层` : ''}`,
@@ -903,10 +904,11 @@
       gtWhich: 'Several are exactly alike and it cannot tell which this is: no forecast',
       gtOff: 'The game draws tastes differently than expected: no forecast',
       otDone: (at) => `Accepted at ${at}`,
-      otNo: (at) => `Refused at ${at}: it comes back and counts as one of today's shiny trades. Withdrawn before then it does not count (the fee is kept either way)`,
-      otCap: (at) => `Taken at ${at}, but today's shiny trades of its rarity will be used up by then: it comes back, not counted`,
-      otBack: (at) => `No one takes it: back at ${at} when it expires`,
-      otTip: 'The game sets how a trade ends as you post it: when a trainer takes it and, for a shiny, whether they turn it down',
+      otNo: (at) => `Refused at ${at}`,
+      otCap: (at) => `Back at ${at}: trades used up`,
+      otBack: (at) => `Back at ${at}: no taker`,
+      otTip: 'The game sets how a trade ends as you post it',
+      otTips: { no: "Coming back, it counts as one of today's shiny trades; withdrawn before then it does not. No fee is paid back", cap: "Today's shiny trades of its rarity will be used up by then: it comes back, not counted", back: 'No trainer will take it: it comes back as it expires' },
       otAsk: 'Chance', otAskVal: (p, cost) => `${p}% · about ${cost} ₽ a trade on average`,
       otAskTip: (lo, hi) => `The chance the game draws against as you post: the more of the tradable base species of this rarity in the open regions you hold the shiny of, the lower it is (${lo}% down to ${hi}%). The fee is paid on every post and never given back, so a trade costs the fee ÷ the chance on average`,
       btCandySub: (type, best) => `Today ${type}${best ? ` · record: floor ${best}` : ''}`,
@@ -12181,7 +12183,8 @@
       if (el.dataset.state === state) continue;   // identical writes would retrigger the page observer
       el.dataset.state = state;
       el.className = `cc-ot cc-ot-${end.end}`;
-      el.title = T().otTip;
+      const t = T();
+      el.title = t.otTips[end.end] ? `${t.otTip}\n${t.otTips[end.end]}` : t.otTip;
       el.textContent = worldEndText(end);
     }
     const acc = document.querySelector('.ot-dlg .dc-facts .ot-dem')?.closest('.dc-fact').nextElementSibling;
