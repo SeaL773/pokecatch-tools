@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.15
+// @version      6.12.16
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -214,7 +214,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.15';
+  const VERSION = '6.12.16';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -548,6 +548,13 @@
       gtHateDone: '讨厌的口味已经对了：再喂彩虹方块会先把它换掉',
       gtWhich: '有几只一模一样，分不出是哪一只，所以不预测',
       gtOff: '游戏抽口味的方式和预期对不上，先不预测',
+      otDone: (at) => `${at} 会被接受`,
+      otNo: (at) => `${at} 会被拒绝：退回，并算今天一次异色交换；在那之前撤回不算（手续费都不退）`,
+      otCap: (at) => `${at} 有人接，但那时这档今天的异色交换已用完：退回，不算次数`,
+      otBack: (at) => `没人会接：${at} 到期退回`,
+      otTip: '交换的结果在挂出时就由游戏定好了：什么时候有人接，异色的还有会不会被拒绝',
+      otAsk: '接受率', otAskVal: (p, cost) => `${p}% · 平均约 ${cost} ₽ 成交一次`,
+      otAskTip: (lo, hi) => `挂出时游戏按这个概率决定会不会被拒绝：同一稀有度、已开放地区里能交换的基础物种，你有异色的越多，概率越低（${lo}% 到 ${hi}%）。手续费每挂一次付一次，不退，所以平均每成交一次花 手续费 ÷ 接受率`,
       btCandySub: (type, best) => `今日 ${type}${best ? ` · 记录第 ${best} 层` : ''}`,
       btNoDay: '在游戏里打开一次「活动」页', btRunning: '糖果工厂这一局结束后再计算和应用',
       btStep: (lv, r) => (r ? `${r} 阶` : `Lv.${lv}`), btBar: (p) => `最后一条血打掉 ${p}%`,
@@ -895,6 +902,13 @@
       gtHateDone: 'Its dislike is already right: another Rainbow Pokéblock changes it first',
       gtWhich: 'Several are exactly alike and it cannot tell which this is: no forecast',
       gtOff: 'The game draws tastes differently than expected: no forecast',
+      otDone: (at) => `Accepted at ${at}`,
+      otNo: (at) => `Refused at ${at}: it comes back and counts as one of today's shiny trades. Withdrawn before then it does not count (the fee is kept either way)`,
+      otCap: (at) => `Taken at ${at}, but today's shiny trades of its rarity will be used up by then: it comes back, not counted`,
+      otBack: (at) => `No one takes it: back at ${at} when it expires`,
+      otTip: 'The game sets how a trade ends as you post it: when a trainer takes it and, for a shiny, whether they turn it down',
+      otAsk: 'Chance', otAskVal: (p, cost) => `${p}% · about ${cost} ₽ a trade on average`,
+      otAskTip: (lo, hi) => `The chance the game draws against as you post: the more of the tradable base species of this rarity in the open regions you hold the shiny of, the lower it is (${lo}% down to ${hi}%). The fee is paid on every post and never given back, so a trade costs the fee ÷ the chance on average`,
       btCandySub: (type, best) => `Today ${type}${best ? ` · record: floor ${best}` : ''}`,
       btNoDay: 'Open the Event page in the game once', btRunning: 'Work it out and apply once this Candy Factory run ends',
       btStep: (lv, r) => (r ? `Rank ${r}` : `Lv.${lv}`), btBar: (p) => `${p}% of its last bar`,
@@ -11280,6 +11294,11 @@
 .gt-modal .cc-gt-sum span{white-space:nowrap}
 .gt-modal .cc-gt-sum i{display:inline-block;width:10px;height:10px;margin-right:4px;border:2px solid var(--green,#4cc96a);border-radius:3px;vertical-align:-1px}
 .gt-modal .cc-gt-sum i.cc-best{border-color:var(--yellow,#ffcb05)}
+.ot-link:has(>.cc-ot){flex-wrap:wrap}
+.ot-link>.cc-ot{flex:0 0 100%;text-align:center;font-size:var(--fs-caption,16px);line-height:1.35;color:var(--muted,#9aa3bb)}
+.ot-link .cc-ot-done{color:var(--green,#4cc96a)}
+.ot-link .cc-ot-no{color:var(--danger-text,#ff8a8a)}
+.ot-dlg .cc-otp b{color:var(--yellow,#ffcb05)}
 /* Phones: a sheet above the game's bottom bar, moved up by its grabber or head (--cc-lift) and sized by its bottom edge; half the screen high or tall (.cc-full); tabs show only the open one's name */
 @media ${PHONE}{
 #cc-btn{right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px))}
@@ -12102,12 +12121,93 @@
     el.innerHTML = tasteHTML(tasteCard.id, m);
   }
 
+  // ---------- Trades: how each world offer ends, set by the game as it goes up ----------
+  // The game's world trade (Screens.trade's Ut) sets an offer's end as it goes up: when a trainer takes it (ready; none
+  // when that comes after it expires) and, for a shiny, whether that trainer turns it down (no), drawn on Math.random
+  // against shinyAsk. At ready its ze settles it: a shiny once its tier's shiny trades of that Paris day are used up
+  // comes back uncounted, a refused one comes back counted, a taken one is traded and, a shiny, counted. One no
+  // trainer takes comes back as it expires. Withdrawn before ready, one comes back uncounted; no fee is paid back.
+  let parisDays = null;
+  const parisDay = (ms) => (parisDays ||= new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' })).format(ms);
+  // Each world offer's end by its id, { at, end } with end 'done', 'no', 'cap' or 'back': the shinies settle in the
+  // order of their ready times, each using one of its tier's shiny trades left on the Paris day it settles on
+  function worldEnds(now = Date.now()) {
+    const S = NS.Game.S, W = NS.WorldTrade, caps = W.caps(), today = parisDay(now), outs = S.worldOuts || [];
+    const used = S.worldDay?.d === today ? S.worldDay.ns : [0, 0, 0], left = new Map(), ends = new Map();
+    for (const o of outs) if (!o.ready) ends.set(o.id, { at: o.expires, end: 'back' });
+    for (const o of outs.filter((x) => x.ready).sort((a, b) => a.ready - b.ready)) {
+      let end = 'done';
+      if (o.mon.shiny) {
+        const tier = W.tier(o.mon.id), day = parisDay(Math.max(now, o.ready)), key = `${day}:${tier}`;
+        const n = left.get(key) ?? caps[tier] - (day === today ? used[tier] : 0);
+        end = n <= 0 ? 'cap' : o.no ? 'no' : 'done';
+        left.set(key, end === 'cap' ? n : n - 1);
+      }
+      ends.set(o.id, { at: o.ready, end });
+    }
+    return ends;
+  }
+  const worldEndText = (e) => T()[{ done: 'otDone', no: 'otNo', cap: 'otCap', back: 'otBack' }[e.end]](
+    new Date(e.at).toLocaleTimeString(lang === 'zh' ? 'zh-CN' : 'en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
+  // A shiny's chance a trainer takes it, as the game's Ce: from the first of WORLD_TRADE.SHINY_ASK to the second as you
+  // hold the shinies of more of the base species of its tier that trade, in the regions open
+  const shinyAskRange = () => NS.CONFIG.WORLD_TRADE?.SHINY_ASK || [1, 1];
+  function shinyAsk(tier) {
+    const G = NS.Game, [lo, hi] = shinyAskRange();
+    const regs = new Set(NS.STORY.REGIONS.filter((r) => r.open && r.dex).map((r) => G.regionOfDex(r.dex[0])));
+    const pool = Object.keys(G.DEX).map(Number).filter((id) => id < 1e4 && (NS.FORMS?.baseOf?.(id) ?? id) === id && G.tierIndex(id) === tier
+      && regs.has(G.regionOfDex(id)) && !G.DEX[id].legendary && !G.DEX[id].mythical && G.questTrade(id, true) && !G.DEX[id].unique && !G.DEX[id].mega);
+    return lo + (hi - lo) * (pool.length ? pool.filter((id) => G.shinyGot(id)).length / pool.length : 0);
+  }
+  // The post dialog's row under the game's own chance: the exact one, and a trade's cost on average at it, the post fee
+  // (half the game's tradeFee, as its Ha) over the chance
+  function shinyAskHTML(id) {
+    const t = T(), p = shinyAsk(NS.Game.tierIndex(id)), fee = Math.round(NS.Game.tradeFee({ id, shiny: true }) / 2);
+    return `${t.otAsk}<b>${t.otAskVal(+(p * 100).toFixed(1), big(fee / p))}</b>`;
+  }
+  // The game's Trade screen: a line under each of your world offers, and the exact chance in the dialog posting a
+  // shiny, whose chance row follows the demand one and shows for a shiny a trainer wants
+  function decorateTrade() {
+    const btns = document.querySelectorAll('.ot-link [data-wd]'), ends = btns.length ? worldEnds() : null;
+    for (const b of btns) {
+      const card = b.closest('.ot-link'), end = ends.get(b.dataset.wd);
+      let el = card.querySelector(':scope > .cc-ot');
+      if (!end) { el?.remove(); continue; }
+      if (!el) {
+        el = document.createElement('div');
+        card.append(el);
+      }
+      const state = `${lang}|${end.end}|${end.at}`;
+      if (el.dataset.state === state) continue;   // identical writes would retrigger the page observer
+      el.dataset.state = state;
+      el.className = `cc-ot cc-ot-${end.end}`;
+      el.title = T().otTip;
+      el.textContent = worldEndText(end);
+    }
+    const acc = document.querySelector('.ot-dlg .dc-facts .ot-dem')?.closest('.dc-fact').nextElementSibling;
+    const img = acc && !acc.classList.contains('cc-otp') && acc.closest('.ot-dlg').querySelector('.ot-box.give img[data-id]');
+    if (!img) return;
+    const facts = acc.parentElement, id = +img.dataset.id, state = `${lang}|${id}`;
+    let row = facts.querySelector('.cc-otp');
+    if (row?.dataset.state === state) return;
+    if (!row) {
+      row = document.createElement('div');
+      row.className = 'dc-fact cc-otp';
+      facts.append(row);
+    }
+    const [lo, hi] = shinyAskRange();
+    row.dataset.state = state;
+    row.title = T().otAskTip(Math.round(lo * 100), Math.round(hi * 100));
+    row.innerHTML = shinyAskHTML(id);
+  }
+
   // ---------- The game's page: our additions to its cards, put back as it redraws them ----------
   let pageRaf = 0;
   function decoratePage() {
     pageRaf = 0;
     decorateDex();
     decorateTastes();
+    decorateTrade();
   }
   function watchPage() {
     const observer = new MutationObserver(() => { if (!pageRaf) pageRaf = requestAnimationFrame(decoratePage); });
