@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.21
+// @version      6.12.22
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -214,7 +214,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.21';
+  const VERSION = '6.12.22';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -500,6 +500,7 @@
       ugIfNth: (i, f) => `第 ${i} 个派出：到第 ${f} 层`, ugIfNthTip: '按推荐的顺序派出时，现在这支队伍的结果',
       ugInParty: '队伍中', ugBuddy: '伙伴', ugInCandy: '糖果工厂',
       ugLog: '挖矿记录', ugLogNone: '还没有记录', ugLogDay: (d, today) => (today ? `${d}（今天）` : d), ugRuns: (n) => `共 ${n} 次`, ugLogPrev: '前一天', ugLogNext: '后一天',
+      ugLogGeodes: (n) => `带回 ${n} 个晶洞`,
       ugFloors: (fs) => `${fs}\u00a0层`,
       ugStill: '还会拿到', ugGot: '带回',
       ugFossil: '化石', ugFossilN: (n) => `已复活 ${n} 只`, ugFossilNext: '下一只异色', ugFossilAt: (k) => (k === 1 ? '就是下一只' : `往后第 ${k} 只`),
@@ -854,6 +855,7 @@
       ugIfNth: (i, f) => `Sent ${ordinal(i)}: floor ${f}`, ugIfNthTip: 'What the current team gets when the bays go in the plan’s order',
       ugInParty: 'In party', ugBuddy: 'Buddy', ugInCandy: 'Candy run',
       ugLog: 'Mining record', ugLogNone: 'No record yet', ugLogDay: (d, today) => (today ? `${d} (today)` : d), ugRuns: (n) => `${n} ${n > 1 ? 'runs' : 'run'}`, ugLogPrev: 'Day before', ugLogNext: 'Day after',
+      ugLogGeodes: (n) => `${n} ${n === 1 ? 'geode' : 'geodes'}`,
       ugFloors: (fs, n) => `${n > 1 ? 'floors' : 'floor'} ${fs}`,
       ugStill: 'Still to come', ugGot: 'Bringing back',
       ugFossil: 'Fossils', ugFossilN: (n) => `${n} revived`, ugFossilNext: 'Next shiny', ugFossilAt: (k) => (k === 1 ? 'the next one' : `the ${ordinal(k)} from now`),
@@ -11141,6 +11143,8 @@
 #cc-panel .cc-uglog .cc-ugnm,#cc-panel .cc-uglog .cc-ugst{grid-column:1/-1;justify-self:start}
 #cc-panel .cc-uglog+.cc-uglog{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
 #cc-panel .cc-uglog .cc-ugst:not(:last-child){grid-column:1}
+#cc-panel .cc-uglog .cc-ugst{white-space:normal}
+#cc-panel .cc-uglog .cc-ugst>span{white-space:nowrap}
 #cc-panel .cc-uglog .cc-uglg{grid-column:2;justify-self:end;flex:none;gap:2px 8px}
 #cc-panel .cc-uglg .cc-ugi img{width:18px;height:18px}
 #cc-panel .cc-ugn{font-size:12px;color:var(--dim)}
@@ -13481,8 +13485,11 @@ ${prizes}`;
   }
   // A team's names, each kept whole when they wrap
   const ugNames = (mons) => mons.map((m) => `<i>${nameOf(m.id)}</i>`).join(lang === 'zh' ? '、' : ', ');
+  // Geodes by tier as icons, the legendary first, each count past one after its icon
+  const ugGeodeIcons = (g) => g.map((n, i) => [i, n]).filter(([, n]) => n > 0).reverse().map(([i, n]) => `<span class="cc-ugi" title="${esc(ugGeodeName(i))}"><img src="${esc(ugGeodeSrc(i))}" alt="">${n > 1 ? `<small>×${big(n)}</small>` : ''}</span>`).join('');
   // This trainer's expeditions on one game day (ugLogDays), the deepest first: the day ugLogAt holds, else the latest.
-  // Times are when each left.
+  // Times are when each left. Above them, the geodes the day's runs brought, once each of its runs has its geodes (a
+  // run recorded before they were kept has none).
   function ugLogHTML() {
     const t = T(), days = ugLogDays(trainerKey()), loc = lang === 'zh' ? 'zh-CN' : 'en-US';
     if (!days.length) return `<div class="cc-sec"><div class="cc-label"><span>${t.ugLog}</span></div><div class="cc-empty">${t.ugLogNone}</div></div>`;
@@ -13493,13 +13500,16 @@ ${prizes}`;
     const date = Number.isInteger(dd) ? new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString(loc, { year, month: 'short', day: 'numeric', timeZone: 'UTC' }) : d;
     const pager = `<div class="cc-pages cc-ugdays"><button class="cc-radd" type="button" data-uglog-page="1"${i < days.length - 1 ? '' : ' disabled'} aria-label="${t.ugLogPrev}">${ico('left')}</button><span>${t.ugLogDay(date, d === today)}</span><button class="cc-radd" type="button" data-uglog-page="-1"${i ? '' : ' disabled'} aria-label="${t.ugLogNext}">${ico('right')}</button></div>`;
     const time = (ms) => (ms > 0 ? new Date(ms).toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '');
+    const day = runs.every((e) => e.g) ? runs.reduce((sum, e) => sum.map((n, k) => n + e.g[k]), UG_GEODES.map(() => 0)) : null;
+    const total = day ? `<div class="cc-ugtm cc-uglog"><b>${t.ugLogGeodes(day.reduce((a, n) => a + n, 0))}</b>${day.some(Boolean) ? `<span class="cc-ugl cc-uglg">${ugGeodeIcons(day)}</span>` : ''}</div>` : '';
     const rows = runs.map((e) => {
-      const meta = [e.th && ugThemeText(e.th), e.from > 1 && t.ugStart(e.from), time(e.at)].filter(Boolean).join(' · ');
-      // The geodes it brought, the legendary first; nothing else of its loot
-      const geodes = (e.g || []).map((n, i) => [i, n]).filter(([, n]) => n > 0).reverse().map(([i, n]) => `<span class="cc-ugi" title="${esc(ugGeodeName(i))}"><img src="${esc(ugGeodeSrc(i))}" alt="">${n > 1 ? `<small>×${big(n)}</small>` : ''}</span>`).join('');
+      // Its tunnel, start floor and time, each kept whole: beside its geodes they wrap between them, the dot ending a line
+      const meta = [e.th && ugThemeText(e.th), e.from > 1 && t.ugStart(e.from), time(e.at)].filter(Boolean).map((s) => `<span>${s}</span>`).join('\u00a0· ');
+      // The geodes it brought; nothing else of its loot
+      const geodes = ugGeodeIcons(e.g || []);
       return `<div class="cc-ugtm cc-uglog"><span class="cc-ugsp">${e.mons.map((m) => `<span class="cc-pic">${spr(m.id, 30, 26, m.s)}${shinyBadge({ shiny: m.s })}${rankBadge(m.r)}</span>`).join('')}</span><b class="cc-ugd">${t.ugDeep(e.floors)}</b><span class="cc-ugnm">${ugNames(e.mons)}</span>${meta ? `<small class="cc-ugst">${meta}</small>` : ''}${geodes ? `<span class="cc-ugl cc-uglg">${geodes}</span>` : ''}</div>`;
     }).join('');
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugLog}</span><span class="cc-meta">${t.ugRuns(runs.length)}</span></div>${pager}${rows}</div>`;
+    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugLog}</span><span class="cc-meta">${t.ugRuns(runs.length)}</span></div>${pager}${total}${rows}</div>`;
   }
   // The fossils' next shiny (fossilShiny), the highest rate first, its regions named when the rates differ, and whether
   // the expeditions out bring it back

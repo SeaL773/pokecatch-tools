@@ -6305,6 +6305,24 @@ test('mining record: a run keeps the geodes collecting pays out: of the floors c
   const kept = JSON.parse(g.run(`JSON.stringify(ugLogOf(${JSON.stringify({ teams: [], seen: [], runs: [run('a'), run('b', { g: [1, 2] }), run('c', { g: [0, 1, 0, 0, -1] }), run('d', { g: [0, 1, 0, 0, 2] })] })}).runs.map((r) => r.g))`));
   assert.deepEqual(kept, [null, null, null, [0, 1, 0, 0, 2]]);
 });
+test("mining record: a day shows the geodes its runs brought, the legendary first, once each of its runs has them", () => {
+  const run = (d, floors, g) => ({ d, k: `${d}-${floors}`, mons: [{ id: 1 }], floors, ...(g ? { g } : {}) });
+  // d3 (the latest) has both runs' geodes; d2 has a run recorded before geodes were kept; d1 brought none
+  const runs = [run('d1', 4, [0, 0, 0, 0, 0]), run('d2', 6, [1, 0, 0, 0, 0]), run('d2', 2), run('d3', 4, [3, 0, 0, 2, 0]), run('d3', 5, [2, 1, 0, 1, 0])];
+  const g = ugTab(ugGame({ simulate: async () => ({ floors: 0 }), stored: { 'cc-ugLog': JSON.stringify({ teams: [], seen: [], runs }) } }));
+  panelLoad(g, { ico: "const ico = (k) => `<i data-ico=\"${k}\"></i>`;" }, source.slice(source.indexOf("  // A team's names, each kept whole"), source.indexOf("  // The fossils' next shiny (fossilShiny)")));
+  const icons = (html) => [...(html || '').matchAll(/geode-(\w+)\.png" alt="">(?:<small>×(\d+)<\/small>)?/g)].map((m) => [m[1], +(m[2] || 1)]);
+  const day = (d) => {
+    g.run(`ugLogAt = ${JSON.stringify(d)}`);
+    const html = g.run('ugLogHTML()'), m = html.match(/<div class="cc-ugtm cc-uglog"><b>([^<]*)<\/b>(?:<span class="cc-ugl cc-uglg">(.*?)<\/span>)?<\/div>/);
+    return { total: m && [m[1], icons(m[2])], rows: html.split('<span class="cc-ugsp">').slice(1).map(icons) };
+  };
+  assert.deepEqual(day('d3'), { total: ['带回 9 个晶洞', [['legendary', 3], ['uncommon', 1], ['common', 5]]], rows: [[['legendary', 1], ['uncommon', 1], ['common', 2]], [['legendary', 2], ['common', 3]]] });
+  assert.deepEqual(day('d2'), { total: null, rows: [[['common', 1]], []] });
+  assert.deepEqual(day('d1'), { total: ['带回 0 个晶洞', []], rows: [[]] });
+  g.run('lang = "en"');
+  assert.deepEqual(day('d3').total[0], '9 geodes');
+});
 test('Underground fossils: the next shiny is the revival the game rolls under the shiny rate of its region, from the save fossil count, for each rate among the regions that give one; what the expeditions out bring back comes first', () => {
   const g = ugGame({ simulate: async () => ({ floors: 0 }) });
   const L = g.ns.CONFIG.UNDERGROUND.LOOT;
