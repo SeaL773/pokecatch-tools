@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.26
+// @version      6.12.27
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -53,7 +53,7 @@
   // Start only when the game's main script is inserted under the verified BUILD, before it executes; Poke'Catch Keep
   // Alive's copy of it (keptCopy) counts as it. BUILD and URL are deployment identifiers, not a digest of the response
   // bytes.
-  const BUILD = '921f27e475';
+  const BUILD = '235ddb64b2';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -276,7 +276,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.26';
+  const VERSION = '6.12.27';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -414,10 +414,9 @@
       qZoneRemoved: (n) => `${n}已移出队列，退出传说区域`, zoneSpent: '此形态已收录，区域不再开放捕捉',
       cxName: (n) => `异色${n}`, cxSim: (n) => `${n}：正在模拟精英 ✦ 的最佳队伍…`,
       cxTeamSet: (n, p) => `${n}：精英 ✦ 的最佳队伍胜率 ${p}%，已换上传说区域的队伍`,
-      cxBeatIn: (n, z) => `精英 ✦ · ${z} · 先打赢${n}一次，输了游戏会重打`,
       cxIn: (n, z, p, k) => `精英 ✦ · ${z} · 游戏会一直重打到抓到${n} · 每赢一次 ${p}% · 已投 ${k} 球`,
       cxOut: (n, k) => `${n}的精英 ✦ 连输 ${k} 场，退出，这一小时不打`,
-      cxBeat: '精英 ✦ · 先打赢一次', cxTries: (p, k) => `精英 ✦ · 每赢一次 ${p}% · 已投 ${k} 球`, cxOpens: (at) => `${at} 开放`,
+      cxTries: (p, k) => `精英 ✦ · 每赢一次 ${p}% · 已投 ${k} 球`, cxOpens: (at) => `${at} 开放`,
       cxAdd: '加入追捕队列：换上胜率最高的队伍反复打，直到抓到',
       zoneDrops: (names, n) => `${names ? `队伍里的${names}` : `队伍里有 ${n} 只`}现在上不了场（不在电脑里，或这个地区不让上），一进区域游戏就会把它们移出队伍`,
       zoneBare: '区域没单独配队，进去会用主队伍', zoneDropsFix: '；队列会先模拟，胜率够就换上能上场的最佳队伍再进', zoneDropsAside: (why) => `；${why}，这一小时先不去`,
@@ -442,7 +441,7 @@
       howMegaHatch: (s, n) => `${s} · 培育屋：孵化一只${n}的蛋（异色的得异色石，卡洛斯联盟后）`,
       howMegaPush: (s, n, k) => `${s} · 游戏城推币机：每投 ${k} 枚，顶上中间掉下一块，推进得分格就拿到（先给还没有的，都没有时 10% 是异色）· 已投 ${n}/${k}（卡洛斯联盟后）`,
       howMegaLegend: (n, p) => `传说超级团体战 · 卡洛斯联盟后每周二 · 拥有${n}时先打捕获阶：每打赢一次有 ${p}% 的几率抓到，没抓到要再打；抓到后才开放精英 I 到 V`, howWeek: '本周就是它',
-      howChroma: '异色：精英 V 之后的 ✦ 阶，再在团体战中捕获（每球 1%，仅一次）', howChromaMega: '异色：打完传说超级团体战的最后一阶后捕获（仅一次）',
+      howChroma: '异色：精英 V 之后的 ✦ 阶，每赢一次扔 1 球捕获（每球 1%，仅一次）', howChromaMega: '异色：打完传说超级团体战的最后一阶后捕获（仅一次）',
       howChromaOf: (n) => `异色：抓到异色${n}和这个形态后，在它的团体战中捕获（每球 1%，仅一次）`,
       howCells: (a, n, k) => `收集基格尔德细胞：拥有${a}后，在卡洛斯打倒野生宝可梦有时掉落 · ${n}/${k}`,
       howVivHere: (n, p, tier) => `你所在地区的花纹 · 野生遇到或由${n}进化时，${p} 抽到这种（${tier}）`, howVivAway: '其他地区的花纹 · 只能交换获得', vivTiers: ['常见', '少见', '稀有'],
@@ -583,7 +582,7 @@
       btBanHead: '禁用招式', btBanWith: '禁用后', btBanWithout: '不禁用', btBanKeep: (m) => `只用 ${m}`, btBanKeepSt: (m) => `变化招式只用 ${m}`,
       btBanSet: '应用禁用', btBanUndo: '还原禁用', btBanMine: '已禁用',
       btOpenNow: '开放中', btSealed: '封印未解', btTier: (r) => `精英 ${r}`, btMcap: (p) => `捕获 · 每赢一次 ${p}% 抓到`, btLeagueName: (r) => `${r}联盟`,
-      btChroma: (catching, p) => (catching ? `精英 ✦ · 每赢一次 ${p}% 抓到` : '精英 ✦'),
+      btChroma: (p) => `精英 ✦ · 每赢一次 ${p}% 抓到`,
       btMegaWeek: '本周传说超级团体战', btMch: (c) => `超级团体战 · ${c}`, btMchTrainer: (who, c) => `训练家挑战 · ${who} · ${c}`, btShinyBoss: '异色',
       btHere: '本章', btWayFrom: (c) => `从${c}打起`, btFighting: '这场对战正在进行，打完再应用', btStale: '有队员已不能上场，请重新计算', btMoved: '游戏里的队伍已换过，请重新计算',
       btCapLv: (lv) => `等级上限 Lv.${lv}`, btCap: (lv) => `上限 Lv.${lv}`, btFoeTeam: '对手', btLvNow: '现在的等级', btTrained: (lv) => `练到 Lv.${lv}`, btEvolved: (a, b) => `${a}（练成${b}）`,
@@ -769,10 +768,9 @@
       qZoneRemoved: (n) => `${n} was removed from the queue; leaving the legendary zone`, zoneSpent: 'This form was already registered; the zone cannot offer it again',
       cxName: (n) => `shiny ${n}`, cxSim: (n) => `${n}: working out the best team for Elite ✦…`,
       cxTeamSet: (n, p) => `${n}: the best team for Elite ✦ wins ${p}%; put in as the legendary zone’s team`,
-      cxBeatIn: (n, z) => `Elite ✦ · ${z} · beat ${n} once first; the game repeats a lost fight`,
       cxIn: (n, z, p, k) => `Elite ✦ · ${z} · the game repeats it until ${n} is caught · ${p}% a win · ${k} Balls thrown`,
       cxOut: (n, k) => `Lost ${k} Elite ✦ fights in a row for ${n}; leaving for this hour`,
-      cxBeat: 'Elite ✦ · win it once first', cxTries: (p, k) => `Elite ✦ · ${p}% a win · ${k} Balls thrown`, cxOpens: (at) => `opens ${at}`,
+      cxTries: (p, k) => `Elite ✦ · ${p}% a win · ${k} Balls thrown`, cxOpens: (at) => `opens ${at}`,
       cxAdd: 'Add to the hunt queue: it puts in the best team and fights until the catch',
       zoneDrops: (names, n) => `${names || `${n} Pokémon`} in its team can’t go in now (not in your PC, or kept out of this region), and going in would drop them from the team for good`,
       zoneBare: 'The zone has no team of its own, so going in would send your main team', zoneDropsFix: '; the queue first works out the best team that can go in, and puts it in when it wins often enough', zoneDropsAside: (why) => `; ${why}, so not this hour`,
@@ -797,7 +795,7 @@
       howMegaHatch: (s, n) => `${s} · Daycare: hatch a ${n} egg (a shiny one gives the shiny stone; after the Kalos League)`,
       howMegaPush: (s, n, k) => `${s} · Coin Pusher: every ${k} medals, one falls from the top middle slot; push it into a scoring bin (the one you lack first; with neither, 10% shiny) · ${n}/${k} dropped (after the Kalos League)`,
       howMegaLegend: (n, p) => `Legendary Mega Raid · Tuesdays after the Kalos League · while owning ${n}, its first step is the capture: each win has a ${p}% chance to catch it, and it is fought again on a miss; Elites I to V open once it is caught`, howWeek: 'this week’s boss',
-      howChroma: 'Shiny: the ✦ tier after Elite V, then catch it in a raid (1 % per Ball, once)', howChromaMega: 'Shiny: caught at the end of its Legendary Mega Raid, after the last tier (once)',
+      howChroma: 'Shiny: the ✦ tier after Elite V, a Ball thrown on each win (1 % per Ball, once)', howChromaMega: 'Shiny: caught at the end of its Legendary Mega Raid, after the last tier (once)',
       howChromaOf: (n) => `Shiny: once the shiny ${n} and this form are caught, catch it in its raid (1 % per Ball, once)`,
       howCells: (a, n, k) => `Zygarde Cells: once you own ${a}, a wild Pokémon beaten in Kalos sometimes leaves one · ${n}/${k}`,
       howVivHere: (n, p, tier) => `Pattern of your part of the world · drawn for ${p} of those met wild or evolved from ${n} (${tier})`, howVivAway: 'Pattern of another part of the world · by trade only', vivTiers: ['Common', 'Uncommon', 'Rare'],
@@ -938,7 +936,7 @@
       btBanHead: 'Move bans', btBanWith: 'With', btBanWithout: 'Without', btBanKeep: (m) => `only ${m}`, btBanKeepSt: (m) => `status moves: only ${m}`,
       btBanSet: 'Apply bans', btBanUndo: 'Put back', btBanMine: 'Banned',
       btOpenNow: 'Open now', btSealed: 'Still sealed', btTier: (r) => `Elite ${r}`, btMcap: (p) => `Capture · ${p}% to catch per win`, btLeagueName: (r) => `${r} League`,
-      btChroma: (catching, p) => (catching ? `Elite ✦ · ${p}% to catch per win` : 'Elite ✦'),
+      btChroma: (p) => `Elite ✦ · ${p}% to catch per win`,
       btMegaWeek: 'Legendary Mega Raid of the week', btMch: (c) => `Mega Raid · ${c}`, btMchTrainer: (who, c) => `Trainer challenge · ${who} · ${c}`, btShinyBoss: 'shiny',
       btHere: 'This chapter', btWayFrom: (c) => `from ${c}`, btFighting: 'This fight is under way; apply once it is over', btStale: 'A team member can no longer fight; work it out again', btMoved: 'The team changed in the game; work it out again',
       btCapLv: (lv) => `Level cap ${lv}`, btCap: (lv) => `Cap Lv.${lv}`, btFoeTeam: 'Opponent', btLvNow: 'Levels now', btTrained: (lv) => `Trained to Lv.${lv}`, btEvolved: (a, b) => `${a} (as ${b})`,
@@ -2478,7 +2476,7 @@
       const z = LZm?.get?.(id);
       if (z && z.id === id && !z.wb && !z.mch && LZm.chromaOn?.()) {
         const stage = +LZm.chromaStage(id) || 0;
-        out.push({ k: 'chroma', done: stage >= 3, locked: stage < 1, ...(z.chromaOf != null ? { of: z.chromaOf } : {}) });
+        out.push({ k: 'chroma', done: stage >= 3, locked: stage < 2, ...(z.chromaOf != null ? { of: z.chromaOf } : {}) });
       }
       // Zygarde: its zone's condition asks for Cells, which wild battles in Kalos drop once you own Xerneas and Yveltal.
       // As the game counts them: Cells held now (Game.keyHeld, a separated expedition's stash too) and owners held now
@@ -3181,13 +3179,13 @@
   }
 
   // ---------- A legend zone's ✦ step, for the queue ----------
-  // Past Elite V the game holds the zone's legend, shiny, at the ✦ step while the zone's Elite is open (chromaStage: 1
-  // to beat it once, 2 to catch it, 3 once caught; the Legendary Mega Raid's own ✦ is not this). A zone of one of a
-  // legend's forms (chromaOf: Genesect's Drives, since v0.6.24) has no Elite: its step is open at stage 2, once the
-  // legend's shiny and the form are caught. The game fights it again after each loss, and at stage 2 after each win
-  // whose Ball (ELITE.CHROMA.CATCH) does not catch, until the catch; it keeps the Balls thrown (cxOf: for a zone of
-  // forms, this week's form's). A step queued from its Battles row ({ id: its zone, reg, cx }) goes while open
-  // (cxPick), its team made ready first (cxTeamTick).
+  // Past Elite V the game holds the zone's legend, shiny, at the ✦ step while the zone's Elite is open (chromaStage: 2
+  // to catch it, from Elite V on since v0.6.291, with no win needed first; 3 once caught; the Legendary Mega Raid's own
+  // ✦ is not this). A zone of one of a legend's forms (chromaOf: Genesect's Drives, since v0.6.24) has no Elite: its
+  // step is open at stage 2, once the legend's shiny and the form are caught. The game fights it again after each loss
+  // and after each win whose Ball (ELITE.CHROMA.CATCH) does not catch, until the catch; it keeps the Balls thrown (cxOf:
+  // for a zone of forms, this week's form's). A step queued from its Battles row ({ id: its zone, reg, cx }) goes while
+  // open (cxPick), its team made ready first (cxTeamTick).
   function cxStage(id) { try { return +LZ()?.chromaStage(id) || 0; } catch { return 0; } }
   const cxTries = (id) => { try { return +zoneRead(() => LZ().cxOf(id))?.tries || 0; } catch { return 0; } };
   const cxWins = () => { try { return +NS.Game.S.stats?.wins || 0; } catch { return 0; } };
@@ -3198,8 +3196,7 @@
   function cxOpen(id) { try { const z = LZ().get(id); return !!z && (z.chromaOf != null ? cxStage(id) === 2 : !!zoneRead(() => LZ().eliteOpen(z))); } catch { return false; } }
   // When a step its zone's time or moon window shuts opens next, within 24 hours
   function cxNext(id) {
-    const st = cxStage(id);
-    if ((st !== 1 && st !== 2) || cxOpen(id)) return null;
+    if (cxStage(id) !== 2 || cxOpen(id)) return null;
     try { const z = LZ().get(id); return z && zoneRead(() => LZ().eliteShown(z)) ? zoneNext(z) : null; } catch { return null; }
   }
   // A step set aside for an hour, and why (as zoneSkip): its best team wins too few (low, with p the share), its search
@@ -3207,14 +3204,13 @@
   const cxSkip = new Map();  // zone id -> { until, why, p }
   const cxSkipped = (id) => { const s = cxSkip.get(id); return s && s.until > gameNow() ? s : null; };
   function cxPick(e) {
-    const st = cxStage(e.id);
-    return (st === 1 || st === 2) && !cxSkipped(e.id) && cxOpen(e.id) ? { id: e.id, reg: e.reg, ch: null, ph: null, zone: e.id, cx: st } : null;
+    return cxStage(e.id) === 2 && !cxSkipped(e.id) && cxOpen(e.id) ? { id: e.id, reg: e.reg, ch: null, ph: null, zone: e.id, cx: 2 } : null;
   }
   // The ✦ row's queue button on Battles: takes the step's entry out again, else adds it while the game holds the step
   function toggleCx(id) {
     if (cxQueued(id)) { queue = queue.filter((e) => !(e.cx && e.id === id)); saveQueue(); return true; }
-    const z = LZ()?.get(id), st = cxStage(id);
-    if (!z?.region || (st !== 1 && st !== 2)) return false;
+    const z = LZ()?.get(id);
+    if (!z?.region || cxStage(id) !== 2) return false;
     const e = { id, reg: z.region, cx: true };
     queue.push(e);
     placeNew([e]);
@@ -3409,8 +3405,8 @@
   }
   // The map's fight call for a zone's ✦ step (its tier, BT_CHROMA), only while the game holds the step open
   function enterCx(id) {
-    const z = LZ()?.get(id), st = cxStage(id);
-    if (!z || (st !== 1 && st !== 2) || !cxOpen(id)) return false;
+    const z = LZ()?.get(id);
+    if (!z || cxStage(id) !== 2 || !cxOpen(id)) return false;
     if (onAdventure()) NS.Screens.adventure.goZone(id, BT_CHROMA); else NS.Adventure.startZone(id, BT_CHROMA);
     const adv = ADV(), zone = adv.zone;
     if (zone?.id !== id || !zone.chroma) return false;
@@ -3833,7 +3829,7 @@
     }
     if (run.lost < run.most) {
       cancelQueued();
-      status = cxStage(id) === 2 ? t.cxIn(name, run.where, cxPct(), num(cxTries(id))) : t.cxBeatIn(name, run.where);
+      status = t.cxIn(name, run.where, cxPct(), num(cxTries(id)));
       return;
     }
     status = t.cxOut(name, run.lost);
@@ -7691,15 +7687,14 @@
   const btHub = (f) => f.kind === 'wb' || f.kind === 'wbz' || f.kind === 'raid' || f.kind === 'mraid' || f.kind === 'bloc' || f.kind === 'candy' || f.kind === 'tower';
   const btYield = () => new Promise((resolve) => setTimeout(resolve, 0));
   // The Elite tier an area fights next: the one after the best beaten, or past Elite V the ✦ step while the game holds
-  // it (its chroma stage 1, the shiny to beat, or 2, the shiny to catch: one Ball on each win); in a zone of one of a
-  // legend's forms (chromaOf) only that step, at stage 2; 0 with none left
+  // it (its chroma stage 2, the shiny to catch: one Ball on each win); in a zone of one of a legend's forms (chromaOf)
+  // only that step; 0 with none left
   function btTierOf(z) {
     const LZ = NS.LegendZones;
     if (z.chromaOf != null) return LZ.chromaStage?.(z.id) === 2 ? BT_CHROMA : 0;
     const tier = (LZ.eliteBest(z.id) || 0) + 1;
     if ((NS.CONFIG.ELITE?.TIERS || []).includes(tier)) return tier;
-    const st = LZ.chromaStage?.(z.id);
-    return st === 1 || st === 2 ? BT_CHROMA : 0;
+    return LZ.chromaStage?.(z.id) === 2 ? BT_CHROMA : 0;
   }
   const btTierKey = (tier, chroma) => (tier === BT_CHROMA ? `c${chroma}` : tier);
   // A legend zone's place in its region's list on the game's Adventure page (Screens.map), top to bottom: the chapters
@@ -7903,15 +7898,15 @@
     }
     if (btZone(f)) {
       // As the game enters a zone: four wild battles on the way, then the legend; an Elite tier is the legend alone. The ✦
-      // step is Elite V against the shiny legend: played as its first stage, as the second (the catch) is the same fight
-      // with one Ball thrown on each win. Arceus's capture fight throws its Ball at the game's own rate (WORLDBOSS.CATCH)
-      // whatever the battle's, and a catch has the cloud save sent at once: on the copy Arceus is a spirit, which the game
-      // lets go once beaten (no Ball), the fight itself the same.
-      const z = LZ.get(f.id), elite = btElite(f) ? btFightTier(f) : null, chroma = f.tier === BT_CHROMA ? 1 : 0, J = C.LEGEND_ZONE;
+      // step is Elite V against the shiny legend, its stage 2 (since v0.6.291 the only one), one Ball thrown on each win;
+      // Arceus's capture fight throws its Ball at the game's own rate (WORLDBOSS.CATCH) whatever the battle's. A catch
+      // has the cloud save sent at once, so on the copy neither throws one: the shiny legend is one the game lets go once
+      // beaten (nocatch), Arceus a spirit (let go the same), the fight itself the same.
+      const z = LZ.get(f.id), elite = btElite(f) ? btFightTier(f) : null, chroma = f.tier === BT_CHROMA ? 2 : 0, J = C.LEGEND_ZONE;
       const at = { name: z.zone, bg: z.bg, fallback: z.fallback, scene: z.scene, sky: z.sky, habitat: z.habitat, ch: adv.chapter, ...('weather' in z ? { weather: z.weather } : {}) };
       adv.zone = { id: z.id, foe: f.foe, level: elite ? C.MAX_LEVEL : z.level, back: adv.chapter, ...(elite ? { elite } : {}), ...(chroma ? { chroma } : {}) };
       const way = !elite && z.areas?.length ? Array.from({ length: J.WILD }, () => ({ ...at, type: 'wild', way: true, dexCh: ST.firstChapterOf(z.region), dex: [1, z.dex[1]], areas: z.areas, lv: [z.level - J.WILD_LV[0], z.level - J.WILD_LV[1]] })) : [];
-      adv.nodes = [...way, { ...at, type: 'static', id: f.foe, level: elite ? C.MAX_LEVEL : z.level, zone: z.id, ...(elite ? { elite } : {}), ...(chroma ? { chroma, shiny: true } : {}), ...(z.mega ? { where: NS.MegaRaid?.PLACE } : {}), ...(f.kind === 'wbz' ? { spirit: true } : {}) }];
+      adv.nodes = [...way, { ...at, type: 'static', id: f.foe, level: elite ? C.MAX_LEVEL : z.level, zone: z.id, ...(elite ? { elite } : {}), ...(chroma ? { chroma, shiny: true, nocatch: true } : {}), ...(z.mega ? { where: NS.MegaRaid?.PLACE } : {}), ...(f.kind === 'wbz' ? { spirit: true } : {}) }];
       return { from: 0, to: adv.nodes.length - 1 };
     }
     if (f.kind === 'league') {
@@ -10654,8 +10649,11 @@
 
   // ---------- Static sprites: trim transparent padding so they render larger ----------
   const sprites = new Map(), spriteJobs = new Map();
+  // A Pokémon's icon loads as the game's do, with its ICON_REV (since v0.6.291), so a browser holding an older icon
+  // fetches the game's current one
   function crop(src) {
     if (spriteJobs.has(src)) return spriteJobs.get(src);
+    const url = src.startsWith('assets/pokemon/') ? src + (NS.ICON_REV || '') : src;
     const job = new Promise((resolve) => {
       const img = new Image();
       img.onload = () => {
@@ -10670,15 +10668,15 @@
           for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
             if (d[(y * w + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
           }
-          if (x1 < 0) return resolve({ url: src, w, h });
+          if (x1 < 0) return resolve({ url, w, h });
           const o = document.createElement('canvas');
           o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
           o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
           resolve({ url: o.toDataURL(), w: o.width, h: o.height });
-        } catch { resolve({ url: src, w: img.naturalWidth, h: img.naturalHeight }); }
+        } catch { resolve({ url, w: img.naturalWidth, h: img.naturalHeight }); }
       };
       img.onerror = () => resolve(null);
-      img.src = src;
+      img.src = url;
     }).then((s) => { if (s) sprites.set(src, s); return s; });
     spriteJobs.set(src, job);
     return job;
@@ -12706,13 +12704,13 @@
   // A ✦ step in the queue: its zone and stage, with the Balls thrown at stage 2; shut, when it opens; set aside, why
   function cxRow(e, qi, pick) {
     const t = T(), id = e.id, z = LZ()?.get(id), where = z ? zoneName(z) : '', name = qName(e);
-    const here = !!zoneRun?.cx && zoneRun.zone === id && ownZone(ADV()), st = cxStage(id);
-    const stage = st === 2 ? t.cxTries(cxPct(), num(cxTries(id))) : t.cxBeat;
+    const here = !!zoneRun?.cx && zoneRun.zone === id && ownZone(ADV());
+    const stage = t.cxTries(cxPct(), num(cxTries(id)));
     let line, cls = '', tip;
     if (!regionOpen(e.reg)) { line = `<small>${esc(regionName(e.reg))}</small>`; tip = t.qRegionLocked(regionName(e.reg)); }
     else if (here || (!!pick?.cx && pick.id === id)) {
       line = `<small class="cc-wrap cc-hunt">${ico('play')}${esc(`${where} · ${stage}`)}</small>`; cls = ' cc-active';
-      tip = !here ? t.qZoneGo(name, where) : st === 2 ? t.cxIn(name, where, cxPct(), num(cxTries(id))) : t.cxBeatIn(name, where);
+      tip = !here ? t.qZoneGo(name, where) : t.cxIn(name, where, cxPct(), num(cxTries(id)));
     } else {
       const skip = cxSkipped(id), open = cxOpen(id), next = open ? null : cxNext(id);
       const note = skip ? t.zoneDropsAside(t.raidWhy(skip.why, skip.p, raidMin)) : open ? '' : ` · ${next != null ? t.cxOpens(fmtAt(next)) : t.qNotSoon}`;
@@ -13743,9 +13741,9 @@ ${prizes}`;
   const btHeadHTML = (s) => `<span class="cc-bthd">${esc(s)}</span>`;
   function btRowHTML(f) {
     const t = T(), LZ = NS.LegendZones, ST = NS.STORY, r = btRes[f.key], job = btJob?.key === f.key ? btJob : null;
-    // An Elite tier; the ✦ step as the shiny to beat, or to catch with one Ball on each win at the game's rate; the
-    // Legendary Mega Raid's capture step, caught that way too
-    const tier = () => (f.tier === BT_CHROMA ? t.btChroma(f.chroma === 2, cxPct()) : f.tier === BT_MCAP ? t.btMcap(cxPct()) : t.btTier(BT_ROMAN[f.tier - 1] || f.tier));
+    // An Elite tier; the ✦ step, the shiny to catch with one Ball on each win at the game's rate; the Legendary Mega
+    // Raid's capture step, caught that way too
+    const tier = () => (f.tier === BT_CHROMA ? t.btChroma(cxPct()) : f.tier === BT_MCAP ? t.btMcap(cxPct()) : t.btTier(BT_ROMAN[f.tier - 1] || f.tier));
     let icon = null, name = '', sub = '', img = '', imgTip = '', badge = '', shiny = false;
     if (f.kind === 'wbz') {
       // Arceus's capture fight: how long it can still be caught

@@ -5377,13 +5377,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  const warn ='));
-  const window = { BUILD: '921f27e475' };
+  const window = { BUILD: '235ddb64b2' };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=921f27e475`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=921f27e475`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=235ddb64b2`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=235ddb64b2`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -6867,17 +6867,18 @@ test('battles: a zone shut now by its time window is played as when it next open
   const never = await battleOf(battleGame({ need: () => 140, shut: () => true, mons: fillers() }));
   assert.equal(never.shut, true);
 });
-test('battles: past Elite V the ✦ step is listed and played as the game plays it, Elite V against the shiny legend, with no tier\'s rewards handed out on the copy', async () => {
+test('battles: past Elite V the ✦ step is listed and played as the game plays it, Elite V against the shiny legend, with no tier\'s rewards handed out and no Ball thrown on the copy', async () => {
   const g = battleGame({ elite: true, need: () => 140, mons: [{ uid: 'mewtwo', id: 150, power: 100 }, ...fillers()] });
   Object.assign(g.ns.LegendZones, { eliteBest: () => 5, chromaStage: () => 2 });
   g.state.elite = { 145: { t: 5, r: { t: 5, ats: {} } } };
   const seen = [], step = g.ns.Adventure.step;
-  g.ns.Adventure.step = () => { const S = g.ns.Game.S; seen.push([S.adv.zone?.elite, S.adv.zone?.chroma, S.adv.nodes.at(-1).shiny, S.elite?.[145]?.r?.t]); return step(); };
+  g.ns.Adventure.step = () => { const S = g.ns.Game.S; seen.push([S.adv.zone?.elite, S.adv.zone?.chroma, S.adv.nodes.at(-1).shiny, S.adv.nodes.at(-1).nocatch, S.elite?.[145]?.r?.t]); return step(); };
   const f = g.run('btFights().find((x) => x.kind === "elite")');
   assert.deepEqual([f.key, f.tier, f.chroma], ['elite:145:c2', 6, 2]);
   const res = await battleOf(g, 'elite');
   assert.equal(res.best.wins, 60);
-  assert.deepEqual(seen[0], [5, 1, true, 5]);
+  // Its stage 2, the shiny let go once beaten: a catch would have the game send the cloud save at once
+  assert.deepEqual(seen[0], [5, 2, true, true, 5]);
   assert.deepEqual(JSON.parse(JSON.stringify(g.state.elite)), { 145: { t: 5, r: { t: 5, ats: {} } } });
   // Elite I, never beaten: the copy holds it beaten, so a win hands no reward out; the save holds no Elite record still
   const g1 = battleGame({ elite: true, need: () => 140, mons: [{ uid: 'mewtwo', id: 150, power: 100 }, ...fillers()] }), seen1 = [], step1 = g1.ns.Adventure.step;
@@ -7656,7 +7657,7 @@ test('queue legend zone: a zone with no team of its own whose best team wins les
 // The queue at a zone's ✦ step on the Battles fake game: zone 145 past its Elite V, its shiny at the stage cx holds and
 // its Elite open while cx says so; the map's fight call goes in only at the ✦ tier, building the fight the game repeats
 // (fight: the game's next one), the save counting wins as the game does
-function cxGame({ mons, need, stage = 1 }) {
+function cxGame({ mons, need, stage = 2 }) {
   const g = battleGame({ elite: true, mons, need, globals: { setInterval: () => 0, clearInterval: () => {} } });
   const LZ = g.ns.LegendZones, cx = { stage, open: true };
   Object.assign(LZ, { eliteBest: () => 5, chromaStage: () => cx.stage, eliteOpen: () => cx.open, cxOf: (id) => g.state.elite?.[id]?.cx || null, zoneOf: (id) => (id === 145 ? LZ.get(145) : null) });
@@ -7695,7 +7696,7 @@ test('queue ✦: a zone\'s ✦ step added on its Battles row is an entry of its 
   assert.ok(Array.from(g.state.eventTeams['zone:145']).includes('mewtwo'));
   g.run('tick()'); assert.match(g.frames.at(-1), /去传说区域抓异色145/);
   g.fire(); assert.deepEqual(g.calls.filter((c) => c[0] !== 'save'), [['zone', 145, 6]]);
-  g.run('tick()'); assert.match(g.frames.at(-1), /精英 ✦ · .+ · 先打赢异色145一次/);
+  g.run('tick()'); assert.match(g.frames.at(-1), /精英 ✦ · .+ · 游戏会一直重打到抓到异色145 · 每赢一次 1% · 已投 0 球/);
   assert.equal(g.timers.size, 0);
   // The game fights again after each loss: four lost, one won, then four lost leave it in; the fifth in a row does not
   for (let i = 0; i < 4; i++) g.fight();
@@ -7725,10 +7726,10 @@ test('queue ✦: at stage 2 the queue goes in to catch, the Balls thrown so far 
   assert.deepEqual(Array.from(g.run('[pendingQueue().length, zoneRun]')), [0, null]);
 });
 test('queue ✦: a zone of one of a legend\'s forms (chromaOf), with no Elite, lists its ✦ step once the game holds it at stage 2, open whatever its Elite says, and the queue goes in at the ✦ tier', async () => {
-  const g = cxGame({ mons: cxBox(), need: () => 140 });
+  const g = cxGame({ mons: cxBox(), need: () => 140, stage: 0 });
   g.ns.LegendZones.get(145).chromaOf = 649;
   Object.assign(g.ns.LegendZones, { eliteShown: () => false, eliteOpen: () => false });
-  // Stage 1 is not one such a zone has
+  // Before the legend's shiny and the form are caught: nothing
   assert.equal(g.run('btFights().some((x) => x.kind === "elite")'), false);
   g.cx.stage = 2;
   const f = g.run('btFights().find((x) => x.kind === "elite")');
@@ -7744,7 +7745,7 @@ test('queue ✦: a step whose best team wins less often than the share set is le
   const g = cxGame({ mons: fillers(), need: (seed) => (seed % 4 === 0 ? 50 : 1000) });
   g.run('toggleCx(145); tick()');
   await searched(g);
-  const p = g.run('btRes["elite:145:c1"].best.wins / btRes["elite:145:c1"].best.n'), pct = Math.round(p * 100);
+  const p = g.run('btRes["elite:145:c2"].best.wins / btRes["elite:145:c2"].best.n'), pct = Math.round(p * 100);
   assert.ok(p > 0.05 && p < 0.3, String(p));
   g.run('tick()');
   assert.match(g.frames.at(-1), new RegExp(`异色145：最佳队伍胜率 ${pct}%，低于 30%，传说区域这一小时不去`));
@@ -7752,7 +7753,7 @@ test('queue ✦: a step whose best team wins less often than the share set is le
   assert.equal(g.run('queuePlan().pick'), null);
   assert.ok(!g.calls.some((c) => c[0] === 'zone'));
   g.run(`setRaidMin(${Math.floor(p * 100)})`);
-  assert.equal(g.run('queuePlan().pick?.cx'), 1);
+  assert.equal(g.run('queuePlan().pick?.cx'), 2);
 });
 test('queue ✦: a step taken out of the queue during its fight goes back to the chapter it came from', async () => {
   const g = cxGame({ mons: cxBox(), need: () => 140 });
