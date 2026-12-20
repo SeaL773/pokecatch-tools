@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.23
+// @version      6.12.24
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -67,17 +67,38 @@
       return /^\/bundle\/app(?:[.-][^/]*)?\.js$/.test(url.pathname) ? url : null;
     } catch { return null; }
   };
-  const verified = (url, script) => window.BUILD === BUILD && url.origin === GAME_ORIGIN && MAIN.test(url.pathname) &&
-    !url.hash && (!url.search || (script && url.search === '?r=' + BUILD));
-  const warn = () => {
-    console.warn('[PokeCatch Tools / PokeCatch 工具箱] 已停用：游戏构建未验证、加载超时或脚本启动过晚。请更新插件并刷新。Disabled: unverified game build, load timeout or late injection. Update the userscript and reload.');
-    stoppedNotice();
+  // Why a main script is refused, or null for the one checked: the game build boot.js set (window.BUILD, which a script
+  // running outside the page can't read), then its address
+  const refusal = (url, script) => typeof window.BUILD !== 'string' ? 'unread' : window.BUILD !== BUILD ? 'build'
+    : url.origin === GAME_ORIGIN && MAIN.test(url.pathname) && !url.hash &&
+      (!url.search || (script && url.search === '?r=' + BUILD)) ? null : 'url';
+  // Off, the console says why, with this version and its manager, for reports: started after the game's main script
+  // ('late'), the game build unread or another one, an unexpected main script, or none in MAX_WAIT_MS
+  const warn = (why, url) => {
+    const [zh, en] = {
+      late: ['启动太晚，游戏主脚本已在页面上', "it started too late, after the game's main script was on the page"],
+      unread: ['读不到游戏构建（window.BUILD），可能没有运行在页面里', "it can't read the game build (window.BUILD), so it may not be running in the page"],
+      build: [`游戏构建 ${window.BUILD}，这版适配的是 ${BUILD}`, `game build ${window.BUILD}, this version is for ${BUILD}`],
+      url: [`游戏主脚本不在预期内：${url}`, `unexpected game main script: ${url}`],
+      timeout: [`${MAX_WAIT_MS / 1000} 秒内没等到游戏主脚本`, `no game main script within ${MAX_WAIT_MS / 1000} s`],
+    }[why];
+    const [doZh, doEn] = why === 'late' || why === 'unread' ? ['见页面顶部的提示', 'See the notice at the top of the page']
+      : why === 'timeout' ? ['请刷新游戏', 'Reload the game'] : ['请更新插件并刷新', 'Update the userscript and reload'];
+    console.warn(`[PokeCatch Tools / PokeCatch 工具箱${who && ` ${who}`}] 已停用：${zh}。${doZh}。Disabled: ${en}. ${doEn}.`);
+    stoppedNotice(why);
   };
   // A copy from Greasy Fork: its address there, the @downloadURL Greasy Fork writes in place of ours into the header of
   // the copies it serves, as the manager keeps that header (GM_info, given under @grant none too); else null. Such a
   // copy updates from Greasy Fork only, as its rules ask: it never asks GitHub, and every link to update it goes there.
   let gfURL = null;
   try { gfURL = /^\/\/ @downloadURL +(https:\/\/(?:update\.)?greasyfork\.org\/\S+\.user\.js)\s*$/m.exec(GM_info.scriptMetaStr)?.[1] || null; } catch {}
+  // The manager running it ('Tampermonkey', 'Violentmonkey'...), whose settings a notice names, and this version with
+  // it for the console (both from GM_info; '' without one)
+  let manager = '', who = '';
+  try {
+    manager = String(GM_info.scriptHandler || '');
+    who = [GM_info.script?.version, [manager, GM_info.version].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+  } catch {}
   // The userscript's own address (@downloadURL): opened, the manager shows its update page
   const INSTALL_URL = gfURL || 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js';
   // How long a page this version is off on waits before asking that address again (it is cached about as long)
@@ -108,17 +129,18 @@
   }
   // Turned off, the script touches nothing of the game; the page says so where it matters. Under a game build other
   // than BUILD (boot.js's window.BUILD), with a link to update the userscript; for a copy from GitHub, once a version
-  // checked against that build is out (updateCheck), the notice says so, shown again if it was closed. While a backup
-  // of game loops it switched (for hunting with the tab hidden, or a held shiny waiting) is still stored, as it cannot
-  // put them back and the game goes on looping as they were left.
-  function stoppedNotice() {
-    const other = typeof window.BUILD === 'string' && window.BUILD !== BUILD;
+  // checked against that build is out (updateCheck), the notice says so, shown again if it was closed. Started after
+  // the game, or unable to read its build, with the manager's setting that fixes it, as that repeats on every load.
+  // While a backup of game loops it switched (for hunting with the tab hidden, or a held shiny waiting) is still
+  // stored, as it cannot put them back and the game goes on looping as they were left.
+  function stoppedNotice(why) {
+    const other = why === 'build', setup = why === 'late' || why === 'unread';
     let zh = /^zh/i.test(navigator.language || ''), loops = false;
     try {
       loops = ['cc-loopsBackup', 'cc-parkLoops'].some((k) => localStorage.getItem(k) != null);
       if (loops) zh = /^"?zh/.test(localStorage.getItem('cc-lang') || localStorage.getItem('pokecatch.lang') || navigator.language || '');
     } catch {}
-    if (!other && !loops) return;
+    if (!other && !setup && !loops) return;
     let box = null, ready = null;
     const show = () => {
       if (!document.body) return;
@@ -146,11 +168,27 @@
         const head = zh ? 'PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布' : 'PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour';
         if (gfURL) line(head + (zh ? '，过一会儿' : ': in a while, '), link(zh ? '更新插件' : 'update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
         else line(head + (zh ? '，这里每 5 分钟查一次，出来了会提示；也可以现在' : '; this notice checks every 5 minutes and says so once it is out. You can also '), link(zh ? '更新插件' : 'update the userscript'), zh ? '试试，装好后刷新游戏。' : ' now, then reload the game.');
+      } else if (why === 'late') {
+        // Tampermonkey's default on Firefox runs it once the page is parsed, which can be after boot.js inserted the
+        // main script; UserScripts API Dynamic runs it before the page's own scripts
+        const fix = manager === 'Tampermonkey' && /Firefox\//.test(navigator.userAgent || '')
+          ? (zh ? '在 Tampermonkey 的「设置」里把「配置模式」改为「高级」，再在「安全」里把「Content Script API」设为「UserScripts API Dynamic」，点「保存」' : "in Tampermonkey's Settings set Config mode to Advanced, then under Security set Content Script API to UserScripts API Dynamic and click Save")
+          : manager === 'Violentmonkey' ? (zh ? '在 Violentmonkey 的「设置」→「高级」里打开「同步 page 模式」' : "in Violentmonkey's Settings, under Advanced, turn on Synchronous page mode")
+            : (zh ? '在油猴管理器的设置里让它尽早运行' : 'set your userscript manager to run it as early as possible');
+        line(zh ? `PokeCatch 工具箱这次没有启动：它比游戏晚启动了。刚装好或刚更新的话，刷新游戏即可；刷新后还这样，请${fix}，再刷新游戏。`
+          : `PokeCatch Tools did not start: it started after the game. If you just installed or updated it, reload the game; if this shows again, ${fix}, then reload the game.`);
+      } else if (why === 'unread') {
+        const fix = manager === 'Tampermonkey'
+          ? (zh ? '在 Tampermonkey 的「设置」→「安全」里把「Sandbox Mode」设为「默认」，点「保存」（看不到时先把「配置模式」改为「高级」）' : "in Tampermonkey's Settings, under Security, set Sandbox Mode to Default and click Save (set Config mode to Advanced if it isn't there)")
+          : manager === 'Violentmonkey' ? (zh ? '在 Violentmonkey 的「设置」里把注入模式设为 page' : "in Violentmonkey's Settings set the injection mode to page")
+            : (zh ? '在油猴管理器的设置里让它在页面里运行' : 'set your userscript manager to run it in the page');
+        line(zh ? `PokeCatch 工具箱这次没有启动：读不到游戏的版本。油猴管理器把它放在沙盒里运行的话，请${fix}，再刷新游戏；不然可能是游戏改了，请等新版插件。`
+          : `PokeCatch Tools did not start: it can't read the game's version. If your userscript manager runs it in a sandbox, ${fix}, then reload the game; if not, the game may have changed: wait for a new version.`);
       }
       if (loops) {
         line(zh
-          ? `${other ? '' : 'PokeCatch 工具箱这次没有启动（游戏可能更新了）。'}它为追捕或「等条件再抓」切换过的游戏循环可能还开着：请在游戏里改回你的循环，或更新插件后刷新。`
-          : `${other ? '' : 'PokeCatch Tools did not start this time (the game may have updated). '}Game loops it switched for hunting or Wait for its time may still be on: set your loops back in the game, or update the userscript and reload.`);
+          ? `${other || setup ? '' : 'PokeCatch 工具箱这次没有启动（游戏可能更新了）。'}它为追捕或「等条件再抓」切换过的游戏循环可能还开着：请在游戏里改回你的循环，或更新插件后刷新。`
+          : `${other || setup ? '' : 'PokeCatch Tools did not start this time (the game may have updated). '}Game loops it switched for hunting or Wait for its time may still be on: set your loops back in the game, or update the userscript and reload.`);
       }
       x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', zh ? '关闭' : 'Close');
       x.style.cssText = 'position:absolute;top:4px;right:6px;padding:4px 6px;border:0;background:none;color:inherit;font:20px/1 system-ui,sans-serif;cursor:pointer';
@@ -161,21 +199,28 @@
     if (document.body) show(); else document.addEventListener('DOMContentLoaded', show, { once: true });
     if (other && !gfURL) updateCheck(window.BUILD, (ver) => { ready = ver; show(); });
   }
-  if ([...document.scripts].some(mainURL)) { warn(); return; }
+  // Already in: too late to hook it, unless its build is the reason to stay off anyway
+  const early = [...document.scripts].find(mainURL);
+  if (early) {
+    const why = refusal(mainURL(early), true);
+    warn(why === 'build' || why === 'unread' ? why : 'late');
+    return;
+  }
 
   let settled = false;
   let observer = null;
   let deadline = 0;
-  const finish = (allowed, quiet) => {
+  // Settles once: null starts the script, 'quiet' stops it without a word, any other reason warns (warn)
+  const finish = (why, url) => {
     if (settled) return;
     settled = true;
     if (observer) observer.disconnect();
     clearTimeout(deadline);
-    if (allowed) start(gfURL); else if (!quiet) warn();
+    if (why === null) start(gfURL); else if (why !== 'quiet') warn(why, url);
   };
   // Pages without the game's boot script (such as /privacy) are not the game: stop quietly.
   const checkGamePage = () => {
-    if (window.BUILD === undefined && !document.querySelector('script[src*="/boot.js"]')) finish(false, true);
+    if (window.BUILD === undefined && !document.querySelector('script[src*="/boot.js"]')) finish('quiet');
   };
   // Returns true once a verdict has been reached.
   const inspect = (nodes) => {
@@ -185,10 +230,12 @@
       const url = mainURL(node);
       if (!url) continue;
       const script = node.tagName === 'SCRIPT';
-      if (!verified(url, script) || (script && found)) { finish(false); return true; }
+      // A second main script in the same batch is not one checked either
+      const why = refusal(url, script) || (script && found ? 'url' : null);
+      if (why) { finish(why, url); return true; }
       if (script) found = true;
     }
-    if (found) finish(true);
+    if (found) finish(null);
     return found;
   };
   // A userscript-manager start after boot.js but before the main script is still early enough.
@@ -205,7 +252,7 @@
     }
     inspect(nodes);
   });
-  deadline = setTimeout(() => finish(false), MAX_WAIT_MS);
+  deadline = setTimeout(() => finish('timeout'), MAX_WAIT_MS);
   observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'href', 'rel', 'as'] });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', checkGamePage, { once: true });
   else checkGamePage();
@@ -214,7 +261,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.23';
+  const VERSION = '6.12.24';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,

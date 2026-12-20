@@ -5375,11 +5375,11 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
   // Paid out to floor 200 this week: only the egg waiting
   assert.deepEqual(twEggList(twEggGame({ tower: { paid: { '2026-12-07': 200 }, eggs: [{ w: '2026-12-07', f: 150 }] } })).map((e) => [e.f, e.won]), [[150, true]]);
 });
-test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not", () => {
+test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  const warn ='));
   const window = { BUILD: '921f27e475' };
-  const verified = vm.runInNewContext(`(() => {\n${check}\nreturn verified; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
-  const ok = (href, script = true) => verified(new URL(href), script);
+  const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
+  const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
   assert.equal(ok(`${base}8a5d825966.js?r=921f27e475`), true);
@@ -5387,16 +5387,19 @@ test("build check: any of the game's own bundles passes under the verified BUILD
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
-    assert.equal(ok(href), false, href);
+    assert.equal(refusal(new URL(href), true), 'url', href);
   }
-  window.BUILD = 'ffffffffff'; assert.equal(ok(`${base}f203bbb4dc.js`), false);
+  window.BUILD = 'ffffffffff'; assert.equal(refusal(new URL(`${base}f203bbb4dc.js`), true), 'build');
+  // Not readable (a script running outside the page sees no window.BUILD), whatever the address
+  delete window.BUILD; assert.equal(refusal(new URL('https://example.com/x.js'), true), 'unread');
 });
 // The boot gate on a page whose game bundle is already in under another build than BUILD (or, given BUILD, under it
-// but too late): the notices it puts on the page as text, the asks it makes of the network, its timers, on a faked clock
-// and storage. Each answer is a script's text; null fails the ask. gm: the manager's GM_info, none when not given.
-function refusedPage({ build = 'ffffffffff', stored = {}, answers = [], lang = 'zh-CN', gm = null } = {}) {
+// but too late): the notices it puts on the page as text, the lines it writes to the console, the asks it makes of the
+// network, its timers, on a faked clock and storage. Each answer is a script's text; null fails the ask. gm: the
+// manager's GM_info, none when not given; ua: the browser's user agent.
+function refusedPage({ build = 'ffffffffff', stored = {}, answers = [], lang = 'zh-CN', gm = null, ua = '' } = {}) {
   const wrapper = source.slice(source.indexOf('(function runOnVerifiedBuild(start) {'), source.indexOf('})(function (gfURL) {'));
-  const values = new Map(Object.entries(stored)), asks = [], timers = new Map(), shown = [];
+  const values = new Map(Object.entries(stored)), asks = [], timers = new Map(), shown = [], warned = [];
   let id = 0, now = Date.UTC(2026, 11, 14, 12), started = false;
   const text = (e) => (typeof e === 'string' ? e : (e.textContent || '') + e.children.map(text).join(''));
   const hrefs = (e) => (typeof e === 'string' ? [] : [...(e.href ? [e.href] : []), ...e.children.flatMap(hrefs)]);
@@ -5408,12 +5411,12 @@ function refusedPage({ build = 'ffffffffff', stored = {}, answers = [], lang = '
     });
   };
   const ctx = {
-    window: { BUILD: build }, location: { origin: 'https://pokecatch-online.app' }, navigator: { language: lang }, URL, AbortController,
+    window: { BUILD: build }, location: { origin: 'https://pokecatch-online.app' }, navigator: { language: lang, userAgent: ua }, URL, AbortController,
     document: {
       scripts: [{ tagName: 'SCRIPT', src: 'https://pokecatch-online.app/bundle/app.0123456789.js', isConnected: true }],
       body: { append: (e) => shown.push(e) }, createElement: el, addEventListener() {}, querySelector: () => null,
     },
-    console: { warn() {} }, localStorage: { getItem: (k) => values.get(k) ?? null, setItem: (k, v) => values.set(k, String(v)) },
+    console: { warn: (s) => warned.push(s) }, localStorage: { getItem: (k) => values.get(k) ?? null, setItem: (k, v) => values.set(k, String(v)) },
     Date: { now: () => now },
     setTimeout: (fn, ms) => { timers.set(++id, { fn, at: now + ms }); return id; }, clearTimeout: (t) => timers.delete(t),
     fetch: async (url, opts) => {
@@ -5438,7 +5441,7 @@ function refusedPage({ build = 'ffffffffff', stored = {}, answers = [], lang = '
     now = end;
   };
   const close = () => shown[0].children.at(-1).listeners.click();
-  return { asks, timers, values, advance, close, notices: () => shown.map(text), links: () => shown.flatMap(hrefs), started: () => started };
+  return { asks, timers, values, warned, advance, close, notices: () => shown.map(text), links: () => shown.flatMap(hrefs), started: () => started };
 }
 test('build check: on another game build the script stays off, and its notice asks its own address on GitHub, as text, whether a version for that build is out: at once, then every 5 minutes; once out it says so, shown again if closed', async () => {
   const BUILD = source.match(/^ {2}const BUILD = '([0-9a-f]+)';$/m)[1], at = Date.UTC(2026, 11, 14, 12);
@@ -5483,11 +5486,36 @@ test('build check: on another game build the script stays off, and its notice as
   await other.advance(0);
   assert.equal(other.asks.length, 1);
   assert.match(other.notices()[0], /^PokeCatch 工具箱这次没有启动：游戏更新了/);
-  // Off on BUILD itself (injected too late) with a loops backup stored: its notice only, nothing asked
+  // Off on BUILD itself (injected too late) with a loops backup stored: its notice and the loops' line, nothing asked
   const late = refusedPage({ build: BUILD, stored: { 'cc-loopsBackup': '[2]', 'cc-lang': '"zh"' } });
   await late.advance(60 * 60000);
   assert.deepEqual([late.asks.length, late.timers.size, late.started()], [0, 0, false]);
-  assert.match(late.notices()[0], /^PokeCatch 工具箱这次没有启动（游戏可能更新了）。/);
+  assert.match(late.notices()[0], /^PokeCatch 工具箱这次没有启动：它比游戏晚启动了。[^]*再刷新游戏。它为追捕或「等条件再抓」切换过的游戏循环可能还开着/);
+});
+test("build check: started after the game's main script on its build, the notice names the manager's setting that fixes it, and the console says why with the version and manager; a build it can't read, the sandbox setting", async () => {
+  const BUILD = source.match(/^ {2}const BUILD = '([0-9a-f]+)';$/m)[1];
+  const tm = { scriptHandler: 'Tampermonkey', version: '5.5.1', script: { version: '6.12.24' }, scriptMetaStr: '' };
+  const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0';
+  const late = refusedPage({ build: BUILD, gm: tm, ua: firefox, lang: 'en-US' });
+  await late.advance(60 * 60000);
+  assert.deepEqual([late.asks.length, late.timers.size, late.started()], [0, 0, false]);
+  assert.deepEqual(late.notices(), ["PokeCatch Tools did not start: it started after the game. If you just installed or updated it, reload the game; if this shows again, in Tampermonkey's Settings set Config mode to Advanced, then under Security set Content Script API to UserScripts API Dynamic and click Save, then reload the game.×"]);
+  assert.deepEqual(late.warned, ["[PokeCatch Tools / PokeCatch 工具箱 6.12.24 · Tampermonkey 5.5.1] 已停用：启动太晚，游戏主脚本已在页面上。见页面顶部的提示。Disabled: it started too late, after the game's main script was on the page. See the notice at the top of the page."]);
+  // Violentmonkey: its synchronous page mode; Tampermonkey elsewhere than Firefox, or no manager named: as early as it can
+  const vmLate = refusedPage({ build: BUILD, gm: { scriptHandler: 'Violentmonkey', version: '2.31.0', script: { version: '6.12.24' } } });
+  assert.deepEqual(vmLate.notices(), ['PokeCatch 工具箱这次没有启动：它比游戏晚启动了。刚装好或刚更新的话，刷新游戏即可；刷新后还这样，请在 Violentmonkey 的「设置」→「高级」里打开「同步 page 模式」，再刷新游戏。×']);
+  for (const p of [refusedPage({ build: BUILD, gm: tm, ua: 'Mozilla/5.0 Chrome/140.0' }), refusedPage({ build: BUILD })]) {
+    assert.match(p.notices()[0], /，请在油猴管理器的设置里让它尽早运行，再刷新游戏。×$/);
+  }
+  assert.match(refusedPage({ build: BUILD }).warned[0], /^\[PokeCatch Tools \/ PokeCatch 工具箱\] 已停用：启动太晚/);
+  // window.BUILD unread (a sandbox): Tampermonkey's Sandbox Mode, said as a maybe
+  const unread = refusedPage({ build: null, gm: tm, ua: firefox, lang: 'en-US' });
+  assert.deepEqual(unread.notices(), ["PokeCatch Tools did not start: it can't read the game's version. If your userscript manager runs it in a sandbox, in Tampermonkey's Settings, under Security, set Sandbox Mode to Default and click Save (set Config mode to Advanced if it isn't there), then reload the game; if not, the game may have changed: wait for a new version.×"]);
+  assert.match(unread.warned[0], /已停用：读不到游戏构建（window\.BUILD），可能没有运行在页面里。见页面顶部的提示。Disabled: it can't read the game build \(window\.BUILD\), so it may not be running in the page\. See the notice at the top of the page\.$/);
+  // Another build, even started late: both builds named, and the update notice
+  const other = refusedPage({ gm: tm });
+  assert.match(other.warned[0], new RegExp(`已停用：游戏构建 ffffffffff，这版适配的是 ${BUILD}。请更新插件并刷新。Disabled: game build ffffffffff, this version is for ${BUILD}\\. Update the userscript and reload\\.$`));
+  assert.match(other.notices()[0], /^PokeCatch 工具箱这次没有启动：游戏更新了/);
 });
 test("build check: a copy from Greasy Fork (the @downloadURL Greasy Fork writes into its header) stays off on another game build without asking anything, as Greasy Fork's rules ask, and links to its own address there; one whose header names ours on GitHub asks there as before", async () => {
   const GF = 'https://update.greasyfork.org/scripts/612345/PokeCatch%20Tools.user.js';

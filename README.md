@@ -111,6 +111,8 @@ Every move waits a random 1.5–4 seconds and uses the game's own controls.
 
 - **No button after a game update:** a new version usually follows within half an hour. Click **Update the userscript** in the notice at the top of the page (or check for updates in your manager), then refresh the game. Installed from GitHub, the notice tells you once it is out (it checks every 5 minutes).
 - **Installed while the game was open:** refresh the game.
+- **A notice says it started after the game:** refresh the game. If the notice comes back: in Tampermonkey on Firefox, open **Settings**, set **Config mode** to **Advanced**, then under **Security** set **Content Script API** to **UserScripts API Dynamic** and click **Save**; in Violentmonkey, turn on **Synchronous page mode** under **Settings** → **Advanced**.
+- **No button and no notice:** press F12 and open the **Console**: the line starting with `[PokeCatch Tools` says why it stopped and which version is installed. Include it when you report a problem.
 - **The game is open in another tab:** only the tab that has the game runs the tools; the panel in the other tab saves no changes.
 - **Coming from Catch Compass:** nothing to do; the update renames it and keeps your settings, targets and queue.
 - **Coming from Egg Stargazing:** uninstall it and use **Eggs** instead.
