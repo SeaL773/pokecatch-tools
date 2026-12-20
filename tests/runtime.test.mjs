@@ -5499,7 +5499,7 @@ test("build check: started after the game's main script on its build, the notice
   const late = refusedPage({ build: BUILD, gm: tm, ua: firefox, lang: 'en-US' });
   await late.advance(60 * 60000);
   assert.deepEqual([late.asks.length, late.timers.size, late.started()], [0, 0, false]);
-  assert.deepEqual(late.notices(), ["PokeCatch Tools did not start: it started after the game. If you just installed or updated it, reload the game; if this shows again, in Tampermonkey's Settings set Config mode to Advanced, then under Security set Content Script API to UserScripts API Dynamic and click Save, then reload the game.×"]);
+  assert.deepEqual(late.notices(), ["PokeCatch Tools did not start: it started after the game. If you just installed or updated it, reload the game; if this shows again, in Tampermonkey's Settings set Config mode to Advanced, then under Security set Content Script API to UserScripts API, the default (UserScripts API Dynamic starts it only after the game has loaded), and click Save, then reload the game.×"]);
   assert.deepEqual(late.warned, ["[PokeCatch Tools / PokeCatch 工具箱 6.12.24 · Tampermonkey 5.5.1] 已停用：启动太晚，游戏主脚本已在页面上。见页面顶部的提示。Disabled: it started too late, after the game's main script was on the page. See the notice at the top of the page."]);
   // Violentmonkey: its synchronous page mode; Tampermonkey elsewhere than Firefox, or no manager named: as early as it can
   const vmLate = refusedPage({ build: BUILD, gm: { scriptHandler: 'Violentmonkey', version: '2.31.0', script: { version: '6.12.24' } } });

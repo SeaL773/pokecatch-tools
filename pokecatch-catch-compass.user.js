@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.24
+// @version      6.12.25
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -169,10 +169,12 @@
         if (gfURL) line(head + (zh ? '，过一会儿' : ': in a while, '), link(zh ? '更新插件' : 'update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
         else line(head + (zh ? '，这里每 5 分钟查一次，出来了会提示；也可以现在' : '; this notice checks every 5 minutes and says so once it is out. You can also '), link(zh ? '更新插件' : 'update the userscript'), zh ? '试试，装好后刷新游戏。' : ' now, then reload the game.');
       } else if (why === 'late') {
-        // Tampermonkey's default on Firefox runs it once the page is parsed, which can be after boot.js inserted the
-        // main script; UserScripts API Dynamic runs it before the page's own scripts
+        // Tampermonkey on Firefox sets up UserScripts API Dynamic's scripts from the page's answer from the network: on
+        // the page the game's service worker answers from the copy it kept (every visit but the first) it runs them only
+        // once the page has loaded. Its default UserScripts API runs them once the page is parsed, before boot.js
+        // inserts the main script.
         const fix = manager === 'Tampermonkey' && /Firefox\//.test(navigator.userAgent || '')
-          ? (zh ? '在 Tampermonkey 的「设置」里把「配置模式」改为「高级」，再在「安全」里把「Content Script API」设为「UserScripts API Dynamic」，点「保存」' : "in Tampermonkey's Settings set Config mode to Advanced, then under Security set Content Script API to UserScripts API Dynamic and click Save")
+          ? (zh ? '在 Tampermonkey 的「设置」里把「配置模式」改为「高级」，再在「安全」里把「Content Script API」设为默认的「UserScripts API」（设成「UserScripts API Dynamic」的话，它要等游戏加载完才启动），点「保存」' : "in Tampermonkey's Settings set Config mode to Advanced, then under Security set Content Script API to UserScripts API, the default (UserScripts API Dynamic starts it only after the game has loaded), and click Save")
           : manager === 'Violentmonkey' ? (zh ? '在 Violentmonkey 的「设置」→「高级」里打开「同步 page 模式」' : "in Violentmonkey's Settings, under Advanced, turn on Synchronous page mode")
             : (zh ? '在油猴管理器的设置里让它尽早运行' : 'set your userscript manager to run it as early as possible');
         line(zh ? `PokeCatch 工具箱这次没有启动：它比游戏晚启动了。刚装好或刚更新的话，刷新游戏即可；刷新后还这样，请${fix}，再刷新游戏。`
@@ -261,7 +263,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.24';
+  const VERSION = '6.12.25';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
