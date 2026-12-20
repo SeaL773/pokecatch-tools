@@ -5389,6 +5389,11 @@ test("build check: any of the game's own bundles passes under the verified BUILD
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
     assert.equal(refusal(new URL(href), true), 'url', href);
   }
+  // Poke'Catch Keep Alive's copy, a blob: URL of the game's origin (mainURL takes one only in the main script's place):
+  // as a script only, and not of another origin
+  const kept = 'blob:https://pokecatch-online.app/0f5c3b2e-43d6-4a79-9f51-99bb3b25d000';
+  assert.deepEqual([ok(kept), ok(kept, false)], [true, false]);
+  assert.equal(refusal(new URL('blob:https://example.com/0f5c3b2e-43d6-4a79-9f51-99bb3b25d000'), true), 'url');
   window.BUILD = 'ffffffffff'; assert.equal(refusal(new URL(`${base}f203bbb4dc.js`), true), 'build');
   // Not readable (a script running outside the page sees no window.BUILD), whatever the address
   delete window.BUILD; assert.equal(refusal(new URL('https://example.com/x.js'), true), 'unread');
@@ -5516,6 +5521,63 @@ test("build check: started after the game's main script on its build, the notice
   const other = refusedPage({ gm: tm });
   assert.match(other.warned[0], new RegExp(`已停用：游戏构建 ffffffffff，这版适配的是 ${BUILD}。请更新插件并刷新。Disabled: game build ffffffffff, this version is for ${BUILD}\\. Update the userscript and reload\\.$`));
   assert.match(other.notices()[0], /^PokeCatch 工具箱这次没有启动：游戏更新了/);
+});
+// The boot gate from before the game's main script is in, on a faked document: add() inserts nodes as one batch the
+// MutationObserver sees, as boot.js and Poke'Catch Keep Alive insert them; before: the nodes in when it runs
+function bootPage({ build, before = [] }) {
+  const wrapper = source.slice(source.indexOf('(function runOnVerifiedBuild(start) {'), source.indexOf('})(function (gfURL) {'));
+  const nodes = [...before], warned = [];
+  let started = 0, seen = null;
+  const ctx = {
+    window: { BUILD: build }, navigator: { language: 'zh-CN', userAgent: '' }, URL,
+    document: {
+      get scripts() { return nodes.filter((n) => n.tagName === 'SCRIPT'); },
+      querySelectorAll: (sel) => nodes.filter((n) => n.tagName === 'LINK' && (!sel.endsWith('[href]') || n.href)),
+      querySelector: () => null, readyState: 'interactive', addEventListener() {}, body: null,
+    },
+    MutationObserver: class { constructor(fn) { seen = fn; } observe() {} disconnect() { seen = null; } },
+    console: { warn: (s) => warned.push(s) }, localStorage: { getItem: () => null, setItem() {} },
+    setTimeout: () => 0, clearTimeout() {},
+    start: () => { started++; },
+  };
+  vm.runInNewContext(`${wrapper}})(start);`, ctx);
+  return { add: (...xs) => { nodes.push(...xs); seen?.([{ type: 'childList', addedNodes: xs }]); }, warned, started: () => started };
+}
+test("boot gate: Poke'Catch Keep Alive's copy of the main script (a blob: URL of the game's origin, inserted once boot.js's other scripts are in) starts it, its preload's href taken off or not; a blob: script before then, or of another origin, does not; started after the copy, or on another build, it stays off as for the main script", () => {
+  const BUILD = source.match(/^ {2}const BUILD = '([0-9a-f]+)';$/m)[1];
+  const node = (tagName, props) => ({ tagName, isConnected: true, nodeType: 1, querySelectorAll: () => [], ...props });
+  const script = (src) => node('SCRIPT', { src });
+  const preload = (href) => node('LINK', { rel: 'preload', as: 'script', href });
+  const G = 'https://pokecatch-online.app/bundle/', vendor = `${G}vendor.1a2b3c4d5e.js`, lang = `${G}lang-fr.6f7a8b9c0d.js`;
+  const kept = 'blob:https://pokecatch-online.app/0f5c3b2e-43d6-4a79-9f51-99bb3b25d000';
+  const preloads = (main) => [preload(vendor), preload(lang), preload(main)];
+  // Keep Alive from document-start, as in Chrome: the main script's preload has no href; a blob: script before the
+  // language script is in is not the main script's place
+  const p = bootPage({ build: BUILD });
+  p.add(...preloads(''));
+  p.add(script(vendor));
+  p.add(script(kept));
+  assert.equal(p.started(), 0);
+  p.add(script(lang));
+  p.add(script(kept));
+  assert.deepEqual([p.started(), p.warned], [1, []]);
+  // Run once the page is parsed (Tampermonkey's default on Firefox): the preloads keep their href. A language script
+  // boot.js asked again (?r=), and a blob: script of another origin in the main script's place, which is not the copy
+  const q = bootPage({ build: BUILD, before: [...preloads(`${G}app.3e8639af06.js`), script(vendor)] });
+  q.add(script(`${lang}?r=${BUILD}`));
+  q.add(script('blob:https://example.com/0f5c3b2e-43d6-4a79-9f51-99bb3b25d000'));
+  assert.equal(q.started(), 0);
+  q.add(script(kept));
+  assert.deepEqual([q.started(), q.warned], [1, []]);
+  // Started after the copy was in: too late
+  const late = bootPage({ build: BUILD, before: [...preloads(''), script(vendor), script(lang), script(kept)] });
+  assert.equal(late.started(), 0);
+  assert.match(late.warned[0], /已停用：启动太晚，游戏主脚本已在页面上/);
+  // Another build: off, both builds named
+  const other = bootPage({ build: 'ffffffffff', before: [...preloads(''), script(vendor), script(lang)] });
+  other.add(script(kept));
+  assert.equal(other.started(), 0);
+  assert.match(other.warned[0], new RegExp(`已停用：游戏构建 ffffffffff，这版适配的是 ${BUILD}`));
 });
 test("build check: a copy from Greasy Fork (the @downloadURL Greasy Fork writes into its header) stays off on another game build without asking anything, as Greasy Fork's rules ask, and links to its own address there; one whose header names ours on GitHub asks there as before", async () => {
   const GF = 'https://update.greasyfork.org/scripts/612345/PokeCatch%20Tools.user.js';

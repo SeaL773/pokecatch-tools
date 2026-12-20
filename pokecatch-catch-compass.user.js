@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.25
+// @version      6.12.26
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -50,8 +50,9 @@
 
 (function runOnVerifiedBuild(start) {
   'use strict';
-  // Start only when the game's main script is inserted under the verified BUILD, before it executes.
-  // BUILD and URL are deployment identifiers, not a digest of the response bytes.
+  // Start only when the game's main script is inserted under the verified BUILD, before it executes; Poke'Catch Keep
+  // Alive's copy of it (keptCopy) counts as it. BUILD and URL are deployment identifiers, not a digest of the response
+  // bytes.
   const BUILD = '921f27e475';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
@@ -64,14 +65,26 @@
     if (!raw) return null;
     try {
       const url = new URL(raw);
-      return /^\/bundle\/app(?:[.-][^/]*)?\.js$/.test(url.pathname) ? url : null;
+      return /^\/bundle\/app(?:[.-][^/]*)?\.js$/.test(url.pathname) || keptCopy(node, url) ? url : null;
     } catch { return null; }
   };
+  // Poke'Catch Keep Alive (Greasy Fork 608271, for background tabs) holds back the main script boot.js inserts, then
+  // inserts that same element with its src a blob: URL of the game's origin: the bundle with two of the game's loops
+  // patched. boot.js inserts the scripts it preloads one after the other, the main script last, so such a script
+  // inserted once all the others are in holds the main script's place. Keep Alive may have taken the href off the main
+  // script's preload: the preloads counted are those with one.
+  const keptCopy = (node, url) => {
+    if (node.tagName !== 'SCRIPT' || url.protocol !== 'blob:' || url.origin !== GAME_ORIGIN) return false;
+    const inserted = new Set([...document.scripts].map((s) => s.src.replace(/[?&]r=[0-9a-f]+$/, '')));
+    const rest = [...document.querySelectorAll('link[rel="preload"][as="script"][href]')].filter((link) => !mainURL(link));
+    return rest.length > 0 && rest.every((link) => inserted.has(link.href));
+  };
   // Why a main script is refused, or null for the one checked: the game build boot.js set (window.BUILD, which a script
-  // running outside the page can't read), then its address
+  // running outside the page can't read), then its address (a blob: one: Keep Alive's copy, which mainURL takes only in
+  // the main script's place)
   const refusal = (url, script) => typeof window.BUILD !== 'string' ? 'unread' : window.BUILD !== BUILD ? 'build'
-    : url.origin === GAME_ORIGIN && MAIN.test(url.pathname) && !url.hash &&
-      (!url.search || (script && url.search === '?r=' + BUILD)) ? null : 'url';
+    : url.origin === GAME_ORIGIN && (url.protocol === 'blob:' ? script : MAIN.test(url.pathname) && !url.hash &&
+      (!url.search || (script && url.search === '?r=' + BUILD))) ? null : 'url';
   // Off, the console says why, with this version and its manager, for reports: started after the game's main script
   // ('late'), the game build unread or another one, an unexpected main script, or none in MAX_WAIT_MS
   const warn = (why, url) => {
@@ -263,7 +276,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.25';
+  const VERSION = '6.12.26';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
