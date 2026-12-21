@@ -6521,6 +6521,7 @@ function battleGame({ mons, need, rule = null, pace = null, zoneTeam = null, eli
     getMon, allMons: () => [...G.S.mons], underMons: () => (G.S.under?.slots || []).flatMap((s) => s.mons || []), isLegend, speciesOf: species, beingOf: being, oneSpecies, rankOf: (m) => m?.rank || 0,
     eliteTeam: (list) => { let n = 0; return oneSpecies(list).filter((u) => !isLegend(getMon(u)?.id) || n++ < 1); },
     holdsOne: (list, m) => list.some((u) => being(getMon(u)) === being(m) || apart(m, getMon(u))),
+    sideOf: (reg) => (G.S.link ? (reg === G.S.link.to ? 'to' : 'from') : null),
     eventTeam: (key) => (G.S.eventTeams[key] ||= []),
   });
   Object.assign(g.ns.Adventure, {
@@ -6717,6 +6718,104 @@ test('battles: a legend zone\'s row queues its legend as the Pokédex does, and 
   g.run('toggleQueueRow(145, 145)');
   assert.deepEqual(JSON.parse(g.values.get('cc-queue')), []);
 });
+// Roaming legends on the fake game: Tornadus (641) in chapter 1 and Thundurus (642) in chapter 2 of Unova, each as the
+// save has it (S.roam). As the game does, a run of a chapter built on a save has the one in it on an outdoor step while
+// its stay lasts there; beaten, it has a Ball thrown at it, and that catch kept, unless it cannot be caught, when it
+// leaves calm; and a team down on a chapter is a defeat. Kept: the runs built and the Balls thrown.
+function roamBattle({ need, mons, team = [] }) {
+  const g = battleGame({ need, mons, mods: () => ({ Roaming: { level: () => 100 } }) });
+  const G = g.ns.Game, A = g.ns.Adventure, step = A.step, live = { built: [], balls: 0 };
+  g.ns.STORY.CHAPTERS.forEach((c, ch) => { c.name = `Badge ${ch}`; });
+  Object.assign(g.state, { team, roam: { at: { 641: { ch: 1, until: Date.now() + 600000 }, 642: { ch: 2, until: Date.now() + 600000 } }, caught: [] } });
+  A.buildChapter = (ch) => {
+    const S = G.S, id = Object.keys(S.roam.at).find((k) => S.roam.at[k].ch === ch && S.roam.at[k].until > G.now());
+    live.built.push({ ch, S });
+    Object.assign(S.adv, { chapter: ch, node: 0, battle: null, zone: null, nodes: [{ type: 'trainer' }, { type: 'wild', bg: 'sea', ...(id && { roamer: +id }) }] });
+  };
+  A.step = () => {
+    const S = G.S, n = S.adv.nodes[S.adv.node], b = S.adv.battle, ev = step();
+    if (!b) { S.adv.battle.roam = n.roamer || null; return ev; }
+    if (!ev.some((e) => e.type === 'victory')) return ev.map((e) => (e.type === 'fled' ? { type: 'defeat' } : e));
+    if (!b.roam || b.enemies[0].nocatch) return [{ type: 'fled', calm: true }];
+    live.balls++;
+    S.roam.caught.push(b.roam);
+    return ev;
+  };
+  return { g, live };
+}
+const roamKeys = (g) => Array.from(g.run('btFights().filter((f) => f.kind === "roam").map((f) => [f.key, f.ch, f.reg])'), (x) => Array.from(x));
+test('battles: each roaming legend still free is listed in the chapter the save has it in, while it moves too, and only in a region open', () => {
+  const { g } = roamBattle({ need: () => 140, mons: fillers() });
+  const chapters = [['roam:641', 1, 'unova'], ['roam:642', 2, 'unova']];
+  assert.deepEqual(roamKeys(g), chapters);
+  // Its stay over, until the game moves it on; there, the same fight
+  g.state.roam.at[641].until = Date.now() - 1000;
+  assert.deepEqual(roamKeys(g), chapters);
+  g.state.roam.at[641] = { ch: 0, until: Date.now() + 600000 };
+  assert.deepEqual(roamKeys(g), [['roam:641', 0, 'unova'], ['roam:642', 2, 'unova']]);
+  // Caught, not placed yet, in a region not open or past the furthest chapter reached
+  g.state.roam.caught.push(641);
+  assert.deepEqual(roamKeys(g), [['roam:642', 2, 'unova']]);
+  g.ns.STORY.regionOf = (ch) => ({ key: ch === 2 ? 'johto' : 'unova' });
+  g.ns.STORY.regionUnlocked = (reg) => reg === 'unova';
+  assert.deepEqual(roamKeys(g), []);
+  g.ns.STORY.regionUnlocked = () => true;
+  assert.deepEqual(roamKeys(g), [['roam:642', 2, 'johto']]);
+  g.adv.unlocked = 1;
+  assert.deepEqual(roamKeys(g), []);
+  g.adv.unlocked = 2;
+  delete g.state.roam.at[642];
+  assert.deepEqual(roamKeys(g), []);
+  // Before the region's Champion is beaten there are none
+  const early = roamBattle({ need: () => 140, mons: fillers() }).g;
+  early.adv.badges = [];
+  assert.deepEqual(roamKeys(early), []);
+});
+test('battles: a roaming legend is met on a run of its chapter on copies of the save, where it stays and no Ball is thrown; the main team is the one weighed, and Apply puts the best in as it', async () => {
+  // Every run asks 140 power: Kyurem with five others gets there, the main team (60) does not. Its stay ends before it
+  // is worked out: the copies keep it in its chapter
+  const weak = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6'];
+  const { g, live } = roamBattle({ need: () => 140, mons: [{ uid: 'kyurem', id: 646, power: 100 }, ...fillers()], team: [...weak] });
+  g.state.roam.at[641].until = Date.now() - 1000;
+  const before = JSON.stringify(g.state);
+  const res = await battleOf(g, 'roam');
+  assert.deepEqual([Array.from(res.now.uids), res.now.wins, res.best.wins, res.best.n], [weak, 0, 60, 60]);
+  assert.deepEqual(Array.from(res.best.uids), ['kyurem', 'f1', 'f2', 'f3', 'f4', 'f5']);
+  assert.ok(live.built.length >= 120 && live.built.every((x) => x.ch === 1 && x.S !== g.state));
+  assert.equal(live.balls, 0);
+  assert.equal(JSON.stringify(g.state), before);
+  assert.ok(!g.calls.some((c) => c[0] === 'save'));
+  assert.equal(g.run('btApply("roam:641")'), true);
+  assert.deepEqual(Array.from(g.state.team), ['kyurem', 'f1', 'f2', 'f3', 'f4', 'f5']);
+  assert.deepEqual(Object.keys(g.state.eventTeams), []);
+  assert.ok(g.calls.some((c) => c[0] === 'save'));
+});
+test('battles: during an expedition a roaming legend on the other side is weighed against, and Apply sets, the main team kept there, the one in use here left alone', async () => {
+  const kept = ['f1', 'f2', 'f3'];
+  const { g } = roamBattle({ need: () => 140, mons: [{ uid: 'kyurem', id: 646, power: 100 }, ...fillers()], team: ['f6'] });
+  g.state.link = { from: 'unova', to: 'kalos', side: 'to', stash: { team: [...kept] } };
+  const res = await battleOf(g, 'roam');
+  assert.deepEqual(Array.from(res.now.uids), kept);
+  assert.equal(g.run('btApply("roam:641")'), true);
+  assert.deepEqual(Array.from(g.state.link.stash.team), Array.from(res.best.uids));
+  assert.deepEqual(Array.from(g.state.team), ['f6']);
+  // Arceus is of no region: fought from the side you are on
+  assert.deepEqual(Array.from(g.run('btHeld({ kind: "wb", key: "wb:1:1", team: "wb" })')), ['f6']);
+  // Back on its side, the main team is the one in use
+  Object.assign(g.state.link, { side: 'from', stash: { team: ['f6'] } });
+  g.state.team = [...kept];
+  assert.deepEqual(Array.from(g.run('btTeamNow(btFights().find((f) => f.key === "roam:641"))')), kept);
+});
+test('battles: a roaming legend\'s row tells its chapter and how long it stays there, or that it is moving, and queues it', () => {
+  const { g } = roamBattle({ need: () => 140, mons: fillers() });
+  const row = () => rowOf(g, '(x) => x.key === "roam:641"');
+  assert.ok(row().includes(`${g.run('T().roamHere')} · Badge 1<`));
+  assert.ok(row().includes(`title="${g.run('T().roamAt("Badge 1", 10)')}"`));
+  assert.match(row(), /data-bt-calc="roam:641"/);
+  assert.match(row(), /data-queue-row="641" data-queue-id="641" aria-pressed="false"/);
+  g.state.roam.at[641].until = Date.now() - 1000;
+  assert.ok(row().includes(`${g.run('T().roamHere')} · ${g.run('T().roamMoving')}<`) && !row().includes('Badge 1'));
+});
 test('battles: when no team wins, the team from the box coming closest is still offered, full, and Apply puts it in', async () => {
   // Every run asks 1000 power, more than any team has: the zone's team, Kyurem alone (100), takes a tenth of the
   // legend's health, and Kyurem with five others (150) more
@@ -6910,6 +7009,23 @@ test('battles: an Elite fight\'s battle port is held to the game\'s steps, so on
   assert.deepEqual(await search(plays(true)), { best: game.best, on: false });
   assert.deepEqual(await search('() => { throw new Error("port"); }'), { best: game.best, on: false });
   assert.deepEqual(await search('() => { throw Object.assign(new Error("gone"), { unported: true }); }'), { best: game.best, on: true });
+});
+test('battles: a roaming legend\'s runs in the battle port are held to the game\'s steps too, and a port ending them apart is turned off', async () => {
+  const search = async (port) => {
+    const { g } = roamBattle({ need: (seed) => (seed % 3 === 0 ? 200 : 100), mons: [{ uid: 'mewtwo', id: 150, power: 100 }, ...fillers()] });
+    if (port) g.run(`btEng = { fight: ${port} }`);
+    const res = await battleOf(g, 'roam');
+    return { best: JSON.stringify([res.best.uids, res.best.wins, res.best.n, res.best.steps]), on: g.run('btTrialEng.roam.on') };
+  };
+  const plays = (end) => `(adv, max) => {
+    let steps = 0, ev = [];
+    while (steps < max && !ev.some((e) => e.type === 'defeat' || e.type === 'fled')) { ev = NS.Adventure.step(); steps++; }
+    return { ev: ${end}, steps, ties: 0 };
+  }`;
+  const game = await search(null);
+  assert.match(game.best, /,40,60,/);
+  assert.deepEqual(await search(plays('ev')), { best: game.best, on: true });
+  assert.deepEqual(await search(plays("[{ type: 'fled', calm: true }]")), { best: game.best, on: false });
 });
 // The game's update hook (Update.between) on the fake: called in the same step as a lost fight's team goes down, as the
 // game's defeat does. Its boot.js names the build given (or fails to load, or stalls until the check gives it up), the
@@ -7213,6 +7329,19 @@ test('gym planner: during an expedition a catch on the way is from the region it
   g.ns.Game.can = (m, kind, reg) => (kind !== 'region' || (reg === 'johto') === ((m.reg || 'kanto') === 'johto') ? null : 'linked');
   const r = await computeOf(g, 'gym:4');
   assert.deepEqual(Array.from(r.catches, (c) => [c.id, c.how.ch, c.wins, c.n]), [[90, 4, 60, 60]]);
+});
+test('gym planner: during an expedition a gym on the other side is weighed against, and Apply sets, the main team kept there, the one in use here left alone', async () => {
+  // You are on Unova's side, its 90 in use. Eve's gym, in Johto, asks 150: more than the 30 kept there has (3 × 30),
+  // less than Johto's 50 (4 × 60)
+  const g = gymGame({ mons: [{ uid: 'a', id: 50, level: 60, reg: 'johto' }, { uid: 'c', id: 30, level: 30, reg: 'johto' }, { uid: 'b', id: 90, level: 30, reg: 'unova' }], need: () => 150, chapter: 4, unlocked: 4, johto: true });
+  g.state.team = ['b'];
+  g.state.link = { from: 'unova', to: 'johto', side: 'from', stash: { team: ['c'] } };
+  g.ns.Game.can = (m, kind, reg) => (kind !== 'region' || (reg === 'johto') === ((m.reg || 'kanto') === 'johto') ? null : 'linked');
+  const r = await computeOf(g, 'gym:4');
+  assert.deepEqual([Array.from(r.now.uids), r.now.wins, r.best.wins], [['c'], 0, 60]);
+  assert.ok(r.best.uids.includes('a') && !r.best.uids.includes('b'));
+  assert.equal(g.run('btApply("gym:4")'), true);
+  assert.deepEqual([Array.from(g.state.link.stash.team), Array.from(g.state.team)], [Array.from(r.best.uids), ['b']]);
 });
 test('gym planner: a catch you can get now comes before one further on, even adding fewer runs, a spot with its catch rate', async () => {
   // Runs ask 150, 250 and 300 in turn: the trained pair (160) wins a third. 50 from Route 1 (a chapter reached) at
