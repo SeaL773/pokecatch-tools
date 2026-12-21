@@ -7322,7 +7322,7 @@ test('chapter preview: the next chapters list the species met there first, gifts
 // cloud's) is counted, and the first step played is kept. With trainer, the game's trainer challenge as well: Korrina's
 // shiny Mega Lucario at the Tower of Mastery, in any weather (a raid with a trainer and no `when`).
 function megaGame({ mons, need, shinyBoss = false, zoneTeams = {}, trainer = false, globals = {} }) {
-  const live = { raid: true, week: true, held: true, cap: true, won: [], banned: [], seen: [] };
+  const live = { raid: true, week: true, held: true, cap: true, next: null, opens: null, fought: null, won: [], banned: [], seen: [] };
   const chapterZone = { id: 9070801, mch: 'slowbronite', zone: 'Route 12-13', boss: 70801, region: 'kanto', weather: 'rain', level: 100 };
   const towerZone = { id: 9074481, mch: 'lucarionite', zone: 'Tour Maîtrise', boss: 74481, region: 'kalos', level: 100 };
   const weekZone = { id: 71501, mega: true, base: 150, region: 'kalos', zone: 'Raid Méga légendaire', bg: 'sky', level: 100, dex: [1, 721] };
@@ -7341,8 +7341,12 @@ function megaGame({ mons, need, shinyBoss = false, zoneTeams = {}, trainer = fal
     MegaRaid: {
       PLACE: 'Raid Méga légendaire', weekKey: () => '2026-12-01', loadWeek: () => { live.banned.push('loadWeek'); },
       open: (id) => { G.S.megaRaid ||= {}; return id === weekZone.id && live.week; },
-      // A day without the raid; this week's boss, while the game holds the week
+      // A day without the raid, on the game's own clock (Game.time, which a run's clock leaves as it is); this week's
+      // boss, while the game holds the week
       closed: () => !live.week, isBoss: (id) => id === weekZone.id && live.week && live.held,
+      // The next raid as the game names it on the days between, and when it opens; Kalos's League won, the boss's base
+      // Pokémon owned
+      next: () => live.next, weekEnds: () => live.opens, unlocked: () => true, ready: (id) => id === weekZone.id, capDone: () => live.cap,
       // As the game has it: the capture step until the Mega is caught, then the next Elite tier, then the ✦ step
       nextStep: (id) => {
         const LZ = g.ns.LegendZones, best = LZ.eliteBest(id);
@@ -7366,6 +7370,10 @@ function megaGame({ mons, need, shinyBoss = false, zoneTeams = {}, trainer = fal
   g.ns.Adventure.step = () => {
     const adv = G.S.adv, node = adv.nodes[adv.node];
     if (!live.seen.length) live.seen.push(JSON.parse(JSON.stringify({ zone: adv.zone, node, elite: G.S.elite || null })));
+    // As the game meets a zone's foe: the zone checked first, the team sent out of one shut
+    if (!adv.battle && adv.zone && g.ns.LegendZones.shut(adv.zone.id)) { Object.assign(adv, { zone: null, nodes: [], node: 0 }); return [{ type: 'zoneShut' }]; }
+    // The zone the battle is fought in, and the game's clock then
+    if (adv.battle && !live.fought) live.fought = { zone: JSON.parse(JSON.stringify(adv.zone)), at: G.now() };
     if (!node?.megaRaid) return step();
     if (!MC.active(node.megaRaid)) { Object.assign(adv, { zone: null, nodes: [], node: 0, battle: null }); return [{ type: 'megaRaidGone' }]; }
     if (!adv.battle) return step();
@@ -7845,6 +7853,51 @@ test('battles: a Legendary Mega Raid row worked out once the game no longer hold
   const res = await battleOf(g, 'mraid');
   assert.equal(res.shut, true);
   assert.deepEqual([live.seen, live.banned], [[], []]);
+});
+test('battles: on the days between, the next Legendary Mega Raid is listed once the game names it, at the step picked on its card (else the game\'s), and worked out as when it opens, its boss met with the zone left out, which the game holds shut until its day; Apply puts the team in ahead', async () => {
+  // Every run asks 230 power: Mewtwo, Mega A and four others get there
+  const mons = [{ uid: 'mewtwo', id: 150, power: 100 }, { uid: 'megaA', id: 70031, power: 90 }, ...fillers()];
+  const { g, live } = megaGame({ need: () => 230, mons });
+  // The raid shut, the next one named, opening in five hours; the game holds no week
+  const opens = Date.now() + 5 * HOUR;
+  Object.assign(live, { week: false, held: false, next: { week: '2026-12-08', boss: 71501, stage: 5 }, opens });
+  const f = g.run('btFights().find((x) => x.kind === "mraid")');
+  assert.deepEqual([f.key, f.tier, f.chroma, f.ahead, f.at, f.team], ['mraid:71501:2026-12-08:1:ahead', 1, 0, true, opens, 'zone:71501']);
+  // Its card: when the raid opens, then its step; the steps as the game's reward track has them, the game's picked
+  const row = rowOf(g, '(x) => x.kind === "mraid"');
+  assert.match(row, /传说超级团体战 · \S+ \d\d:\d\d 开放 · 精英 I</);
+  assert.deepEqual([...row.matchAll(/data-bt-mstep="71501:(\d)"( class="cc-sel")?/g)].map((m) => [+m[1], !!m[2]]), [[7, false], [1, true], [2, false], [3, false], [4, false], [5, false], [6, false]]);
+  const res = await battleOf(g, 'mraid');
+  assert.deepEqual([res.best.wins, res.when], [60, opens]);
+  // The step meeting the boss played with the zone out (the game's check would send the team out of the raid, shut on its
+  // own clock), the battle with it back in, the run's clock at the opening
+  assert.equal(live.seen[0].zone, null);
+  assert.deepEqual([live.fought.zone.id, live.fought.zone.elite, live.fought.at], [71501, 1, opens]);
+  assert.deepEqual(live.banned, []);
+  assert.deepEqual([g.state.elite, g.state.megaRaid], [undefined, undefined]);
+  assert.ok(!g.calls.some((c) => c[0] === 'save'));
+  assert.equal(g.run('btApply("mraid:71501:2026-12-08:1:ahead")'), true);
+  assert.deepEqual(Array.from(g.state.eventTeams['zone:71501']), Array.from(res.best.uids));
+  // Its ✦ picked, the shiny caught already: played on a copy with every tier beaten, the capture made, the shiny not caught
+  g.state.elite = { 71501: { r: { t: 5 }, mc: { caught: 1 }, cx: { caught: 1 } } };
+  g.run('btMegaPick[71501] = 6');
+  const fc = g.run('btFights().find((x) => x.kind === "mraid")');
+  assert.deepEqual([fc.key, fc.tier, fc.chroma], ['mraid:71501:2026-12-08:c2:ahead', 6, 2]);
+  Object.assign(live, { seen: [], fought: null });
+  assert.equal((await battleOf(g, 'mraid')).best.wins, 60);
+  const copy = live.seen[0].elite[71501];
+  assert.deepEqual([copy.r.t, copy.mc.caught, copy.cx, live.fought.zone.elite, live.fought.zone.chroma], [5, 1, null, 5, 2]);
+  assert.deepEqual(live.banned, []);
+  // On the raid's day, the week held: the step picked, the tiers before it beaten on the copy
+  Object.assign(live, { week: true, held: true, next: null, opens: null, seen: [], fought: null });
+  g.run('btMegaPick[71501] = 3');
+  const fo = g.run('btFights().find((x) => x.kind === "mraid")');
+  assert.deepEqual([fo.key, fo.tier, fo.ahead], ['mraid:71501:2026-12-01:3', 3, undefined]);
+  await battleOf(g, 'mraid');
+  assert.deepEqual([live.seen[0].zone.elite, live.seen[0].elite[71501].r.t, live.fought.zone.elite], [3, 2, 3]);
+  // Another boss named next: not listed
+  Object.assign(live, { week: false, next: { week: '2026-12-08', boss: 73801, stage: 5 } });
+  assert.equal(g.run('btFights().some((x) => x.kind === "mraid")'), false);
 });
 test('battles: an Elite League is listed at its next tier and played as the game starts it, each member at full level behind their chapter\'s Pokémon Center; one legendary to a team and none the region keeps out; Apply puts the team in the league\'s own', async () => {
   // Every run asks 150 power: Mewtwo with five others gets there; the one from across a link (999) or Lugia as well,

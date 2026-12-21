@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.12.28
+// @version      6.12.29
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -276,7 +276,7 @@
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  const VERSION = '6.12.28';
+  const VERSION = '6.12.29';
   window.__pcTools = VERSION;
   window.__eggQuery = true;
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
@@ -583,7 +583,7 @@
       btBanSet: '应用禁用', btBanUndo: '还原禁用', btBanMine: '已禁用',
       btOpenNow: '开放中', btSealed: '封印未解', btTier: (r) => `精英 ${r}`, btMcap: (p) => `捕获 · 每赢一次 ${p}% 抓到`, btLeagueName: (r) => `${r}联盟`,
       btChroma: (p) => `精英 ✦ · 每赢一次 ${p}% 抓到`,
-      btMegaWeek: '本周传说超级团体战', btMch: (c) => `超级团体战 · ${c}`, btMchTrainer: (who, c) => `训练家挑战 · ${who} · ${c}`, btShinyBoss: '异色',
+      btMegaWeek: '本周传说超级团体战', btMegaNext: (w) => `传说超级团体战 · ${w} 开放`, btMegaCap: '捕获', btMegaPick: '要计算的阶', btMch: (c) => `超级团体战 · ${c}`, btMchTrainer: (who, c) => `训练家挑战 · ${who} · ${c}`, btShinyBoss: '异色',
       btHere: '本章', btWayFrom: (c) => `从${c}打起`, btFighting: '这场对战正在进行，打完再应用', btStale: '有队员已不能上场，请重新计算', btMoved: '游戏里的队伍已换过，请重新计算',
       btCapLv: (lv) => `等级上限 Lv.${lv}`, btCap: (lv) => `上限 Lv.${lv}`, btFoeTeam: '对手', btLvNow: '现在的等级', btTrained: (lv) => `练到 Lv.${lv}`, btEvolved: (a, b) => `${a}（练成${b}）`,
       btCatchHead: '推荐捕捉', btCatchNone: '路上能抓到的都提不高胜率', btGain: (p) => `+${p}%`,
@@ -660,7 +660,7 @@
         ugFossil: '复活的化石是不是异色，由存档里的化石计数事先定好，所以能算出往后第几只是异色。',
         ugGeode: '晶洞开出哪颗宝石，由存档里这一档已开的数量事先定好，所以能列出接下来每一颗。宝石从你拥有的宝可梦的属性里抽，抓到新属性后可能会变。金框比晶洞高一档，蓝框还会掉超级进化石，绿框是手上的晶洞现在开就会得到的。',
         ugPlan: '用照搬游戏代码的模拟（不存档）为每个栏位的下一条通道找出要派的队伍，同一只宝可梦不会派两次。灰色的现在派不出去，鼠标移上去看原因。\n每一次掉什么由编号定好，所以派哪几个栏位、按什么顺序派也一起挑好了：按编号顺序派，并用「应用」设好队伍顺序和出发层，结果才准。\n还会把今天剩下的每一次都排上：一轮派完，等所有栏位都回来再派下一轮，那时每条通道都已知道，重新计算就能挑出最合适的搭配。后面几轮的通道出发时才抽，就按游戏的抽法算出每条通道的机会，按期望安排队伍（所有晶洞按碎片价值算，传说和至尊另加），强队留给能多拿的那一次。',
-        battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍。「应用」像在游戏里选队一样换上它，道馆换的是主队伍。胜率下面是赢一场的用时（按现在的游戏速度；团体战是打倒首领的回合数），胜率一样时选赢得更快的。传说区域、章节的超级团体战和阿尔宙斯的捕获战要反复打：首领的血量不随上场的数量变，每只宝可梦都要轮流出手，弱的那只只会拖慢，所以推荐的队伍可能不满 6 只。传说区域、精英和超级团体战还会试禁用招式（只留能让对手中毒、灼伤或麻痹的招式），明显更好、另测 120 场仍然更好才列出，胜率按那 120 场算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。对战塔会试让等阶 II 及以下的宝可梦攻击招式只用能让对手中毒或灼伤的，同样的局数平均高 1 层以上才列出；对战塔每一局按开始时的禁用打到底，所以新的一局开始前「应用禁用」，开始后就可以「还原禁用」。追捕队列换队时不设禁用。',
+        battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍。「应用」像在游戏里选队一样换上它，道馆换的是主队伍。胜率下面是赢一场的用时（按现在的游戏速度；团体战是打倒首领的回合数），胜率一样时选赢得更快的。传说超级团体战在游戏预告下一场后就会列出，按开放时计算；卡片上可以点选要算的阶（捕获、精英 I 到 V、✦），打过的带 ✓。传说区域、章节的超级团体战和阿尔宙斯的捕获战要反复打：首领的血量不随上场的数量变，每只宝可梦都要轮流出手，弱的那只只会拖慢，所以推荐的队伍可能不满 6 只。传说区域、精英和超级团体战还会试禁用招式（只留能让对手中毒、灼伤或麻痹的招式），明显更好、另测 120 场仍然更好才列出，胜率按那 120 场算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。对战塔会试让等阶 II 及以下的宝可梦攻击招式只用能让对手中毒或灼伤的，同样的局数平均高 1 层以上才列出；对战塔每一局按开始时的禁用打到底，所以新的一局开始前「应用禁用」，开始后就可以「还原禁用」。追捕队列换队时不设禁用。',
       },
     },
     en: {
@@ -937,7 +937,7 @@
       btBanSet: 'Apply bans', btBanUndo: 'Put back', btBanMine: 'Banned',
       btOpenNow: 'Open now', btSealed: 'Still sealed', btTier: (r) => `Elite ${r}`, btMcap: (p) => `Capture · ${p}% to catch per win`, btLeagueName: (r) => `${r} League`,
       btChroma: (p) => `Elite ✦ · ${p}% to catch per win`,
-      btMegaWeek: 'Legendary Mega Raid of the week', btMch: (c) => `Mega Raid · ${c}`, btMchTrainer: (who, c) => `Trainer challenge · ${who} · ${c}`, btShinyBoss: 'shiny',
+      btMegaWeek: 'Legendary Mega Raid of the week', btMegaNext: (w) => `Legendary Mega Raid · opens ${w}`, btMegaCap: 'Capture', btMegaPick: 'Step to work out', btMch: (c) => `Mega Raid · ${c}`, btMchTrainer: (who, c) => `Trainer challenge · ${who} · ${c}`, btShinyBoss: 'shiny',
       btHere: 'This chapter', btWayFrom: (c) => `from ${c}`, btFighting: 'This fight is under way; apply once it is over', btStale: 'A team member can no longer fight; work it out again', btMoved: 'The team changed in the game; work it out again',
       btCapLv: (lv) => `Level cap ${lv}`, btCap: (lv) => `Cap Lv.${lv}`, btFoeTeam: 'Opponent', btLvNow: 'Levels now', btTrained: (lv) => `Trained to Lv.${lv}`, btEvolved: (a, b) => `${a} (as ${b})`,
       btCatchHead: 'Worth catching', btCatchNone: 'Nothing to catch on the way raises it', btGain: (p) => `+${p}%`,
@@ -1014,7 +1014,7 @@
         ugFossil: 'Whether a revived fossil is shiny is fixed in advance by the fossil count in your save, so the next shiny is known.',
         ugGeode: 'Which gem a geode gives is fixed in advance by how many of that kind you have opened, so each one to come is listed. Gems are drawn from the types of the Pokémon you own, so a new type caught can change them. Gold: a tier above its geode; blue: a Mega Stone too; green: what the geodes you hold give now.',
         ugPlan: 'Uses a port of the game’s own simulation (nothing saved) to find the team each bay sends to its next tunnel, no Pokémon going twice. Faded ones cannot go now: hover for why.\nWhat a run brings is fixed by its number, so it also picks which bays send and in what order: send in the numbered order, with Apply setting the team order and start floor, for these results.\nIt also plans every run left today, round by round: once a round is sent, wait till every bay is back before sending the next, so every tunnel is known by then and working it out again finds the best match. The later rounds’ tunnels are drawn as the bays leave, so by how the game draws them each tunnel’s chance is worked out, and the teams are set to bring the most on those odds (every geode by its shards, legendary and Supreme ones counting extra), a strong team waiting for the run it brings the most on.',
-        battle: 'Work it out simulates the fight on a copy of your save and finds the best team in your PC. Apply puts it in as the game’s team picker does; for a gym, as your main team. Under each chance is the time a win takes (at the game speed set; for a raid, the turns to bring the boss down), and of teams winning as often the faster is picked. Legend zones, the chapters’ Mega Raids and Arceus’s capture fight are played again and again: the boss has the same health however many come and each Pokémon takes its turn, so a much weaker one only slows the win, and the best team may be short of six. For legend zones, Elite and Mega Raids it also tries banning moves (keeping only those that can poison, burn or paralyse the foe) and lists the bans when they clearly help and still do on 120 other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). For the Battle Tower it tries cutting the damaging moves of Pokémon of rank II or below to those that can poison or burn, listed when the same runs go a floor higher on average; a Tower run keeps the bans its Pokémon held as it started, to its end, so Apply bans before a run starts, and once it has you can Put back. The hunt queue puts teams in without bans.',
+        battle: 'Work it out simulates the fight on a copy of your save and finds the best team in your PC. Apply puts it in as the game’s team picker does; for a gym, as your main team. Under each chance is the time a win takes (at the game speed set; for a raid, the turns to bring the boss down), and of teams winning as often the faster is picked. The Legendary Mega Raid is listed once the game names the next one, worked out as when it opens; its card picks the step to work out (Capture, Elite I to V, ✦), those beaten ticked. Legend zones, the chapters’ Mega Raids and Arceus’s capture fight are played again and again: the boss has the same health however many come and each Pokémon takes its turn, so a much weaker one only slows the win, and the best team may be short of six. For legend zones, Elite and Mega Raids it also tries banning moves (keeping only those that can poison, burn or paralyse the foe) and lists the bans when they clearly help and still do on 120 other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). For the Battle Tower it tries cutting the damaging moves of Pokémon of rank II or below to those that can poison or burn, listed when the same runs go a floor higher on average; a Tower run keeps the bans its Pokémon held as it started, to its end, so Apply bans before a run starts, and once it has you can Put back. The hunt queue puts teams in without bans.',
       },
     },
   };
@@ -3315,6 +3315,11 @@
   const fmtAt = (t, from = null) => {
     const d = new Date(t), hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     return d.toDateString() === new Date(from ?? gameNow()).toDateString() ? hm : `${T().tomorrow} ${hm}`;
+  };
+  // A moment days off: its day of the week and clock time
+  const weekdayAt = (t) => {
+    const d = new Date(t), loc = lang === 'zh' ? 'zh-CN' : 'en-US';
+    return `${d.toLocaleDateString(loc, { weekday: 'short' })} ${d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`;
   };
 
   // ---------- Automatic moves ----------
@@ -7669,7 +7674,12 @@
   // The Legendary Mega Raid's capture step, as the game numbers it (MegaRaid.nextStep; since v0.6.245 its first step,
   // until MegaRaid.capDone): the Mega fought as at Elite I, one Ball thrown on each win, Elites I to V open once caught
   const BT_MCAP = 7;
+  // Its steps as the game's reward track lays them out: the capture, Elite I to V, the ✦
+  const BT_MEGA_STEPS = [BT_MCAP, 1, 2, 3, 4, 5, BT_CHROMA];
   let btRes = {}, btJob = null, btAll = null;
+  // The step picked on a Legendary Mega Raid's card, by its zone, for the page's life: its fight is worked out at that
+  // step, else at the one the game has it at
+  const btMegaPick = {};
   // The tab picked on the Battles page: a kind of fight (the game's Event page as one: Arceus, the raids, the daily
   // modes and the Battle Tower; the Mega Raids as one) and, for legend zones and Elite legends, a region. One with no
   // fight left falls back to the first with one; one kept from an earlier version (the daily modes' or the Tower's own)
@@ -7697,6 +7707,8 @@
     return LZ.chromaStage?.(z.id) === 2 ? BT_CHROMA : 0;
   }
   const btTierKey = (tier, chroma) => (tier === BT_CHROMA ? `c${chroma}` : tier);
+  // A Legendary Mega Raid's fight: its week and step (its ✦ always the shiny to catch), one ahead of its day apart
+  const btMegaKey = (id, week, tier, ahead) => `mraid:${id}:${week}:${btTierKey(tier, tier === BT_CHROMA ? 2 : 0)}${ahead ? ':ahead' : ''}`;
   // A legend zone's place in its region's list on the game's Adventure page (Screens.map), top to bottom: the chapters
   // before the League, each followed by the zones it holds, the League, the zones no chapter holds, then the chapters
   // after the League with theirs. A zone's chapter as the game finds it: none for an end zone, the one it names (at),
@@ -7732,19 +7744,24 @@
       });
     } catch {}
     // The week's Legendary Mega Raid while the game lets it be fought (Tuesdays, once Kalos's League is won and its
-    // base Pokémon owned), at the step the game has it at (MegaRaid.nextStep: its capture step until the Mega is
-    // caught, then its next tier, then its ✦), kept for its place among the Events below; and each chapter's Mega Raid
-    // up now or within 24 hours in a chapter reached, with its boss as the game draws it: the ones up now first, then by
-    // when they next come. Asked on a deep copy of the save's Mega records, which these modules' getters set up in the
-    // save the first time and fill in below the top level.
+    // base Pokémon owned) and, on the days between, the next one once the game names it (MegaRaid.next, as its Event
+    // page does), ahead of its day as that day would let it be fought: at the step picked on its card (btMegaPick), else
+    // the one the game has it at (MegaRaid.nextStep: its capture step until the Mega is caught, then its next tier, then
+    // its ✦), kept for its place among the Events below; and each chapter's Mega Raid up now or within 24 hours in a
+    // chapter reached, with its boss as the game draws it: the ones up now first, then by when they next come. Asked on
+    // a deep copy of the save's Mega records, which these modules' getters set up in the save the first time and fill in
+    // below the top level.
     const MR = NS.MegaRaid, MC = NS.MegaChapters, weekly = [];
     if (MR || MC) {
       try {
         const S = NS.Game.S, copy = (v) => (v == null ? v : JSON.parse(JSON.stringify(v))), raids = [];
         NS.Game.sandbox({ ...S, mega: copy(S.mega), megaRaid: copy(S.megaRaid) }, () => {
+          const next = MR?.closed() ? MR.next() : null;
           for (const z of MR ? LZ.MEGA_ZONES || [] : []) {
-            const tier = MR.nextStep(z.id), chroma = tier === BT_CHROMA ? LZ.chromaStage(z.id) : 0;
-            if (tier && MR.open(z.id)) weekly.push({ kind: 'mraid', key: `mraid:${z.id}:${MR.weekKey()}:${btTierKey(tier, chroma)}`, id: z.id, reg: z.region, foe: LZ.eliteFoe(z) ?? z.id, tier, chroma, team: `zone:${z.id}` });
+            const step = MR.nextStep(z.id), ahead = next?.boss === z.id;
+            if (!step || !(ahead ? MR.unlocked() && MR.ready(z.id) : MR.open(z.id))) continue;
+            const tier = btMegaPick[z.id] || step, week = ahead ? next.week : MR.weekKey();
+            weekly.push({ kind: 'mraid', key: btMegaKey(z.id, week, tier, ahead), id: z.id, reg: z.region, foe: LZ.eliteFoe(z) ?? z.id, tier, chroma: tier === BT_CHROMA ? 2 : 0, week, ...(ahead ? { ahead, at: MR.weekEnds() } : {}), team: `zone:${z.id}` });
           }
           for (const r of MC?.RAIDS || []) {
             const st = raidState(r.key), up = MC.active(r.key);
@@ -7973,11 +7990,12 @@
   // a time up to a month ahead; NaN when it does not open. A chapter's Mega Raid is fought only while it is up, so one
   // not up now is played at the start of its next hour within 24 hours. The week's Legendary Mega Raid only while it is
   // up too: its zone's check (LegendZones.shut, since v0.6.247 MegaRaid.gone) asks the server for a week the game does
-  // not hold, so its pure parts are asked instead (shut on a day without the raid, or with this week's boss another).
+  // not hold, so its pure parts are asked instead (shut on a day without the raid, or with this week's boss another);
+  // the next one, ahead of its day, as when it opens.
   function btWhen(f) {
     const G = NS.Game, LZ = NS.LegendZones, MR = NS.MegaRaid;
     if (f.kind === 'mch') return f.up ? null : f.at ?? NaN;
-    if (f.kind === 'mraid') return MR.closed() || !MR.isBoss(f.id) ? NaN : null;
+    if (f.kind === 'mraid') return f.ahead ? f.at : MR.closed() || !MR.isBoss(f.id) ? NaN : null;
     if (!btZone(f) || !LZ.shut(f.id)) return null;
     const t0 = G.now();
     try {
@@ -8019,11 +8037,15 @@
   // handed out on the copy: an Elite win gives its tier's rewards (gems, a frame, items, a catch) only for a tier not yet
   // beaten, so the copy holds the area's tiers all beaten. The Legendary Mega Raid, since v0.6.245, ends a fight whose
   // step it is not at (as its getters tell: the capture made, the tier the next one): on the copy its capture is made,
-  // the tiers before the one fought are beaten and every tier's reward is held as got, so a win hands nothing out there
-  // either. The capture rate is put to 0 at the last step of every zone fight and in every wild or fixed encounter on a
-  // gym's way, so no Ball the game throws holds (a catch of a legend or a shiny records it and has the game's cloud save
-  // sent at once); Arceus, whose Ball that rate does not hold, is fought as a spirit (btStage), and the Legendary Mega
-  // Raid's capture step as the Elite I fight it is, without its Ball.
+  // the tiers before the one fought are beaten (all of them for its ✦, its shiny not caught) and every tier's reward is
+  // held as got, so a win hands nothing out there either. One ahead of its day meets its boss with the zone left out:
+  // the game's check of the zone at that step (LegendZones.shut, MegaRaid.gone) reckons on the game's own clock
+  // (Game.time), not the one the run is played at, so it holds the raid shut until its day; the battle that step starts
+  // is drawn from the step alone, and the zone goes back in for the battle, as the game holds it there. The capture
+  // rate is put to 0 at the last step of every zone fight and in every wild or fixed encounter on a gym's way, so no
+  // Ball the game throws holds (a catch of a legend or a shiny records it and has the game's cloud save sent at once);
+  // Arceus, whose Ball that rate does not hold, is fought as a spirit (btStage), and the Legendary Mega Raid's capture
+  // step as the Elite I fight it is, without its Ball.
   function btTrialRun(f, state, seed, when = null, use = null) {
     const G = NS.Game, A = NS.Adventure;
     let r = { win: false, prog: 0 }, steps = 0;
@@ -8038,13 +8060,16 @@
         Object.assign(S, { team, road: null, eventTeams: {} });
         if (btElite(f)) {
           const LZ = NS.LegendZones, rec = S.elite?.[f.id], tiers = NS.CONFIG.ELITE?.TIERS || [];
-          (S.elite ||= {})[f.id] = f.kind === 'mraid' && f.tier !== BT_CHROMA
-            ? { ...rec, mc: { ...rec?.mc, caught: rec?.mc?.caught || 1 }, r: { t: btFightTier(f) - 1, ats: {} }, got: Object.fromEntries(tiers.map((x) => [x, LZ.eliteReward(x, f.id)])) }
-            : { ...rec, r: { t: Math.max(5, ...tiers), ats: {} } };
+          const top = Math.max(5, ...tiers);
+          (S.elite ||= {})[f.id] = f.kind === 'mraid'
+            ? { ...rec, mc: { ...rec?.mc, caught: rec?.mc?.caught || 1 }, cx: null, r: { t: f.tier === BT_CHROMA ? top : btFightTier(f) - 1, ats: {} }, got: Object.fromEntries(tiers.map((x) => [x, LZ.eliteReward(x, f.id)])) }
+            : { ...rec, r: { t: top, ats: {} } };
         }
         const legs = f.kind === 'gym' ? btWay(f) : [null];
         for (const [k, ch] of legs.entries()) {
           const span = btStage(f, adv, ch), nodes = adv.nodes, last = k === legs.length - 1;
+          let held = f.ahead ? adv.zone : null;
+          if (held) adv.zone = null;
           adv.node = span.from;
           G.healTeam();
           if (adv.league) adv.league.team = [...G.activeTeam()];
@@ -8056,6 +8081,7 @@
           // A chapter on the way is left once its last step is behind: the next is built as the game builds it
           for (let i = 0; last || adv.node <= span.to; i++) {
             if (i >= 20000) return;
+            if (held && adv.battle) { adv.zone = held; held = null; }
             const b = adv.battle, at = adv.node;
             if (b && (btZone(f) ? at === span.to : f.kind === 'gym' && (b.kind === 'wild' || b.kind === 'static'))) b.rate = 0;
             // A battle, its foe met, played on in the port to its end (none for one it does not play)
@@ -11743,6 +11769,8 @@
       if (btv) { btView = oneOf(btv.dataset.btView, BT_VIEWS, 'raid'); store.set('btView', btView); render(true); return; }
       const btr = e.target.closest('[data-bt-reg]');
       if (btr) { btReg = btr.dataset.btReg; store.set('btReg', btReg); render(true); return; }
+      const btm = e.target.closest('[data-bt-mstep]');
+      if (btm) { const [id, step] = btm.dataset.btMstep.split(':').map(Number); btMegaPick[id] = step; render(true); return; }
       const casino = e.target.closest('[data-casino]');
       if (casino) { casinoView = oneOf(casino.dataset.casino, ['slots', 'pachi', 'push'], 'slots'); store.set('casinoView', casinoView); render(true); return; }
       if (e.target.closest('[data-push-qty]')) { cyclePushQty(); render(true); return; }
@@ -13744,7 +13772,8 @@ ${prizes}`;
     const t = T(), LZ = NS.LegendZones, ST = NS.STORY, r = btRes[f.key], job = btJob?.key === f.key ? btJob : null;
     // An Elite tier; the ✦ step, the shiny to catch with one Ball on each win at the game's rate; the Legendary Mega
     // Raid's capture step, caught that way too
-    const tier = () => (f.tier === BT_CHROMA ? t.btChroma(cxPct()) : f.tier === BT_MCAP ? t.btMcap(cxPct()) : t.btTier(BT_ROMAN[f.tier - 1] || f.tier));
+    const tierText = (x) => (x === BT_CHROMA ? t.btChroma(cxPct()) : x === BT_MCAP ? t.btMcap(cxPct()) : t.btTier(BT_ROMAN[x - 1] || x));
+    const tier = () => tierText(f.tier);
     let icon = null, name = '', sub = '', img = '', imgTip = '', badge = '', shiny = false;
     if (f.kind === 'wbz') {
       // Arceus's capture fight: how long it can still be caught
@@ -13759,7 +13788,7 @@ ${prizes}`;
       // The trainer shows as the game draws them, named on hover
       const who = () => { const s = (NS.STORY.CHAPTERS?.[f.ch]?.steps || []).find((x) => x.trainer === f.trainer || x.leader === f.trainer), src = btTrainerSrc(s), n = esc(tr(f.trainer)); return src ? `<img class="cc-bttr" src="${esc(src)}" alt="${n}" title="${n}">` : n; };
       sub = f.kind === 'mch' ? [f.trainer ? t.btMchTrainer(who(), esc(chapterName(f.ch))) : t.btMch(esc(chapterName(f.ch))), raidAt(), f.shiny ? t.btShinyBoss : ''].filter(Boolean).join(' · ')
-        : f.kind === 'mraid' ? `${t.btMegaWeek} · ${tier()}`
+        : f.kind === 'mraid' ? `${f.ahead ? t.btMegaNext(weekdayAt(f.at)) : t.btMegaWeek} · ${tier()}`
         : f.kind === 'elite' ? tier() + (f.shut ? ` · ${when()}` : '') : f.state === 'open' ? t.btOpenNow : f.state === 'sealed' ? t.btSealed : when();
     } else if (f.kind === 'league') {
       // The champion's last Pokémon stands for the league
@@ -13818,6 +13847,14 @@ ${prizes}`;
     const cxOn = f.kind === 'elite' && f.tier === BT_CHROMA ? cxQueued(f.id) : null;
     const qBtn = cxOn != null ? `<button type="button" class="cc-radd cc-qadd${cxOn ? ' cc-in' : ''}" data-cx-add="${f.id}" aria-pressed="${cxOn}" title="${esc(cxOn ? t.aRemove : t.cxAdd)}">${ico(cxOn ? 'check' : 'plus')}${cxOn ? t.dexIn : t.dexAdd}</button>`
       : f.kind === 'zone' ? queueBtn(f.foe) : '';
+    // A Legendary Mega Raid's steps as the game's reward track lays them out, each to be worked out, the one picked
+    // marked: those beaten ticked (the capture made, an Elite tier beaten, the shiny caught), the one being worked out
+    // dotted
+    let steps = '';
+    if (f.kind === 'mraid') {
+      const MR = NS.MegaRaid, done = (x) => { try { return x === BT_MCAP ? !!MR.capDone(f.id) : x === BT_CHROMA ? LZ.chromaStage(f.id) === 3 : LZ.eliteBest(f.id) >= x; } catch { return false; } };
+      steps = `<div class="cc-seg cc-wide cc-turns" role="group" aria-label="${esc(t.btMegaPick)}">${BT_MEGA_STEPS.map((x) => `<button type="button" data-bt-mstep="${f.id}:${x}"${x === f.tier ? ' class="cc-sel"' : ''} aria-pressed="${x === f.tier}"${btJob?.key === btMegaKey(f.id, f.week, x, f.ahead) ? ' data-busy' : ''} title="${esc(tierText(x))}">${x === BT_MCAP ? t.btMegaCap : x === BT_CHROMA ? '✦' : BT_ROMAN[x - 1]}${done(x) ? ico('check') : ''}</button>`).join('')}</div>`;
+    }
     // The card's rows (a gym's opponents, then the teams), lined up as one grid, and what goes below them
     let body = '', rows = '';
     const quiet = (s) => `<span class="cc-btc">${s}</span>`;
@@ -13887,7 +13924,7 @@ ${prizes}`;
     else if (f.kind === 'tower') { const ban = btTowerBanHTML(f, null); rows = ban.rows; body = ban.notes; }
     // A gym's leader's team, its levels on the sprites, under the level cap there, heading the rows
     if (f.kind === 'gym') rows = btLineHTML(t.btFoeTeam, `<span class="cc-btl">${esc(t.btCap(f.cap))}</span>`, `<span class="cc-ugsp">${btGymTeam(f).map(([id, lv]) => `<span class="cc-pic" title="${esc(`${rawName(id)} Lv.${lv}`)}">${spr(id, 30, 26)}<i class="cc-lvb">${lv}</i></span>`).join('')}</span>`) + rows;
-    return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${img ? `<img src="${esc(img)}" width="28" height="28" alt=""${imgTip ? ` title="${esc(imgTip)}"` : ''}>` : icon != null ? spr(icon, 32, 28, shiny) : ''}</span>${badge}<span class="cc-btname"><b>${name}</b><small>${sub}</small></span>${qBtn}${btn}</div>${rows ? `<div class="cc-btg">${rows}</div>` : ''}${body}</div>`;
+    return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${img ? `<img src="${esc(img)}" width="28" height="28" alt=""${imgTip ? ` title="${esc(imgTip)}"` : ''}>` : icon != null ? spr(icon, 32, 28, shiny) : ''}</span>${badge}<span class="cc-btname"><b>${name}</b><small>${sub}</small></span>${qBtn}${btn}</div>${steps}${rows ? `<div class="cc-btg">${rows}</div>` : ''}${body}</div>`;
   }
   // Apply for a team (which: the best, or a gym planner's trained one; with bans, Apply bans), waiting for the fight, run
   // or raid under way and for Pokémon out on an expedition, saying why on hover
@@ -13992,15 +14029,13 @@ ${prizes}`;
     let st, caught = false;
     try { if (!WB?.open?.()) return ''; st = WB.state(); caught = !!WB.caught(st); } catch { return ''; }
     if (!st || st.phase === 'soon' || st.phase === 'shield') return '';
-    const loc = lang === 'zh' ? 'zh-CN' : 'en-US';
-    const at = (ms) => { const d = new Date(ms); return `${d.toLocaleDateString(loc, { weekday: 'short' })} ${d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`; };
     let sub;
     if (st.phase === 'calm') {
       if (!st.next || !(S.wb?.live || S.seen?.[493] || S.dex?.[493])) return '';
-      sub = t.btWbSoon(at(st.next));
+      sub = t.btWbSoon(weekdayAt(st.next));
     } else if (st.phase === 'capture' && !caught) sub = t.btWbCap(ugHM(st.captureEnd - gameNow()));
     else if (!st.next) return '';
-    else sub = (caught ? t.btWbCaught : st.phase === 'gone' ? t.btWbGone : t.btWbOver)(at(st.next));
+    else sub = (caught ? t.btWbCaught : st.phase === 'gone' ? t.btWbGone : t.btWbOver)(weekdayAt(st.next));
     return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${spr(493, 32, 28)}</span><span class="cc-btname"><b>${nameOf(493)}</b><small>${esc(sub)}</small></span></div></div>`;
   }
   // The Battles page: tabs for the kinds of fight (the game's Event page as one, the chapters' Mega Raids as one) and,
