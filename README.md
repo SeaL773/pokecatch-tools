@@ -66,21 +66,17 @@ If PokeCatch Tools helps you, please [give it a star on GitHub](https://github.c
 </tr>
 </table>
 
-**Mining** also shows each team's exact floors and loot. **Battles** also works out the roaming legendaries you have not caught yet (under **Legends**), and shows the moves worth banning in a fight, and those that take the Battle Tower higher, which **Apply bans** sets once and **Put back** undoes. Each chance shows the runs it comes from and, where it matters, the weather; a card tells you when to work it out again. For a gym or a roaming legendary, **Apply** replaces your main team, and **Put team back** returns it; the **Gyms** view is there while you have a gym or Champion left to beat. Each section's **?** explains it in full.
+A few features are easy to miss:
 
-On the card of a fight worked out, **Custom simulation** plays it with a team you put together: who goes, even ones not in your box, and each one's rank, tastes, level and shininess. A place is filled from a box in pages, with the shiny, favorite or missing ones, a type, a search, and the orders the game's boxes have. It shows the chance, how long a win takes and, for a legend's shiny, the average time to a catch, next to what the team gives now. **Find what to train** tries the single changes for you and lists those that clearly help in that fight, with the gems and Pokéblocks each takes. Nothing changes in your save.
+| Feature | Where | What it does |
+| --- | --- | --- |
+| **Custom simulation** | Battles · a fight worked out | Tries any team on it, even Pokémon you don't have; your save stays as it is |
+| **Move bans** | Battles · a fight worked out | Names the moves worth banning; **Apply bans** sets them, **Put back** undoes it |
+| **Offline forecast** | Battles and the title screen | Says when to press **Continue** for a sure catch; pressing it earlier loses it |
+| **Trades** | The game's Trade screen | Says how and when each offer ends, and a shiny's chance before you post it |
+| **Rainbow Pokéblocks** | The game's Tastes window | Says which one draws the tastes the [PokeCatch Online guide](https://eeeeeeeedison.github.io/pokecatch-online-guide/) recommends |
 
-**Dex** also holds the **Shiny Pokédex**: each region's bonus, how many more species raise it and, for the region you pick, the shinies still to get: first those you have that still evolve, then the wild ones, those that fill the most species first, each with a button that targets it, then eggs and the rest.
-
-The search on **Hunt** and **Shiny** takes a Pokémon's English or Chinese name. After you remove a queue entry, sort the queue or reset the drops, a message offers **Undo** for 8 seconds.
-
-The game's own **Tastes** window also gets a **Rainbow Pokéblock forecast**: the tastes the [PokeCatch Online guide](https://eeeeeeeedison.github.io/pokecatch-online-guide/) recommends, what each of the next 5 Rainbow Pokéblocks draws, and the first block that gets the dislike right, then both.
-
-The game's own **Trade** screen shows under each of your offers how it ends and when, which the game settles as you post it. A shiny offer nobody will take comes back with its fee as it expires, holding one of the day's shiny trades until then; withdrawing it frees that, but its fee is not paid back. Posting a shiny for a given species also shows its exact chance of being accepted, which follows the demand and how busy the market is while it is up, and the hour of the next day to post it when one is clearly better. At the top, a strip shows how busy the market will be over the next 24 hours, the same for every player.
-
-Leave in a legend's zone (its ✦ and the Legendary Mega Raid's capture included), at Arceus's capture, a daily raid, a chapter's Mega Raid or in a run of the Battle Tower or the Candy Factory, and the game plays the time away once you are back, 8 hours of it at most. That fight's card on **Battles** has an **Offline forecast**, with the chance of a catch in 8 hours away, or before it closes when that is sooner, where there is one to be had. Press the button there, which reloads the page (or close or reload it yourself), and the game's **title screen** says under Continue from when on entering is a sure catch, or a sure stone at a chapter's Mega Raid, and by when: entering earlier loses it, and so may more than 8 hours away or the fight closing. Of a run it says when it is over and on which floor. With three or more Pokémon equally fast, who goes first is random and there is no telling: it then names them, so you can swap one out. Nor is there where a roaming legendary you have yet to catch may come and change the weather. Elite tiers I to V, the leagues and a chapter's own fights have none: the game does not play the first two while you are away, and only once you are back does it draw whether a chapter's wild ones come as a horde and where the roaming legends go.
-
-Battles and Mining play their fights in a port of the game's own battle code, checked against the game's as they go (a port that runs apart is turned off and the game's is used), so teams are worked out several times faster. Under each chance is how long a win takes at your game speed. Of two teams that do as well, the one with shinies is picked. In a fight the queue plays again and again, a team with fewer Pokémon, down to one, is picked when it wins as often and faster: a legend zone's boss takes on the whole team at once and has the same health however many come, so one far weaker than the rest only slows it down.
+Each section's **?** explains it in full.
 
 ## Install
 
@@ -146,7 +142,7 @@ The source is in `src/`; `node build.mjs` puts the files together, in the order 
 | `node build.mjs` | Builds the script; with `--check`, only tells whether it matches the source |
 | `node build.mjs --version X.Y.Z --build <build>` | Sets the version and the game build it was checked on |
 | `node --test tests/runtime.test.mjs` | Unit tests |
-| `node tests/parity.mjs` | Opens the game in headless Chrome and plays the same fights in the game and in this script's port, on a new save with random teams: both must end alike. Sends only GET requests |
+| `node tests/parity.mjs` | Opens the game in headless Chrome and plays the same fights in the game and in this script's port of its battle code, on a new save with random teams: both must end alike. Sends only GET requests |
 
 ## License
 
