@@ -57,7 +57,7 @@
     zoneCount(run);
     if (run.lost < run.most) {
       cancelQueued();
-      status = t.raidIn(zoneWhere(run), left.map((e) => t.raidWins(qName(e), raidLeft(gem, !!e.shiny))).join(' · '));
+      status = t.raidIn(zoneWhere(run), left.map((e) => t.raidDropK(qName(e), raidLeft(gem, !!e.shiny))).join(' · '));
       return;
     }
     status = t.raidOut(tr(itemName(gem)), run.lost);

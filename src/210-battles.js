@@ -453,7 +453,9 @@
   // beaten, so the copy holds the area's tiers all beaten. The Legendary Mega Raid, since v0.6.245, ends a fight whose
   // step it is not at (as its getters tell: the capture made, the tier the next one): on the copy its capture is made,
   // the tiers before the one fought are beaten (all of them for its ✦, its shiny not caught) and every tier's reward is
-  // held as got, so a win hands nothing out there either. One ahead of its day meets its boss with the zone left out:
+  // held as got, so a win hands nothing out there either. Each battle is marked as reported (meterDone): at a zone
+  // fight's end the game files its damage report in a history it keeps in the browser (LegendZones.histAdd, since
+  // v0.6.30), which its sandbox does not hold back. One ahead of its day meets its boss with the zone left out:
   // the game's check of the zone at that step (LegendZones.shut, MegaRaid.gone) reckons on the game's own clock
   // (Game.time), not the one the run is played at, so it holds the raid shut until its day; the battle that step starts
   // is drawn from the step alone, and the zone goes back in for the battle, as the game holds it there. The capture
@@ -500,6 +502,7 @@
             if (i >= 20000) return;
             if (held && adv.battle) { adv.zone = held; held = null; }
             const b = adv.battle, at = adv.node;
+            if (b) b.meterDone = true;
             if (b && (btZone(f) ? at === span.to : f.kind === 'gym' && (b.kind === 'wild' || b.kind === 'static'))) b.rate = 0;
             if (b && f.kind === 'roam') for (const e of b.enemies) e.nocatch = true;
             // A battle, its foe met, played on in the port to its end (none for one it does not play)
@@ -619,11 +622,12 @@
     job.runs = 0;
     return search(f, job, use);
   };
-  // How far the Battle Tower goes this week. The game fields its team itself, the strongest standing, so there is no team
-  // to find: fresh runs from floor 1, then, with a run under way this week, that run gone on from where it stands, each
-  // as many as half the time allows (all of it with no run under way), on the same seeds. Closed when the game does not
-  // start a run now. Fresh runs play the box with the Tower's bans put back (btTowerPlain). With no run under way, its
-  // bans (btTowerBans) are played too, on as many fresh runs on the same seeds, the fresh runs then taking half the time.
+  // How far the Battle Tower goes this week. The game fields its team itself, the strongest standing of about the floor's
+  // level, so there is no team to find: fresh runs from floor 1, then, with a run under way this week, that run gone on
+  // from where it stands, each as many as half the time allows (all of it with no run under way), on the same seeds.
+  // Closed when the game does not start a run now. Fresh runs play the box with the Tower's bans put back (btTowerPlain).
+  // With no run under way, its bans (btTowerBans) are played too, on as many fresh runs on the same seeds, the fresh runs
+  // then taking half the time.
   async function btTowerSearch(f, job) {
     const G = NS.Game, base = btTowerPlain(), t0 = btClock(), under = G.S.tower?.run?.week === f.week;
     const bans = under ? null : btTowerBans(base);

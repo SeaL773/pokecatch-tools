@@ -154,7 +154,7 @@
     // Not found yet: a line of its own with the wins or tries still to go for the kind shown, in its chapter's Mega Raid
     // (with when that comes up), where wild Pokémon drop it and at its item spot; it stays when the row is opened
     const raidN = have ? null : raidLeft(s.key, shiny), dropN = have ? null : dropLeft(s.key, shiny), spotN = have ? null : spotLeft(s.key, shiny), wins = [];
-    if (raidN != null) wins.push(t.raidAt(t.winsLeftK(t.stoneWays.raid, num(raidN)), raidWhen(raidState(s.key), zoneRun?.raid === s.key && ownZone(ADV()), raidSkipped(s.key))));
+    if (raidN != null) wins.push(t.raidAt(t.raidDropK(t.stoneWays.raid, num(raidN)), raidWhen(raidState(s.key), zoneRun?.raid === s.key && ownZone(ADV()), raidSkipped(s.key))));
     if (dropN != null) wins.push(t.winsLeftK(t.stoneWays.drop, num(dropN)));
     if (spotN) wins.push(t.triesLeftK(t.stoneWays.spot, num(spotN)));
     // Found and still in the bag: who takes it, and for the Pokémon to catch, the button that queues it or targets its

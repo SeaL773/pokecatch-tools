@@ -36,7 +36,8 @@
   // team without them }, both on the runs past the shown ones; else null
   async function btBanTry(f, job, base, mons, team, nf, when, was) {
     const t0 = btClock(), own = (u) => strList(mons.get(u)?.ban);
-    const ways = team.map((u) => [u, mons.get(u) ? btBanWays(f, mons.get(u), own(u)) : []]);
+    // A borrowed one has no moves screen to set bans on
+    const ways = team.map((u) => { const m = mons.get(u); return [u, m && !m.lent ? btBanWays(f, m, own(u)) : []]; });
     const tries = ways.reduce((s, [, w]) => s + w.length, 0);
     if (!tries) return null;
     job.total = job.runs + (tries + 4) * nf;
@@ -201,7 +202,7 @@
     if (!res.best) return res;
     part(1);
     const base = JSON.parse(JSON.stringify(G.S)), copy = JSON.parse(JSON.stringify(G.S)), foes = btFoes(f);
-    const orig = [...(base.mons || []), ...(base.under?.slots || []).flatMap((s) => (Array.isArray(s?.mons) ? s.mons : []))].filter(Boolean);
+    const orig = btOwn(base);
     const box = btTrain(orig, f.cap, [], copy), xpOk = typeof G.xpForNext === 'function';
     const lacks = (m) => {
       const lv = +m.level || 1;

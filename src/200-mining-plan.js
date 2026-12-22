@@ -284,13 +284,14 @@
   // other as the next to leave. Played in the background once for what sets it (the three in their order and stats,
   // the tunnel, the start floor, the number), one at a time, and drawn once known, with its number (n). null while it
   // is worked out or cannot go. EXP gained on the way to the next level moves a run too, as they level up on it: it is
-  // played again, the last one shown until then.
+  // played again, the last one shown until then. A team with a friend's borrowed Pokémon is not played: the game finds
+  // that one outside the copy of the save a run is played on, so a run would leave it hurt for its expedition.
   const ugNextRuns = new Map();
   let ugNextBusy = false;
   function ugNextRun(st, b) {
     if (!ugSeeded() || b.slot || !b.next) return null;
     const uids = ugTeamOf(b.bay), mons = uids.map((u) => NS.Game.getMon(u));
-    if (uids.length !== (+st.C.TEAM || 3) || mons.some((m) => !m) || !ugStepOk(st, { mons })) return null;
+    if (uids.length !== (+st.C.TEAM || 3) || mons.some((m) => !m || m.lent) || !ugStepOk(st, { mons })) return null;
     const live = ugLive(st), x = live.moved ? null : live.by.get(b.bay);
     const from = ugFromOf(st, b.bay), n = x?.seed != null ? x.seed : ugSeedNext(st);
     const key = `${mons.map(ugMonKey).join(',')}|${b.next}|${from}|${n}|${st.day}`, xp = mons.map((m) => +m.xp || 0).join(), had = ugNextRuns.get(key);
@@ -365,12 +366,12 @@
   // The floors the game credits an expedition with as it is collected: those reached by the time it was back or
   // recalled (Underground.progress), within its checked result (ugTop). null while it is under way, for a void result
   // (the game hands the day's expedition back) and when one of its Pokémon is in the PC already (collecting gives
-  // nothing then).
+  // nothing then; a friend's borrowed one never is, though Game.getMon finds it).
   function ugSettled(s) {
     const r = s?.res;
     if (!r || !Array.isArray(s.mons) || (!r.floors && r.steps > 2e5)) return null;
     const p = NS.Underground.progress(s);
-    if (!p?.done || s.mons.some((m) => NS.Game.getMon(m?.uid))) return null;
+    if (!p?.done || s.mons.some((m) => !m?.lent && NS.Game.getMon(m?.uid))) return null;
     const floors = Math.min(p.floor, ugTop(s));
     return Number.isInteger(floors) && floors >= 0 ? floors : null;
   }

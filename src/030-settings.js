@@ -179,13 +179,13 @@
   }
   const regCaught = (id, reg) => { try { return !!NS.Game.S.dex?.[id]?.regs?.[reg]; } catch { return false; } };
   const caughtHere = (id) => ownedIn(id);
-  // Every Pokémon you have, each once, and where the game keeps it (at): at the Daycare, out in the Underground, in a
-  // trade, or in the box (null; box false leaves those out)
+  // Every Pokémon you have, each once, and where the game keeps it (at): at the Daycare, out in the Underground (a
+  // friend's borrowed to go along is not yours), in a trade, or in the box (null; box false leaves those out)
   function heldMons(box = true) {
     const S = NS.Game.S, list = (x) => (Array.isArray(x) ? x : []), seen = new Map();
     const put = (m, at) => { if (m && typeof m === 'object' && !seen.has(m.uid ?? m)) seen.set(m.uid ?? m, { m, at }); };
     for (const x of list(S.pension?.mons)) put(x?.mon, 'daycare');
-    for (const x of list(S.under?.slots)) for (const m of list(x?.mons)) put(m, 'under');
+    for (const x of list(S.under?.slots)) for (const m of list(x?.mons)) if (!m?.lent) put(m, 'under');
     for (const m of [S.tradeOut?.mon, ...list(S.worldOuts).map((x) => x?.mon), S.tradeIn?.mon, ...list(S.mktOut).map((x) => x?.mon)]) put(m, 'trade');
     if (box) for (const m of list(S.mons)) put(m, null);
     return [...seen.values()];

@@ -142,7 +142,7 @@
   // at the moment the search starts, as a best team's are.
   async function btRaidSearch(f, job) {
     const G = NS.Game, C = NS.CONFIG.RAID, base = JSON.parse(JSON.stringify(G.S)), clock = G.now();
-    const mons = new Map([...(base.mons || []), ...(base.under?.slots || []).flatMap((s) => (Array.isArray(s?.mons) ? s.mons : []))].filter(Boolean).map((m) => [m.uid, m]));
+    const mons = new Map(btOwn(base).map((m) => [m.uid, m]));
     const offers = f.offers, mine = C.MINE, two = C.ALLIES, foes = btFoes(f), pool = await btPool(f, foes, job);
     if (pool.length < mine || offers.length < two) return { none: true, at: Date.now() };
     // The allies by their pair's matchup, friends first of two alike
@@ -414,14 +414,15 @@
   // pick marked made, so the game keeps it rather than putting its own in when its page opens. For a gym planned, its
   // trained team (which: 'trained') can go in instead, to be trained: the team in place then shows as that team plays at
   // its levels now. With bans (Apply bans) the best team's moves set aside are set too (banApply); the queue puts teams
-  // in without. which 'back': the main team as it was put back instead (btMainBack), with no key the one the page offers.
+  // in without. A borrowed one goes in only where it still is: once it has won, the game takes it out of every team for
+  // the day. which 'back': the main team as it was put back instead (btMainBack), with no key the one the page offers.
   function btApply(key, which = 'best', bans = false) {
     const G = NS.Game, f = btFights().find((x) => x.key === key), r = btRes[key], pick = which === 'trained' ? r?.trainedNow : r?.best;
     if (which === 'back') return btMainBack(f);
     if (!f || !pick || btJob || btBusy(f)) return false;
     const uids = pick.uids, cuts = bans ? pick.ban?.bans : null;
     if (uids.some((u) => !G.getMon(u) && btAwaySlot(u))) return false;
-    if (!uids.every((u) => { const m = G.getMon(u); return m && btCan(f, m); }) || !btFits(f, uids)
+    if (!uids.every((u) => { const m = G.getMon(u); return m && btCan(f, m) && (!m.lent || G.S.eventTeams?.[f.team]?.includes(u)); }) || !btFits(f, uids)
       || (f.kind === 'raid' && !r.best.allies.every((k) => f.offers.some((o) => o.key === k)))
       || (f.kind === 'wb' && uids.some((u) => f.used.includes(u))) || (cuts && !banFits(cuts))) { r.stale = true; return false; }
     const list = btOnRun(f) ? btMainTeam(f.reg) : G.eventTeam(f.team);
@@ -509,7 +510,7 @@
       const f = find();
       if (!f) return job;
       // Read before the search, which plays them as they are now
-      const keys = update || f.kind === 'tower' ? null : new Map([...NS.Game.allMons(), ...btAwayMons()].map((m) => [m.uid, btMonKey(m)]));
+      const keys = update || f.kind === 'tower' ? null : new Map([...NS.Game.allMons(), ...btAwayMons(), ...btLent(f)].map((m) => [m.uid, btMonKey(m)]));
       const r = update ? { update: true } : await btSearchOf(f)(f, job, use);
       if (keys && r.best) { const uids = new Set([r.now, r.best, r.trained].flatMap((x) => x?.uids || [])); r.keys = new Map([...keys].filter(([u]) => uids.has(u))); }
       btRes[key] = r;

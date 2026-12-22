@@ -187,6 +187,14 @@
     const gain = floors < start ? { legend: 0, geodes: 0, floors: 0 } : { legend: g[3] + g[4], geodes: g.reduce((s, k, t) => s + k * (W[t] || 0), 0), floors: floors - start + 1 };
     return { floors, value: ugValue(gain), sum };
   }
+  // An expedition's loot (ugTally) as the game pays it: with a friend's Pokémon along, that friend's share more money,
+  // shards and items (s.fb, up to a half as collecting checks it), each amount the likeliest, as the part of a piece left
+  // over is drawn on collecting
+  function ugPaid(s, sum) {
+    if (!(s.fb > 0 && s.fb <= 0.5)) return sum;
+    const more = (n) => Math.round(n * (1 + s.fb));
+    return { ...sum, money: more(sum.money), shards: more(sum.shards), items: Object.fromEntries(Object.entries(sum.items).map(([id, n]) => [id, more(n)])) };
+  }
   // The loot of floors from..to added up as the game pays it out
   function ugTally(floors, to) {
     const sum = { money: 0, shards: 0, items: {}, geodes: [0, 0, 0, 0, 0], fossils: [], plates: [] };

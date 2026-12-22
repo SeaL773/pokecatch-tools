@@ -290,17 +290,17 @@
   // back from one, up to 16, where WEATHER.chance('mraid:'+key, slot) falls under MEGA_CHAPTER.EVENT, and the raid is up
   // when that count is odd. One bound to a weather (when) is up only in it: the slot puts that weather on the step,
   // unless the chapter's own weather or a roamer's holds the step then, as the game's forecast (WEATHER.hours) shows.
-  // The raid that only gives its shiny stone (shiny) is gone once that stone is found. Each win moves the raid's count
-  // (S.mega.r[key]) on, and the count fixes the fight: fixedRoll('mraid:'+key, count, 0) under MEGA_CHAPTER.SHINY makes
-  // the boss shiny (that raid's always is, and since v0.6.24 every raid's once its normal stone is found), and
-  // fixedRoll(…, count, 1) under the stone's chance drops the stone of the boss's kind, unless that one is found
-  // already. The chance (MegaChapters.gemChance) is the raid's own rate when it has one; else MEGA_CHAPTER.GEM, which
-  // goes up by PITY.STEP for each win from the PITY.FROM-th in a row without the normal stone (SHINY_STEP from the
-  // SHINY_FROM-th for a shiny boss and its stone; pityChance, as v0.6.252 has it), up to 1. The save keeps those runs
-  // (S.mega.dry[key] {n, s}, counted while that stone is not found, back to 0 as it drops); with none yet the game
-  // starts them from the raid's count (all its wins, their SHINY share for the shiny one). So the wins still to go for
-  // either stone are known. Read only: the module's getters set up the save's Mega records, so they are not called on
-  // the save (btFights asks them on a copy).
+  // The raid that only gives its shiny stone (shiny) is gone once that stone is found. Each fight, won or lost (a loss
+  // since v0.6.30), moves the raid's count (S.mega.r[key]) on, and the count fixes the fight: fixedRoll('mraid:'+key,
+  // count, 0) under MEGA_CHAPTER.SHINY makes the boss shiny (that raid's always is, and since v0.6.24 every raid's once
+  // its normal stone is found), and fixedRoll(…, count, 1) under the stone's chance drops the stone of the boss's kind
+  // when it is won, unless that one is found already. The chance (MegaChapters.gemChance) is the raid's own rate when it
+  // has one; else MEGA_CHAPTER.GEM, which goes up by PITY.STEP for each win from the PITY.FROM-th in a row without the
+  // normal stone (SHINY_STEP from the SHINY_FROM-th for a shiny boss and its stone; pityChance, as v0.6.252 has it), up
+  // to 1. The save keeps those runs of wins (S.mega.dry[key] {n, s}, counted while that stone is not found, back to 0 as
+  // it drops); with none yet the game starts them from the raid's count (all of it, its SHINY share for the shiny one).
+  // So which fight from now drops either stone, if won, is known. Read only: the module's getters set up the save's Mega
+  // records, so they are not called on the save (btFights asks them on a copy).
   const RAID_SCAN = 20000;
   const MC = () => { try { return NS.MegaChapters || null; } catch { return null; } };
   const raidOf = (gem) => { try { return (MC()?.RAIDS || []).find((r) => r.key === gem) || null; } catch { return null; } };
@@ -314,8 +314,9 @@
     const from = +(shiny ? P.SHINY_FROM : P.FROM) || 0, step = +(shiny ? P.SHINY_STEP : P.STEP) || 0;
     return pityChance(base, shiny ? dry.s : dry.n, from, step);
   }
-  // The wins still to go before the raid drops that kind of its stone, the fights played out from the count as the
-  // game plays them; null when it gives none of that kind, that one is found, or it cannot be told
+  // Which fight from now (1 the one under way or next) drops that kind of the raid's stone if won, as the game plays them
+  // out from the count, all won (a loss before it takes one off, and past PITY.FROM leaves the chance where it was); null
+  // when it gives none of that kind, that one is found, or it cannot be told
   const raidLeftCache = new Map();
   function raidLeft(gem, shiny) {
     const r = raidOf(gem), G = NS.Game, C = NS.CONFIG?.MEGA_CHAPTER || {};

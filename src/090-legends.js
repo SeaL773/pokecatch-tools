@@ -72,15 +72,16 @@
   const ZONE_LOSSES = 5;
   // The zone the queue went into: { zone, foe, back, who }, for a chapter's Mega Raid its stone (raid), at a ✦ step cx;
   // and how it goes there (zoneCount): the runs lost in a row, the most it takes in a raid or at a ✦ step, the run under
-  // way (nodes) and what counts as a run not lost (n, zoneGain). Kept in the browser but for its run, so a page loaded
-  // again goes on in the zone the queue had gone into; over once the game is anywhere else (zoneOver).
+  // way (nodes) and what counts as a run not lost (n, zoneGain: in a raid or at a ✦ step the save's wins, as a raid's own
+  // count goes up on a loss too since v0.6.30). Kept in the browser but for its run, so a page loaded again goes on in
+  // the zone the queue had gone into; over once the game is anywhere else (zoneOver).
   let zoneRun = ((v) => (v && typeof v === 'object' && v.zone != null && v.foe != null && typeof v.who === 'string'
     ? { ...v, lost: +v.lost || 0, n: +v.n || 0, nodes: null } : null))(store.get('zoneRun', null));
   function setZoneRun(run) {
     zoneRun = run;
     if (run) store.set('zoneRun', { ...run, nodes: undefined }); else store.del('zoneRun');
   }
-  const zoneGain = (run) => (run.raid ? raidCount(run.raid) : run.cx ? cxWins() : legTries(run.foe));
+  const zoneGain = (run) => (run.raid || run.cx ? wonCount() : legTries(run.foe));
   const zoneBack = (zone) => (Number.isInteger(zone.back) ? zone.back : ADV().chapter);
   // The zone just gone into, as the queue's; more: what its kind adds
   function zoneIn(zone, more = {}) {
@@ -156,7 +157,7 @@
   // open (cxPick), its team made ready first (cxTeamTick).
   function cxStage(id) { try { return +LZ()?.chromaStage(id) || 0; } catch { return 0; } }
   const cxTries = (id) => { try { return +zoneRead(() => LZ().cxOf(id))?.tries || 0; } catch { return 0; } };
-  const cxWins = () => { try { return +NS.Game.S.stats?.wins || 0; } catch { return 0; } };
+  const wonCount = () => { try { return +NS.Game.S.stats?.wins || 0; } catch { return 0; } };
   const cxPct = () => +(100 * (NS.CONFIG.ELITE?.CHROMA?.CATCH || 0)).toFixed(2);
   const cxQueued = (id) => queue.some((e) => e.cx && e.id === id);
   // Its shiny legend, and whether its Elite is open now, asked on a copy as the zone's state is (zoneRead)

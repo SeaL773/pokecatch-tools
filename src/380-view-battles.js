@@ -15,13 +15,13 @@
     } catch {}
     return t.btCutHere;
   }
-  // A team's Pokémon; those the game leaves out of the fight (cut, each with why) faded, and why on hover; then any more
-  // given (a raid's allies)
+  // A team's Pokémon; those the game leaves out of the fight (cut, each with why) faded, and why on hover, as is whose a
+  // borrowed one is; then any more given (a raid's allies)
   function btTeamHTML(uids, cut = null, more = '') {
     const t = T();
     return `<span class="cc-ugsp">${uids.map((u) => [u, btMon(u)]).filter(([, m]) => m).map(([u, m]) => {
       const out = !NS.Game.getMon(u), why = cut?.get(u);
-      return sprRank(m, why ? 'cc-btcut' : out ? 'cc-btout' : '', why ? t.btCutNote(rawName(m.id), why) : out ? t.btAwayTag : '');
+      return sprRank(m, why ? 'cc-btcut' : out ? 'cc-btout' : '', why ? t.btCutNote(rawName(m.id), why) : out ? t.btAwayTag : m.lent ? t.btLentTag(String(m.lent.name || '').split('#')[0]) : '');
     }).join('')}${more}</span>`;
   }
   // A raid's allies, after your two: each one's pair, set apart, with its rank as the game gives it (a friend's, the

@@ -2,6 +2,12 @@
   const btAwayMons = () => { try { return NS.Game.underMons() || []; } catch { return []; } };
   const btAwaySlot = (uid) => (NS.Game.S.under?.slots || []).find((s) => Array.isArray(s?.mons) && s.mons.some((m) => m?.uid === uid)) || null;
   const btMon = (uid) => NS.Game.getMon(uid) || btAwayMons().find((m) => m?.uid === uid) || null;
+  // A friend's Pokémon borrowed for a fight (game v0.6.30), lent on it: in that fight's own team, one at most, until it
+  // has won there. The box does not hold it: the game keeps it in S.fl.copies and finds it there by its uid (Game.getMon).
+  // The search takes it as one of yours while the team holds it, and never offers another
+  const btLent = (f) => btHeld(f).map((u) => NS.Game.getMon(u)).filter((m) => m?.lent);
+  // The box on a copy of the save (base), those out on an expedition included, a friend's borrowed for one not
+  const btOwn = (base) => [...(base.mons || []), ...(base.under?.slots || []).flatMap((s) => (Array.isArray(s?.mons) ? s.mons : []))].filter((m) => m && !m.lent);
   // The box for this fight, expeditions included, each with the game's matchup reckoning against its foes (the one its
   // Optimiser sorts by; on average for gyms and leagues), strongest first; of each kind its rules count once, the
   // strongest kept, apart for those out. Of the box given (the gym planner's, trained), else of yours. With cost (the
@@ -21,7 +27,7 @@
     const G = NS.Game, kind = btElite(f) || f.kind === 'league' ? G.speciesOf : G.beingOf;
     const away = new Set(btAwayMons().map((m) => m?.uid)), uids = new Set(), out = [];
     let slice = Date.now();
-    for (const m of box || [...G.allMons(), ...btAwayMons()]) {
+    for (const m of box || [...G.allMons(), ...btAwayMons(), ...btLent(f)]) {
       if (job.stop) throw new Error('stopped');
       if (!m || uids.has(m.uid) || !btCan(f, m)) continue;
       uids.add(m.uid);
@@ -260,6 +266,8 @@
   // The Pokémon of a copy of the save (base) holding only a team: the team's (mons: uids to Pokémon), fresh, and your
   // Megas besides. On each save it is handed the game counts the Mega Stones used against the Megas it finds there
   // (Mega.releasedBack, from Adventure.ensure), and one it finds none for goes back in the bag, with a message on screen.
+  // A borrowed one (btLent) is there too, as outside a zone the game keeps only Pokémon of the box on the road (a
+  // Legendary Mega Raid ahead of its day has its zone left out until its battle); it fights as S.fl.copies holds it
   function btTeamMons(base, mons, team) {
     const megas = NS.Mega?.byMega || {};
     return [...team.map((u) => { const m = { ...mons.get(u) }; delete m.hp; delete m.status; return m; }),
@@ -272,7 +280,7 @@
   // runs the chances are shown on: the runs won, which of them (won, btClear) and how close the others come, for the
   // Candy Factory the floor reached on average and at best.
   function btPlayer(f, job, base, mons = null, when = null) {
-    mons ||= new Map([...(base.mons || []), ...(base.under?.slots || []).flatMap((s) => (Array.isArray(s?.mons) ? s.mons : []))].filter(Boolean).map((m) => [m.uid, m]));
+    mons ||= new Map([...btOwn(base), ...btLent(f)].map((m) => [m.uid, m]));
     const runs = new Map();
     let slice = Date.now();
     const at = async (team, seeds) => {
@@ -281,8 +289,11 @@
       for (const i of seeds) {
         if (rs[i]) continue;
         if (job.stop) throw new Error('stopped');
-        state ||= JSON.stringify({ ...base, mons: btTeamMons(base, mons, team), team, road: null, muted: true,
-          ...(f.kind === 'candy' ? { eventTeams: { [f.team]: team }, candy: { ...base.candy, run: null, played: null } } : { eventTeams: {} }) });
+        if (!state) {
+          const held = btTeamMons(base, mons, team);
+          state = JSON.stringify({ ...base, mons: held, fl: { ...base.fl, copies: Object.fromEntries(held.filter((m) => m.lent).map((m) => [m.uid, m])) }, team, road: null, muted: true,
+            ...(f.kind === 'candy' ? { eventTeams: { [f.team]: team }, candy: { ...base.candy, run: null, played: null } } : { eventTeams: {} }) });
+        }
         rs[i] = f.kind === 'candy' ? await btFloorTrial(f, job, state, i)
           : btTrial(f.kind, (s, use) => btTrialRun(f, s, i, when, use), () => JSON.parse(state));
         job.runs++;

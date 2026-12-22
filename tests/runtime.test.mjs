@@ -1429,10 +1429,10 @@ test('queue Mega Stone: one that drops anywhere is farmed where its family comes
   assert.equal(g.run('queuePlan(true).pick?.ch'), 2);
   assert.deepEqual(g.touched, []);
 });
-test('Mega Stones: a stone not found has a line of its own with the wins still to go for the kind shown, in its raid and where it drops, kept when the row is opened', () => {
+test('Mega Stones: a stone not found has a line of its own with which raid fight drops the kind shown, if won, and the wins still to go where it drops, kept when the row is opened', () => {
   const g = dexTab(stoneGame({ queued: false }));
   // The drop count is 3: the 3rd roll gives Charizardite Y, the 7th the shiny X, the 10th the X (as the queue test's
-  // rolls); Lucarionite's raid drops its stone on the 2nd win from its count
+  // rolls); Lucarionite's raid drops its stone in the 2nd fight from its count
   const drops = { 5: [0.7, 0.5], 9: [0.2, 0.05], 12: [0.3, 0.9] };
   g.ns.Game.fixedRoll = (key, n, k = 0) => (key === 'gem:charizardite' ? (k === 0 ? (drops[n] ? 0.005 : 0.5) : drops[n][k - 1])
     : key === 'mraid:lucarionite' ? (k === 1 && n === 4 ? 0.5 : 1) : 0.9);
@@ -1444,10 +1444,10 @@ test('Mega Stones: a stone not found has a line of its own with the wins still t
   assert.doesNotMatch(row('lucarionite'), /cc-wins/);
   g.run('stoneKind = "shiny"');
   assert.match(row('charizardite-x'), /<small class="cc-wrap cc-wins">野生掉落还要赢 7 场<\/small>/);
-  assert.match(row('lucarionite'), /<small class="cc-wrap cc-wins">超级团体战还要赢 2 场（24 小时内不出现）<\/small>/);
+  assert.match(row('lucarionite'), /<small class="cc-wrap cc-wins">超级团体战第 2 场打赢就掉（24 小时内不出现）<\/small>/);
   // Opened, the line stays above every way
   g.run('stoneOpen = "lucarionite"');
-  assert.match(row('lucarionite'), /<small class="cc-wrap cc-wins">超级团体战还要赢 2 场（24 小时内不出现）<\/small><\/span>.*<div class="cc-dexmore">/);
+  assert.match(row('lucarionite'), /<small class="cc-wrap cc-wins">超级团体战第 2 场打赢就掉（24 小时内不出现）<\/small><\/span>.*<div class="cc-dexmore">/);
   assert.deepEqual(g.touched, []);
 });
 // Gengarite is found at Kanto's Pokémon Tower, a route step of chapter 1 here, with Gengar in the team: its count at
@@ -5972,13 +5972,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  // Turned off, the script touches nothing'));
-  const window = { BUILD: '34d9d7d808' };
+  const window = { BUILD: 'dcdf308f28' };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=34d9d7d808`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=34d9d7d808`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=dcdf308f28`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=dcdf308f28`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -7093,6 +7093,43 @@ test('mining record: an expedition counts once it is over, with the floors the g
   assert.deepEqual(log().seen, ['e1', 'e2', 'e3', 'e4']);
   assert.deepEqual(log().runs.map((r) => [r.d, r.k, r.floors, r.from]), [['d1', 'a|b|c', 190, 150], ['d1', 'a|b|c', 150, 1], ['d1', 'a|b|c', 200, 1], ['d1', 'a|b|d', 60, 1]]);
 });
+// Since v0.6.30 one of the three may be a friend's (lent), which the game finds by its uid as if it were in the PC, and
+// which brings more money, shards and items (s.fb, that friend's share)
+test('mining record: a run with a friend\'s Pokémon along counts as any other', () => {
+  const g = ugGame({ simulate: async () => ({ floors: 0 }) }), lent = lentMon(100), getMon = g.ns.Game.getMon;
+  g.state.fl = { used: { [lent.uid]: 'd1' }, copies: { [lent.uid]: lent } };
+  g.ns.Game.getMon = (uid) => getMon(uid) || g.state.fl.copies[uid] || null;
+  g.ns.Underground.progress = (s) => ({ floor: s.res.floors, done: true });
+  g.state.under.slots = [{ id: 'e1', bay: 0, theme: 'volcanic', from: 1, start: 1000, end: 2000,
+    mons: [{ uid: 'a', id: 289, level: 50 }, { uid: 'b', id: 445, level: 50 }, { ...lent }], res: { floors: 40, at: Array.from({ length: 40 }, (_, i) => (i + 1) * 20) } }];
+  g.run('ugRecord()');
+  assert.deepEqual(JSON.parse(g.values.get('cc-ugLog')).teams.map((e) => [e.k, e.best, e.runs]), [['a|b|f:u9:m1', 40, 1]]);
+});
+test('underground today: an expedition with a friend\'s Pokémon along brings its money, shards and items with that friend\'s share more, its geodes as they are; a share the game would not pay changes nothing', () => {
+  const g = ugTab(ugGame({ simulate: async () => ({ floors: 0 }) }));
+  const loot = [[{ k: 'money', n: 1000 }, { k: 'shards', n: 14 }], [{ k: 'geode', t: 2 }, { k: 'item', id: 'potion' }], Array.from({ length: 5 }, () => ({ k: 'item', id: 'elixir' }))];
+  const shown = (fb) => {
+    g.state.under.slots = [{ id: 'e1', bay: 0, theme: 'volcanic', from: 1, start: 0, end: 9e15, mons: [{ uid: 'a', id: 289 }], res: { floors: 3, loot, at: [20, 40, 60] }, ...(fb == null ? {} : { fb }) }];
+    const html = g.run('ugTodayHTML(ugState())'), n = (src) => +(new RegExp(`src="${src}"[^>]*>(?:<small>×(\\d+)</small>)?`).exec(html)?.[1] ?? 1);
+    return [+/([\d]+) ₽/.exec(html)[1], n('event-shard'), n('elixir'), n('potion'), (html.match(/geode/g) || []).length > 0];
+  };
+  assert.deepEqual(shown(), [1000, 14, 5, 1, true]);
+  assert.deepEqual(shown(0.15), [1150, 16, 6, 1, true]);
+  assert.deepEqual(shown(0.9), [1000, 14, 5, 1, true]);
+});
+test('underground exact runs: a free bay whose team holds a friend\'s Pokémon shows no run, as playing one would change the friend\'s', async () => {
+  const plays = [], g = ugExactGame(plays), lent = lentMon(300), getMon = g.ns.Game.getMon;
+  g.ns.Game.getMon = (uid) => getMon(uid) || (uid === lent.uid ? lent : null);
+  const next = () => g.run('ugNextRun(ugState(), ugBays(ugState()).find((b) => b.bay === 0))');
+  g.state.eventTeams['under:0'] = ['a1', 'a2', lent.uid];
+  assert.equal(next(), null);
+  assert.equal(g.run('ugNextBusy'), false);
+  assert.equal(plays.length, 0);
+  // Its own three instead: worked out as before
+  g.state.eventTeams['under:0'] = ['a1', 'a2', 'a3'];
+  assert.equal(next(), null);
+  assert.equal(g.run('ugNextBusy'), true);
+});
 test('mining record: runs go under the game day they left on, the latest day first and each day deepest first; a record from before keeps its teams and starts the days from their deepest runs', () => {
   // Game days turn at 10000 on this clock, now 20000. An older record holds two teams' deepest runs, one with no time.
   const dayKey = (t = 20000) => (t < 10000 ? '2026-12-06' : '2026-12-07');
@@ -7234,7 +7271,8 @@ test('Underground geodes: past a run of Supreme geodes without a Mega Stone its 
 // legend's battle starts at the first step, the share of its health the team's power falls short of left in it, and each
 // battle is settled pace(team, seed) steps on (the next by default). As in the game, the legend's step is left either
 // way: with the victory, or with the legend fleeing once the team is down; and a zone shut on the game's clock
-// (shut(time)) sends the team out at the first step. mods gives more of the game's modules.
+// (shut(time)) sends the team out at the first step. A friend's Pokémon borrowed for a fight (its uid from f:) is found
+// where the game keeps it, in S.fl.copies, never in the box. mods gives more of the game's modules.
 function battleGame({ mons, need, rule = null, pace = null, zoneTeam = null, elite = false, shut = () => false, mods = () => ({}), globals = {} }) {
   const zone = { id: 145, region: 'unova', level: 100, zone: 'Zone', dex: [1, 649] };
   let clock = null;
@@ -7247,7 +7285,7 @@ function battleGame({ mons, need, rule = null, pace = null, zoneTeam = null, eli
   g.clock = () => clock;
   const G = g.ns.Game, mega = (m) => m.id >= 70000, being = (m) => m && (mega(m) ? 'mega' : `mon:${m.id}`), species = (m) => m && (mega(m) ? 'mega' : `sp:${m.id}`);
   const apart = (a, b) => !!a && !!b && [[643, [646]], [644, [646]]].some(([x, ys]) => (a.id === x && ys.includes(b.id)) || (b.id === x && ys.includes(a.id)));
-  const getMon = (u) => G.S.mons.find((m) => m.uid === u), isLegend = (id) => [150, 249, 250, 643, 644, 646].includes(id);
+  const getMon = (u) => (String(u).startsWith('f:') ? G.S.fl?.copies?.[u] : G.S.mons.find((m) => m.uid === u)), isLegend = (id) => [150, 249, 250, 643, 644, 646].includes(id);
   const oneSpecies = (list) => {
     const keys = new Set(), kept = [];
     return list.filter((u) => { const m = getMon(u), k = species(m); if (!k || keys.has(k) || kept.some((x) => apart(m, x))) return false; keys.add(k); kept.push(m); return true; });
@@ -8842,7 +8880,7 @@ async function searched(g) {
   }
   assert.equal(g.run('!!btJob'), false, 'the search finished');
 }
-test('Mega Raids: the wins still to go for each stone follow the game\'s rolls from the raid\'s count; its hours follow its slots, its weather and its chapter', () => {
+test('Mega Raids: which fight from now drops each stone, if won, follows the game\'s rolls from the raid\'s count; its hours follow its slots, its weather and its chapter', () => {
   // Count 2: battle 2 a normal boss dropping nothing, 3 a shiny boss dropping (the shiny stone), 4 a normal one dropping
   const { g, live, t0, s0 } = chapterRaidGame({ mons: fillers(), trainer: true, on: [0, 3, 4, 5], rolls: { 'mraid:slowbronite': { 3: [0.05, 0.01], 4: [0.5, 0.02] } } });
   // Read without the getters, which would set the save's Mega records up
@@ -8892,6 +8930,16 @@ test('Mega Stones: a Pokémon out in a world trade takes its stone once back, as
   g.state.mons.push(g.state.worldOuts.pop().mon);
   assert.deepEqual(use(), { k: 'ok', mon: { uid: 'slow', id: 80, level: 40 } });
 });
+test('Mega Stones: a friend\'s Pokémon borrowed for an expedition is not one of yours that could take a stone once back', () => {
+  const { g } = chapterRaidGame({ mons: fillers() });
+  g.run('NS.FORMS = { ...(NS.FORMS || {}), baseOf: (id) => (id === 70801 ? 80 : id) }');
+  g.state.mega = { g: { slowbronite: [1, 0] }, s: {}, r: {} };
+  const use = () => g.run('stoneUse("slowbronite", false).k');
+  g.state.under = { slots: [{ mons: [{ uid: 'slow', id: 80, level: 40 }] }] };
+  assert.equal(use(), 'away');
+  g.state.under.slots[0].mons = [lentMon(100, 80)];
+  assert.equal(use(), 'need');
+});
 test('queue Mega Raid: a queued stone\'s Mega Raid up now is worked out, its best team put in and the raid gone into; once the stone is found the queue leaves for the chapter it came from', async () => {
   // Count 0: battle 1 drops the normal stone
   const mons = [{ uid: 'megaA', id: 70031, power: 100 }, ...fillers()];
@@ -8907,16 +8955,46 @@ test('queue Mega Raid: a queued stone\'s Mega Raid up now is worked out, its bes
   assert.match(g.frames.at(-1), /slowbronite：最佳队伍胜率 100%，已换上，前往超级团体战/);
   assert.deepEqual(Array.from(g.state.eventTeams['zone:9070801']), ['megaA', 'f1', 'f2', 'f3', 'f4', 'f5']);
   g.fire(); assert.deepEqual(g.calls.filter((c) => c[0] !== 'save'), [['zone', 9070801]]);
-  g.run('tick()'); assert.match(g.frames.at(-1), /超级团体战 · kanto · Route 12-13 · slowbronite还要赢 2 场/);
+  g.run('tick()'); assert.match(g.frames.at(-1), /超级团体战 · kanto · Route 12-13 · slowbronite第 2 场打赢就掉/);
   assert.equal(g.timers.size, 0);
   // A win counts; the stone found ends the hunt there
-  g.state.mega = { g: {}, s: {}, r: { slowbronite: 1 } }; g.adv.nodes = [{ ...g.adv.nodes[0] }];
-  g.run('tick()'); assert.match(g.frames.at(-1), /slowbronite还要赢 1 场/);
+  g.state.mega = { g: {}, s: {}, r: { slowbronite: 1 } }; g.state.stats = { wins: 1 }; g.adv.nodes = [{ ...g.adv.nodes[0] }];
+  g.run('tick()'); assert.match(g.frames.at(-1), /slowbronite第 1 场打赢就掉/);
   // As the page's watcher sees it
   g.state.mega.g = { slowbronite: [1, 0] };
   g.run('checkCatch(); tick()');
   assert.equal(g.run('notice'), '拿到了slowbronite！队列里的超级石都拿到了');
   assert.match(g.frames.at(-1), /slowbronite的超级团体战没有要拿的了，退出/);
+  g.fire(); assert.deepEqual(g.calls.at(-1), ['go', 0]);
+  assert.equal(g.run('stoneDue()'), false);
+  assert.deepEqual(live.banned, []);
+});
+// Since v0.6.30 a raid's count goes up with every fight, won or lost, and only the save's wins tell which it was
+test('queue Mega Raid: a fight lost moves the raid on to its next fight, yet counts as lost: after as many in a row as the raid takes the queue leaves it for its hour, a win between starting them afresh', async () => {
+  // Count 0: battle 12 drops the normal stone
+  const mons = [{ uid: 'megaA', id: 70031, power: 100 }, ...fillers()];
+  const { g, live } = chapterRaidGame({ mons, rolls: { 'mraid:slowbronite': { 12: [0.5, 0.01] } } });
+  g.state.stats = { wins: 40 };
+  g.run('enqueueStone("slowbronite"); auto = false; qauto = true; tick()');
+  await searched(g);
+  g.run('tick()'); g.fire();
+  g.run('tick()'); assert.match(g.frames.at(-1), /slowbronite第 13 场打赢就掉/);
+  // A fight over, as the game leaves it: the raid's count one on, a win counted in the save, the raid built again
+  const fight = (won) => {
+    const r = ((g.state.mega ||= { g: {}, s: {} }).r ||= {});
+    r.slowbronite = (r.slowbronite || 0) + 1;
+    if (won) g.state.stats.wins++;
+    g.adv.nodes = [{ ...g.adv.nodes[0] }];
+    g.run('tick()');
+  };
+  for (let i = 0; i < 4; i++) fight(false);
+  assert.match(g.frames.at(-1), /slowbronite第 9 场打赢就掉/);
+  fight(true);
+  assert.match(g.frames.at(-1), /slowbronite第 8 场打赢就掉/);
+  for (let i = 0; i < 4; i++) fight(false);
+  assert.match(g.frames.at(-1), /slowbronite第 4 场打赢就掉/);
+  fight(false);
+  assert.match(g.frames.at(-1), /slowbronite的超级团体战连输 5 场，退出，这一小时不打/);
   g.fire(); assert.deepEqual(g.calls.at(-1), ['go', 0]);
   assert.equal(g.run('stoneDue()'), false);
   assert.deepEqual(live.banned, []);
@@ -8937,6 +9015,69 @@ test('queue Mega Raid: a Mega Raid whose best team wins less often than the leas
   g.run(`setRaidMin(${Math.floor(p * 100)})`);
   assert.equal(g.values.get('cc-raidMin'), String(Math.floor(p * 100)));
   assert.equal(g.run('stoneDue()'), true);
+});
+// Since v0.6.30 the game files the damage report of each zone fight in a history it keeps in the browser, which its
+// sandbox does not hold back, once a battle ends that is not marked as reported (meterDone)
+test('battles: the fights of a search on the copy leave nothing in the game\'s fight history', async () => {
+  const g = battleGame({ mons: fillers(), need: (seed) => (seed % 2 ? 40 : 1000), zoneTeam: ['f1', 'f2'] });
+  const hist = [], step = g.ns.Adventure.step;
+  let ends = 0;
+  g.ns.Adventure.step = () => {
+    const b = g.ns.Game.S.adv.battle, ev = step();
+    if (!ev.some((e) => e.type === 'victory' || e.type === 'fled')) return ev;
+    ends++;
+    if (!b.meterDone) { b.meterDone = true; hist.push(g.ns.Game.S.eventTeams); }
+    return ev;
+  };
+  const res = await battleOf(g);
+  assert.ok(ends > 60 && res.best.wins > 0 && res.best.wins < res.best.n, `${ends} fights, ${res.best.wins} of ${res.best.n} won`);
+  assert.equal(hist.length, 0);
+});
+// A friend's Pokémon borrowed for a fight since v0.6.30: in that fight's own team by its uid, itself in S.fl.copies with
+// lent on it, till it has won there; the game then takes it out of every team for the day
+const lentMon = (power, id = 380) => ({ uid: 'f:u9:m1', id, level: 100, power, lent: { from: 'u9', name: 'Léa#1234', u: 'm1' } });
+test('battles: a friend\'s Pokémon a zone\'s team has borrowed fights in the runs and stays in the best team, the save as it was; once it has won and gone, Apply puts nothing in and says to work it out again', async () => {
+  // Every run asks 140: the borrowed one (100) with five of the box gets there, the box alone does not
+  const lent = lentMon(100), g = battleGame({ mons: fillers(), need: () => 140, zoneTeam: [lent.uid, 'f1'], globals: { setInterval: () => 0, clearInterval: () => {} } });
+  g.state.fl = { used: {}, copies: { [lent.uid]: lent } };
+  const was = JSON.stringify([g.state.fl, g.state.mons, g.state.eventTeams]);
+  const res = await computeOf(g, 'zone:145');
+  assert.deepEqual([res.now.wins, Array.from(res.now.uids)], [0, [lent.uid, 'f1']]);
+  assert.equal(res.best.wins, res.best.n);
+  assert.deepEqual(Array.from(res.best.uids).sort(), ['f1', 'f2', 'f3', 'f4', 'f5', lent.uid]);
+  assert.equal(JSON.stringify([g.state.fl, g.state.mons, g.state.eventTeams]), was);
+  const says = () => rowOf(g, '(x) => x.key === "zone:145"');
+  assert.doesNotMatch(says(), /请重新计算/);
+  // The friend's one changed since, as the game takes it over again
+  g.state.fl.copies[lent.uid] = { ...lent, level: 90 };
+  assert.match(says(), /有队员的等级、等阶或招式变了，请重新计算/);
+  g.state.fl.copies[lent.uid] = lent;
+  // Apply keeps it in the team
+  assert.equal(g.run('btApply("zone:145")'), true);
+  assert.deepEqual(Array.from(g.state.eventTeams['zone:145']).sort(), ['f1', 'f2', 'f3', 'f4', 'f5', lent.uid]);
+  // It wins there: out of the team, though the game still finds it by its uid while the friend lends it
+  g.state.eventTeams['zone:145'].splice(g.state.eventTeams['zone:145'].indexOf(lent.uid), 1);
+  assert.match(says(), /游戏里的队伍已换过，请重新计算/);
+  assert.equal(g.run('btApply("zone:145")'), false);
+  assert.ok(!g.state.eventTeams['zone:145'].includes(lent.uid));
+  assert.match(says(), /有队员已不能上场，请重新计算/);
+});
+test('battles: a friend\'s legendary the Elite team holds beside a weaker one of yours, left out as its second, is the one the best team keeps', async () => {
+  // Every run asks 140: with your own legendary (30) and five others 80, with the friend's (100) 150
+  const lent = lentMon(100, 249), g = battleGame({ elite: true, need: () => 140, mons: [{ uid: 'mewtwo', id: 150, power: 30 }, ...fillers()], zoneTeam: ['mewtwo', lent.uid, 'f1', 'f2', 'f3', 'f4'] });
+  g.state.fl = { used: {}, copies: { [lent.uid]: lent } };
+  const res = await battleOf(g, 'elite');
+  assert.ok(res.now.wins === 0 && !res.now.uids.includes(lent.uid));
+  assert.equal(res.best.wins, res.best.n);
+  assert.ok(res.best.uids.includes(lent.uid) && !res.best.uids.includes('mewtwo'));
+});
+test('battles: a friend\'s Pokémon borrowed for another fight is not put in a zone\'s best team', async () => {
+  const lent = lentMon(500), g = battleGame({ mons: fillers(), need: (seed) => (seed % 2 ? 40 : 300), zoneTeam: ['f1'] });
+  g.state.fl = { used: {}, copies: { [lent.uid]: lent } };
+  g.state.eventTeams['zone:9'] = [lent.uid];
+  const res = await battleOf(g);
+  assert.ok(res.best.wins > 0 && res.best.wins < res.best.n);
+  assert.ok(!res.best.uids.includes(lent.uid));
 });
 // The queue at a legend zone on the Battles fake game (battleGame): zone 145 queued, open, its team as given, and the
 // Pokémon given out on an expedition; the map's fight call goes in

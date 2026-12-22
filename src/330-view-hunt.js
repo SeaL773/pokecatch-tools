@@ -414,7 +414,7 @@
       }
       const r = raidOf(gem), st = r && raidGives(gem, shiny) ? raidState(gem) : null;
       if (st) {
-        const n = raidLeft(gem, shiny), wins = n != null ? ` · ${t.qDropLeft(num(n))}` : '', skip = raidSkipped(gem);
+        const n = raidLeft(gem, shiny), wins = n != null ? ` · ${t.raidDrop(num(n))}` : '', skip = raidSkipped(gem);
         const here = (mine && !!pick.raid) || (zoneRun?.raid === gem && ownZone(ADV()));
         const text = `${t.raidShort} · ${raidWhen(st, here, skip)}${wins}`;
         lines.push(`<small class="cc-wrap${here ? ' cc-hunt' : st.k === 'now' && !skip ? ' cc-ok' : ''}">${here ? ico('play') : ''}${r.when ? condIcons([r.when]) : ''}${esc(text)}</small>`);

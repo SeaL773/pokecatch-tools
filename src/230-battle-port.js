@@ -91,22 +91,30 @@
       // call); a run's changes its order at camps and on the road, so it is read from the game each time as the game's
       // steps do. A Battle Tower or Candy Factory run's (the Tower's or CandyRun's team) is the run's Pokémon standing,
       // the first TEAM_SIZE (CANDY_RUN.TEAM) of them, and for the Tower those one of a kind (by singleOf) and of about
-      // the floor's level (MARGIN below it at most): the game works it out from the run's Pokémon, for the Tower the
-      // whole box, with their stats at each call; here the HP comes from the figures above and the Tower's list is
-      // worked out once a floor
+      // the floor's level (MARGIN below it at most; those over it by more than ABOVE, since v0.6.30, last, the lowest
+      // level and then the weakest first): the game works it out from the run's Pokémon, for the Tower the whole box,
+      // with their stats at each call; here the HP comes from the figures above, the Tower's list is worked out once a
+      // floor, and who comes once and in which order over the level once a run, as no level or stat total changes in one
       const fixIn = fix ? G.activeTeam() : null, fixMons = fix ? G.teamMons() : null;
       const byUid = fix ? new Map(fixMons.map((m) => [m.uid, m])) : null;
       const getMon = fix ? (u) => byUid.get(u) ?? G.getMon(u) : (u) => G.getMon(u);
-      const TW = NS.Tower, CR = NS.CandyRun, margin = C.TOWER?.MARGIN;
-      let towerRun = null, towerAt = 0, towerList = [];
+      const TW = NS.Tower, CR = NS.CandyRun, margin = C.TOWER?.MARGIN, above = C.TOWER?.ABOVE;
+      const total = (m) => { const s = statsOf(m); return s.hp + s.atk + s.def + s.spa + s.spd + s.spe; };
+      let towerRun = null, towerAt = 0, towerKinds = [], towerRise = [], towerList = [];
       function runTeam() {
         if (adv.tower.kind === 'candy') return (CR.run()?.mons || []).filter((m) => curHp(m) > 0).slice(0, C.CANDY_RUN.TEAM).map((m) => m.uid);
         const run = TW.run();
         if (!run) return [];
-        if (run !== towerRun || run.floor !== towerAt) {
-          const seen = new Set(), lv = TW.levelOf(run.floor);
-          towerRun = run; towerAt = run.floor;
-          towerList = (run.mons || []).filter((m) => { const k = G.singleOf(m.id) || m.id; return !seen.has(k) && !!seen.add(k); }).filter((m) => margin == null || m.level >= lv - margin);
+        if (run !== towerRun) {
+          const seen = new Set();
+          towerRun = run; towerAt = 0;
+          towerKinds = (run.mons || []).filter((m) => { const k = G.singleOf(m.id) || m.id; return !seen.has(k) && !!seen.add(k); });
+          towerRise = above == null ? [] : [...towerKinds].sort((a, b) => a.level - b.level || total(a) - total(b));
+        }
+        if (run.floor !== towerAt) {
+          const lv = TW.levelOf(run.floor), low = margin == null ? -Infinity : lv - margin, top = above == null ? Infinity : lv + above;
+          towerAt = run.floor;
+          towerList = [...towerKinds.filter((m) => m.level >= low && m.level <= top), ...towerRise.filter((m) => m.level > top)];
         }
         const out = [];
         for (const m of towerList) if (curHp(m) > 0 && out.push(m.uid) >= C.TEAM_SIZE) break;
@@ -406,10 +414,10 @@
       const xpFor = (level, m) => { const k = `${level}|${G.rankOf(m)}`; let v = xpNext.get(k); if (v === undefined) xpNext.set(k, (v = G.xpForNext(level, m))); return v; };
       const levelXp = (level) => { let v = xpLevel.get(level); if (v === undefined) xpLevel.set(level, (v = G.levelXp(level))); return v; };
       const fixed = (k, f) => (k in once ? once[k] : (once[k] = f()));
-      // Game.gainXp (hn), its level cap the one worked out for the run
+      // Game.gainXp (hn), its level cap the one worked out for the run; a friend's borrowed Pokémon gets none
       function gainXp(m, n) {
         const out = { levels: 0, evolve: null }, cap = capOf(m);
-        if (m.level >= cap) return out;
+        if (m.level >= cap || m.lent) return out;
         const hp0 = curHp(m), max0 = maxHp(m);
         for (m.xp += Math.round(n); m.level < cap && m.xp >= xpFor(m.level, m);) { m.xp -= xpFor(m.level, m); m.level++; out.levels++; }
         if (m.level >= cap) m.xp = 0;
@@ -495,7 +503,7 @@
         const home = adv.zone ? LZ.get(adv.zone.id)?.region || null : adv.event?.reg || null, cap = adv.capture;
         const enemy = { id: w.id, level: w.level, shiny: w.shiny, uid: w.uid };
         if (!force && cap.on && (G.isDup(w, home) || G.overRoom(w, home))) {
-          const got = G.receive({ uid: w.uid, id: w.id, level: w.level, xp: 0, shiny: w.shiny }, { home, room: true, rise: !adv.event && !adv.zone });
+          const got = G.receive({ uid: w.uid, id: w.id, level: w.level, xp: 0, shiny: w.shiny }, { home, room: true, rise: !adv.event && !adv.zone, caught: true });
           S.stats.caught++;
           G.tally('caught', got.mon.reg);
           return { type: 'capture', ball: null, shakes: 3, success: true, prob: 1, isNew: false, inTeam: false, enemy, candy: got.dup };
@@ -592,14 +600,15 @@
         return [{ type: 'defeat', ...(reason ? { reason } : {}) }];
       }
       // A fight drawn out: the side with more health left over its whole team wins it, the fainted counted at none on
-      // both sides (yours too since v0.6.292), else a wild or fixed foe leaves (out of a raid and a chapter's boss) or a
-      // trainer walks off, else it is lost
+      // both sides (yours too since v0.6.292; since v0.6.30 a Battle Tower or Candy Factory team short of TEAM_SIZE
+      // counts as that many, the missing at none), else a wild or fixed foe leaves (out of a raid and a chapter's boss)
+      // or a trainer walks off (out of those two), else it is lost
       function stall(b) {
         if (elite) { ended = 'lose'; adv.battle = null; return [{ type: 'defeat', reason: 'stall' }]; }
-        const share = (list) => list.reduce((s, m) => s + Math.max(0, curHp(m)), 0) / list.reduce((s, m) => s + maxHp(m), 0);
-        if (share(teamMons()) > share(b.enemies) && !b.elite) return enemiesUp(b).flatMap((m) => ((m.hp = 0), adv.battle === b ? foeDown(b, m, flees(b, m)) : []));
+        const share = (list, size = list.length) => list.reduce((s, m) => s + Math.max(0, curHp(m)), 0) / (list.reduce((s, m) => s + maxHp(m), 0) * Math.max(size, list.length) / Math.max(1, list.length) || 1);
+        if (share(teamMons(), adv.tower ? C.TEAM_SIZE : 0) > share(b.enemies) && !b.elite) return enemiesUp(b).flatMap((m) => ((m.hp = 0), adv.battle === b ? foeDown(b, m, flees(b, m)) : []));
         if ((b.kind === 'wild' || b.kind === 'static') && !b.raid && !b.elite && !b.chapterBoss) { adv.battle = null; adv.node++; return [{ type: 'fled', enemy: b.enemies[0] }]; }
-        if (b.kind === 'trainer') { adv.battle = null; adv.node++; return [{ type: 'fled', enemy: b.enemies[0], trainer: b.trainer }]; }
+        if (b.kind === 'trainer' && !adv.tower) { adv.battle = null; adv.node++; return [{ type: 'fled', enemy: b.enemies[0], trainer: b.trainer }]; }
         return defeat('stall');
       }
 

@@ -308,7 +308,7 @@
     if (typeof v === 'number') return true;
     if (!v || typeof v !== 'object') return false;
     const S = NS.Game.S || {}, adv = ADV() || {}, arr = (x) => (Array.isArray(x) ? x : []);
-    const held = (id) => [...arr(S.mons), ...arr(S.pension?.mons).map((x) => x?.mon), ...arr(S.under?.slots).flatMap((x) => arr(x?.mons))].some((m) => m?.id === id);
+    const held = (id) => [...arr(S.mons), ...arr(S.pension?.mons).map((x) => x?.mon), ...arr(S.under?.slots).flatMap((x) => arr(x?.mons))].some((m) => m?.id === id && !m.lent);
     const team = teamIdsNow();
     let night = false;
     try { night = NS.DAYTIME.phase().key === 'night'; } catch {}
