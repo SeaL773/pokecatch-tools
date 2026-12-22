@@ -223,8 +223,9 @@
     return castWhy(castSeen.out, kind);
   }
   // r: the fight worked out, if it is. Its odds are of the longest time away, or up to when the game shuts it where that
-  // is sooner. With the title screen up it says what stands there; with the port off, no hour. A stone and a run have no
-  // odds to tell, so theirs is there only where the game is at them
+  // is sooner. Where the game is not at it the button is off, with why under it. With the title screen up it says what
+  // stands there; with the port off, no hour. A stone and a run have no odds to tell, so theirs is there only where the
+  // game is at them
   function castRowHTML(f, r) {
     const t = T(), kind = castKind(f), on = !!btEngine(), here = on && !!kind && castHere(f), best = kind === 'catch' && r?.best?.n ? r.best : null;
     if (!here && !best) return '';
@@ -235,6 +236,6 @@
     }
     if (here && cast) lines.push(...(castSay(cast) || ['', t.castNo(kind)]).slice(1).map((s) => esc(s)));
     else if (on) lines.push(esc(why ? t.castHalt(why, kind) : here ? t.castHow(kind) : t.castHere));
-    const see = here && !cast && !why ? `<button type="button" class="cc-radd" data-cast-see${btJob ? ' disabled' : ''}>${t.castSee(kind)}</button>` : '';
+    const see = on && !why && !(here && cast) ? `<button type="button" class="cc-radd" data-cast-see${!here || btJob ? ' disabled' : ''}>${t.castSee(kind)}</button>` : '';
     return `<div class="cc-btcast"><b>${t.castName}</b>${helpBtn('cast')}${see}${lines.map((s) => `<span>${s}</span>`).join('')}</div>`;
   }

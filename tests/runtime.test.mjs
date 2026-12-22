@@ -7689,6 +7689,7 @@ test('battles: a best team not clearly better than the team in place says about 
 test('battles: a result tells the weather and night its runs were played in, and once either is another there, to work it out again', async () => {
   const g = battleGame({ need: () => 60, mons: fillers() });
   let w = 'rain';
+  g.adv.zone = { id: 145 };
   Object.assign(g.ns.WEATHER, { current: () => w, hours: () => [], info: (k) => ({ name: k, icon: '' }) });
   const name = (k) => g.run(`condName(${JSON.stringify(k)}, ${JSON.stringify(k)})`), row = () => rowOf(g, '(x) => x.key === "zone:145"');
   // Read again a minute on at the latest
@@ -7703,32 +7704,53 @@ test('battles: a result tells the weather and night its runs were played in, and
   g.phase('night');
   assert.match(next(), /cc-btlo cc-btsky">[^<]*\[night\][^<]*\[day\]/);
 });
-test('battles: a fight played as at its opening tells that hour\'s weather, and is out of date only once that hour\'s is another', async () => {
+test('battles: a legend\'s fight is worked out for the weather it has from the chapter the game is in then; from another, its card says beside that which it would be, and only in the fight that the chance is out of date', async () => {
+  const g = battleGame({ need: () => 60, mons: fillers() });
+  Object.assign(g.ns.WEATHER, { current: (node) => ['rain', 'sun'][node.ch], hours: () => [], info: (k) => ({ name: k, icon: '' }) });
+  const line = () => rowOf(g, '(x) => x.key === "zone:145"').match(/<div class="(cc-btc[^"]*cc-btsky)">([^<]*)</).slice(1);
+  const at = (more) => Object.assign(g.adv, more), says = (key, ...w) => g.run('(key, ...w) => T()[key](...w.map((k) => `[${k}]${esc(condName(k, k))}`))')(key, ...w), quiet = 'cc-btc cc-btsky';
+  at({ chapter: 0 });
+  assert.equal((await battleOf(g)).sky.w, 'rain');
+  assert.deepEqual(line(), [quiet, says('btSky', 'rain')]);
+  at({ chapter: 1 });
+  assert.deepEqual(line(), [quiet, says('btSkyFrom', 'sun', 'rain')]);
+  // Asked again there; gone in from there, it is as worked out
+  assert.equal((await battleOf(g)).sky.w, 'sun');
+  assert.deepEqual(line(), [quiet, says('btSky', 'sun')]);
+  at({ zone: { id: 145 } });
+  assert.deepEqual(line(), [quiet, says('btSky', 'sun')]);
+  // Gone in from the other instead
+  at({ chapter: 0 });
+  assert.deepEqual(line(), ['cc-btc cc-btlo cc-btsky', says('btSkyNow', 'rain', 'sun')]);
+});
+test('battles: a fight played as at its opening tells that hour\'s weather and night, and is out of date only once that hour is another', async () => {
   const opens = Date.now() + 5 * 3600e3;
   const g = battleGame({ need: () => 60, shut: (t) => t < opens, mons: fillers() });
-  // Rain now, and at its opening what the forecast says
-  let then = 'sun';
-  Object.assign(g.ns.WEATHER, { current: () => (g.ns.Game.now() >= opens ? then : 'rain'), hours: () => [], info: (k) => ({ name: k, icon: '' }) });
+  // Rain by day now, and at its opening what the forecast and the clock say
+  let sky = 'sun', then = 'night';
+  const open = () => g.ns.Game.now() >= opens;
+  Object.assign(g.ns.WEATHER, { current: () => (open() ? sky : 'rain'), hours: () => [], info: (k) => ({ name: k, icon: '' }) });
+  g.ns.DAYTIME.phase = () => ({ key: open() ? then : 'day' });
   const r = await battleOf(g), row = () => { delete r.skyNow; return rowOf(g, '(x) => x.key === "zone:145"'); };
-  assert.equal(r.sky.w, 'sun');
+  assert.deepEqual([r.sky.w, r.sky.night], ['sun', true]);
   assert.ok(row().includes(g.run('T().btAtOpen')) && !row().includes('cc-btlo cc-btsky'));
-  then = 'storm';
+  sky = 'storm';
+  assert.match(row(), /<div class="cc-btc cc-btsky">[^<]*\[sun\][^<]*\[storm\]/);
+  then = 'day';
   assert.ok(row().includes(g.run('T().btSkyThen("", "")').slice(0, 5)) && row().includes('cc-btlo cc-btsky'));
   assert.equal(g.clock(), null);
 });
 test('battles: a fight worked out while open and shut now goes by what its next opening will be, not by now', async () => {
-  // Open by night only, in rain; it shuts by day, and by its next opening it is night again
-  let shut = false;
+  // Open by night only; it shuts by day, and by its next opening it is night again
+  let shut = false, then = 'night';
   const opens = Date.now() + 5 * 3600e3, closed = (t) => shut && t < opens;
   const g = battleGame({ need: () => 60, shut: closed, mons: fillers() });
-  let then = 'rain';
-  Object.assign(g.ns.WEATHER, { current: () => (closed(g.ns.Game.now()) ? null : then), hours: () => [], info: (k) => ({ name: k, icon: '' }) });
-  g.ns.DAYTIME.phase = () => ({ key: closed(g.ns.Game.now()) ? 'day' : 'night' });
+  g.ns.DAYTIME.phase = () => ({ key: closed(g.ns.Game.now()) ? 'day' : then });
   const r = await battleOf(g), row = () => { delete r.skyNow; return rowOf(g, '(x) => x.key === "zone:145"'); };
-  assert.deepEqual([r.when, r.sky.w, r.sky.night], [null, 'rain', true]);
+  assert.deepEqual([r.when, r.sky.night], [null, true]);
   shut = true;
   assert.ok(!row().includes('cc-btlo cc-btsky'));
-  then = 'sun';
+  then = 'day';
   assert.ok(row().includes(g.run('T().btSkyThen("", "")').slice(0, 5)));
   assert.equal(g.clock(), null);
 });
@@ -10790,64 +10812,68 @@ test("title: a run of the Battle Tower or the Candy Factory says when it is over
   assert.equal(await from(left), null);
   assert.deepEqual([t.asked.length, g.state.tower.run.floor], [n, 5]);
 });
-test("battles: a ✦'s card says how likely 8 hours away bring the catch with each of its teams and, where the game is at it, has the button that reloads the page for the hour, or what would leave it untold, looked at once for a team; with the title screen up, what stands there", async () => {
+// The Offline forecast's row on a fight's card: its button (in brackets while off, null for none), then the lines
+const castRowOf = (g, f, r) => {
+  const h = g.run(`castRowHTML(${JSON.stringify(f)}, ${JSON.stringify(r)})`), b = h.match(/data-cast-see( disabled)?>(.*?)</);
+  return h && [b && (b[1] ? `(${b[2]})` : b[2]), ...h.match(/<span>.*?<\/span>/g).map((x) => x.replace(/<[^>]*>/g, ''))];
+};
+test("battles: a ✦'s card says how likely 8 hours away bring the catch with each of its teams and, where the game is at it, has the button that reloads the page for the hour, or what would leave it untold, looked at once for a team; elsewhere the button is off, with why; with the title screen up, what stands there", async () => {
   const left = Math.floor(Date.now() / MIN) * MIN - 3 * MIN, ends = { 0: { end: null }, [left]: { end: 'caught', steps: 3 } }, t = titleGame(ends);
-  const { g } = t, how = '刷新后，标题画面写着几点进去一定抓到', later = '挂在这里时，还能看几点抓到';
+  const { g } = t, see = '刷新看时间', off = `(${see})`, how = '刷新后，标题画面写着几点进去一定抓到', later = '你现在不在这一场，进去后才能看时间';
   g.ns.CONFIG.ELITE = { CHROMA: { CATCH: 0.01 } };
-  // Whether the button is there, then the lines
   const at = { kind: 'elite', tier: 6, id: 145, foe: 145 };
-  const row = (r = null, f = at) => { const h = g.run(`castRowHTML(${JSON.stringify(f)}, ${JSON.stringify(r)})`); return h && [h.includes('data-cast-see'), ...h.match(/<span>.*?<\/span>/g).map((x) => x.replace(/<[^>]*>/g, ''))]; };
+  const row = (r = null, f = at) => castRowOf(g, f, r);
   const team = (uids, wins, all) => ({ uids, wins, n: 60, all });
   // 25,714 steps in 8 hours, a fight taking its own and one more, a hundredth of the wins a catch: 1 - 0.99 ** 302.5
   const sure = { now: team(['a', 'b'], 60, 84), best: team(['a', 'b'], 60, 84) }, odds = '离线 8 小时抓到的机会：95%';
-  assert.deepEqual(row(), [true, how]);
-  assert.deepEqual(row(sure), [true, odds, how]);
-  assert.deepEqual(row({ now: team(['a', 'b'], 0, 60), best: team(['a', 'c'], 30, 99) }), [true, '离线 8 小时抓到的机会：当前 0% · 最佳 73%', how]);
+  assert.deepEqual(row(), [see, how]);
+  assert.deepEqual(row(sure), [see, odds, how]);
+  assert.deepEqual(row({ now: team(['a', 'b'], 0, 60), best: team(['a', 'c'], 30, 99) }), [see, '离线 8 小时抓到的机会：当前 0% · 最佳 73%', how]);
   assert.deepEqual(t.asked.map((x) => [x.dice, x.every, x.steps]), [[0, 1120, 400]]);
   // The Legendary Mega Raid's capture, and none at an Elite tier
   const cap = { kind: 'mraid', tier: 7, id: 10079, foe: 384 };
   g.adv.zone = { id: 10079, foe: 384, mcap: true };
-  assert.deepEqual(row(null, cap), [true, how]);
+  assert.deepEqual(row(null, cap), [see, how]);
   // Its week over in 2 hours: 1 - 0.99 ** 75.6. The next one, which opens then, has all 8; and none once it is made
   const shut = Math.floor(Date.now() / MIN) + 120;
   g.ns.MegaRaid.weekEnds = () => shut * MIN;
-  assert.deepEqual(row(sure, cap), [true, `${shut} 关门前抓到的机会：53%`, how]);
-  assert.deepEqual(row(sure, { ...cap, id: 10080, ahead: true }), [false, odds, later]);
+  assert.deepEqual(row(sure, cap), [see, `${shut} 关门前抓到的机会：53%`, how]);
+  assert.deepEqual(row(sure, { ...cap, id: 10080, ahead: true }), [off, odds, later]);
   g.ns.MegaRaid.capDone = () => true;
   assert.equal(row(sure, cap), '');
   g.adv.zone = { id: 145, foe: 145, elite: 5 };
   assert.equal(row(sure, { ...at, tier: 5 }), '');
-  // Anywhere else only the chance, once worked out
+  // Anywhere else only the chance, once worked out, and the button off
   assert.equal(row(), '');
-  assert.deepEqual(row(sure), [false, odds, later]);
+  assert.deepEqual(row(sure), [off, odds, later]);
   g.adv.zone = { id: 145, foe: 145, chroma: 2 };
   // Too many as fast as each other, with another team; then a roaming legend's weather, for which nothing is played
   g.state.mons[0].rank = 5;
   ends[0] = { end: 'tie', tied: [644, 248, 145] };
   const tie = '算不准几点抓到：644、248、145速度一样，换掉一只才能算';
-  assert.deepEqual([row(), row(sure)], [[false, tie], [false, odds, tie]]);
+  assert.deepEqual([row(), row(sure)], [[null, tie], [null, odds, tie]]);
   const n = t.asked.length;
   Object.assign(g.adv.nodes[0], { ch: 20, weather: undefined });
   g.ns.CONFIG.ROAMING = { GROUPS: [{ ids: [243] }], WEATHER: { 243: 'storm' } };
   Object.assign(g.ns.Roaming, { here: () => ({ id: 243 }) });
   g.ns.WEATHER.current = () => 'storm';
   g.state.roam = { at: {}, caught: [245] };
-  assert.deepEqual(row(), [false, '算不准几点抓到：游荡神兽可能来改变天气']);
+  assert.deepEqual(row(), [null, '算不准几点抓到：游荡神兽可能来改变天气']);
   assert.equal(t.asked.length, n);
   g.state.roam.caught.push(243);
   g.state.lastTick = left;
   await t.shown();
-  assert.deepEqual(row(sure), [false, odds, '现在进，一定抓到', `${left / MIN + 479} 后不保证`]);
+  assert.deepEqual(row(sure), [null, odds, '现在进，一定抓到', `${left / MIN + 479} 后不保证`]);
   // The port off: nothing of the hour
   g.run('btEngine = () => null');
-  assert.deepEqual([row(), row(sure)], ['', [false, odds]]);
+  assert.deepEqual([row(), row(sure)], ['', [null, odds]]);
 });
 test("battles: the cards of a legend's zone, Arceus's capture and a raid have that row too, each by its own Ball, a raid's sure once enough are thrown; a chapter's Mega Raid and a run of the Battle Tower or the Candy Factory only where the game is at them, with the button and no odds", () => {
   const t = titleGame({ 0: { end: null } }), { g } = t;
   Object.assign(g.ns.CONFIG, { LEGENDARY_CAPTURE_RATE: 3, RAID: { CATCH: 0.01, PITY: 150 }, WORLDBOSS: { CATCH: 0.02 } });
-  const row = (f, r = null) => { const h = g.run(`castRowHTML(${JSON.stringify(f)}, ${JSON.stringify(r)})`); return h && [h.match(/data-cast-see[^>]*>(.*?)</)?.[1] ?? null, ...h.match(/<span>.*?<\/span>/g).map((x) => x.replace(/<[^>]*>/g, ''))]; };
+  const row = (f, r = null) => castRowOf(g, f, r), off = '(刷新看时间)';
   const at = (adv) => Object.assign(g.adv, { zone: null, event: null, tower: null, ...adv }), team = (wins) => ({ best: { uids: ['a', 'b'], wins, n: 60, all: 84 } });
-  const odds = (p) => `离线 8 小时抓到的机会：${p}%`, later = '挂在这里时，还能看几点抓到', how = '刷新后，标题画面写着几点进去一定抓到';
+  const odds = (p) => `离线 8 小时抓到的机会：${p}%`, later = '你现在不在这一场，进去后才能看时间', how = '刷新后，标题画面写着几点进去一定抓到';
   let hours = 24;
   const m = Math.floor(Date.now() / MIN), ends = () => (m + 60 * hours) * MIN, early = (p) => `${m + 60 * hours} 关门前抓到的机会：${p}%`;
   Object.assign(g.ns.Raids, { dateKey: () => 'd', nextDay: ends });
@@ -10856,20 +10882,20 @@ test("battles: the cards of a legend's zone, Arceus's capture and a raid have th
   const zone = { kind: 'zone', id: 145, foe: 145 }, wbz = { kind: 'wbz', id: 493, foe: 493 }, raid = { kind: 'raid', reg: 'kalos', date: 'd', pity: 0 };
   at({});
   assert.deepEqual([row(zone), row(zone, team(60)), row(wbz, team(20)), row(raid, team(20)), row({ ...raid, pity: 90 }, team(20)), row(raid, team(0))],
-    ['', [null, odds(97), later], [null, odds(87), later], [null, odds(64), later], [null, odds(99), later], [null, odds(0), later]]);
+    ['', [off, odds(97), later], [off, odds(87), later], [off, odds(64), later], [off, odds(99), later], [off, odds(0), later]]);
   // Shut in 2 hours, a legend's zone with no hours of its own never: 75.6 fights by then, Arceus's won one in three
   hours = 2;
   assert.deepEqual([row(zone, team(60)), row(wbz, team(20)), row(raid, team(60)), row({ ...raid, pity: 90 }, team(60))],
-    [[null, odds(97), later], [null, early(40), later], [null, early(53), later], [null, early(99), later]]);
+    [[off, odds(97), later], [off, early(40), later], [off, early(53), later], [off, early(99), later]]);
   assert.equal(row({ ...raid, done: true }, team(60)), '');
   // A zone with its hours: open for 2 more; then shut for 4, and open for 3 from there on, 113.4 fights
   let clock = null, open = [-9, 120];
   Object.assign(g.ns.Game, { now: () => clock ?? Date.now(), setClock: (at) => { clock = at; } });
   Object.assign(g.ns.LegendZones, { get: (id) => ({ id, ...(id === 249 ? { when: 'day' } : {}) }), shut: () => { const at = g.ns.Game.now() / MIN - m; return at < open[0] || at >= open[1]; } });
   const lugia = { kind: 'zone', id: 249, foe: 249 };
-  assert.deepEqual(row(lugia, team(60)), [null, early(59), later]);
+  assert.deepEqual(row(lugia, team(60)), [off, early(59), later]);
   open = [240, 420];
-  assert.deepEqual([row(lugia, team(60)), clock], [[null, `${m + 420} 关门前抓到的机会：74%`, later], null]);
+  assert.deepEqual([row(lugia, team(60)), clock], [[off, `${m + 420} 关门前抓到的机会：74%`, later], null]);
   // At the zone, but not at its ✦ or an Elite tier; at the raid, today's of that region
   at({ zone: { id: 145, foe: 145 } });
   assert.deepEqual([row(zone), row(wbz)], [['刷新看时间', how], '']);

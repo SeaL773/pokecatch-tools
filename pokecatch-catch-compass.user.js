@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.14.0
-// @builds       6.14.0 3414d6b575
+// @version      6.14.1
+// @builds       6.14.1 3414d6b575
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -55,7 +55,7 @@
   // Keep Alive's copy of it (keptCopy) counts as it. BUILD, the one this version was made for, and URL are deployment
   // identifiers, not a digest of the response bytes.
   const BUILD = '3414d6b575';
-  const VERSION = '6.14.0';
+  const VERSION = '6.14.1';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -646,7 +646,7 @@
       btChroma: (p) => `精英 ✦ · 每胜 ${p}% 抓到`,
       btMegaWeek: '本周传说超级团体战', btMegaNext: (w) => `传说超级团体战 · ${w} 开放`, btMegaCap: '捕获', btMegaPick: '要计算的阶', btMch: (c) => c, btMchTrainer: (who, c) => `训练家挑战 · ${who} · ${c}`, btShinyBoss: '异色',
       btHere: '本章', btWayFrom: (c) => `从${c}打起`, btFighting: '这场对战正在进行，打完再应用', btStale: '有队员已不能上场，请重新计算', btMoved: '游戏里的队伍已换过，请重新计算', btChanged: '有队员的等级、等阶或招式变了，请重新计算',
-      btSky: (a) => `按${a}计算`, btSkyNow: (b, a) => `现在是${b}，胜率是按${a}算的，请重新计算`, btSkyThen: (b, a) => `开放时会是${b}，胜率是按${a}算的，请重新计算`,
+      btSky: (a) => `按${a}计算`, btSkyFrom: (b, a) => `按${a}计算，从现在的章节进去会是${b}`, btSkyNow: (b, a) => `现在是${b}，胜率是按${a}算的，请重新计算`, btSkyThen: (b, a) => `开放时会是${b}，胜率是按${a}算的，请重新计算`,
       btNear: '差不多', btMainBack: '还原原来的队伍', btMainWas: '原来的队伍',
       // Training tried out on a fight (tryHTML)
       tryOpen: '自定义模拟', tryTeam: '出战的队伍', tryAdd: '加一只', tryEdited: '已改',
@@ -703,7 +703,7 @@
       castNo: (k) => ({ gem: '算不准什么时候拿到石头', run: '算不准打到第几层' }[k] || '算不准什么时候抓到'), castTill: (at, k) => `${at} 前${{ gem: '拿不到石头', run: '打不完' }[k] || '抓不到'}`, castThen: (why) => `之后算不准：${why}`,
       castTie: (names, swap) => `${names.join('、')}速度一样，${swap ? '换掉一只才能算' : '谁先动是随机的'}`,
       // The same on a fight's card, on Battles
-      castName: '离线预测', castOdds: (h, odds, shut) => `${shut ? `${shut} 关门前` : `离线 ${h} 小时`}抓到的机会：${odds}`, castSee: (k) => (k === 'run' ? '刷新看结果' : '刷新看时间'), castHere: '挂在这里时，还能看几点抓到',
+      castName: '离线预测', castOdds: (h, odds, shut) => `${shut ? `${shut} 关门前` : `离线 ${h} 小时`}抓到的机会：${odds}`, castSee: (k) => (k === 'run' ? '刷新看结果' : '刷新看时间'), castHere: '你现在不在这一场，进去后才能看时间',
       castHow: (k) => ({ gem: '刷新后，标题画面写着几点进去一定拿到石头', run: '刷新后，标题画面写着这一局几点打完、到第几层' }[k] || '刷新后，标题画面写着几点进去一定抓到'), castHalt: (why, k) => `算不准几点${k === 'gem' ? '拿到石头' : '抓到'}：${why}`,
       btCandySub: (type, best) => `今日 ${type}${best ? ` · 记录第 ${best} 层` : ''}`,
       btNoDay: '打开游戏的「活动」页后加载', btRunning: '糖果工厂这一局结束后再计算和应用',
@@ -725,7 +725,7 @@
       btWbNoLeft: '今天的攻击已用完', btWbDmg: (n) => `伤害 ${n}`, btWbTip: (lo, hi, s) => `实际在 ${lo} 到 ${hi} 之间（游戏随机 ±10%）；这支队伍撑 ${s} 秒`,
       btWbGame: '游戏自选', btWbNext: (k) => `第 ${k} 次`, btWbTotal: (k, total) => `今天 ${k} 次合计伤害 ${total}`, btWbGameTotal: (n) => `全按游戏自选是 ${n}`,
       help: {
-        cast: '关掉页面后，游戏会在你回来时补打离开的时间，最多 8 小时，每一场的骰子在你离开那一刻就定好。所以离开后，标题画面的「继续」下面就写着几点后进去一定抓到（或拿到石头）、最晚几点，塔和工厂写着这一局几点打完、到第几层；提前进，后面就换成新的骰子。',
+        cast: '关掉页面后，游戏会在你回来时补打离开的时间，最多 8 小时，每一场的骰子在你离开那一刻就定好。所以要在那一场里离开，标题画面的「继续」下面才写着几点后进去一定抓到（或拿到石头）、最晚几点，塔和工厂写着这一局几点打完、到第几层；提前进，后面就换成新的骰子。',
         try: '自己配一支队打这一场：换人、改等阶和口味，看胜率和时间变多少。全在存档副本上算，存档不会改；升阶按练回 Lv.100 算，口味按喂满算。\n「找最值得练的」把每只宝可梦升一阶、换一种口味、练满级各试一遍，只列提升明显的，需要的宝石和方块写在下面。',
         route: '每格是一步，下面是步数。金框是目标，绿线是重玩点，星星是野生异色那一场，白框是当前这一步。',
         mons: '点一下设为目标，再点取消；绿点是还没抓到，变淡是已经有了。自动按目标重玩时，走过最后一个目标就重玩本章。',
@@ -750,7 +750,7 @@
         ugFossil: '复活的化石是不是异色，由存档里的化石计数事先定好，所以能算出往后第几只是异色。',
         ugGeode: '晶洞开出哪颗宝石，由存档里这一档已开的数量事先定好，所以能列出接下来每一颗。宝石从你拥有的宝可梦的属性里抽，抓到新属性后可能会变。金框比晶洞高一档，蓝框还会掉超级进化石，绿框是手上的晶洞现在开就会得到的。',
         ugPlan: '用照搬游戏代码的模拟（不存档）为每个栏位的下一条通道找出要派的队伍，同一只宝可梦不会派两次。灰色的现在派不出去，鼠标移上去看原因。\n每一次掉什么由编号定好，所以派哪几个栏位、按什么顺序派也一起挑好了：按编号顺序派，并用「应用」设好队伍顺序和出发层，结果才准。\n还会把今天剩下的每一次都排上：一轮派完，等所有栏位都回来再派下一轮，那时每条通道都已知道，重新计算就能挑出最合适的搭配。后面几轮的通道出发时才抽，就按游戏的抽法算出每条通道的机会，按期望安排队伍（所有晶洞按碎片价值算，传说和至尊另加），强队留给能多拿的那一次。',
-        battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍；队伍里有向好友借的宝可梦，也算在内。团体战还会从好友能借给你的宝可梦里挑最多 4 只，空位由训练家补上；借来的一开打，当天就不能再借。「应用」像在游戏里选队一样换上它，道馆和游荡神兽换的是主队伍，点「还原原来的队伍」就换回来。胜率旁边是模拟的局数和赢的局数，下面是赢一场的用时（按现在的游戏速度；团体战是打倒首领的回合数），胜率一样时选赢得更快的；写着「差不多」的，不比现在的队伍明显更好。天气和昼夜会影响伤害，卡片上写着胜率按哪种算，变了会提示重新计算。传说超级团体战在游戏预告下一场后就会列出，按开放时计算；卡片上可以点选要算的阶（捕获、精英 I 到 V、✦），打过的带 ✓。还没抓到的游荡神兽也列在「传说」里：在它现在所在的章节、它带来的天气下，队伍满血时遇到它来算，路上的对战不算在内。传说区域、章节的超级团体战和阿尔宙斯的捕获战要反复打：首领的血量不随上场的数量变，每只宝可梦都要轮流出手，弱的那只只会拖慢，所以推荐的队伍可能不满 6 只。传说区域、游荡神兽、精英和超级团体战还会试禁用招式（只留能让对手中毒、灼伤或麻痹的招式），明显更好、另测 120 场仍然更好才列出，胜率按那 120 场算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。对战塔会试让等阶 II 及以下的宝可梦攻击招式只用能让对手中毒或灼伤的，同样的局数平均高 1 层以上才列出；对战塔每一局按开始时的禁用打到底，所以新的一局开始前「应用禁用」，开始后就可以「还原禁用」。追捕队列换队时不设禁用。',
+        battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍；队伍里有向好友借的宝可梦，也算在内。团体战还会从好友能借给你的宝可梦里挑最多 4 只，空位由训练家补上；借来的一开打，当天就不能再借。「应用」像在游戏里选队一样换上它，道馆和游荡神兽换的是主队伍，点「还原原来的队伍」就换回来。胜率旁边是模拟的局数和赢的局数，下面是赢一场的用时（按现在的游戏速度；团体战是打倒首领的回合数），胜率一样时选赢得更快的；写着「差不多」的，不比现在的队伍明显更好。天气和昼夜会影响伤害，卡片上写着胜率按哪种算，变了会提示重新计算。传说区域的天气跟着你进去时所在的章节走；没进去时，按点「计算」那一刻所在的章节算。传说超级团体战在游戏预告下一场后就会列出，按开放时计算；卡片上可以点选要算的阶（捕获、精英 I 到 V、✦），打过的带 ✓。还没抓到的游荡神兽也列在「传说」里：在它现在所在的章节、它带来的天气下，队伍满血时遇到它来算，路上的对战不算在内。传说区域、章节的超级团体战和阿尔宙斯的捕获战要反复打：首领的血量不随上场的数量变，每只宝可梦都要轮流出手，弱的那只只会拖慢，所以推荐的队伍可能不满 6 只。传说区域、游荡神兽、精英和超级团体战还会试禁用招式（只留能让对手中毒、灼伤或麻痹的招式），明显更好、另测 120 场仍然更好才列出，胜率按那 120 场算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。对战塔会试让等阶 II 及以下的宝可梦攻击招式只用能让对手中毒或灼伤的，同样的局数平均高 1 层以上才列出；对战塔每一局按开始时的禁用打到底，所以新的一局开始前「应用禁用」，开始后就可以「还原禁用」。追捕队列换队时不设禁用。',
       },
     },
     en: {
@@ -1041,7 +1041,7 @@
       btChroma: (p) => `Elite ✦ · ${p}% to catch per win`,
       btMegaWeek: 'Legendary Mega Raid of the week', btMegaNext: (w) => `Legendary Mega Raid · opens ${w}`, btMegaCap: 'Capture', btMegaPick: 'Step to work out', btMch: (c) => c, btMchTrainer: (who, c) => `Trainer challenge · ${who} · ${c}`, btShinyBoss: 'shiny',
       btHere: 'This chapter', btWayFrom: (c) => `from ${c}`, btFighting: 'This fight is under way; apply once it is over', btStale: 'A team member can no longer fight; work it out again', btMoved: 'The team changed in the game; work it out again', btChanged: "A team member's level, rank or moves changed; work it out again",
-      btSky: (a) => `Worked out for ${a}`, btSkyNow: (b, a) => `Now ${b}; worked out for ${a}. Work it out again`, btSkyThen: (b, a) => `When it opens: ${b}; worked out for ${a}. Work it out again`,
+      btSky: (a) => `Worked out for ${a}`, btSkyFrom: (b, a) => `Worked out for ${a}; going in from here: ${b}`, btSkyNow: (b, a) => `Now ${b}; worked out for ${a}. Work it out again`, btSkyThen: (b, a) => `When it opens: ${b}; worked out for ${a}. Work it out again`,
       btNear: 'About the same', btMainBack: 'Put team back', btMainWas: 'My team before',
       // Training tried out on a fight (tryHTML)
       tryOpen: 'Custom simulation', tryTeam: 'The team', tryAdd: 'Add a Pokémon', tryEdited: 'changed',
@@ -1095,7 +1095,7 @@
       castNone: (k) => `No ${k === 'gem' ? 'stone' : 'catch'} this time away`, castGo: 'No need to wait', castRoam: 'A roaming legendary may change the weather', castShut: (at, k) => `No ${k === 'gem' ? 'stone' : 'catch'} before it closes at ${at}`, castOver: (k) => `Closed: no ${k === 'gem' ? 'stone' : 'catch'}`,
       castNo: (k) => ({ gem: 'No telling when the stone drops', run: 'No telling how far this run goes' }[k] || 'No telling when it is caught'), castTill: (at, k) => `${{ gem: 'No stone', run: 'Not over' }[k] || 'No catch'} before ${at}`, castThen: (why) => `Past that there is no telling: ${why}`,
       castTie: (names, swap) => `${names.join(', ')} are equally fast: ${swap ? 'swap one out' : 'who goes first is random'}`,
-      castName: 'Offline forecast', castOdds: (h, odds, shut) => `Catch ${shut ? `before it closes at ${shut}` : `within ${h} h away`}: ${odds}`, castSee: (k) => (k === 'run' ? 'See how far' : 'See when'), castHere: 'While you are here, it can also tell you when',
+      castName: 'Offline forecast', castOdds: (h, odds, shut) => `Catch ${shut ? `before it closes at ${shut}` : `within ${h} h away`}: ${odds}`, castSee: (k) => (k === 'run' ? 'See how far' : 'See when'), castHere: 'You are not in this fight now; go in to see when',
       castHow: (k) => (k === 'run' ? 'Reloads: the title screen says when this run ends, and on which floor' : 'Reloads: the title screen says when to enter'), castHalt: (why, k) => `No telling when ${k === 'gem' ? 'the stone drops' : 'it is caught'}: ${why}`,
       btCandySub: (type, best) => `Today ${type}${best ? ` · record: floor ${best}` : ''}`,
       btNoDay: 'Loads once you open the game’s Event page', btRunning: 'Work it out and apply once this Candy Factory run ends',
@@ -1117,7 +1117,7 @@
       btWbNoLeft: 'No attacks left today', btWbDmg: (n) => `${n} damage`, btWbTip: (lo, hi, s) => `${lo} to ${hi} as the game rolls it (±10%); this team holds ${s} s`,
       btWbGame: 'Game’s pick', btWbNext: (k) => `Attack ${k}`, btWbTotal: (k, total) => `Today’s ${k} attacks: ${total} damage`, btWbGameTotal: (n) => `The game’s own picks: ${n}`,
       help: {
-        cast: 'With the page closed, the game plays the time away once you are back, up to 8 hours of it, on dice set the moment you left. So once you have left, the title screen says under Continue from when on entering is a sure catch (or a sure stone), and by when, and, for the Battle Tower and the Candy Factory, when the run ends and on which floor; enter before that and the rest rolls new dice.',
+        cast: 'With the page closed, the game plays the time away once you are back, up to 8 hours of it, on dice set the moment you left. So once you have left from the fight itself, the title screen says under Continue from when on entering is a sure catch (or a sure stone), and by when, and, for the Battle Tower and the Candy Factory, when the run ends and on which floor; enter before that and the rest rolls new dice.',
         try: 'Put together your own team for this fight: swap Pokémon, change ranks and tastes, and see what the chance and the time come to. All on a copy of your save, which stays as it is; a rank up counts as levelled back to 100, a taste as fed to the full.\nFind what to train plays a rank up, each useful taste and full level for every Pokémon and lists only what clearly helps, with the gems and Pokéblocks it takes.',
         route: 'Each cell is a step, numbered below. A gold frame is a target, the green line is the replay point, the star is the wild shiny battle and the white frame is where you are.',
         mons: 'Click to target a Pokémon, again to drop it; a green dot is not caught yet, faded means you have it. Replaying on targets, the chapter replays after the last one.',
@@ -1142,7 +1142,7 @@
         ugFossil: 'Whether a revived fossil is shiny is fixed in advance by the fossil count in your save, so the next shiny is known.',
         ugGeode: 'Which gem a geode gives is fixed in advance by how many of that kind you have opened, so each one to come is listed. Gems are drawn from the types of the Pokémon you own, so a new type caught can change them. Gold: a tier above its geode; blue: a Mega Stone too; green: what the geodes you hold give now.',
         ugPlan: 'Uses a port of the game’s own simulation (nothing saved) to find the team each bay sends to its next tunnel, no Pokémon going twice. Faded ones cannot go now: hover for why.\nWhat a run brings is fixed by its number, so it also picks which bays send and in what order: send in the numbered order, with Apply setting the team order and start floor, for these results.\nIt also plans every run left today, round by round: once a round is sent, wait till every bay is back before sending the next, so every tunnel is known by then and working it out again finds the best match. The later rounds’ tunnels are drawn as the bays leave, so by how the game draws them each tunnel’s chance is worked out, and the teams are set to bring the most on those odds (every geode by its shards, legendary and Supreme ones counting extra), a strong team waiting for the run it brings the most on.',
-        battle: 'Work it out simulates the fight on a copy of your save and finds the best team in your PC, with a friend’s Pokémon the team has borrowed. For a raid it also picks up to 4 of those your friends can lend, trainers taking the places left; once the raid starts, the borrowed are used up for the day. Apply puts it in as the game’s team picker does; for a gym or a roaming legendary, as your main team, and Put team back undoes that. Beside each chance are the runs won and played; under it, the time a win takes (at the game speed set; for a raid, the turns to bring the boss down). Of teams winning as often the faster is picked; About the same marks one not clearly better than the team you have. Weather and night change some damage: a card says which its chance was worked out for, and when that has changed. The Legendary Mega Raid is listed once the game names the next one, worked out as when it opens; its card picks the step to work out (Capture, Elite I to V, ✦), those beaten ticked. The roaming legendaries still free are under Legends too: each met by a team at full health in the chapter it is in, in the weather it brings, the fights on the way there left out. Legend zones, the chapters’ Mega Raids and Arceus’s capture fight are played again and again: the boss has the same health however many come and each Pokémon takes its turn, so a much weaker one only slows the win, and the best team may be short of six. For legend zones, roaming legendaries, Elite and Mega Raids it also tries banning moves (keeping only those that can poison, burn or paralyse the foe) and lists the bans when they clearly help and still do on 120 other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). For the Battle Tower it tries cutting the damaging moves of Pokémon of rank II or below to those that can poison or burn, listed when the same runs go a floor higher on average; a Tower run keeps the bans its Pokémon held as it started, to its end, so Apply bans before a run starts, and once it has you can Put back. The hunt queue puts teams in without bans.',
+        battle: 'Work it out simulates the fight on a copy of your save and finds the best team in your PC, with a friend’s Pokémon the team has borrowed. For a raid it also picks up to 4 of those your friends can lend, trainers taking the places left; once the raid starts, the borrowed are used up for the day. Apply puts it in as the game’s team picker does; for a gym or a roaming legendary, as your main team, and Put team back undoes that. Beside each chance are the runs won and played; under it, the time a win takes (at the game speed set; for a raid, the turns to bring the boss down). Of teams winning as often the faster is picked; About the same marks one not clearly better than the team you have. Weather and night change some damage: a card says which its chance was worked out for, and when that has changed. A legend’s zone has the weather of the chapter you go in from; until you are in it, it is worked out for the chapter you are in as you press the button. The Legendary Mega Raid is listed once the game names the next one, worked out as when it opens; its card picks the step to work out (Capture, Elite I to V, ✦), those beaten ticked. The roaming legendaries still free are under Legends too: each met by a team at full health in the chapter it is in, in the weather it brings, the fights on the way there left out. Legend zones, the chapters’ Mega Raids and Arceus’s capture fight are played again and again: the boss has the same health however many come and each Pokémon takes its turn, so a much weaker one only slows the win, and the best team may be short of six. For legend zones, roaming legendaries, Elite and Mega Raids it also tries banning moves (keeping only those that can poison, burn or paralyse the foe) and lists the bans when they clearly help and still do on 120 other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). For the Battle Tower it tries cutting the damaging moves of Pokémon of rank II or below to those that can poison or burn, listed when the same runs go a floor higher on average; a Tower run keeps the bans its Pokémon held as it started, to its end, so Apply bans before a run starts, and once it has you can Put back. The hunt queue puts teams in without bans.',
       },
     },
   };
@@ -14330,8 +14330,9 @@
     return castWhy(castSeen.out, kind);
   }
   // r: the fight worked out, if it is. Its odds are of the longest time away, or up to when the game shuts it where that
-  // is sooner. With the title screen up it says what stands there; with the port off, no hour. A stone and a run have no
-  // odds to tell, so theirs is there only where the game is at them
+  // is sooner. Where the game is not at it the button is off, with why under it. With the title screen up it says what
+  // stands there; with the port off, no hour. A stone and a run have no odds to tell, so theirs is there only where the
+  // game is at them
   function castRowHTML(f, r) {
     const t = T(), kind = castKind(f), on = !!btEngine(), here = on && !!kind && castHere(f), best = kind === 'catch' && r?.best?.n ? r.best : null;
     if (!here && !best) return '';
@@ -14342,7 +14343,7 @@
     }
     if (here && cast) lines.push(...(castSay(cast) || ['', t.castNo(kind)]).slice(1).map((s) => esc(s)));
     else if (on) lines.push(esc(why ? t.castHalt(why, kind) : here ? t.castHow(kind) : t.castHere));
-    const see = here && !cast && !why ? `<button type="button" class="cc-radd" data-cast-see${btJob ? ' disabled' : ''}>${t.castSee(kind)}</button>` : '';
+    const see = on && !why && !(here && cast) ? `<button type="button" class="cc-radd" data-cast-see${!here || btJob ? ' disabled' : ''}>${t.castSee(kind)}</button>` : '';
     return `<div class="cc-btcast"><b>${t.castName}</b>${helpBtn('cast')}${see}${lines.map((s) => `<span>${s}</span>`).join('')}</div>`;
   }
   // ---------- Rendering ----------
@@ -15831,10 +15832,13 @@ ${prizes}`;
     return [w ? one(w.key, w.name, w.icon) : sky.can || than.w ? one('clear', t.shClear, '🌤️') : '', p ? one(p, cond(p).name, cond(p).icon) : ''].filter(Boolean).join(' ');
   }
   // The line telling it, or, once it is another there now, that the chance is out of date; for a fight played as at its
-  // opening, once it will be another then
+  // opening, once it will be another then. A zone has the weather of the chapter it is gone into from, so until the game
+  // is in it (btBusy) one that is another only for that is told beside the one worked out for: the chapter you go in
+  // from may yet be the one it was worked out in
   function btSkyNote(f, r) {
     const t = T(), a = r.sky, b = btSkyNow(f, r), html = btSkyHTML(a, b);
     if (a.w === b.w && a.night === b.night) return html ? `<div class="cc-btc cc-btsky">${t.btSky(html)}</div>` : '';
+    if (a.night === b.night && btZone(f) && f.kind !== 'mch' && !btBusy(f)) return `<div class="cc-btc cc-btsky">${t.btSkyFrom(btSkyHTML(b, a), html)}</div>`;
     return `<div class="cc-btc cc-btlo cc-btsky">${(b.at ? t.btSkyThen : t.btSkyNow)(btSkyHTML(b, a), html)}</div>`;
   }
   // The main team Apply replaced, to put back (mainBack): its button, and a row of its own for a card that has no team

@@ -80,10 +80,13 @@
     return [w ? one(w.key, w.name, w.icon) : sky.can || than.w ? one('clear', t.shClear, '🌤️') : '', p ? one(p, cond(p).name, cond(p).icon) : ''].filter(Boolean).join(' ');
   }
   // The line telling it, or, once it is another there now, that the chance is out of date; for a fight played as at its
-  // opening, once it will be another then
+  // opening, once it will be another then. A zone has the weather of the chapter it is gone into from, so until the game
+  // is in it (btBusy) one that is another only for that is told beside the one worked out for: the chapter you go in
+  // from may yet be the one it was worked out in
   function btSkyNote(f, r) {
     const t = T(), a = r.sky, b = btSkyNow(f, r), html = btSkyHTML(a, b);
     if (a.w === b.w && a.night === b.night) return html ? `<div class="cc-btc cc-btsky">${t.btSky(html)}</div>` : '';
+    if (a.night === b.night && btZone(f) && f.kind !== 'mch' && !btBusy(f)) return `<div class="cc-btc cc-btsky">${t.btSkyFrom(btSkyHTML(b, a), html)}</div>`;
     return `<div class="cc-btc cc-btlo cc-btsky">${(b.at ? t.btSkyThen : t.btSkyNow)(btSkyHTML(b, a), html)}</div>`;
   }
   // The main team Apply replaced, to put back (mainBack): its button, and a row of its own for a card that has no team
