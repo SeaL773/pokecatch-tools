@@ -243,13 +243,56 @@
   }
   // The post dialog's row of the exact chance, which the game draws on but does not show, offering a shiny of that
   // species, level and rank for the species wanted at the demand of n bars it shows: for each such shiny you hold, as
-  // the dialog does not say which it is, a range when they differ
+  // the dialog does not say which it is, a range when they differ. Then the hour of the next MARKET_HOURS it is best to
+  // post at, when it beats posting now by OT_BETTER points: what a trainer thinks of the trade does not change with
+  // time, the market's speed does.
+  const OT_BETTER = 3;
   function postAskHTML(id, level, rank, want, n, now = Date.now()) {
-    const ps = (NS.Game.S.mons || []).filter((m) => m.id === id && m.shiny && m.level === level && (m.rank || 0) === rank)
-      .map((m) => NS.WorldTrade.delayMin(m, want)).filter((d) => d != null).map((d) => +(takeChance(n, d, now) * 100).toFixed(1));
-    if (!ps.length) return '';
-    const lo = Math.min(...ps), hi = Math.max(...ps);
-    return `${T().otAsk}<b>${lo === hi ? lo : `${lo}–${hi}`}%</b>`;
+    const delays = (NS.Game.S.mons || []).filter((m) => m.id === id && m.shiny && m.level === level && (m.rank || 0) === rank)
+      .map((m) => NS.WorldTrade.delayMin(m, want)).filter((d) => d != null);
+    if (!delays.length) return '';
+    const ask = (at) => { const ps = delays.map((d) => +(takeChance(n, d, at) * 100).toFixed(1)); return { at, lo: Math.min(...ps), hi: Math.max(...ps) }; };
+    const text = (a) => `${a.lo === a.hi ? a.lo : `${a.lo}–${a.hi}`}%`;
+    const cur = ask(now), hour = Math.floor(now / HOUR) * HOUR;
+    let best = cur;
+    if (cur.lo < 100) for (let i = 1; i < MARKET_HOURS; i++) { const a = ask(hour + i * HOUR); if (a.lo + a.hi > best.lo + best.hi) best = a; }
+    const later = best.lo + best.hi >= cur.lo + cur.hi + 2 * OT_BETTER ? `<small>${T().otAskAt(hourText(best.at), text(best))}</small>` : '';
+    return `${T().otAsk}<b>${text(cur)}${later}</b>`;
+  }
+  const hourText = (at) => new Date(at).toLocaleTimeString(lang === 'zh' ? 'zh-CN' : 'en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  // The market over the next MARKET_HOURS. The game draws its mood once an hour, the same for everyone (WorldTrade's
+  // moodLevel, 0 quiet to 3 rush), and its Trade screen names this hour's only, over a band of sky. Under that band a
+  // strip like the game's weather one has the clock with the mood now, then a tile at each hour it changes: a meter and
+  // a tint of the mood from then on, with what it does in its title (mood: the shiny trades that suit you, speed: how
+  // often trainers look at yours).
+  const MARKET_HOURS = 24;
+  function marketRuns(now = Date.now()) {
+    const W = NS.WorldTrade, hour = Math.floor(now / HOUR) * HOUR, runs = [];
+    for (let i = 0; i < MARKET_HOURS; i++) {
+      const at = hour + i * HOUR, lv = W.moodLevel(at);
+      if (![0, 1, 2, 3].includes(lv)) return [];
+      if (runs.at(-1)?.lv === lv) runs.at(-1).end = at + HOUR;
+      else runs.push({ at, end: at + HOUR, lv, mood: W.mood(at), speed: W.speed(at) });
+    }
+    return runs;
+  }
+  function decorateMarket() {
+    const band = document.querySelector('.map-region.ot > .mkt-fx'), old = document.querySelector('.map-region.ot > .cc-mkt');
+    if (!band && !old) return;
+    const now = Date.now(), runs = band && typeof NS?.WorldTrade?.moodLevel === 'function' ? marketRuns(now) : [];
+    if (!runs.length) { old?.remove(); return; }
+    const d = new Date(now), state = `${lang}|${Math.floor(now / 6e4)}`;
+    if (old?.dataset.state === state) return;   // identical writes would retrigger the page observer
+    const t = T(), meter = '<i><u></u><u></u><u></u><u></u></i>';
+    const tip = (r) => esc(t.mktTip(hourText(r.at), hourText(r.end), t.mktMoods[r.lv], r.mood, r.speed));
+    const el = old || document.createElement('div');
+    el.className = 'cc-mkt';
+    el.dataset.state = state;
+    el.setAttribute('role', 'group');
+    el.setAttribute('aria-label', t.mktAhead);
+    el.innerHTML = `<div>${runs.map((r, i) => (i ? `<span class="cc-mkh m${r.lv}" title="${tip(r)}">${meter}<b>${hourText(r.at)}</b></span>`
+      : `<span class="cc-mknow m${r.lv}" title="${tip(r)}">${meter}<b>${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}</b></span>`)).join('')}</div>`;
+    if (!old) band.after(el);
   }
   // The game's Trade screen: a line under each of your world offers, and the exact chance in the dialog posting a shiny
   // for a species a trainer wants, after the game's demand row: its give box marked shiny, the demand (only the world
@@ -297,7 +340,9 @@
     pageRaf = 0;
     decorateDex();
     decorateTastes();
+    decorateMarket();
     decorateTrade();
+    part('title', decorateTitle);
   }
   function watchPage() {
     const observer = new MutationObserver(() => { if (!pageRaf) pageRaf = requestAnimationFrame(decoratePage); });

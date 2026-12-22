@@ -9,10 +9,8 @@
   const btLent = (f) => f.lend || btHeld(f).map((u) => NS.Game.getMon(u)).filter((m) => m?.lent);
   // The box on a copy of the save (base), those out on an expedition included, a friend's borrowed for one not
   const btOwn = (base) => [...(base.mons || []), ...(base.under?.slots || []).flatMap((s) => (Array.isArray(s?.mons) ? s.mons : []))].filter((m) => m && !m.lent);
-  // The box for this fight, expeditions included, each with the game's matchup reckoning against its foes (the one its
-  // Optimiser sorts by; on average for gyms and leagues), strongest first; of each kind its rules count once, the
-  // strongest kept, apart for those out. Of the box given (the gym planner's, trained), else of yours. With cost (the
-  // gym planner's training each needs), of a kind's Pokémon as strong, the one needing least.
+  // The game's matchup reckoning of a Pokémon against a fight's foes (the one its Optimiser sorts by; on average for gyms
+  // and leagues)
   const btParts = (m, foes) => {
     try { return foes.length === 1 ? NS.Adventure.counterParts(m, foes[0]) : { value: foes.reduce((s, x) => s + (+NS.Adventure.counterParts(m, x).value || 0), 0) / Math.max(1, foes.length) }; } catch { return {}; }
   };
@@ -24,9 +22,10 @@
     const C = NS.CONFIG, tier = btElite(f) ? btFightTier(f) : f.kind === 'league' ? f.tier : 0, over = tier ? NS.Game.rankOf(m) - tier : 0;
     return over > 0 ? { ...m, statMult: (m.statMult || 1) * C.UNDERGROUND.RANK_STAT ** (over * ((C.ELITE?.OVER || 0) - 1)) } : m;
   };
-  async function btPool(f, foes, job, box = null, cost = null) {
-    const G = NS.Game, kind = btElite(f) || f.kind === 'league' ? G.speciesOf : G.beingOf;
-    const away = new Set(btAwayMons().map((m) => m?.uid)), uids = new Set(), out = [];
+  // The box for this fight, expeditions included, each with that reckoning, the strongest first, of two as strong a shiny
+  // one before. Of the box given (the gym planner's, trained), else of yours.
+  async function btRated(f, foes, job, box = null) {
+    const G = NS.Game, away = new Set(btAwayMons().map((m) => m?.uid)), uids = new Set(), out = [];
     let slice = Date.now();
     for (const m of box || [...G.allMons(), ...btAwayMons(), ...btLent(f)]) {
       if (job.stop) throw new Error('stopped');
@@ -36,10 +35,14 @@
       out.push({ mon: m, out: away.has(m.uid), value: +p.value || 0, dot: +p.dot || 0, para: +p.para || 0, legend: !!G.isLegend(m.id) });
       if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); }
     }
-    // Of each kind the strongest in the box and the strongest out, so one out never hides one that can fight now; of two
-    // as strong a shiny one, unless the other needs less training (cost)
+    return out.sort((a, b) => b.value - a.value || !!b.mon.shiny - !!a.mon.shiny);
+  }
+  // Those a search picks from: of each kind its rules count once, the strongest in the box and the strongest out, so one
+  // out never hides one that can fight now. With cost (the gym planner's training each needs), of a kind's Pokémon as
+  // strong, the one needing least.
+  async function btPool(f, foes, job, box = null, cost = null) {
+    const G = NS.Game, kind = btElite(f) || f.kind === 'league' ? G.speciesOf : G.beingOf, out = await btRated(f, foes, job, box);
     const keyOf = (p) => { const k = kind(p.mon); return k && k + (p.out ? '|out' : ''); }, keep = new Map();
-    out.sort((a, b) => b.value - a.value || !!b.mon.shiny - !!a.mon.shiny);
     for (const p of out) {
       const key = keyOf(p), top = key && keep.get(key);
       if (key && (!top || (cost && p.value === top.value && (cost.get(p.mon.uid) || 0) < (cost.get(top.mon.uid) || 0)))) keep.set(key, p);
@@ -262,7 +265,7 @@
         top = { ...x.plain, won: top.won, ban: x.ban };
       }
     }
-    return { now: cur, best: top, pool: pool.length, at: Date.now(), when, sky: f.sky || null };
+    return { now: cur, best: top, pool: pool.length, at: Date.now(), when, clock, sky: f.sky || null };
   }
   // The Pokémon of a copy of the save (base) holding only a team: the team's (mons: uids to Pokémon), fresh, and your
   // Megas besides. On each save it is handed the game counts the Mega Stones used against the Megas it finds there
@@ -306,7 +309,7 @@
     play.at = at;
     play.final = async (team, nf, from = 1000) => {
       const rs = await play(team, from, nf);
-      return { uids: team, wins: rs.filter((r) => r.win).length, won: rs.map((r) => (f.kind === 'candy' ? r.floor : +r.win)), n: nf, prog: rs.reduce((s, r) => s + r.prog, 0) / nf, steps: btWonSteps(rs), floor: rs.reduce((s, r) => s + (r.floor || 0), 0) / nf, top: Math.max(0, ...rs.map((r) => r.floor || 0)) };
+      return { uids: team, wins: rs.filter((r) => r.win).length, won: rs.map((r) => (f.kind === 'candy' ? r.floor : +r.win)), n: nf, prog: rs.reduce((s, r) => s + r.prog, 0) / nf, steps: btWonSteps(rs), all: rs.reduce((s, r) => s + (r.steps || 0), 0) / nf, floor: rs.reduce((s, r) => s + (r.floor || 0), 0) / nf, top: Math.max(0, ...rs.map((r) => r.floor || 0)) };
     };
     const score = async (team, from, n) => { const rs = await play(team, from, n); return { s: rs.reduce((s, r) => s + (r.win ? 1 : r.prog / 2), 0) / n, steps: btWonSteps(rs) }; };
     return { mons, play, score };

@@ -305,8 +305,9 @@
   const MC = () => { try { return NS.MegaChapters || null; } catch { return null; } };
   const raidOf = (gem) => { try { return (MC()?.RAIDS || []).find((r) => r.key === gem) || null; } catch { return null; } };
   const raidCount = (gem) => { try { return Math.max(0, Math.floor(+NS.Game.S.mega?.r?.[gem] || 0)); } catch { return 0; } };
-  // Whether the raid gives that kind of its stone: the shiny raid only the shiny one
+  // Whether the raid gives that kind of its stone: the shiny raid only the shiny one; and the kinds it has still to give
   const raidGives = (gem, shiny) => { const r = raidOf(gem); return !!r && (shiny || !r.shiny); };
+  const raidStones = (gem) => [false, true].filter((s) => raidGives(gem, s) && !gemFound(gem, s));
   // The stone's chance at a fight, the boss shiny or not, after the given runs of wins without each kind's stone
   function raidChance(r, C, shiny, dry) {
     const base = +(r.gem ?? C.GEM) || 0, P = C.PITY;

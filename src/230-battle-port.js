@@ -28,9 +28,9 @@
     const runOf = (adv) => { let r = runs.get(adv); if (!r) runs.set(adv, (r = { by: null, noMiss: new WeakSet() })); return r; };
     // A turn's order: V8's Array.prototype.sort, comparison for comparison. The game breaks a speed tie with a draw in
     // its comparator, so the pairs the sort compares decide the draws and the order. The builtin cannot be called here:
-    // once V8 optimizes the calling code it may put an insertion sort of its own in place of the call, comparing other
-    // pairs. Under 64 entries the builtin is a binary insertion sort, from some length on after taking a natural run
-    // (16 entries in Chrome 153, 8 in Chrome 147).
+    // once V8 optimizes the calling code it may put an insertion sort of its own in place of the call (since Chrome 149),
+    // comparing other pairs, which the game's own call may be by then too (unset). Under 64 entries the builtin is a
+    // binary insertion sort, from some length on after taking a natural run (16 entries in Chrome 153, 8 in Chrome 147).
     function v8sort(a, cmp, run) {
       const n = a.length;
       let i = 1;
@@ -68,16 +68,23 @@
       return out;
     })();
     if (!takesRun) return null;
+    // A Mega zone shut to the step it is at (tn): its capture made, its ✦ step past, an Elite tier no longer open
+    function megaShut(z) {
+      if (!z || !LZ.get(z.id)?.mega) return false;
+      const MR = NS.MegaRaid;
+      return z.mcap ? !!MR?.capDone(z.id) : z.chroma ? LZ.chromaStage(z.id) !== 2 : !!z.elite && (!MR?.capDone(z.id) || !LZ.eliteCan(z.id, z.elite));
+    }
 
     // The game's steps on adv (S.adv, in the sandbox), ported. elite: an Elite fight, over when the fight is; else the
     // steps of an Underground run, or of a Battle Tower or Candy Factory run, fights and stops one after the other, or
     // a fight of a zone's, a chapter's or a league's run (fight). fix: the team the same all along, as in one fight. The
     // game's functions these follow, by their names in build 19ed988358: As (a step), gt (a step off a fight), Ea (a
     // fight starting), Yn (sending in), So (a foe down), Gn (a Pokémon down), yr (a defeat), mt and Ut (a floor cleared,
-    // the run over). A branch not ported throws, the run then left to the game's steps from its start
-    function world(adv, elite, fix = elite) {
+    // the run over). A branch not ported throws, the run then left to the game's steps from its start. gone: the time
+    // away (away), whose foes are met here too (meet), whose berries run out on the way, and which a Ball that holds ends
+    function world(adv, elite, fix = elite, gone = false) {
       const S = G.S, noMiss = runOf(adv).noMiss;
-      let ended = null, ties = 0;
+      let ended = null, ties = 0, tied = null;
       // Stats, max HP and level by Pokémon, worked out again when its species, level, rank or multipliers change
       const figs = new WeakMap();
       const fig = (m) => {
@@ -95,9 +102,10 @@
       // level and then the weakest first): the game works it out from the run's Pokémon, for the Tower the whole box,
       // with their stats at each call; here the HP comes from the figures above, the Tower's list is worked out once a
       // floor, and who comes once and in which order over the level once a run, as no level or stat total changes in one
-      const fixIn = fix ? G.activeTeam() : null, fixMons = fix ? G.teamMons() : null;
-      const byUid = fix ? new Map(fixMons.map((m) => [m.uid, m])) : null;
-      const getMon = fix ? (u) => byUid.get(u) ?? G.getMon(u) : (u) => G.getMon(u);
+      let fixIn = null, fixMons = null, byUid = null;
+      const fresh = () => { if (fix) { fixIn = G.activeTeam(); fixMons = G.teamMons(); byUid = new Map(fixMons.map((m) => [m.uid, m])); } };
+      fresh();
+      const getMon = (u) => byUid?.get(u) ?? G.getMon(u);
       const TW = NS.Tower, CR = NS.CandyRun, margin = C.TOWER?.MARGIN, above = C.TOWER?.ABOVE;
       const total = (m) => { const s = statsOf(m); return s.hp + s.atk + s.def + s.spa + s.spd + s.spe; };
       let towerRun = null, towerAt = 0, towerKinds = [], towerRise = [], towerList = [];
@@ -126,7 +134,13 @@
       // each move's least damage (on a foe, on an ally), the weather
       let fightOf = null;
       const memo = new Map(), picks = new Map(), picksN = new Map(), sure = [new Map(), new Map()], weathers = new Map();
-      const onFight = () => { if (fightOf !== adv.battle) { fightOf = adv.battle; memo.clear(); picks.clear(); picksN.clear(); sure[0].clear(); sure[1].clear(); weathers.clear(); } };
+      // A step's wild ones (previewPool), kept while the time away stays in one hour, under one sky
+      let pools = new WeakMap();
+      const poolOf = (n) => { let v = pools.get(n); if (!v) pools.set(n, (v = previewPool(n, adv.chapter))); return v; };
+      // What the weather and the night weigh on, worked out again once they change (the matchups stay the fight's)
+      const newSky = () => { picks.clear(); picksN.clear(); sure[0].clear(); sure[1].clear(); weathers.clear(); };
+      const newHour = () => { pools = new WeakMap(); newSky(); };
+      const onFight = () => { if (fightOf !== adv.battle) { fightOf = adv.battle; memo.clear(); newSky(); } };
       const node = () => adv.nodes?.[adv.node];
 
       function typeEff(type, defTypes, raw = false) {
@@ -345,21 +359,23 @@
       function queue(b) {
         const q = alliesIn(b).map((m) => ({ side: 'ally', uid: m.uid, spe: speOf(m) }));
         for (const m of foesIn(b)) q.push({ side: 'enemy', uid: m.uid, spe: speOf(m) });
-        v8sort(q, (x, y) => y.spe - x.spe || (ties++, rnd() - 0.5), takesRun[Math.min(q.length, takesRun.length - 1)]);
+        const run = runAt(q.length);
+        let drawn = false;
+        v8sort(q, (x, y) => y.spe - x.spe || ((drawn = true), rnd() - 0.5), run);
+        const open = drawn && unset(q, run);
+        if (open) { ties++; tied ||= open; }
         b.queue = q.map((x) => ({ side: x.side, uid: x.uid }));
       }
-      // A speed tie in the order the game drew as the fight began, before the port took it on (fight): two alike are
-      // always compared, so drawn on
+      // Those as fast as each other that leave the turn's order unset, if any: three or more, as which of them are
+      // compared goes by how the sort is done (v8sort). Two are compared once whichever way it is, so their draw and
+      // their order are set, unless the sort takes a run first, which may compare them again
+      const runAt = (n) => takesRun[Math.min(n, takesRun.length - 1)];
+      const unset = (q, run) => q.map((x) => q.filter((y) => y.spe === x.spe)).find((g) => g.length > (run ? 1 : 2))?.map((x) => x.uid);
+      // Such a tie in the order the game drew as the fight began, before the port took it on (fight)
       function opened(b) {
-        const seen = new Set();
-        for (const x of b.queue || []) {
-          const m = x.side === 'ally' ? getMon(x.uid) : b.enemies.find((e) => e.uid === x.uid);
-          if (!m) continue;
-          const v = speOf(m);
-          if (seen.has(v)) return 1;
-          seen.add(v);
-        }
-        return 0;
+        const q = (b.queue || []).map((x) => ({ ...x, m: x.side === 'ally' ? getMon(x.uid) : b.enemies.find((e) => e.uid === x.uid) })).filter((x) => x.m);
+        for (const x of q) x.spe = speOf(x.m);
+        return unset(q, runAt(q.length)) ? 1 : 0;
       }
       function target(att, foes) {
         let best = foes[0], top = -1;
@@ -410,10 +426,11 @@
       // The run's figures that do not change in it: each Pokémon's level cap, the experience a level takes, the
       // multipliers of the moment, whether a casino is open here
       const caps = new Map(), xpNext = new Map(), xpLevel = new Map(), once = {};
-      const capOf = (m) => { let v = caps.get(m.uid); if (v === undefined) caps.set(m.uid, (v = G.capFor(m))); return v; };
+      const capOf = (m) => { let v = caps.get(m.uid); if (v === undefined) caps.set(m.uid, (v = gone ? Math.min(G.capFor(m), m.level + C.OFFLINE_MAX_LEVELS) : G.capFor(m))); return v; };
       const xpFor = (level, m) => { const k = `${level}|${G.rankOf(m)}`; let v = xpNext.get(k); if (v === undefined) xpNext.set(k, (v = G.xpForNext(level, m))); return v; };
       const levelXp = (level) => { let v = xpLevel.get(level); if (v === undefined) xpLevel.set(level, (v = G.levelXp(level))); return v; };
       const fixed = (k, f) => (k in once ? once[k] : (once[k] = f()));
+      const buff = (k) => (gone ? G.buffMult(k) : fixed(`${k}Buff`, () => G.buffMult(k)));
       // Game.gainXp (hn), its level cap the one worked out for the run; a friend's borrowed Pokémon gets none
       function gainXp(m, n) {
         const out = { levels: 0, evolve: null }, cap = capOf(m);
@@ -439,11 +456,11 @@
         if (!away) {
           const low = C.XP_LOW, fight = b.kind === 'trainer' || b.kind === 'gym';
           const base = (low && w.level < low.BELOW ? 1 + (low.MAX - 1) * Math.min(1, (low.BELOW - w.level) / (low.BELOW - 2)) : 1) * levelXp(w.level) / C.XP_WINS_PER_LEVEL * Math.sqrt((fixed('exp', () => NS.BASE_EXP)[w.id] || C.XP_BASE_REF) / C.XP_BASE_REF) * (fight ? 1.5 : 1) * (b.league ? C.LEAGUE_TRAINERS.xp[region()] ?? 1 : 1);
-          const buff = fixed('xpBuff', () => G.buffMult('xp')), buddy = S.buddy?.uid;
+          const more = buff('xp'), buddy = S.buddy?.uid;
           for (const m of teamMons()) {
             const capped = m.level >= capOf(m), on = b.allies.includes(m.uid);
             if (on && !flee) m.wins = (m.wins || 0) + 1;
-            const n = base * (on ? C.XP_ACTIVE_BONUS : 1) * (m.uid === buddy ? C.BUDDY_XP_MULT : 1) * buff, got = gainXp(m, n);
+            const n = base * (on ? C.XP_ACTIVE_BONUS : 1) * (m.uid === buddy ? C.BUDDY_XP_MULT : 1) * (gone ? C.OFFLINE_XP_MULT : 1) * more, got = gainXp(m, n);
             ev.push({ type: 'xp', uid: m.uid, amount: capped ? 0 : Math.round(n), levels: got.levels, level: m.level, evolve: got.evolve, active: on });
           }
           const fed = G.buddyKo();
@@ -454,12 +471,12 @@
       }
       // A wild or fixed foe down (So): its money, then a spirit or one that cannot be caught leaving calm, a legend
       // fleeing, a Mega Raid won, else the catch (none on a zone's way or in the Battle Tower) and the win, and on a
-      // route what a wild one drops. Not played (they throw): hordes, a roamer, a raid's or an event's foe but one that
-      // cannot be caught, a foe handing something out once beaten, a Mega zone the win shuts, the ✦ and Mega capture
-      // steps, an Elite foe out of an Elite fight
+      // route what a wild one drops. Not played (they throw): hordes, a roamer, a raid's (but in the time away) or an
+      // event's foe but one that cannot be caught, a foe handing something out once beaten, a Mega zone the win shuts,
+      // the ✦ and Mega capture steps, an Elite foe out of an Elite fight
       function wildDown(b, w, flee, away) {
         if (b.horde) throw unported(`down ${b.kind}`);
-        const money = away ? 0 : Math.round(C.WILD_MONEY(w.level) * C.MONEY_GAIN * fixed('moneyBuff', () => G.buffMult('money')));
+        const money = away ? 0 : Math.round(C.WILD_MONEY(w.level) * C.MONEY_GAIN * buff('money'));
         G.earn(money);
         if (w.spirit || w.nocatch) {
           if (b.reward) throw unported('reward');
@@ -467,7 +484,7 @@
           adv.battle = null; adv.node++;
           return [{ type: 'fled', enemy: w, ...(w.spirit ? { spirit: true } : { calm: true }), money }];
         }
-        if (b.raid || b.event || b.roam) throw unported(`down ${b.kind}`);
+        if ((b.raid && !gone) || b.event || b.roam) throw unported(`down ${b.kind}`);
         if (flee) { adv.battle = null; adv.node++; return [{ type: 'fled', enemy: w, legend: !w.veiled, veiled: !!w.veiled, money }]; }
         const team = b.zone ? [...activeTeam()] : null;
         if (megaShut(adv.zone) || b.chroma || adv.zone?.mcap || b.elite) throw unported('zone');
@@ -478,7 +495,10 @@
           adv.battle = null; adv.node++;
           return [{ type: 'victory', kind: b.kind, money: 0 }, gem ? { type: 'megaGem', enemy: w, place, ...gem, ...(by ? { trainer: by } : {}) } : { type: 'megaRaidWon', enemy: w }];
         }
-        const ev = [], got = (away || adv.zone) && !b.zone ? null : catchOf(w, !!b.zone, b.zone && LZ.get(b.zone)?.wb ? { prob: C.WORLDBOSS.CATCH } : null);
+        const special = b.raid ? raidSure() && { prob: 1, ball: 'master-ball' } : b.zone && LZ.get(b.zone)?.wb && { prob: C.WORLDBOSS.CATCH };
+        const ev = [], got = (away || adv.zone) && !b.zone && !b.raid ? null : catchOf(w, !!b.zone || !!b.raid, special || null);
+        if (ended === 'caught') { adv.battle = null; return [got]; }
+        if (b.raid && got?.type === 'capture') raidMiss();
         if (b.zone && got?.success) LZ.record(b.zone, team);
         if (b.zone && got?.type === 'capture') { const t = (S.legTries ||= {}); t[w.id] = (t[w.id] || 0) + 1; }
         if (got) ev.push(b.zone ? Object.assign(got, { zone: true }) : got);
@@ -490,15 +510,15 @@
         adv.battle = null; adv.node++;
         return ev;
       }
-      // A Mega zone the win shuts (dn): its capture made, its ✦ step past, an Elite tier no longer open
-      function megaShut(z) {
-        if (!z || !LZ.get(z.id)?.mega) return false;
-        const MR = NS.MegaRaid;
-        return z.mcap ? !!MR?.capDone(z.id) : z.chroma ? LZ.chromaStage(z.id) !== 2 : !!z.elite && (!MR?.capDone(z.id) || !LZ.eliteCan(z.id, z.elite));
-      }
+      // A raid's misses in a row on its day (Raids.result; kept on the copy of the save), the Master Ball thrown once
+      // they come to one short of PITY (Raids.pityReady)
+      const raidRun = () => { const { reg, date } = adv.event, all = ((S.raids ||= {}).pity ||= {}); return all[reg]?.date === date ? all[reg] : (all[reg] = { n: 0, whole: true, date }); };
+      const raidSure = () => (raidRun().n || 0) >= C.RAID.PITY - 1;
+      const raidMiss = () => { const p = raidRun(); p.n = Math.min((p.n || 0) + 1, C.RAID.PITY - 1); };
       // A catch (de; force: at a legend, whatever the settings say; opts: its odds and Ball): where the settings
       // catch, one the box holds already or has no room for is taken in at once; else a Ball is thrown and its shakes
-      // drawn. A catch made by a Ball is not played (the trials put the fight's rate at 0): it throws
+      // drawn. A catch made by a Ball ends the time away; else it is not played (the trials put the fight's rate at 0): it
+      // throws
       function catchOf(w, force, opts) {
         const home = adv.zone ? LZ.get(adv.zone.id)?.region || null : adv.event?.reg || null, cap = adv.capture;
         const enemy = { id: w.id, level: w.level, shiny: w.shiny, uid: w.uid };
@@ -520,8 +540,9 @@
         let n = 0, i = 0;
         const draw = w.wk != null && !opts ? () => G.fixedRoll('wildcatch', w.wk, i++) : rnd;
         while (n < 4 && draw() < k) n++;
-        if (n === 4) throw unported('caught');
-        return { type: 'capture', ball, shakes: Math.min(3, n), success: false, enemy, prob };
+        if (n === 4 && !gone) throw unported('caught');
+        if (n === 4) ended = 'caught';
+        return { type: 'capture', ball, shakes: Math.min(3, n), success: n === 4, enemy, prob };
       }
       // What a wild Pokémon beaten on a route drops (So), each by its own odds: a soul, a cell, a Mega Stone
       const give = (item, n = 1) => ((item === 'coin' ? G.coinIn(n) : G.addItem(item, n)), n);
@@ -783,6 +804,50 @@
         sendIn(c); queue(c);
         S.stats.battles++;
       }
+      // How much stronger your team makes a legend (bt): by its levels and ranks, on average; a shiny counts as plain
+      function aura(list) {
+        const v = C.LEGEND_ZONE.AURA || 0;
+        return !v || !list.length ? 1 : (list.reduce((s, m) => s + (m.shiny ? 1 : Math.max(1, Math.min(m.level, C.MAX_LEVEL) / C.MAX_LEVEL * C.UNDERGROUND.RANK_STAT ** G.rankOf(m))), 0) / list.length) ** v;
+      }
+      // The foe of a step met (ps, at its step n) in the time away: a zone's legend, its damage and health those of its
+      // Elite tier or its ✦ (eliteKnobs), else the zone's own, raised by your team (aura), as a chapter's Mega Raid's; a
+      // raid's with those of its step; on a zone's way a wild one (wayFoe). A legend and a boss have their rage from
+      // nothing
+      function meet(n) {
+        const LEG = C.LEGEND_ZONE, MC = NS.MegaChapters, x = n.megaRaid ? MC.foe(n.megaRaid) : n, up = n.elite || n.raid ? 1 : aura(teamMons());
+        ended = null;
+        if (n.type === 'wild' && !n.megaRaid) return startFight({ kind: 'wild', enemies: [wayFoe(n)] });
+        if (n.type !== 'static' && !n.megaRaid) throw new Error(`meet ${n.type}`);
+        const m = Object.assign(G.makeMon(n.raid ? NS.Raids.formOf(n.id, adv.event.reg, adv.event.date) : x.id, x.level, { shiny: !!x.shiny }), { foe: true, hp: 1 });
+        if (n.elite) Object.assign(m, { rank: n.elite, elite: n.elite });
+        if (up > 1) m.aura = up;
+        if (n.megaRaid) {
+          const k = MC.knobs(n.megaRaid);
+          Object.assign(m, { rage: 0, rageMax: LEG.RAGE });
+          return startFight({ kind: 'wild', enemies: [m], megaRaid: n.megaRaid, boss: true, power: k.power * up ** 2, hpPower: k.hp * up });
+        }
+        const k = n.raid ? null : n.elite ? LZ.eliteKnobs(n.zone, n.id, n.elite, !!n.chroma) : LZ.knobs(n.zone, n.id);
+        startFight({ kind: 'static', enemies: [m], rate: n.rate, zone: n.zone, ...(n.elite ? { elite: n.elite } : {}), ...(n.raid ? { raid: true, boss: true, power: n.power, hpPower: n.hpPower }
+          : { power: (k.power ?? LEG.POWER) * up ** 2, hpPower: (k.hp ?? LEG.HP) * up }) });
+        Object.assign(m, { rage: 0, rageMax: LEG.RAGE });
+      }
+      // A wild one on a zone's way: drawn from the step's pool, as grown as its level lets it be and of the zone's own
+      // species, its form drawn on; one that passes itself off as another, or asleep at night
+      function wayFoe(n) {
+        const FO = NS.FORMS, D = NS.DAYTIME, pool = poolOf(n), e = previewDraw(pool, rnd);
+        let id = previewChain(e.id, e.level, n.dexCh ?? adv.chapter, true, Infinity).at(-1);
+        while (!previewInNode(id, n) && G.PREVO[id]) id = G.PREVO[id].from;
+        const key = `r${Math.floor(rnd() * 1e9)}`;
+        id = FO?.vivillonHere?.(id, key) ?? id;
+        id = FO?.femaleHere?.(id, key) ?? id;
+        const m = makeFoe(id, e.level);
+        if (C.ILLUSION?.includes(id)) {
+          const as = pool.map((x) => x.id).filter((x) => !C.ILLUSION.includes(x) && !G.isLegend(x));
+          if (as.length) m.mask = as[Math.floor(rnd() * as.length)];
+        }
+        if (D?.phase().key === 'night' && !D.indoorNode(n) && D.diurnal(id) && rnd() < C.NIGHT_SLEEP) ST.inflict(m, 'sleep');
+        return m;
+      }
       // A foe (zt), never shiny
       function makeFoe(id, level) {
         const m = G.makeMon(id, level, { shiny: false });
@@ -877,7 +942,7 @@
         if (mine && (b.zone || b.boss) && adv.battle === b && !pre.skip) ev.push(...rage(b, ev));
         return ev;
       }
-      return { step, curHp, maxHp, opened, get ended() { return ended; }, get ties() { return ties; } };
+      return { step, curHp, maxHp, opened, meet, fresh, newSky, newHour, get ended() { return ended; }, get ties() { return ties; }, get tied() { return tied; } };
     }
 
     // A fight under way (adv.battle, as the step meeting its foe left it) played on to its end, for max steps at most:
@@ -903,6 +968,84 @@
       // A raid's run counts its steps, each step of the game's (As)
       while (adv.battle === b0 && !w.ended && steps < max) { if (adv.event?.loopSteps != null) adv.event.loopSteps++; ev = w.step(); steps++; }
       return { ev, steps, ties: w.ties + open };
+    }
+
+    // The time away in a zone, at a raid or in a run of the Battle Tower or the Candy Factory, as Adventure.offline plays
+    // it (build 3414d6b575: dr; the Elite tiers but a ✦ and the leagues it never plays), on a copy of the save as it was
+    // left (adv): a step every `every` ms from `from` on, `steps` of them at most, the clock set at each, its dice those
+    // set around run. The Tower's or the Factory's run goes on to its end. Elsewhere run after run: its foes met, the
+    // legend's or the boss's Ball drawn once it is beaten (he) or a chapter's Mega Raid's stone drawn (MegaChapters.won);
+    // won or lost, the next step makes the run again and heals the team (ys), a defeat doing so at once (Qo), but one by a
+    // zone's legend. A ✦ and a Legendary Mega Raid's capture are Elite fights (world), whose Ball is thrown here. run
+    // plays on until the time given and tells whether that was all. out: the steps before the one it ended at, the fights
+    // won and lost, and end: 'caught' (a stone got: gem), 'over' (that run: floor, the last one cleared), 'shut' (the
+    // place closed or done with, which the game then leaves), 'tie' (too many as fast as each other for the turn's order
+    // to be set, see unset: tied, their species, yours first, foes, how many are not yours), 'turn', or null, all the
+    // steps played (floor: the one that run is on). The weather, the hour and a Mega Raid's stay turn on a whole minute,
+    // so they are looked at once in each. With loose, from may come up to that much later: which step a turn of theirs, or
+    // a berry's end, comes at is not set then, so it ends before one ('turn'). Whether a Mega zone is shut, which day's
+    // raid is on and which week's Tower depend on the day the time away is played, not on the clock set, and asking the
+    // game of the first may have it ask its server: left to the caller. So are the modules' caches of a run (btFloorRest)
+    function away(adv, from, every, steps, loose = 0) {
+      const z = adv.zone, v = adv.event, climb = adv.tower, elite = !!z?.elite, w = world(adv, elite, !climb, true), RD = NS.Raids, zone = z && LZ.get(z.id), hold = Math.pow(C.ELITE.CHROMA.CATCH, 0.25);
+      const out = { steps: 0, won: 0, lost: 0, end: null, tied: null, foes: 0, gem: null, floor: null };
+      let minute = -1, sky = null, up = true;
+      const again = () => { adv.node = 0; G.healTeam(); w.fresh(); };
+      const isUp = () => !z?.mch || NS.MegaChapters.active(z.mch);
+      const skyAt = (at) => { G.setClock(at); return [WX?.current(adv.nodes[0]), NS.DAYTIME?.phase().key, isUp(), ...(elite || climb ? [] : [G.buffMult('capture'), G.buffMult('xp')])].join('|'); };
+      // Closed before a foe is met (ps); a run over is not begun again (ys): the legend held by now, a zone of forms at
+      // another one, a raid caught or whose day is past
+      const closed = () => (v ? RD.stale(v.date) || !!RD.stray?.() : elite && zone?.mega ? megaShut(z) : LZ.over(z.id) || LZ.shut(z.id));
+      const done = () => (v ? RD.done(v.reg, v.date, v.id) || v.date !== RD.dateKey() : !elite && !z.mch && (['done', 'wait'].includes(LZ.state(zone)) || (!!zone.forms && z.foe != null && LZ.foe(zone) !== z.foe)));
+      function over(ev) {
+        const last = ev.at(-1);
+        if (!elite) {
+          const gem = ev.find((x) => x.type === 'megaGem');
+          if (w.ended === 'lose') { out.lost++; if (z?.mch) NS.MegaChapters.lost?.(z.mch); again(); }
+          else if (last.type === 'fled') out.lost += last.lost ? 1 : 0;
+          else { out.won++; if (gem || w.ended === 'caught') { out.end = 'caught'; out.gem = gem ? { key: gem.key, shiny: !!gem.shiny } : null; } }
+          return;
+        }
+        if (last.reason === 'stall') { out.lost++; again(); return; }
+        adv.node++;
+        if (w.ended !== 'win') { out.lost++; return; }
+        out.won++;
+        if (megaShut(z)) { out.end = 'shut'; return; }
+        let k = 0;
+        while (k < 4 && rnd() < hold) k++;
+        if (k === 4) out.end = 'caught';
+      }
+      function step() {
+        const at = from + out.steps * every, min = Math.floor(at / 6e4), b = adv.battle, foes = b?.enemies, n = adv.nodes[adv.node];
+        if (min !== minute) {
+          const now = skyAt(at);
+          if (loose && ((sky ?? now) !== now || skyAt(at + loose) !== now)) { out.end = 'turn'; return; }
+          if (now !== sky || Math.floor(min / 60) !== Math.floor(minute / 60)) { sky = now; w.newHour(); }
+          minute = min;
+          G.setClock(at);
+          up = isUp();
+        }
+        G.setClock(at);
+        if (!up) { out.end = 'shut'; return; }
+        let ev = null;
+        if (b || climb) ev = w.step();
+        else if (closed()) out.end = 'shut';
+        else if (n) w.meet(n);
+        else if (done()) out.end = 'shut';
+        else again();
+        if (w.ties) {
+          const met = foes || adv.battle?.enemies || [], theirs = met.filter((m) => w.tied.includes(m.uid));
+          Object.assign(out, { end: 'tie', tied: [...w.tied.filter((u) => !theirs.some((m) => m.uid === u)).map((u) => G.getMon(u)), ...theirs].map((m) => m.id), foes: theirs.length });
+        } else if (climb) {
+          const end = ev.find((x) => x.type === 'towerEnd');
+          if (end) Object.assign(out, { end: 'over', floor: end.floor });
+        } else if (b && !adv.battle) over(ev);
+      }
+      return { out, run(until) {
+        while (!out.end && out.steps < steps) { step(); if (!out.end && !(++out.steps & 31) && Date.now() >= until) return false; }
+        if (climb && !out.end) out.floor = (climb.kind === 'candy' ? NS.CandyRun : NS.Tower).run()?.floor ?? null;
+        return true;
+      } };
     }
 
     // A Battle Tower or Candy Factory run under way (adv.tower, as Adventure.startTower left it) played on until it is
@@ -1083,7 +1226,7 @@
         at, xp, hp, steps, end: floors >= UC.FLOORS ? last : Math.max(last, Math.round(steps + wall)), lost,
       };
     }
-    return { fight, tower, ugSim: ugOk ? ugSim : null, ugLoot: ugOk ? (n, theme, start, seed, job = {}) => ugLoot(n, theme, start, seed, job) : null };
+    return { fight, tower, away, ugSim: ugOk ? ugSim : null, ugLoot: ugOk ? (n, theme, start, seed, job = {}) => ugLoot(n, theme, start, seed, job) : null };
   }
   // The battle port of the page: made on first use; null where there is none
   let btEng;

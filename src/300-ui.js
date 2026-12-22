@@ -46,7 +46,7 @@
 <nav class="cc-tabs">${TABS.map(([k, label, src]) => `<button type="button" data-tab="${k}"><span class="cc-tabi">${pxi(src, 32)}${k === 'queue' ? '<small class="cc-qbadge" data-q-count hidden></small>' : ''}</span><span data-t="${label}"></span></button>`).join('')}</nav>
 <div class="cc-risk" data-risk hidden><b data-t="riskTitle"></b><p data-t="riskText"></p><button type="button" class="cc-link" data-riskok data-t="riskOk"></button></div>
 <div class="cc-qtop" hidden><div class="cc-dexbar"><input class="cc-search" type="search" autocomplete="off"><label class="cc-dexforms"><input type="checkbox" data-q-forms>${ico('check')}<span data-t="dexForms"></span></label></div><div class="cc-sugs" hidden></div></div>
-<div class="cc-dextop" data-for="dex"><div class="cc-seg cc-wide cc-views"><button type="button" data-dexview="mons" data-t="dexMons"></button><button type="button" data-dexview="stones" data-t="dexStones"></button></div><div class="cc-dexbar" data-monbar><input class="cc-search" type="search" autocomplete="off" data-dex-q><label class="cc-dexforms"><input type="checkbox" data-dex-forms>${ico('check')}<span data-t="dexForms"></span></label><button class="cc-dexforms cc-filterbtn" type="button" data-dex-fold aria-expanded="false">${ico('sliders')}<span></span></button></div><div class="cc-dexbar" data-monbar data-dexfold><select data-dex-scope></select><select data-dex-filter></select></div><div class="cc-dexbar" data-stonebar><input class="cc-search" type="search" autocomplete="off" data-stone-q><button class="cc-dexforms cc-filterbtn" type="button" data-dex-fold aria-expanded="false">${ico('sliders')}<span></span></button></div><div class="cc-dexbar" data-stonebar data-dexfold><span class="cc-seg" role="group"><button type="button" data-stonekind="normal"><span></span></button><button type="button" data-stonekind="shiny">${spark()}<span></span></button></span><select data-stone-way></select></div><div class="cc-dexbar" data-stonebar data-dexfold><select data-stone-scope></select><select data-stone-filter></select></div></div>
+<div class="cc-dextop" data-for="dex"><div class="cc-seg cc-wide cc-views"><button type="button" data-dexview="mons" data-t="dexMons"></button><button type="button" data-dexview="shiny" data-t="dexShinies"></button><button type="button" data-dexview="stones" data-t="dexStones"></button></div><div class="cc-dexbar" data-monbar><input class="cc-search" type="search" autocomplete="off" data-dex-q><label class="cc-dexforms"><input type="checkbox" data-dex-forms>${ico('check')}<span data-t="dexForms"></span></label><button class="cc-dexforms cc-filterbtn" type="button" data-dex-fold aria-expanded="false">${ico('sliders')}<span></span></button></div><div class="cc-dexbar" data-monbar data-dexfold><select data-dex-scope></select><select data-dex-filter></select></div><div class="cc-dexbar" data-stonebar><input class="cc-search" type="search" autocomplete="off" data-stone-q><button class="cc-dexforms cc-filterbtn" type="button" data-dex-fold aria-expanded="false">${ico('sliders')}<span></span></button></div><div class="cc-dexbar" data-stonebar data-dexfold><span class="cc-seg" role="group"><button type="button" data-stonekind="normal"><span></span></button><button type="button" data-stonekind="shiny">${spark()}<span></span></button></span><select data-stone-way></select></div><div class="cc-dexbar" data-stonebar data-dexfold><select data-stone-scope></select><select data-stone-filter></select></div></div>
 <div class="cc-body"></div>
 <div class="cc-pop" data-pop hidden><b data-t="setTitle"></b>
   <div class="cc-poprow"><span data-t="setLang"></span><span class="cc-seg"><button type="button" data-l="zh">中文</button><button type="button" data-l="en">English</button></span></div>
@@ -239,7 +239,7 @@
     stoneInput('[data-stone-way]', 'change', (el) => { stoneWay = el.value; });
     stoneInput('[data-stone-q]', 'input', (el) => { stoneQuery = el.value; });
     panel.querySelectorAll('[data-dexview]').forEach((b) => b.addEventListener('click', () => {
-      dexView = oneOf(b.dataset.dexview, ['mons', 'stones'], 'mons'); store.set('dexView', dexView); stoneOpen = null; body.scrollTop = 0; render(true);
+      setDexView(b.dataset.dexview); body.scrollTop = 0; render(true);
     }));
     // The filters fold under the search row, one open state for both views
     panel.querySelectorAll('[data-dex-fold]').forEach((b) => b.addEventListener('click', () => {
@@ -248,6 +248,7 @@
     panel.querySelectorAll('[data-stonekind]').forEach((b) => b.addEventListener('click', () => {
       stoneKind = oneOf(b.dataset.stonekind, ['normal', 'shiny'], 'normal'); store.set('stoneKind', stoneKind); stonePage = 0; stoneOpen = null; body.scrollTop = 0; render(true);
     }));
+    body.addEventListener('input', (e) => { const ask = e.target.dataset?.tryAsk; if (ask) tryAsk(ask, e.target.value); });
     // The Mega Raids' least share of wins; an emptied box keeps what it had
     body.addEventListener('change', (e) => {
       const min = e.target.closest?.('[data-raid-min]');
@@ -269,7 +270,7 @@
     document.addEventListener('pointerdown', pushPointer, true);
     body.addEventListener('click', (e) => {
       const go = e.target.closest('[data-goto]');
-      if (go) { if (go.dataset.goview) { dexView = oneOf(go.dataset.goview, ['mons', 'stones'], 'mons'); store.set('dexView', dexView); } goTab(go.dataset.goto); return; }
+      if (go) { if (go.dataset.goview) setDexView(go.dataset.goview); goTab(go.dataset.goto); return; }
       // The 自动 card: 重玩本章 picks the replay condition last used; the paused choice resumes; 关 is a real off
       const mode = e.target.closest('[data-mode]');
       if (mode) {
@@ -288,6 +289,12 @@
       if (card) { if (matchMedia(PHONE).matches) setOpen(false); openDexCard(+card.dataset.dexCard); return; }
       const row = e.target.closest('.cc-dexrow[data-dex-id]');
       if (row && !e.target.closest('button, .cc-dexmore')) { const id = +row.dataset.dexId; dexOpen = dexOpen === id ? null : id; render(true); return; }
+      const sreg = e.target.closest('[data-sdex-reg]');
+      if (sreg) { sdexReg = sreg.dataset.sdexReg; store.set('sdexReg', sdexReg); sdexPage = 0; sdexOpen = null; render(true); return; }
+      const sPage = e.target.closest('[data-sdex-page]');
+      if (sPage) { sdexPage = Math.max(0, sdexPage + +sPage.dataset.sdexPage); sdexOpen = null; render(true); body.querySelector('.cc-sdlist')?.scrollIntoView({ block: 'start' }); return; }
+      const srow = e.target.closest('.cc-dexrow[data-sdex]');
+      if (srow && !e.target.closest('button, .cc-dexmore')) { sdexOpen = sdexOpen === srow.dataset.sdex ? null : srow.dataset.sdex; render(true); return; }
       const stoneAdd = e.target.closest('[data-stone-add]');
       if (stoneAdd) { toggleStone(stoneAdd.dataset.stoneAdd, stoneAdd.dataset.stoneShiny === '1'); tick(true); return; }
       const stoneCatch = e.target.closest('[data-stone-catch]');
@@ -349,6 +356,20 @@
       if (btv) { btView = oneOf(btv.dataset.btView, BT_VIEWS, 'raid'); store.set('btView', btView); render(true); return; }
       const btr = e.target.closest('[data-bt-reg]');
       if (btr) { btReg = btr.dataset.btReg; store.set('btReg', btReg); render(true); return; }
+      // The hour of the catch is told on the title screen, once the game is left (castRowHTML): the panel shuts first, as
+      // it would lie over it
+      if (e.target.closest('[data-cast-see]')) { setOpen(false); location.reload(); return; }
+      const tryo = e.target.closest('[data-try-open]');
+      if (tryo) { tryToggle(tryo.dataset.tryOpen); render(true); return; }
+      const trb = e.target.closest('[data-try]');
+      if (trb) {
+        tryDo(trb.dataset.try, trb.dataset.tv);
+        render(true);
+        // The search shows what it now holds: a box kept from the place picked before still has what was typed for it
+        const q = body.querySelector('[data-try-ask="q"]');
+        if (q && btTry && q.value !== btTry.box.q) q.value = btTry.box.q;
+        return;
+      }
       const btm = e.target.closest('[data-bt-mstep]');
       if (btm) { const [id, step] = btm.dataset.btMstep.split(':').map(Number); btMegaPick[id] = step; render(true); return; }
       const casino = e.target.closest('[data-casino]');

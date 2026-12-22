@@ -450,7 +450,8 @@
   // meeting its foe on to its end, and use.noisy set on meeting a horde. Won on the game's victory at the last step, or
   // there on a foe that cannot be caught leaving once beaten (a chapter's boss, a roaming legend, calm), in the engine's
   // steps it took (Adventure.step, an action each: the game's time for the run, btRunSecs); lost on its defeat, on the
-  // legend fleeing once the team is down (the game then moves on as after a win), or on leaving the steps any other way.
+  // legend fleeing once the team is down (the game then moves on as after a win), or on leaving the steps any other way,
+  // in the steps to there.
   // A gym's way is played a chapter at a time, the team healed on entering each as the game heals it there, and won with
   // the leader or the chapter's boss beaten at its end. A loss also tells how far it got (steps cleared, and the share of
   // the foes' health taken; on a gym's way, chapters too), which steers the search while the teams tried lose. Nothing is
@@ -517,21 +518,30 @@
             if (res) { use.ties += res.ties; i += res.steps - 1; }
             const ev = res ? res.ev : A.step() || [], has = (t) => ev.some((e) => e?.type === t);
             steps += res ? res.steps : 1;
-            if (last && at === span.to && (has('victory') || ev.some((e) => e?.type === 'fled' && (e.calm || e.spirit)))) { r = { win: true, prog: 1, steps }; return; }
+            if (last && at === span.to && (has('victory') || ev.some((e) => e?.type === 'fled' && (e.calm || e.spirit)))) { r = { win: true, prog: 1 }; return; }
             if (has('defeat') || (last && at === span.to && has('fled')) || adv.nodes !== nodes || adv.node > span.to + (last ? 0 : 1)) { lose(at, b); return; }
           }
         }
       } finally { G.setDice(null); if (when != null) G.setClock(null); }
     });
-    return r;
+    return { ...r, steps };
+  }
+  // The modules' cache of a Battle Tower or Candy Factory run's Pokémon emptied, inside a sandbox of the save (state). A
+  // module's finish does so, and ends the run of the save it is called on: called with a record of its own in place of the
+  // save's, it leaves the run as it is. The Candy Factory's does so only when there is a run to end, so it is given an
+  // empty one; the Tower's always does, and given none it hands out no gift.
+  function btFloorRest(kind, state) {
+    const rec = state[kind], candy = kind === 'candy';
+    state[kind] = { ...rec, run: candy ? { mons: [] } : null };
+    try { (candy ? NS.CandyRun : NS.Tower).finish(); } finally { state[kind] = rec; }
   }
   // A Battle Tower run of this week (fresh, from floor 1 with the whole box, else on from the run under way) or a Candy
   // Factory run of today (from floor 1 with the team), on a copy of the save (state), played in the battle port (E) or in
   // the game's steps until no Pokémon can go on, for max steps at most. A run in the game's steps takes seconds, so it is
   // played in pieces of BT_SLICE ms with a turn for the page between them, in which the live adventure plays steps of its
   // own: the dice and the clock are set for each piece and let go after it, and the modules' cache of a run's Pokémon is
-  // emptied before a piece and after it (rest), so each run is always played with its own. The attackers that missed are
-  // kept by Pokémon, on both sides, and no two runs share one. The Tower's week record is put out of reach, so no run
+  // emptied before a piece and after it (btFloorRest), so each run is always played with its own. The attackers that
+  // missed are kept by Pokémon, on both sides, and no two runs share one. The Tower's week record is put out of reach, so no run
   // sets a record, queues one for the leaderboard or posts one to the news feed. The clock stays at the search's start
   // (clock), as night adds to some damage. from: play on from a copy kept in mid-run, on dice of its own. keepAt: keep
   // such a copy once past that many steps. held: keep where the run stood (mark) at its last look before the first speed
@@ -541,10 +551,7 @@
     const G = NS.Game, A = NS.Adventure, candy = f.kind === 'candy', mode = candy ? NS.CandyRun : NS.Tower;
     const out = { r: null, steps: 0, upto: 0, mark: null, kept: null }, at = {};
     let dice = null, adv = null, end = null, ties = 0;
-    // Its finish empties a module's cache, and ends the run of the save it is called on: called with a record of its own
-    // in place of the save's, it leaves the run as it is. The Candy Factory's does so only when there is a run to end, so
-    // it is given an empty one; the Tower's always does, and given none it hands out no gift
-    const rest = () => { const rec = state[f.kind]; state[f.kind] = { ...rec, run: candy ? { mons: [] } : null }; try { mode.finish(); } finally { state[f.kind] = rec; } };
+    const rest = () => btFloorRest(f.kind, state);
     // Where a run stands: its floor and the health of all in it, or how it ended. Not the foes' uids, which hold the time
     const mark = () => { const hp = (m) => [m.id, m.hp, m.status], run = state[f.kind].run; return JSON.stringify(end ? [end.floor] : [run?.floor, run?.mons?.map(hp), adv.battle?.enemies?.map(hp)]); };
     const begin = () => {

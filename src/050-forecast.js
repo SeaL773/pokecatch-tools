@@ -115,7 +115,10 @@
     // Habitat entries are unique numeric object keys: zonePool preserves their weights/ranges but sorts by probability.
     // All game habitats have eligible base entries on this verified build; restore numeric-key order for the draw.
     // zonePool shows Vivillon as a pattern; the table holds it as the base species, which the order goes by.
-    if (NS.HABITATS?.[key]) {
+    // A zone's way is walked from any chapter: one of an earlier region may let in none of the habitat's species, and
+    // zonePool then answers with the chapter's own. Asked at the highest level, only the habitat's come out at it.
+    const top = NS.CONFIG.MAX_LEVEL;
+    if (NS.HABITATS?.[key] && (!node.way || NS.Adventure.zonePool({ ...node, lv: [top, top] }, ch, false, null, false, false).some((e) => e.min === top))) {
       const pool = NS.Adventure.zonePool(node, ch, false, null, false, false).filter((e) => e.on && e.w > 0)
         .map((e) => (drawBase(e.id) === VIVILLON ? { ...e, id: VIVILLON } : e)).sort((a, b) => a.id - b.id);
       if (pool.length) return pool.filter((e) => previewInNode(e.id, node));

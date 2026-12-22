@@ -324,17 +324,23 @@
   }
   // A shiny option's Mega title: for each species that takes a stone, the Megas it becomes
   const megaTip = (o) => (o.mega || []).map((x) => T().shOptMega(x.from === o.id ? '' : rawName(x.from), x.megas.map(rawName).join(' / '))).join(' · ');
-  // The region whose Shiny Pokédex a shiny of a species counts in, as the game counts it (Game.shinyDex): the one listing
-  // its base species, so a regional form counts with its species; legendaries, mythicals and trade-quest Pokémon count
-  // in none. By base species, with that region's Shiny Pokédex as it is now.
-  function shinyDexBy() {
-    const out = new Map();
+  // Each region's Shiny Pokédex as the game counts it (Game.shinyDex), as { key, d }, in its order of the regions
+  function shinyDexes() {
+    const out = [];
     for (const r of NS.STORY.REGIONS || []) {
       if (!Array.isArray(r.dex)) continue;
       let d = null;
       try { d = NS.Game.shinyDex(r.key); } catch {}
-      for (const id of d?.ids || []) out.set(id, { key: r.key, d });
+      if (d?.all > 0) out.push({ key: r.key, d });
     }
+    return out;
+  }
+  // The region whose Shiny Pokédex a shiny of a species counts in: the one listing its base species, so a regional form
+  // counts with its species; legendaries, mythicals and trade-quest Pokémon count in none. By base species, with that
+  // region's Shiny Pokédex as it is now.
+  function shinyDexBy() {
+    const out = new Map();
+    for (const { key, d } of shinyDexes()) for (const id of d.ids) out.set(id, { key, d });
     return out;
   }
   // The region a shiny option names: the Shiny Pokédex it counts in, as { key, d (that Shiny Pokédex), got (whether it
@@ -486,6 +492,60 @@
     return familyOf(id).find((m) => m !== id && shinyOwned(m)) ?? null;
   }
   const shinyHeld = (id) => shinyFamilyHeld(id) != null;
+  // What each species evolves into (evoLink), its forms as the game links them
+  let evoKidMap = null;
+  function evoKids(id) {
+    if (!evoKidMap?.size) {
+      evoKidMap = new Map();
+      for (const k of Object.keys(NS.Game.PREVO || {})) { const l = evoLink(+k); if (l) evoKidMap.set(l.from, [...(evoKidMap.get(l.from) || []), +k]); }
+    }
+    return evoKidMap.get(id) || [];
+  }
+  // What a Shiny Pokédex still lacks, by the shiny to get for it. A species counts once its shiny was ever yours, so one
+  // shiny that evolves fills every stage it goes through. First those you hold that evolve into a missing one
+  // ('evolve': none with a rank, as the game evolves no such one), then those a route gives ('wild'), then those a
+  // Pokémon you hold lays the egg of ('egg', a shiny parent before another), then the rest ('other'); each kind by how
+  // many species one shiny fills (gain), then by its one ball's chance or its egg's. fills holds all of them a row fills,
+  // over the shinies it takes (times).
+  const SDEX_WAYS = ['evolve', 'wild', 'egg', 'other'];
+  function shinyDexPlan(d) {
+    const G = NS.Game, left = new Set(d.ids.filter((id) => !G.shinyGot(id))), rows = new Map();
+    // The most missing species one shiny of id fills from there on, itself too when it is caught or hatched for it
+    const path = (id, own) => {
+      let best = [];
+      for (const k of evoKids(id)) { const p = path(k, true); if (p.length > best.length) best = p; }
+      return own && left.has(eggBase(id)) ? [eggBase(id), ...best] : best;
+    };
+    const take = (way, id, p, more = {}) => {
+      for (const x of p) left.delete(x);
+      const r = rows.get(way + id);
+      if (r) { r.fills.push(...p); r.times++; } else rows.set(way + id, { way, id, fills: p, gain: p.length, times: 1, odds: 0, ...more });
+    };
+    const held = left.size ? heldMons().map((x) => x.m).filter((m) => eggIsId(m.id)) : [];
+    // The nearest stage first, each shiny for one path
+    for (const m of held.filter((x) => x.shiny && !(x.rank > 0)).sort((a, b) => lineDepth(b.id) - lineDepth(a.id))) { const p = path(m.id, false); if (p.length) take('evolve', m.id, p); }
+    const lines = new Map();
+    for (const id of left.size ? routeWild() : []) {
+      if (noHunt(id) || !path(id, true).length) continue;
+      const b = lineBase(id);
+      lines.set(b, [...(lines.get(b) || []), { id, odds: catchChance(id, 1) }]);
+    }
+    for (const line of lines.values()) {
+      for (;;) {
+        let best = null;
+        for (const x of line) { const p = path(x.id, true); if (p.length && (!best || p.length > best.p.length || (p.length === best.p.length && x.odds > best.x.odds))) best = { x, p }; }
+        if (!best) break;
+        take('wild', best.x.id, best.p, { odds: best.x.odds });
+      }
+    }
+    if (left.size && G.pensionUnlocked?.()) {
+      const st = eggRead(), lay = new Map(), rates = eggRates();
+      for (const m of new Map(eggLayers(G.S, held).map((x) => [`${x.id}|${!!x.shiny}`, x])).values()) { const egg = eggSpeciesOf(st, m.id); if (!lay.has(egg) || (m.shiny && !lay.get(egg).shiny)) lay.set(egg, m); }
+      for (const [egg, m] of lay) for (let p; (p = path(egg, true)).length;) take('egg', egg, p, { from: m.id, shiny: !!m.shiny, odds: m.shiny ? Math.max(rates.parent, rates.base) : rates.base });
+    }
+    for (const id of [...left].sort((a, b) => lineDepth(a) - lineDepth(b) || a - b)) if (left.has(id)) take('other', id, path(id, true));
+    return [...rows.values()].sort((a, b) => SDEX_WAYS.indexOf(a.way) - SDEX_WAYS.indexOf(b.way) || b.gain - a.gain || b.odds - a.odds || a.id - b.id);
+  }
   // The guide's first SHINY_GUIDE_TOP that a route gives, directly or as a lower form, in its order, without those whose
   // shiny the save holds, its own or its family's (shinyHeld). The route part is kept a minute; a shiny caught drops
   // out at once.

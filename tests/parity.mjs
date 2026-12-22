@@ -43,12 +43,16 @@ async function parityPage({ secs, seed, only }) {
     return m;
   };
   const box = (n, level, strong) => Array.from({ length: n }, () => mon(level + (strong ? int(5, 25) : int(-8, 12)), strong));
-  // A new game's save with the whole story behind it, holding those Pokémon, the first six its team. The game opens a
-  // region on its own list of them as a save that travelled there loads.
+  // A new game's save with the whole story behind it, holding those Pokémon, the first six its team, and the roaming
+  // legends each in a place, as the game draws one with Math.random whenever it finds none, and their weather with it.
+  // The game opens a region on its own list of them as a save that travelled there loads.
   const regions = ST.REGIONS.filter((r) => r.key && ST.firstChapterOf(r.key) >= 0);
   for (const r of regions) r.open = true;
   const base = { ...JSON.parse(JSON.stringify(G.freshState())), trainer: { id: 'parity', name: 'Parity', feats: {} }, travel: { to: regions.map((r) => r.key), at: Date.now() }, roam: { at: {}, caught: [] }, muted: true };
-  G.sandbox(base, () => Object.assign(NS.Adventure.ensure(), { unlocked: ST.CHAPTERS.length - 1, badges: ST.CHAPTERS.flatMap((c) => (c.steps || []).map((s) => s.badge)).filter(Boolean) }));
+  G.sandbox(base, () => {
+    Object.assign(NS.Adventure.ensure(), { unlocked: ST.CHAPTERS.length - 1, badges: ST.CHAPTERS.flatMap((c) => (c.steps || []).map((s) => s.badge)).filter(Boolean) });
+    NS.Roaming?.update();
+  });
   const save = (mons) => ({ ...base, mons, team: mons.slice(0, C.TEAM_SIZE || 6).map((m) => m.uid) });
   const zones = (LZ.ZONES || []).filter((z) => !z.wb && z.chromaOf == null), chapters = (ST.CHAPTERS || []).map((c, ch) => ({ c, ch }));
   const gymOf = (c) => c.steps?.find((s) => s.kind === 'gym') || null;
@@ -87,13 +91,132 @@ async function parityPage({ secs, seed, only }) {
         return ported && !ported.upto ? null : stood(await btFloorRun(f, {}, state, n, true, null, clock, ported ? { max: ported.upto } : {}));
       } };
     },
+    // The time away (away) against the game's own (Adventure.offline): at a ✦, in a zone, at Arceus's capture, in a
+    // chapter's Mega Raid (the clock put on to one, now and then to its last minutes), at a raid, its allies and its
+    // misses so far drawn, or in a run of the Battle Tower or the Candy Factory (its day's type drawn here). The team is
+    // the one the game's matchup reckoning puts first of every species, at its best or still growing, no three as fast as
+    // each other and, half the time, no two; a run's is drawn at random. Now and then left a few steps in. Left at the
+    // first moment of a few whose catch comes in it, if any's does, else at one whose turns' order is set: as many steps
+    // before the catch (or before the place shuts, and the game leaves it, or the run is over), the same fights won and
+    // lost, all left as they were. The roaming legends are caught, as the game draws where one goes with its weather each
+    // time it is played; nor is a raid held whose day ends in the time away, or a run of the Tower whose week does.
+    // The game counts that time from the last step it played, on a clock that reads Date.now and never goes back: a step
+    // is played on another copy, then Date.now put on by the time away, nothing else of the page's running meanwhile.
+    // Put right by the server's after that, the clock stands still until it is past where it was: put on to there first
+    away: () => {
+      const A = NS.Adventure, MC = NS.MegaChapters, RD = NS.Raids, WB = NS.WorldBoss, every = C.ACTION_MS / Math.max(A.speed(), C.ACTION_MS / C.OFFLINE_STEP_MS);
+      const what = pick(['elite', 'zone', 'zone', 'raid', 'mch', 'wbz', 'tower', 'candy']), r = pick(raids), reg = pick(RD.REGIONS()).key;
+      const climb = what === 'tower' || what === 'candy', steps = climb ? 1500 : 600;
+      const z = what === 'mch' ? LZ.get(MC.zoneId(r.key)) : what === 'wbz' ? LZ.get(493) : pick(G.sandbox(save([]), () => zones.filter((x) => !LZ.shut(x.id))));
+      const f = climb ? { kind: what, reg: 'kanto', foe: '' } : what === 'raid' ? { kind: what, reg, foe: pick(RD.pool(reg)) }
+        : { kind: what, id: z.id, reg: z.region, foe: what === 'mch' ? r.mega : (what === 'elite' ? LZ.eliteFoe(z) : zoneFoe(z)) ?? z.id, ...(what === 'elite' ? { tier: BT_CHROMA, chroma: 2 } : {}), mch: r.key };
+      f.key = `away:${what}:${f.reg}:${f.foe}`;
+      // The Pokémon sent, a raid's allies with them, and what else the time away goes by; a catch joins them only in the game
+      const sent = (s) => (climb ? s[what].run?.mons || [] : [...s.mons.filter((m) => team.includes(m.uid)), ...Object.values(s.fl?.copies || {}), ...(s.adv.event ? s.raids.allies : [])]).map((m) => [m.uid, m.hp ?? null, m.level, m.xp]);
+      const told = (s, end, n, won, lost, floor = null) => ({ win: end === 'caught' || end === 'over', prog: 1, steps: n, won, lost, floor, mark: end !== 'shut' && JSON.stringify([s.adv.battle && [s.adv.battle.turn, s.adv.battle.enemies.map((m) => [m.id, m.level, m.hp])],
+        sent(s), s.money, s.mega?.r, end === 'caught' || [s.legTries, s.raids?.pity]]) });
+      const box1 = (s) => climb && btFloorRest(what, s);   // the modules' cache of the run's Pokémon, no other copy's
+      const on = (s, dice, run) => G.sandbox(s, () => { G.setDice(G.awayDice(dice)); box1(s); try { return run(s.adv); } finally { G.setDice(null); G.setClock(null); box1(s); } });
+      function stage(S) {
+        const adv = A.ensure(), fast = {}, most = pick([1, 2]), grown = what === 'elite' || rnd() < 0.5, level = grown ? C.MAX_LEVEL : int(75, 99);
+        if (climb) {
+          // A run just begun, the Tower's with the whole box, no floor of it a record, which the page would tell of
+          S.mons = box(what === 'tower' ? int(6, 24) : C.CANDY_RUN.TEAM, int(30, 90), rnd() < 0.5);
+          if (what === 'tower') { S.tower = { run: null }; NS.Tower.newRun(); S.tower.best = { week: NS.Tower.weekKey(), floor: Number.MAX_SAFE_INTEGER, ms: 0 }; }
+          else S.candy = { v: NS.CandyRun.state().v, played: null, best: 0, total: {}, last: null, run: { day: RD.dateKey(), type: pick(NS.CandyRun.TYPES), from: 1, floor: 1, ms: 0, at: G.time(), mons: S.mons.map((m) => ({ ...m, uid: `c:${m.uid}`, src: m.uid })), got: {}, skipPaid: true } };
+          if (!A.startTower(true, what)) throw new Error(`no run of the ${what}`);
+          return;
+        }
+        S.mons = ids.filter((id) => id !== f.foe && id !== f.id).map((id) => ({ ...G.makeMon(id, level), uid: `a${id}`, rank: grown ? 5 : 3 }));
+        const worth = new Map(S.mons.map((m) => [m.uid, +A.counterParts(m, { id: f.foe, level: C.MAX_LEVEL, boss: true }).value || 0]));
+        const apart = (u) => { const v = G.statsOf(G.getMon(u)).spe; return (fast[v] = (fast[v] || 0) + 1) <= most; };
+        team = G.eliteTeam([...worth.keys()].sort((x, y) => worth.get(y) - worth.get(x)).filter((u) => btCan(f, G.getMon(u)) && apart(u))).slice(0, C.TEAM_SIZE || 6);
+        S.mons = S.mons.filter((m) => team.includes(m.uid));
+        // Now and then one of a zone's is lent by a friend: the save keeps it apart from the box, and it never grows
+        if (what !== 'raid' && rnd() < 0.3) {
+          const i = int(0, team.length - 1), m = G.getMon(team[i]), uid = `f:pal:${m.uid}`;
+          S.mons = S.mons.filter((x) => x !== m);
+          (S.fl ||= {}).copies = { [uid]: { ...m, uid, lent: { from: 'pal', name: 'Pal', u: m.uid } } };
+          team[i] = uid;
+        }
+        Object.assign(adv, { event: null, tower: null, league: null, zone: null, battle: null, pending: null, node: 0 });
+        G.enterRegion(f.reg);
+        // Berries at work, which may run out on the way, and a companion some knockouts into its next candy
+        Object.assign(S, { team: S.mons.map((m) => m.uid), road: null, eventTeams: { [`zone:${f.id}`]: [...team] }, buddy: { uid: pick(S.mons).uid, ko: int(0, 99) }, buffs: {} });
+        for (const [key, b] of Object.entries(C.BUFF_BERRIES)) if (['capture', 'xp', 'money'].includes(b.family) && rnd() < 0.3) S.buffs[b.family] = { key, until: G.time() + int(1, 14) * 6e4 };
+        if (what !== 'raid') {
+          if (what === 'mch') (S.mega ||= { g: {}, s: {} }).r = { [r.key]: int(0, 400) };
+          btStage(f, adv);
+          for (const x of adv.nodes) { delete x.nocatch; delete x.spirit; }
+        } else {
+          // Your two and the allies' four, the rest of the six the raid takes, some of them a friend's, made stronger for it
+          const own = team.slice(0, C.RAID.MINE), date = RD.dateKey();
+          const allies = S.mons.filter((m) => !own.includes(m.uid)).map((m, i) => ({ ...m, uid: `ally${i}`, xp: 0, rank: int(1, 3), bot: true, owner: 'ally', ...(rnd() < 0.5 ? { statMult: 1 + int(1, 5) / 50 } : {}) }));
+          S.mons = S.mons.filter((m) => own.includes(m.uid));
+          Object.assign(S, { team: own, eventTeams: { [RD.teamKey(f.reg)]: own }, raids: { ...S.raids, done: {}, allies, pity: { [f.reg]: { n: pick([0, int(0, C.RAID.PITY - 1), C.RAID.PITY - int(1, 8)]), whole: true, date } } } });
+          adv.event = { raid: true, reg: f.reg, date, id: f.foe, seq: `R:${f.reg}:${date}`, level: C.RAID.LEVEL, back: adv.chapter, loops: 0, loopMs: 0, loopSteps: 0, loopAway: 0, runMs: 0 };
+          adv.nodes = RD.buildRun(adv.event);
+        }
+        G.healTeam();
+      }
+      let ported = null, broke = null, team = [];
+      return { f, level: 100, play: async (state, n, use) => {
+        if (use.E) { if (broke) throw broke; if (ported.end === 'tie') use.ties = 1; return ported.said; }
+        const now = Date.now, put = () => { for (const was = G.time(); G.time() <= was;) at += 6e4; };
+        let at = now.call(Date), left = null;
+        Date.now = () => at;
+        try {
+          put();
+          if (what === 'mch') {
+            const open = G.sandbox(JSON.parse(JSON.stringify(state)), () => {
+              const from = G.time(), isUp = (t) => { G.setClock(t); return MC.active(r.key); };
+              try { for (let h = 0; h < 24 * 32; h++) if (isUp(from + h * 36e5)) { G.setClock(from + h * 36e5); return rnd() < 0.3 ? NS.WEATHER.endsAt() - int(2, 9) * 6e4 : from + h * 36e5; } } finally { G.setClock(null); }
+              return null;
+            });
+            if (open == null) return null;
+            at += Math.max(0, open - G.time());
+          }
+          state.roam = { at: {}, caught: C.ROAMING.GROUPS.flatMap((g) => g.ids) };
+          if (what === 'wbz') state.wb = { fight: { first: WB.at18(G.time(), -3), n: 1, fallAt: G.time() - 36e5 } };
+          G.sandbox(state, () => stage(G.S));
+          left = JSON.stringify(state);
+          if (rnd() < 0.4) {
+            const s = JSON.parse(left);
+            on(s, n, () => { for (let i = int(1, 60); i > 0; i--) A.step(); });
+            if ((s.adv.zone || s.adv.event || s.adv.tower) && !s.adv.pending) left = JSON.stringify(s);
+          }
+          for (let i = 0; i < 12 ? (climb ? !ported || ported.end === 'tie' : ported?.end !== 'caught') : i < 40 && ported.end === 'tie'; i++) {
+            const s = JSON.parse(left), last = (at++, G.time()), w = on(s, last, (adv) => { const x = E.away(adv, last, every, steps); x.run(Infinity); return x.out; });
+            ported = { end: w.end, said: told(s, w.end, w.steps, w.won, w.lost, w.floor) };
+          }
+        } catch (e) { broke = e; }
+        try {
+          if (!left) return null;
+          on(JSON.parse(left), 'left', () => A.step());
+          const s = JSON.parse(left), away = Math.floor((steps - 1) * every) + 1;
+          at += away;
+          if (what === 'raid' ? s.adv.event.date !== RD.dateKey() : what === 'tower' && s.tower.run.week !== NS.Tower.weekKey()) return null;
+          return G.sandbox(s, () => {
+            box1(s);
+            try {
+              const o = A.offline(away), ended = () => (o.sum.captures.length || o.sum.gems?.length ? 'caught' : s.adv.zone || s.adv.event || s.adv.tower ? null : climb ? 'over' : 'shut');
+              let k = 0;
+              while (!ended() && !o.run(0)) k++;
+              return climb ? told(s, ended(), ended() ? k - 1 : k, 0, 0, o.sum.tower.floor) : told(s, ended(), ended() ? k - 1 : k, o.sum.battles, o.sum.defeats);
+            } finally { box1(s); }
+          });
+        } finally { Date.now = now; }
+      } };
+    },
     expedition: () => { const th = pick(C.UNDERGROUND.THEMES), start = pick([1, 1, ...(C.UNDERGROUND.START_FLOORS || [])]); return { f: { key: `expedition:${th.key}:${start}` }, level: int(30, 100), size: 3, sim: true, th, start }; },
   };
   const out = {}, t0 = performance.now(), names = Object.keys(KINDS).filter((k) => !only || only.includes(k)), pause = () => new Promise((r) => setTimeout(r, 0));
   for (const kind of names) out[kind] = { runs: 0, same: 0, won: 0, tied: 0, unported: 0, apart: 0, skipped: 0, ms: 0, cases: [] };
   const note = (k, text) => { if (k.cases.length < 5) k.cases.push(text); };
+  // The time away puts the page's clock on, past the stay of the roaming legends the other kinds' save was made with:
+  // played last, for the last sixth of the time
   for (let n = 0; performance.now() - t0 < secs * 1000; n++) {
-    const kind = names[n % names.length], k = out[kind], x = KINDS[kind]();
+    const last = performance.now() - t0 > secs * 1000 * 5 / 6, turn = names.filter((k) => (k === 'away') === last), kind = turn.length ? turn[n % turn.length] : names[n % names.length], k = out[kind], x = KINDS[kind]();
     if (!x) { k.skipped++; continue; }
     const mons = box(x.size || 6, x.level, rnd() < 0.5), state = JSON.stringify(save(mons)), at = `${x.f.key} seed ${n}`, t1 = performance.now();
     const use = { E, ties: 0, noisy: false, failed: false }, ref = { E: null, ties: 0, noisy: false, failed: false };

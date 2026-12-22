@@ -165,6 +165,12 @@
   // went solo (CONFIG.SOLO: an account only keeps the save online), and has rolled them all itself since, from the save,
   // as the panel does
   const serverRolls = () => !NS.CONFIG?.SOLO && eggLinked();
+  // Those of these Pokémon that lay: the game's own check (its breeding Ditto, noEgg, the species it bars and their
+  // quests, the Audino nurse, rarity), asked in its sandbox on a copy of the save, as the nurse's check fills in Mega's
+  // record if missing
+  function eggLayers(s, mons) {
+    try { return mons.length ? NS.Game.sandbox({ ...s, mega: s.mega && JSON.parse(JSON.stringify(s.mega)) }, () => mons.filter((m) => NS.Game.canLay(m))) : []; } catch { return []; }
+  }
 
   function eggRead() {
     let s;
@@ -177,10 +183,6 @@
     const ranges = ['kanto', ...eggArr(s.travel?.to), s.link?.to].filter((k) => typeof k === 'string')
       .map((k) => regions.find((r) => r.key === k)?.dex).filter((d) => Array.isArray(d) && d.length === 2);
     const mons = eggArr(p.mons).map((x) => x && x.mon).filter((m) => m && typeof m === 'object' && eggIsId(m.id));
-    // Who lays: the game's own check (its breeding Ditto, noEgg, the species it bars and their quests, the Audino
-    // nurse, rarity), asked in its sandbox on a copy of the save, as the nurse's check fills in Mega's record if missing
-    let parents = [];
-    try { if (mons.length) parents = NS.Game.sandbox({ ...s, mega: s.mega && JSON.parse(JSON.stringify(s.mega)) }, () => mons.filter((m) => NS.Game.canLay(m))); } catch {}
     // Gift eggs waiting for room in the incubator take the next numbers: the game places them before the daycare lays
     const gifts = eggArr(p.wait).length, R = eggRates();
     return {
@@ -190,7 +192,7 @@
       roll: (k, slot = 0) => NS.Game.fixedRoll('egg', k, slot),
       gifts,
       next: (eggCount(p.laid) ?? eggCount((+s.stats?.hatched || 0) + laid.length) ?? 0) + gifts,
-      parents,
+      parents: eggLayers(s, mons),
       charges: +p.bx || 0,
       rates: R,
       tiers: [R.base, R.base * R.berry, R.parent, R.parent * R.berry],

@@ -85,9 +85,16 @@
   let dropsOpen = store.get('dropsOpen', true) !== false;
   // The Pokédex view lives only in this page: the national Pokédex, every status
   let dexScope = 'national', dexFilter = 'all', dexQuery = '', dexForms = false, dexPage = 0, dexOpen = null;
-  // Its Pokémon or its Mega Stones; the stones keep their own scope, status, way, search, page and row opened, also only
-  // in this page
-  let dexView = oneOf(store.get('dexView', 'mons'), ['mons', 'stones'], 'mons');
+  // Its Pokémon, the regions' Shiny Pokédexes or its Mega Stones
+  const DEX_VIEWS = ['mons', 'shiny', 'stones'];
+  let dexView = oneOf(store.get('dexView', 'mons'), DEX_VIEWS, 'mons');
+  function setDexView(v) {
+    dexView = oneOf(v, DEX_VIEWS, 'mons'); store.set('dexView', dexView);
+    dexOpen = stoneOpen = sdexOpen = null;
+  }
+  // The region whose Shiny Pokédex is listed (none chosen: the one nearest its next step), its page and row opened
+  let sdexReg = String(store.get('sdexReg', '') || ''), sdexPage = 0, sdexOpen = null;
+  // The Mega Stones keep their own scope, status, way, search, page and row opened, also only in this page
   let stoneScope = 'national', stoneFilter = 'all', stoneWay = 'all', stoneQuery = '', stonePage = 0, stoneOpen = null;
   // The stones listed: the normal ones or the shiny ones, each with its own count, status and button
   let stoneKind = oneOf(store.get('stoneKind', 'normal'), ['normal', 'shiny'], 'normal');

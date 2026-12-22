@@ -55,7 +55,8 @@
   // too, stamps the moment the game counts the time away from (its own, out of reach here). One played while the game
   // still owes that time has it counted from there, and what came before, up to its 8 hours, is lost. So nothing is
   // worked out, and what is under way waits between two runs, while the tab is hidden, on the title screen, until the
-  // catch-up is over (catchUpOwed) and while the game holds the adventure (advParked).
+  // catch-up is over (catchUpOwed) and while the game holds the adventure (advParked). Only the title screen's own line
+  // is, which plays none of the game's steps (castPlay).
   const simHeld = () => document.hidden || document.body.classList.contains('titled') || catchUpOwed() || advParked();
   // Waits that out for a search (its job): the job says so meanwhile (waits) and keeps how long, in ms (held), which its
   // time limits and its progress leave out. Over at once when the search is stopped.

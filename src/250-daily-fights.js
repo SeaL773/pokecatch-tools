@@ -99,11 +99,11 @@
   // nothing is caught, recorded or shared, and the Raids module never has its Events page redrawn (each redraw rebuilds
   // the page, its scenes flickering); its catch rate is put to 0 and the Master Ball gauge emptied as well. Won with the
   // boss down, in the turns it took; lost with the team down, the share of the boss's health taken telling how close;
-  // null when the game would not start it. With use (btTrial), the boss, once met, is played in the battle port (use.E)
-  // to the fight's end.
+  // the steps taken in either case; null when the game would not start it. With use (btTrial), the boss, once met, is
+  // played in the battle port (use.E) to the fight's end.
   function btRaidTrial(f, state, seed, when = null, use = null) {
     const G = NS.Game, A = NS.Adventure;
-    let r = null;
+    let r = null, steps = 0;
     G.sandbox(state, () => {
       G.setDice(G.awayDice(`cc|${f.key}|${seed}`));
       if (when != null) G.setClock(when);
@@ -123,6 +123,7 @@
           if (b && use?.E) try { res = use.E.fight(adv, 5000 - i); } catch (e) { use.failed = true; throw e; }
           if (res) { use.ties += res.ties; i += res.steps - 1; }
           const ev = res ? res.ev : A.step() || [], has = (t) => ev.some((e) => e?.type === t);
+          steps += res ? res.steps : 1;
           if (has('victory') || ev.some((e) => e?.type === 'fled' && e.calm)) { r = { win: true, prog: 1, turns: +b?.turn || 0 }; return; }
           if (has('defeat') || has('fled') || has('raidOver') || has('raidDone') || adv.nodes !== nodes) {
             const foes = b?.enemies || [], all = foes.reduce((s, e) => s + (+G.maxHp(e) || 0), 0), left = foes.reduce((s, e) => s + Math.max(0, +e.hp || 0), 0);
@@ -132,7 +133,7 @@
         }
       } finally { G.setDice(null); if (when != null) G.setClock(null); }
     });
-    return r;
+    return r && { ...r, steps };
   }
   // Today's raid: two of yours, one legendary among them at most, and up to four Pokémon your friends lend, the trainers
   // the game has drawn for it taking the places left, in their order (since v0.6.31). Yours come from the box's strongest
@@ -213,12 +214,13 @@
       best = won;
     }
     job.total = job.runs + finals(best.team);
-    // Played on runs not used to pick: the runs won, how close the others come, and the turns the boss held
+    // Played on runs not used to pick: the runs won, how close the others come, the turns the boss held and the steps a
+    // run took, won or lost
     const final = async (t) => {
       const rs = await play(t, 1000, BT_FINAL), won = rs.filter((r) => r.win);
       // Beside yours, as the game lists them: each friend's, then the trainers' in the places left
       const allies = G.sandbox(saveOf(t), () => NS.Raids.lentGroups(f.reg).map((g) => ({ name: g.name, friend: !!g.friend, mons: g.mons.map((m) => ({ ...m })) })));
-      return { uids: [...t.mine, ...t.lent], allies, wins: won.length, won: rs.map((r) => +r.win), n: BT_FINAL, prog: rs.reduce((s, r) => s + r.prog, 0) / BT_FINAL, turns: won.length ? won.reduce((s, r) => s + r.turns, 0) / won.length : 0 };
+      return { uids: [...t.mine, ...t.lent], allies, wins: won.length, won: rs.map((r) => +r.win), n: BT_FINAL, prog: rs.reduce((s, r) => s + r.prog, 0) / BT_FINAL, turns: won.length ? won.reduce((s, r) => s + r.turns, 0) / won.length : 0, all: rs.reduce((s, r) => s + r.steps, 0) / BT_FINAL };
     };
     const now = cur ? await final(cur) : null;
     let top = await final(best.team);
