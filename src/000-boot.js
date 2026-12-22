@@ -1,0 +1,323 @@
+// ==UserScript==
+// @name         PokeCatch Tools
+// @name:zh-CN   PokeCatch 工具箱
+// @namespace    seal.pokecatch.catchcompass
+// @version      6.13.0
+// @builds       6.13.0 34d9d7d808
+// @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
+// @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
+// @license      MIT
+// @author       SeaL773
+// @copyright    2026, SeaL773 (https://github.com/SeaL773)
+// @match        https://pokecatch-online.app/*
+// @icon         https://pokecatch-online.app/assets/items/poke-ball.png
+// @grant        none
+// @run-at       document-start
+// @noframes
+// @homepageURL  https://github.com/SeaL773/pokecatch-tools
+// @supportURL   https://github.com/SeaL773/pokecatch-tools/issues
+// @downloadURL  https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js
+// @updateURL    https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js
+// ==/UserScript==
+
+// PokeCatch Tools (PokeCatch 工具箱), original author SeaL773: https://github.com/SeaL773/pokecatch-tools
+// You may use, copy, modify, share and sell this script under the MIT License below. Every copy and every modified
+// version must keep the copyright notice and the license text; please also name the original author with a link to
+// the repository above. If it helps you, a star on GitHub is appreciated.
+// 原作者 SeaL773，原版见上方链接。本脚本按下面的 MIT 许可证开源，可以使用、复制、修改、转发和出售；任何副本和改版都
+// 必须保留版权声明和许可证全文，也请注明原作者并附上原版链接。觉得好用的话，请到 GitHub 给原作者点个 Star。
+//
+// MIT License
+//
+// Copyright (c) 2026 SeaL773
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+(function runOnVerifiedBuild(start) {
+  'use strict';
+  // Start only when the game's main script is inserted under a verified build (checked), before it executes; Poke'Catch
+  // Keep Alive's copy of it (keptCopy) counts as it. BUILD, the one this version was made for, and URL are deployment
+  // identifiers, not a digest of the response bytes.
+  const BUILD = '34d9d7d808';
+  const VERSION = '6.13.0';
+  // boot.js may use different same-origin bundle names under the same deployment identifier.
+  const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
+  const GAME_ORIGIN = 'https://pokecatch-online.app';
+  // Covers slow CSS, vendor and language downloads plus boot.js's bounded waits.
+  const MAX_WAIT_MS = 180000;
+  const mainURL = (node) => {
+    const raw = node.tagName === 'SCRIPT' ? node.src
+      : node.tagName === 'LINK' && node.rel === 'preload' && node.as === 'script' ? node.href : '';
+    if (!raw) return null;
+    try {
+      const url = new URL(raw);
+      return /^\/bundle\/app(?:[.-][^/]*)?\.js$/.test(url.pathname) || keptCopy(node, url) ? url : null;
+    } catch { return null; }
+  };
+  // Poke'Catch Keep Alive (Greasy Fork 608271, for background tabs) holds back the main script boot.js inserts, then
+  // inserts that same element with its src a blob: URL of the game's origin: the bundle with two of the game's loops
+  // patched. boot.js inserts the scripts it preloads one after the other, the main script last, so such a script
+  // inserted once all the others are in holds the main script's place. Keep Alive may have taken the href off the main
+  // script's preload: the preloads counted are those with one.
+  const keptCopy = (node, url) => {
+    if (node.tagName !== 'SCRIPT' || url.protocol !== 'blob:' || url.origin !== GAME_ORIGIN) return false;
+    const inserted = new Set([...document.scripts].map((s) => s.src.replace(/[?&]r=[0-9a-f]+$/, '')));
+    const rest = [...document.querySelectorAll('link[rel="preload"][as="script"][href]')].filter((link) => !mainURL(link));
+    return rest.length > 0 && rest.every((link) => inserted.has(link.href));
+  };
+  // Why a main script is refused, or null for the one checked: the game build boot.js set (window.BUILD, which a script
+  // running outside the page can't read), then its address (a blob: one: Keep Alive's copy, which mainURL takes only in
+  // the main script's place)
+  const refusal = (url, script) => typeof window.BUILD !== 'string' ? 'unread' : !checked(window.BUILD) ? 'build'
+    : url.origin === GAME_ORIGIN && (url.protocol === 'blob:' ? script : MAIN.test(url.pathname) && !url.hash &&
+      (!url.search || (script && url.search === '?r=' + window.BUILD))) ? null : 'url';
+  // Off, the console says why, with this version and its manager, for reports: started after the game's main script
+  // ('late'), the game build unread or another one, an unexpected main script, or none in MAX_WAIT_MS
+  const warn = (why, url) => {
+    const [zh, en] = {
+      late: ['启动太晚，游戏主脚本已在页面上', "it started too late, after the game's main script was on the page"],
+      unread: ['读不到游戏构建（window.BUILD），可能没有运行在页面里', "it can't read the game build (window.BUILD), so it may not be running in the page"],
+      build: [`游戏构建 ${window.BUILD}，这版适配的是 ${BUILD}`, `game build ${window.BUILD}, this version is for ${BUILD}`],
+      url: [`游戏主脚本不在预期内：${url}`, `unexpected game main script: ${url}`],
+      timeout: [`${MAX_WAIT_MS / 1000} 秒内没等到游戏主脚本`, `no game main script within ${MAX_WAIT_MS / 1000} s`],
+    }[why];
+    const [doZh, doEn] = why === 'late' || why === 'unread' ? ['见页面顶部的提示', 'See the notice at the top of the page']
+      : why === 'timeout' ? ['请刷新游戏', 'Reload the game'] : ['请更新插件并刷新', 'Update the userscript and reload'];
+    console.warn(`[PokeCatch Tools / PokeCatch 工具箱${who && ` ${who}`}] 已停用：${zh}。${doZh}。Disabled: ${en}. ${doEn}.`);
+    stoppedNotice(why);
+  };
+  // A copy from Greasy Fork: its address there, the @downloadURL Greasy Fork writes in place of ours into the header of
+  // the copies it serves, as the manager keeps that header (GM_info, given under @grant none too); else null. Such a
+  // copy updates from Greasy Fork only, as its rules ask: it never asks GitHub, and every link to update it goes there.
+  let gfURL = null;
+  try { gfURL = /^\/\/ @downloadURL +(https:\/\/(?:update\.)?greasyfork\.org\/\S+\.user\.js)\s*$/m.exec(GM_info.scriptMetaStr)?.[1] || null; } catch {}
+  // The manager running it ('Tampermonkey', 'Violentmonkey'...), whose settings a notice names, and this version with
+  // it for the console (both from GM_info; '' without one)
+  let manager = '', who = '';
+  try {
+    manager = String(GM_info.scriptHandler || '');
+    who = [GM_info.script?.version, [manager, GM_info.version].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+  } catch {}
+  // The userscript's own address (@downloadURL): opened, the manager shows its update page
+  const INSTALL_URL = gfURL || 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js';
+  // How long a page this version is off on waits before asking there again: from GitHub about as long as it is cached,
+  // from Greasy Fork a day, the most often its rules allow
+  const RECHECK_MS = gfURL ? 24 * 3600e3 : 5 * 60000;
+  const stored = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+  const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
+  const VER = /^\d{1,4}(\.\d{1,4}){0,3}$/;
+  // Below 0 when version a comes before b
+  const byVersion = (a, b) => {
+    const x = a.split('.'), y = b.split('.');
+    for (let i = 0; i < 4; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; }
+    return 0;
+  };
+  // Most game updates change nothing this script reads, and the version that follows one changes only the build it names.
+  // So the header's @builds line gives the lowest version whose code is this one's, then the game builds that code is
+  // verified on, and a copy installed before runs on them too, once it has read that line.
+  // The newest version as last read: its number (ver), its @builds line (low, builds), when it was asked (at) and
+  // whether that ask got through (ok); null before the first
+  const lastAsk = () => { const v = stored('cc-update'); return Number.isFinite(v?.at) ? v : null; };
+  const sameCode = (v) => VER.test(v?.ver) && VER.test(v.low) && byVersion(v.low, VERSION) <= 0 && byVersion(VERSION, v.ver) <= 0;
+  // Its number when it is newer than this one with other code, else null
+  const newer = (v) => (VER.test(v?.ver) && byVersion(v.ver, VERSION) > 0 && !sameCode(v) ? v.ver : null);
+  // The builds this version was found verified on after it came out are kept (cc-builds), for itself alone
+  const checked = (build) => {
+    if (build === BUILD) return true;
+    const own = stored('cc-builds');
+    return own?.v === VERSION && Array.isArray(own.builds) && own.builds.includes(build);
+  };
+  // Asks for the newest version: its header at this copy's own address, fetched as text without cookies or referrer,
+  // from GitHub no further than where it ends, and only read, never run (Greasy Fork serves the header by itself, as
+  // .meta.js). Gives what lastAsk does from then on; a failed ask keeps what the one before it read.
+  async function newest() {
+    const ctl = new AbortController(), cut = setTimeout(() => ctl.abort(), 20000);
+    let ok = false, last = lastAsk();
+    try {
+      const res = await fetch(gfURL ? gfURL.replace(/\.user\.js$/, '.meta.js') : `${INSTALL_URL}?t=${Date.now()}`,
+        { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: ctl.signal });
+      let head = '';
+      if (res.ok) {
+        const reader = res.body.getReader(), text = new TextDecoder();
+        for (let part; !head.includes('// ==/UserScript==') && !(part = await reader.read()).done;) head += text.decode(part.value, { stream: true });
+      }
+      const line = (key) => (new RegExp(`^// @${key} +(.+?)\\s*$`, 'm').exec(head)?.[1] ?? '').split(/\s+/);
+      const [ver] = line('version'), [low, ...builds] = line('builds');
+      if (VER.test(ver)) { last = { ver, low, builds }; ok = true; }
+    } catch {} finally { clearTimeout(cut); ctl.abort(); }
+    last = { ...last, at: Date.now(), ok };
+    keep('cc-update', last);
+    if (ok && sameCode(last)) keep('cc-builds', { v: VERSION, builds: last.builds });
+    return last;
+  }
+  // On a game build this version is not checked against, whether that has changed (answer): 'same' once its code turned
+  // out to run there as it is, the number of a newer version once one is out for it. The last ask tells it while it is
+  // recent; then it is asked at once and every RECHECK_MS while the page stays open, until there is an answer (told). The
+  // first ask starts as soon as the build is seen, so 'same' may still come in time to start (inspect).
+  let answer = null, told = null, asking = false;
+  function askAbout(build) {
+    if (asking) return;
+    asking = true;
+    const read = () => {
+      const v = lastAsk();
+      answer = !v?.builds?.includes(build) ? null : checked(build) ? 'same' : newer(v);
+      return !!answer;
+    };
+    const ask = async () => { await newest(); if (read()) told?.(); else setTimeout(ask, RECHECK_MS); };
+    if (read()) return;
+    const last = lastAsk(), wait = last ? Math.min(RECHECK_MS, Math.max(0, last.at + RECHECK_MS - Date.now())) : 0;
+    if (wait) setTimeout(ask, wait); else ask();
+  }
+  // Turned off, the script touches nothing of the game; the page says so where it matters. Under a game build it is not
+  // checked against (boot.js's window.BUILD), with a link to update the userscript; once there is an answer (askAbout),
+  // the notice gives it, shown again if it was closed. Started after the game, or unable to read its build, with the
+  // manager's setting that fixes it, as that repeats on every load. While a backup of game loops it switched (for
+  // hunting with the tab hidden, or a held shiny waiting) is still stored, as it cannot put them back and the game goes
+  // on looping as they were left.
+  function stoppedNotice(why) {
+    const other = why === 'build', setup = why === 'late' || why === 'unread';
+    let zh = /^zh/i.test(navigator.language || ''), loops = false;
+    try {
+      loops = ['cc-loopsBackup', 'cc-parkLoops'].some((k) => localStorage.getItem(k) != null);
+      if (loops) zh = /^"?zh/.test(localStorage.getItem('cc-lang') || localStorage.getItem('pokecatch.lang') || navigator.language || '');
+    } catch {}
+    if (!other && !setup && !loops) return;
+    let box = null;
+    const show = () => {
+      const ready = other && answer;
+      if (!document.body) return;
+      if (box) box.remove();
+      box = document.createElement('div');
+      const x = document.createElement('button');
+      box.setAttribute('role', 'alert');
+      box.style.cssText = `position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;box-sizing:border-box;width:max-content;max-width:min(92vw,560px);padding:10px 40px 10px 14px;border-radius:10px;background:${ready ? '#173b26' : '#3b2c12'};color:${ready ? '#d2f7dc' : '#ffe7b0'};font:14px/1.5 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.45)`;
+      const line = (...parts) => {
+        const p = document.createElement('div');
+        p.append(...parts);
+        box.append(p);
+      };
+      const link = (text) => {
+        const a = document.createElement('a');
+        a.href = INSTALL_URL; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.textContent = text;
+        a.style.cssText = `color:${ready ? '#8be8a8' : '#ffd27a'};font-weight:600;text-decoration:underline`;
+        return a;
+      };
+      if (ready === 'same') {
+        line(zh ? 'PokeCatch 工具箱已核对过这次游戏更新，不用更新插件，刷新游戏就能用。' : 'PokeCatch Tools works with this game update as it is: reload the game to start it.');
+      } else if (ready) {
+        line(zh ? `PokeCatch 工具箱新版 v${ready} 已适配这次游戏更新：` : `PokeCatch Tools ${ready} is out for this game update: `,
+          link(zh ? '更新插件' : 'Update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
+      } else if (other) {
+        const head = zh ? 'PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布' : 'PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour';
+        if (gfURL) line(head + (zh ? '，过一会儿' : ': in a while, '), link(zh ? '更新插件' : 'update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
+        else line(head + (zh ? '，这里每 5 分钟查一次，出来了会提示；也可以现在' : '; this notice checks every 5 minutes and says so once it is out. You can also '), link(zh ? '更新插件' : 'update the userscript'), zh ? '试试，装好后刷新游戏。' : ' now, then reload the game.');
+      } else if (why === 'late') {
+        // Tampermonkey on Firefox sets up UserScripts API Dynamic's scripts from the page's answer from the network: on
+        // the page the game's service worker answers from the copy it kept (every visit but the first) it runs them only
+        // once the page has loaded. Its default UserScripts API runs them once the page is parsed, before boot.js
+        // inserts the main script.
+        const fix = manager === 'Tampermonkey' && /Firefox\//.test(navigator.userAgent || '')
+          ? (zh ? '在 Tampermonkey 的「设置」里把「配置模式」改为「高级」，再在「安全」里把「Content Script API」设为默认的「UserScripts API」（设成「UserScripts API Dynamic」的话，它要等游戏加载完才启动），点「保存」' : "in Tampermonkey's Settings set Config mode to Advanced, then under Security set Content Script API to UserScripts API, the default (UserScripts API Dynamic starts it only after the game has loaded), and click Save")
+          : manager === 'Violentmonkey' ? (zh ? '在 Violentmonkey 的「设置」→「高级」里打开「同步 page 模式」' : "in Violentmonkey's Settings, under Advanced, turn on Synchronous page mode")
+            : (zh ? '在油猴管理器的设置里让它尽早运行' : 'set your userscript manager to run it as early as possible');
+        line(zh ? `PokeCatch 工具箱这次没有启动：它比游戏晚启动了。刚装好或刚更新的话，刷新游戏即可；刷新后还这样，请${fix}，再刷新游戏。`
+          : `PokeCatch Tools did not start: it started after the game. If you just installed or updated it, reload the game; if this shows again, ${fix}, then reload the game.`);
+      } else if (why === 'unread') {
+        const fix = manager === 'Tampermonkey'
+          ? (zh ? '在 Tampermonkey 的「设置」→「安全」里把「Sandbox Mode」设为「默认」，点「保存」（看不到时先把「配置模式」改为「高级」）' : "in Tampermonkey's Settings, under Security, set Sandbox Mode to Default and click Save (set Config mode to Advanced if it isn't there)")
+          : manager === 'Violentmonkey' ? (zh ? '在 Violentmonkey 的「设置」里把注入模式设为 page' : "in Violentmonkey's Settings set the injection mode to page")
+            : (zh ? '在油猴管理器的设置里让它在页面里运行' : 'set your userscript manager to run it in the page');
+        line(zh ? `PokeCatch 工具箱这次没有启动：读不到游戏的版本。油猴管理器把它放在沙盒里运行的话，请${fix}，再刷新游戏；不然可能是游戏改了，请等新版插件。`
+          : `PokeCatch Tools did not start: it can't read the game's version. If your userscript manager runs it in a sandbox, ${fix}, then reload the game; if not, the game may have changed: wait for a new version.`);
+      }
+      if (loops) {
+        line(zh
+          ? `${other || setup ? '' : 'PokeCatch 工具箱这次没有启动（游戏可能更新了）。'}它为追捕或「等条件再抓」切换过的游戏循环可能还开着：请在游戏里改回你的循环，或更新插件后刷新。`
+          : `${other || setup ? '' : 'PokeCatch Tools did not start this time (the game may have updated). '}Game loops it switched for hunting or Wait for its time may still be on: set your loops back in the game, or update the userscript and reload.`);
+      }
+      x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', zh ? '关闭' : 'Close');
+      x.style.cssText = 'position:absolute;top:4px;right:6px;padding:4px 6px;border:0;background:none;color:inherit;font:20px/1 system-ui,sans-serif;cursor:pointer';
+      x.addEventListener('click', () => box.remove());
+      box.append(x);
+      document.body.append(box);
+    };
+    if (other) { told = show; askAbout(window.BUILD); }
+    if (document.body) show(); else document.addEventListener('DOMContentLoaded', show, { once: true });
+  }
+  // Already in: too late to hook it, unless its build is the reason to stay off anyway
+  const early = [...document.scripts].find(mainURL);
+  if (early) {
+    const why = refusal(mainURL(early), true);
+    warn(why === 'build' || why === 'unread' ? why : 'late');
+    return;
+  }
+
+  let settled = false;
+  let observer = null;
+  let deadline = 0;
+  // Settles once: null starts the script, 'quiet' stops it without a word, any other reason warns (warn)
+  const finish = (why, url) => {
+    if (settled) return;
+    settled = true;
+    if (observer) observer.disconnect();
+    clearTimeout(deadline);
+    if (why === null) start({ BUILD, VERSION, gfURL, INSTALL_URL, newest, lastAsk, newer }); else if (why !== 'quiet') warn(why, url);
+  };
+  // Pages without the game's boot script (such as /privacy) are not the game: stop quietly.
+  const checkGamePage = () => {
+    if (window.BUILD === undefined && !document.querySelector('script[src*="/boot.js"]')) finish('quiet');
+  };
+  // Returns true once a verdict has been reached.
+  const inspect = (nodes) => {
+    let found = false;
+    for (const node of nodes) {
+      if (!node.isConnected) continue;
+      const url = mainURL(node);
+      if (!url) continue;
+      const script = node.tagName === 'SCRIPT';
+      // A second main script in the same batch is not one checked either
+      const why = refusal(url, script) || (script && found ? 'url' : null);
+      // Its preload already shows a build it is not checked against; what is known as the script itself comes in counts
+      if (why === 'build' && !script) { askAbout(window.BUILD); continue; }
+      if (why) { finish(why, url); return true; }
+      if (script) found = true;
+    }
+    if (found) finish(null);
+    return found;
+  };
+  // A userscript-manager start after boot.js but before the main script is still early enough.
+  if (inspect(document.querySelectorAll('link[rel="preload"][as="script"]'))) return;
+  observer = new MutationObserver((records) => {
+    const nodes = new Set();
+    for (const record of records) {
+      if (record.type === 'attributes') nodes.add(record.target);
+      else for (const node of record.addedNodes) {
+        if (node.nodeType !== 1) continue;
+        nodes.add(node);
+        node.querySelectorAll('script[src], link[rel="preload"][as="script"]').forEach((child) => nodes.add(child));
+      }
+    }
+    inspect(nodes);
+  });
+  deadline = setTimeout(() => finish('timeout'), MAX_WAIT_MS);
+  observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'href', 'rel', 'as'] });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', checkGamePage, { once: true });
+  else checkGamePage();
+})(function (gate) {

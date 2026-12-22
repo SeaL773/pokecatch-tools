@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 
@@ -52,7 +55,7 @@ function game({ queueMode = false, overlap = false, stored = {}, more = () => ({
       // The chapter call the map's buttons make: a fresh run of that chapter (building one leaves any zone)
       setChapter: ch => { calls.push(['set', ch]); adv.chapter = ch; adv.nodes = adv.nodes.map(n => ({ ...n })); adv.node = 0; adv.zone = null; return true; },
     },
-    DAYTIME: { phase: () => ({ key: phase }) }, WEATHER: { current: () => 'sun' },
+    DAYTIME: { phase: () => ({ key: phase }) }, WEATHER: { current: () => 'sun', hours: () => null },
     CONFIG: { BUFF_BERRIES: {}, ROAMING: { GROUPS: [{ ids: [641, 642], unlock: 'Maître Unys', regions: ['unova'] }, { ids: [243], unlock: 'Maître Johto', regions: ['johto'] }], CATCH: 0.04, MIN_LEVEL: 100 },
     PHENOMENA: { REGIONS: ['unova'], CHANCE: [0.05, 0.1], ITEM: 0.2, KINDS: {
       dust: { bg: ['cave'], pool: { 529: 5, 530: 1, local: 79, evolved: 15 } },
@@ -64,7 +67,8 @@ function game({ queueMode = false, overlap = false, stored = {}, more = () => ({
       goChapter: ch => { calls.push(['go', ch]); adv.chapter = ch; adv.nodes = [{ type: 'wild', bg: 'cave', name: 'Cave' }]; adv.node = 0; adv.zone = null; },
     } },
   };
-  const document = { hidden: false, title: 'Game', addEventListener() {}, getElementById: () => null };
+  // titled: the game's title screen is up (a class on the page's body)
+  const page = { titled: false }, document = { hidden: false, title: 'Game', body: { classList: { contains: (c) => !!page[c] } }, addEventListener() {}, getElementById: () => null };
   const ctx = vm.createContext({
     ns, document, navigator: { language: 'zh-CN' }, console, location: { reload: () => calls.push(['reload']) },
     window: {}, frames,
@@ -95,21 +99,84 @@ function game({ queueMode = false, overlap = false, stored = {}, more = () => ({
   const run = code => vm.runInContext(code, ctx);
   const fire = () => { const next = timers.entries().next().value; assert.ok(next, 'expected scheduled move'); timers.delete(next[0]); next[1].fn(); };
   const catchMon = (id, reg = 'unova') => { state.mons.push({ id, reg }); (state.dex[id] ||= { regs: {} }).regs[reg] = true; };
-  return { run, fire, calls, timers, frames, adv, state, ns, document, values, catchMon,
+  return { run, fire, calls, timers, frames, adv, state, ns, document, page, values, catchMon,
     phase: value => { phase = value; }, roamerFree: value => { state.roam.caught = value ? [] : [641]; } };
 }
 
 test('rules: saved automation waits for acknowledgement, including background handoff; confirmation resumes the saved mode', () => {
+  // No battle of the run is shiny
+  const none = (g) => { g.ns.Game.fixedRoll = () => 1; return g; };
   for (const previous of [null, '"older rules"']) {
-    const g = game({ stored: { 'cc-riskOk': previous, 'cc-open': 'false', 'cc-shinyAuto': 'true', 'cc-berryAuto': 'true' } });
+    const g = none(game({ stored: { 'cc-riskOk': previous, 'cc-open': 'false', 'cc-shinyAuto': 'true', 'cc-berryAuto': 'true' } }));
     g.run('tick(); onHide()');
     assert.deepEqual(g.adv.loops, [2]); assert.deepEqual(g.calls, []); assert.equal(g.timers.size, 0);
     assert.deepEqual(Array.from(g.run('[auto, shinyAuto, berryAuto]')), [true, true, true]);
     g.run('acceptRules()');
     g.fire(); assert.deepEqual(g.calls, [['restart', 0]]);
-    const reload = game({ stored: Object.fromEntries(g.values) });
+    const reload = none(game({ stored: Object.fromEntries(g.values) }));
     reload.run('tick()'); reload.fire(); assert.deepEqual(reload.calls, [['restart', 0]]);
   }
+});
+// The panel's mode switch, Pause and Resume, which the slice of the core leaves out
+const modesSource = source.slice(source.indexOf('  function setMode(m)'), source.indexOf('  function syncControls()'));
+function withModes(g) {
+  g.run(`const MODES = ['off', 'chapter', 'items', 'steps', 'queue']; ${modesSource}`);
+  return g;
+}
+test('an error in the mode or in steering: nothing is moved, the status says so and the light turns red, the place is noted for the report; over once it no longer happens', () => {
+  const broke = (g) => {
+    assert.deepEqual([g.frames.at(-1), g.run('statusKind'), g.timers.size], ['出错停住了，设置里可复制诊断信息', 'bad', 0]);
+    return Array.from(g.run('faults'), (x) => [x.where, x.what.split(' < ')[0], x.n]);
+  };
+  const g = game();
+  g.run('const was = chapterTick; chapterTick = () => { throw new Error("shape"); }; tick(); tick()');
+  assert.deepEqual(broke(g), [['mode', 'Error: shape', 2]]);
+  g.run('chapterTick = was; tick()');
+  assert.equal(g.run('statusKind'), ''); assert.equal(g.timers.size, 1);
+  // Steering's error holds the mode too: its moves could leave the shiny steering waits for
+  const s = shinyGame({ shiny: [], stored: { 'cc-auto': 'true' } });
+  s.run('tick()'); assert.equal(s.timers.size, 1);
+  s.run('const land = landTick; landTick = () => { throw new Error("steer"); }; tick()');
+  assert.deepEqual(broke(s), [['steering', 'Error: steer', 1]]);
+  // So does not knowing whether a shiny is still due on this run
+  s.run('landTick = land; shinyOnRun = () => { throw new Error("due"); }; tick()');
+  assert.deepEqual(broke(s).at(-1), ['shiny on this run', 'Error: due', 1]);
+  // A berry steering cannot work out is noted, the move to the shiny going on
+  const b = shinyGame();
+  b.run('catchTick = () => { throw new Error("berry"); }; tick()');
+  assert.deepEqual([Array.from(b.run('faults'), (x) => x.where), b.timers.size], [['capture berry'], 1]);
+});
+test('target replay: with no target picked, or none in the chapter, it says so instead of showing as running', () => {
+  const g = game({ stored: { 'cc-picks': '[]' } });
+  g.run('tick()'); assert.deepEqual([g.frames.at(-1), g.run('statusKind')], ['还没选目标：点本章的宝可梦选', 'warn']);
+  g.run('picks = new Set([333]); tick()');
+  assert.deepEqual([g.frames.at(-1), g.run('statusKind')], ['当前时段与天气下本章没有目标', 'warn']);
+  g.adv.league = { tier: 1 }; g.run('picks = new Set([529]); tick()');
+  assert.deepEqual([g.frames.at(-1), g.run('statusKind')], ['在活动、联盟、塔或传说区里，出来后继续', 'warn']);
+  assert.equal(g.timers.size, 0);
+});
+test('target replay: a catch goes on for the other targets of the chapter, the one caught dropped from them, and turns off with the last', () => {
+  const g = game({ stored: { 'cc-picks': '[529,1,333]' } });
+  g.catchMon(529); g.run('checkCatch()');
+  assert.equal(g.run('notice'), '抓到了529！还剩 1 个目标，继续重玩');
+  assert.deepEqual([g.run('auto'), g.values.get('cc-picks')], [true, '[1,333]']);
+  // 333 lives in another chapter, so 1 was the last one here
+  g.catchMon(1); g.run('checkCatch()');
+  assert.equal(g.run('notice'), '抓到了1！已关闭自动重玩，游戏会接着往下打');
+  assert.deepEqual([g.run('auto'), g.values.get('cc-auto'), g.values.get('cc-picks')], [false, 'false', '[1,333]']);
+});
+test('catches: a target back from the Daycare, an expedition or a trade is no catch; one caught while others are out is', () => {
+  const g = game({ stored: { 'cc-picks': '[529]' } }), mon = { uid: 'm1', id: 529, reg: 'unova' };
+  g.state.dex[529] = { regs: { unova: true } };
+  g.state.pension = { mons: [{ mon }] }; g.run('catchBase.clear(); checkCatch()');
+  // Taken out, sent down the Underground, given in a trade, and back
+  g.state.pension.mons = []; g.state.mons.push(mon); g.run('checkCatch()');
+  g.state.mons.pop(); g.state.under = { slots: [{ mons: [mon] }] }; g.run('checkCatch()');
+  g.state.under.slots = []; g.state.tradeOut = { mon }; g.run('checkCatch()');
+  g.state.tradeOut = null; g.state.mons.push(mon); g.run('checkCatch()');
+  assert.deepEqual([g.run('notice'), g.run('auto')], ['', true]);
+  g.state.mons.push({ uid: 'm2', id: 529, reg: 'unova' }); g.run('checkCatch()');
+  assert.match(g.run('notice'), /^抓到了529！/);
 });
 test('rules: a target caught before acknowledgement still ends target replay', () => {
   const g = game({ stored: { 'cc-riskOk': null } });
@@ -376,6 +443,13 @@ test('steps: a new step applies to the run in progress, and a saved pair of swit
   const both = game({ stored: { 'cc-auto': 'true', 'cc-stepAuto': 'true' } });
   assert.equal(both.run('autoMode()'), 'steps'); assert.equal(both.run('auto'), false);
 });
+test("steps: a set step at or past the run's end replays as the run reaches its last step, before the next chapter; with the game's loop on there the loop starts it again", () => {
+  const g = stepGame({ 'cc-picks': '[]', 'cc-stepAt': '20' }); g.adv.loops = []; g.adv.node = 6; g.run('tick()');
+  assert.equal(g.timers.size, 0); assert.match(g.frames.at(-1), /第 7 步之后重玩/);
+  g.adv.node = 7; g.run('tick()'); g.fire(); assert.deepEqual(g.calls, [['restart', 0]]);
+  const loop = stepGame({ 'cc-picks': '[]', 'cc-stepAt': '20' }); loop.adv.loops = [0]; loop.adv.node = 7; loop.run('tick()');
+  assert.equal(loop.timers.size, 0);
+});
 test('steps: in a League the set step counts across its rooms, as the run strip shows them, and the run starts again at its first room', () => {
   // Chapters 0 to 2 a League, each room the Center, the two trainers the game planned and the member: at the second
   // room's Center the run is at League step 5, the replay point (step 3 plus 2 extra)
@@ -389,6 +463,9 @@ test('steps: in a League the set step counts across its rooms, as the run strip 
   assert.equal(g.timers.size, 0); assert.match(g.frames.at(-1), /第 5 步之后重玩/);
   g.adv.node = 1; g.run('tick()'); g.fire();
   assert.deepEqual(g.calls, [['restart', 0]]);
+  // Hidden with a later room under way, the game's loop takes the League whole
+  g.adv.chapter = 1; g.run('onHide()');
+  assert.deepEqual(g.adv.loops, ['L']);
 });
 test('day-only route and its phenomena are unavailable at night, without dropping conditions or how often they come', () => {
   const g = game(); g.phase('night');
@@ -650,6 +727,45 @@ test('queue: the newest chapter finishes the run in progress, then the next run 
   g.adv.nodes = [{ type: 'wild', name: 'White Forest', bg: 'forest' }]; g.adv.node = 0;
   g.run('tick()'); g.adv.node = 1; g.fire(); assert.deepEqual(g.calls, [['go', 0]]);
 });
+test('queue: resumed after a pause in the middle of another run of the newest chapter, it plays that one out too', () => {
+  const g = withModes(game({ queueMode: true })); g.adv.chapter = 2; g.adv.node = 1;
+  g.run('tick()'); assert.match(g.frames.at(-1), /这一轮打完再去抓529/);
+  g.run('pauseAll()');
+  g.adv.nodes = [{ type: 'wild', name: 'White Forest', bg: 'forest' }, { type: 'wild', name: 'White Forest', bg: 'forest' }];
+  g.run('resumeAll(); tick()');
+  assert.equal(g.timers.size, 0); assert.match(g.frames.at(-1), /这一轮打完再去抓529/);
+});
+test('queue: a League that is the newest chapter is one run through its rooms: once a step of it is won, it is played to its end before the queue leaves', () => {
+  const make = () => {
+    const g = game({ queueMode: true }), ST = g.ns.STORY, room = { league: true, steps: [{ kind: 'heal', name: 'Center' }, { kind: 'gym', name: 'Room' }] };
+    ST.CHAPTERS.push(room, room);
+    ST.leagueOf = (ch) => (ST.CHAPTERS[ch]?.league ? [3, 4] : null);
+    return { g, enter: (chapter, node) => Object.assign(g.adv, { chapter, node, unlocked: Math.max(g.adv.unlocked, chapter), nodes: [{ type: 'heal', name: 'Center' }, { type: 'gym', name: 'Room' }] }) };
+  };
+  const { g, enter } = make();
+  // At its first room's first step nothing is under way: the queue leaves
+  enter(3, 0); g.run('tick()'); assert.equal(g.timers.size, 1);
+  g.run('cancelQueued()');
+  // A step on it stays, and in the next room too, at its first step
+  enter(3, 1); g.run('tick()');
+  assert.equal(g.timers.size, 0); assert.match(g.frames.at(-1), /这一轮打完再去抓529/);
+  enter(4, 0); g.run('tick()');
+  assert.equal(g.timers.size, 0); assert.match(g.frames.at(-1), /这一轮打完再去抓529/);
+  // Beaten, it is back at the first room, no longer the newest chapter: the queue leaves
+  enter(3, 0); g.run('tick()'); g.fire();
+  assert.deepEqual(g.calls, [['go', 0]]);
+  // Beaten in the first room itself, still the newest chapter, the game builds it anew: another run, left at once
+  // however far it has got
+  const h = make();
+  h.enter(3, 1); h.g.run('tick()'); assert.equal(h.g.timers.size, 0);
+  h.enter(3, 1); h.g.run('tick()'); h.g.fire();
+  assert.deepEqual(h.g.calls, [['go', 0]]);
+  // The run of the chapter before it is over as the League begins
+  const e = make();
+  e.enter(2, 1); e.g.run('tick()'); assert.equal(e.g.timers.size, 0);
+  e.enter(3, 1); e.g.run('tick()'); e.g.fire();
+  assert.deepEqual(e.g.calls, [['go', 0]]);
+});
 test('queue: with nothing catchable for now, a chapter you set the game\'s loop on is kept; without it the newest chapter is pushed', () => {
   const g = game({ queueMode: true, stored: { 'cc-queue': JSON.stringify([{ id: 25, reg: 'unova' }]) } });
   // Its only route, in chapter 1, comes by night; by day you are in chapter 1 with that chapter looped
@@ -699,6 +815,32 @@ test('queue sorting: groups destinations, keeps ties stable and preserves waitin
   assert.deepEqual(JSON.parse(g.values.get('cc-queue')), [30, 31, 10, 11, 12, 20, 21, 99, 40].map(id => entries.find(e => e.id === id)));
   assert.equal(g.run('queuePlan().pick.id'), 30);
   const saved = g.values.get('cc-queue'); g.run('sortQueue()'); assert.equal(g.values.get('cc-queue'), saved);
+});
+test('queue undo: an entry removed goes back after the nearest one it followed that is still there, else to the top, and not when it is queued again', () => {
+  const g = game(), order = () => Array.from(g.run('queue.map((e) => e.id)'));
+  g.run('queue = [1, 2, 3, 4].map((id) => ({ id, reg: "unova" })); undo = removeQueued(2)');
+  assert.deepEqual(order(), [1, 2, 4]);
+  g.run('queue = [{ id: 9, reg: "unova" }, ...queue.filter((e) => e.id !== 2)]; undo()');
+  assert.deepEqual(order(), [9, 1, 3, 4]);
+  assert.deepEqual(JSON.parse(g.values.get('cc-queue')).map((e) => e.id), [9, 1, 3, 4]);
+  g.run('undo = removeQueued(0); undo()');
+  assert.deepEqual(order(), [9, 1, 3, 4]);
+  // Queued again meanwhile it stays where it is; a ✦ step and the species itself are two entries
+  g.run('undo = removeQueued(1); queue.push({ id: 1, reg: "unova" }); undo()');
+  assert.deepEqual(order(), [9, 3, 4, 1]);
+  g.run('undo = removeQueued(3); queue.push({ id: 1, reg: "unova", cx: true }); undo()');
+  assert.deepEqual(order(), [9, 3, 4, 1, 1]);
+});
+test('queue undo: a sort taken back restores the former order with the marks set since, without what was removed and with what was added after the entry it follows', () => {
+  const g = regionGame([{ id: 20, reg: 'kanto' }, { id: 30, reg: 'johto' }, { id: 10, reg: 'kanto' }, { id: 31, reg: 'johto' }]);
+  g.ns.STORY.CHAPTERS.forEach((c, ch) => { c.steps = [{ kind: 'route', name: `Area ${ch}`, wild: 2, rates: [{ 10: 0.3 }, { 20: 0.5 }, { 30: 0.5, 31: 0.5 }][ch] || {} }]; });
+  g.ns.Adventure.zonePool = (node) => Object.entries(node.rates || {}).map(([id, pct]) => ({ id: +id, pct, on: true, when: [] }));
+  const order = () => Array.from(g.run('queue.map((e) => e.id)'));
+  g.run('undo = sortQueue()');
+  assert.deepEqual(order(), [30, 31, 10, 20]);
+  g.run('queue[1].got = true; queue = queue.filter((e) => e.id !== 10); queue.splice(1, 0, { id: 50, reg: "johto" }); queue.unshift({ id: 51, reg: "johto" }); undo()');
+  assert.deepEqual(order(), [51, 20, 30, 50, 31]);
+  assert.deepEqual(JSON.parse(g.values.get('cc-queue')).at(-1), { id: 31, reg: 'johto', got: true });
 });
 test('queue sorting: shares a worthwhile chapter without grouping a target into a much worse source', () => {
   const g = rateGame([25, 27, 26, 28]); g.adv.chapter = 2;
@@ -1330,7 +1472,7 @@ function stoneRowOf(g, gem) {
   const cut = (from, to) => source.slice(source.indexOf(from), source.indexOf(to));
   if (!g.run('typeof stoneRow === "function"')) {
     panelLoad(g, {
-      esc: escLine(), num: 'const num = String;', ico: 'const ico = (k) => `<i data-ico="${k}"></i>`;', spr: 'const spr = (id) => `<i data-sp="${id}"></i>`;',
+      esc: escLine(), num: 'const num = String;', ico: 'const ico = (k) => `<i data-ico="${k}"></i>`;', spr: 'const spr = (id) => `<i data-sp="${id}"></i>`;', gripBtn: "const gripBtn = () => '';",
       itemSrc: 'const itemSrc = (k) => k;', condIcons: "const condIcons = () => '';", offNeed: "const offNeed = (s) => [...s.when].join(' / ');",
       spotWhere: cut('  const spotWhere = ', '  // What a legend zone waits for'),
     }, cut('  function stoneRow(', '  const raidWhere = '));
@@ -1797,10 +1939,10 @@ test('fixed encounter: requirements use the destination split wallet and restore
 
 // Legend zones: 144 alone, 386 with a weekly form. The fight call builds a zone record the game keeps while it
 // repeats the zone; a chapter call leaves it.
-function zoneGame(ids, { state = 'open', foe = null } = {}) {
+function zoneGame(ids, { state = 'open', foe = null, stored = {} } = {}) {
   const zones = { 144: { id: 144, zone: 'Seafoam', region: 'unova', level: 50 }, 386: { id: 386, zone: 'Birth Island', region: 'unova', level: 80, forms: [386, 38601] } };
   const lz = { state }, week = '2026-12-07';
-  const g = game({ queueMode: true, stored: { 'cc-queue': JSON.stringify(ids.map(id => ({ id, reg: 'unova' }))) }, more: () => ({ LegendZones: {
+  const g = game({ queueMode: true, stored: { 'cc-queue': JSON.stringify(ids.map(id => ({ id, reg: 'unova' }))), ...stored }, more: () => ({ LegendZones: {
     zoneOf: id => Object.values(zones).find(z => z.id === id || z.forms?.includes(id)), get: id => zones[id],
     state: () => lz.state, foe: z => (z.forms ? g.state.aurora?.id ?? z.id : z.id), moon: () => 'wax',
     whenText: () => 'Opens at night', progress: () => ({ text: 'Catch every Ice-type Pokémon', have: 1, need: 4 }),
@@ -1865,9 +2007,35 @@ test('queue legend zone: five lost runs in a row go back to the chapter it came 
   g.fire(); assert.deepEqual(g.calls.at(-1), ['go', 2]); assert.equal(g.adv.zone, null);
   assert.equal(g.run('zoneInfo(144).lost'), true); assert.equal(g.run('queuePlan().pick.id'), 529);
 });
+test('queue legend zone: a page loaded again goes on in the zone the queue went into, the runs lost there counted on; once the save was played without the script, or by another trainer, the zone is left alone', () => {
+  const g = zoneGame([144]), now = Date.now();
+  g.state.trainer = { since: 1, id: 7 }; g.state.lastTick = now;
+  g.run('tick()'); g.fire(); g.run('tick()');
+  for (let i = 0; i < 3; i++) g.lose();
+  // The save read back: the zone's record is another object, and so is its run
+  const again = (stored = {}, trainer = 7, zone = {}) => {
+    const n = zoneGame([144], { stored: { ...Object.fromEntries(g.values), ...stored } });
+    n.state.trainer = { since: 1, id: trainer }; n.state.lastTick = now + 1000;
+    Object.assign(n.adv, { zone: { ...g.adv.zone, ...zone }, nodes: [{ type: 'wild', way: true }], node: 0 });
+    n.run('tick()');
+    return n;
+  };
+  const b = again();
+  assert.match(b.frames.at(-1), /游戏会一直重打到抓到144/); assert.equal(b.timers.size, 0);
+  b.lose(); assert.equal(b.timers.size, 0);
+  b.lose(); assert.match(b.frames.at(-1), /连输 5 轮/);
+  b.fire(); assert.deepEqual(b.calls, [['go', 2]]);
+  b.run('tick()'); assert.equal(b.values.has('cc-zoneRun'), false);
+  // Played 6 minutes past what was seen here; another trainer; another way in; its capture step
+  for (const n of [again({ 'cc-seen': String(now - 6 * 60e3) }), again({}, 8), again({}, 7, { back: 1 }), again({}, 7, { elite: 1, mcap: true })]) {
+    assert.match(n.frames.at(-1), /出来后继续/); assert.equal(n.values.has('cc-zoneRun'), false);
+    for (let i = 0; i < 6; i++) n.lose();
+    assert.equal(n.timers.size, 0); assert.deepEqual(n.calls, []);
+  }
+});
 test('queue legend zone: never steers a zone you went into, and waits for the week of its own form', () => {
   const g = zoneGame([144]); g.adv.zone = { id: 144, foe: 144, back: 2 };
-  g.run('tick()'); assert.match(g.frames.at(-1), /传说区域里不计算/);
+  g.run('tick()'); assert.match(g.frames.at(-1), /传说区里，出来后继续/);
   for (let i = 0; i < 6; i++) g.lose();
   assert.equal(g.timers.size, 0); assert.deepEqual(g.calls, []);
   const f = zoneGame([38601], { foe: 386 });
@@ -2504,6 +2672,23 @@ test('shiny berry: with no pace yet, eats within 5 battles of the battle only th
   assert.deepEqual(g.berry(), { k: 'none', n: 103 });
   assert.equal(g.timers.size, 0);
 });
+test('shiny berry: in a League, where no wild battle passes, the one due waits, until steering is about to leave it for the battle; one already on its way is not eaten once in a League or with the adventure paused', () => {
+  const league = (g) => { const ST = g.ns.STORY; ST.CHAPTERS[0].league = true; ST.leagueOf = (ch) => (ch === 0 ? [0] : null); };
+  const g = berryGame({ wildN: 98, eats: true }); league(g);
+  assert.deepEqual(g.berry(), { k: 'place', n: 103 });
+  assert.equal(g.timers.size, 0);
+  // Steering lands 103 on chapter 2: it leaves the League, and the berry goes in before it does
+  const out = berryGame({ wildN: 102, eats: true, stored: { 'cc-shinyAuto': 'true' } }); league(out);
+  assert.deepEqual(out.berry(), { k: 'soon', n: 103 });
+  for (let i = 0; i < 4 && out.timers.size; i++) out.fire();
+  assert.deepEqual([out.clicks, out.calls[0]], [[102], ['go', 2]]);
+  for (const stop of [league, (x) => { x.adv.paused = true; }]) {
+    const late = berryGame({ wildN: 98, eats: true });
+    assert.deepEqual(late.berry(), { k: 'soon', n: 103 });
+    stop(late); late.fire();
+    assert.deepEqual(late.clicks, []);
+  }
+});
 test('shiny berry: at the recent pace, eats 5 minutes and at least 3 battles ahead, tops up a berry that runs out first, drops a click no longer due, stops after two clicks not taken', () => {
   const g = berryGame({ wildN: 90, eats: false });
   // 120 battles an hour: 5 minutes are 10 battles
@@ -2546,8 +2731,8 @@ test('shiny berry: with berries in the bag and the switch off, a pick for a batt
 // The queue hunts Uncommon 2 on a route with Common 1 and Rare 3, each at the same share; the switch for the target's
 // berry on. A click on a berry's cell eats it as the game does: the same berry working adds its hour, another or none
 // working starts one on the side the player is on.
-function huntGame({ tiers = { 1: 'common', 2: 'uncommon', 3: 'rare' }, bag = { cheri: 1, bluk: 2, nanab: 1 }, stored = {} } = {}) {
-  const g = game({ queueMode: true, stored: { 'cc-queue': JSON.stringify([{ id: 2, reg: 'unova' }]), 'cc-huntBerry': 'true', ...stored } });
+function huntGame({ tiers = { 1: 'common', 2: 'uncommon', 3: 'rare' }, bag = { cheri: 1, bluk: 2, nanab: 1 }, stored = {}, more } = {}) {
+  const g = game({ queueMode: true, stored: { 'cc-queue': JSON.stringify([{ id: 2, reg: 'unova' }]), 'cc-huntBerry': 'true', ...stored }, more });
   let now = Date.now();
   g.ns.Game.time = g.ns.Game.now = () => now;
   g.ns.Game.tierOf = (id) => ({ key: tiers[id] || 'normal' });
@@ -2677,6 +2862,73 @@ test("berries kept working: never over another berry of the family, nor while pa
   g.run('setRenew("pinap", false)');
   assert.equal(g.values.get('cc-renew'), '["nanab"]');
   assert.equal(g.look('renewState'), null);
+});
+test('berries kept working: where no wild battle passes, the berries only wild battles use wait, and that is said once one of them has run out; the capture berry is kept wherever a Ball is thrown, but at Arceus, whose Ball holds at a fixed rate', () => {
+  const g = huntGame({ stored: { 'cc-huntBerry': 'false', 'cc-qauto': 'false', 'cc-renew': '["bluk"]' }, bag: { bluk: 2 }, more: () => ({ LegendZones: { ZONES: [], ROAM_ZONES: [], get: (id) => ({ id, wb: id === 493 }) } }) });
+  const at = (adv) => { Object.assign(g.adv, { event: null, zone: null, league: null, tower: null, chapter: 0 }, adv); return Array.from(g.run('WILD_FAMILIES.filter((f) => worksHere(f))')); };
+  g.ns.STORY.CHAPTERS.push({ league: true, steps: [{ kind: 'gym', name: 'Room' }] });
+  const all = ['capture', 'dex', 'horde', 'rare', 'roam', 'shiny'];
+  assert.deepEqual(at({}), all);
+  assert.deepEqual(at({ event: { key: 'x' } }), ['capture']);
+  assert.deepEqual(at({ zone: { id: 1, foe: 1, back: 0 } }), ['capture']);
+  for (const adv of [{ zone: { id: 493, foe: 493, back: 0 } }, { zone: { id: 1, foe: 1, elite: 2 } }, { zone: { id: 1, foe: 1, mch: 'x' } }, { zone: { id: 1, foe: 1, riddle: true } }, { league: { tier: 1 } }, { tower: { floor: 1 } }, { chapter: 3 }]) assert.deepEqual(at(adv), [], JSON.stringify(adv));
+  assert.equal(g.run('worksHere("xp") && worksHere("money")'), true);
+  // In the League: Bluk is not eaten, and the card says why; on a route again it goes in
+  assert.deepEqual(g.look('renewState'), { k: 'place' }); assert.equal(g.run('renewQueued'), null);
+  at({});
+  assert.deepEqual(g.look('renewState'), { k: 'soon', key: 'bluk', start: true });
+  g.fireTimer('renewQueued');
+  // Still working when you come back to the League: nothing to say
+  at({ chapter: 3 }); assert.equal(g.look('renewState'), null);
+});
+test('pause: the hunt, the berry switches and the coin drops stop together, the switches staying as set, and eat nothing until Resume, after a reload too', () => {
+  const stored = { 'cc-huntBerry': 'false', 'cc-renew': '["pinap"]', 'cc-berryAuto': 'true', 'cc-pushAuto': 'true' };
+  // The coin pusher's table is open and takes every drop
+  const make = (kept) => { const g = withModes(huntGame({ stored: { ...stored, ...kept }, bag: { pinap: 3 } })); g.run('pushAutoNext = () => {}'); return g; };
+  const g = make();
+  const on = (x) => [x.run('autoMode()'), x.run('pushAuto'), x.run('berryAuto'), x.run('[...renewKeys].join()'), x.run('extrasOn().join()')];
+  assert.deepEqual(on(g), ['queue', true, true, 'pinap', 'berries,drops']);
+  assert.equal(g.look('renewState').k, 'soon');
+  g.run('pauseAll()');
+  assert.deepEqual(on(g), [null, false, true, 'pinap', '']);
+  assert.equal(g.look('renewState'), null);
+  assert.equal(g.timers.size, 0); assert.deepEqual(g.clicks, []);
+  const again = make(Object.fromEntries(g.values));
+  assert.deepEqual(on(again), [null, false, true, 'pinap', '']); assert.equal(again.look('renewState'), null);
+  again.run('resumeAll()');
+  assert.deepEqual(on(again), ['queue', true, true, 'pinap', 'berries,drops']);
+  assert.equal(again.look('renewState').k, 'soon');
+  assert.deepEqual([again.values.has('cc-resting'), again.values.has('cc-lastMode')], [false, false]);
+});
+test('pause: steering or the coin drops switched on by hand after it, then off again, stay off through Resume, which brings back the rest', () => {
+  const g = withModes(huntGame({ stored: { 'cc-shinyAuto': 'true', 'cc-pushAuto': 'true' } }));
+  g.run('pushAutoNext = () => {}');
+  const on = () => [g.run('autoMode()'), g.run('shinyAuto'), g.run('pushAuto')];
+  g.run('pauseAll(); setPushAuto(true); setPushAuto(false)');
+  assert.deepEqual(on(), [null, false, false]);
+  g.run('resumeAll()');
+  assert.deepEqual(on(), ['queue', true, false]);
+  g.run('pauseAll(); setShinyAuto(true); setShinyAuto(false); resumeAll()');
+  assert.deepEqual(on(), ['queue', false, false]);
+  // Left on, a second Pause takes them again
+  g.run('pauseAll(); setPushAuto(true); pauseAll(); resumeAll()');
+  assert.deepEqual(on(), ['queue', false, true]);
+  // The drops alone were paused: off again, nothing is left to bring back
+  g.run('setMode("off"); pauseAll(); setPushAuto(true); setPushAuto(false)');
+  assert.deepEqual([g.run('lastMode'), g.values.has('cc-lastMode')], [null, false]);
+});
+test('pause: with the berry switches alone on, Pause rests them and Resume wakes them; so does switching a berry on, or a mode', () => {
+  const make = () => withModes(huntGame({ stored: { 'cc-huntBerry': 'false', 'cc-qauto': 'false', 'cc-renew': '["pinap"]' }, bag: { pinap: 3, bluk: 3 } }));
+  const g = make(), rests = () => [g.run('resting'), g.look('renewState')?.k ?? null];
+  assert.deepEqual(rests(), [false, 'soon']);
+  g.run('pauseAll()'); assert.deepEqual([...rests(), g.run('lastMode'), g.timers.size], [true, null, null, 0]);
+  g.run('resumeAll()'); assert.deepEqual(rests(), [false, 'soon']);
+  g.run('pauseAll(); setRenew("bluk", true)'); assert.deepEqual(rests(), [false, 'soon']);
+  g.run('pauseAll(); setMode("queue")'); assert.deepEqual(rests(), [false, 'soon']);
+  g.run('setMode("off"); pauseAll()'); assert.equal(g.run('resting'), true);
+  // The last one switched off: nothing is left to rest
+  g.run('setRenew("pinap", false); setRenew("bluk", false)');
+  assert.deepEqual([g.run('resting'), g.values.has('cc-resting')], [false, false]);
 });
 test('berries kept working: on the side an expedition opened, a berry eaten before it works not, so it is shown out and the lit one goes in afresh', () => {
   const g = huntGame({ stored: { 'cc-huntBerry': 'false', 'cc-renew': '["pinap"]' }, bag: { pinap: 2 } });
@@ -2937,7 +3189,7 @@ test("shiny landing: the battle's own shake rolls decide the one ball, so a targ
 });
 test('shiny landing: a shiny too far ahead is only named, capture off holds back, ten misses give a number up', () => {
   const far = shinyGame({ shiny: [141] }); far.run('tick()');
-  assert.equal(far.timers.size, 0); assert.match(far.frames.at(-1), /第 141 场是异色，还要 41 场/);
+  assert.equal(far.timers.size, 0); assert.match(far.frames.at(-1), /异色还要 41 场/);
   const off = shinyGame(); off.adv.capture.on = false; off.run('tick()');
   assert.equal(off.timers.size, 0); assert.match(off.frames.at(-1), /自动捕捉没开/);
   const g = shinyGame();
@@ -2967,8 +3219,9 @@ test('back to the chapter: once steering lets go, a chapter switch, or steering 
     const g = setup(stored);
     assert.deepEqual(JSON.parse(g.values.get('cc-landHome')), { ch: 0, to: 2, runs: 0, sw: stored['cc-itemAuto'] ? 'items' : null, who: '1:7' });
     g.run('tick()'); assert.match(g.frames.at(-1), /回到原来的/);
+    // Back there, it is let go at once: an event entered before the next look, and a run ending after it, leave it so
     g.fire(); assert.deepEqual(g.calls.at(-1), ['go', 0]);
-    g.run('tick()'); assert.equal(g.values.has('cc-landHome'), false);
+    assert.equal(g.values.has('cc-landHome'), false);
   }
   // The game finished that run and moved on to the next chapter: still away
   const on = setup({ 'cc-itemAuto': 'true' }); on.adv.chapter = 1; on.adv.runs = 1;
@@ -2977,6 +3230,8 @@ test('back to the chapter: once steering lets go, a chapter switch, or steering 
   const bg = setup({ 'cc-itemAuto': 'true' }); bg.run('onHide()'); assert.deepEqual(bg.adv.loops, [0]);
   for (const [stored, change] of [
     [{ 'cc-itemAuto': 'true' }, g => { g.adv.chapter = 1; }],   // moved by hand
+    // Moved by hand after an event, whose loops the game counts with the chapters' runs
+    [{ 'cc-itemAuto': 'true' }, g => { g.adv.event = { id: 'x' }; g.adv.runs = 3; g.run('tick()'); g.adv.event = null; g.adv.chapter = 1; }],
     [{ 'cc-itemAuto': 'true' }, g => { g.run('itemAuto = false'); }],
     [{}, g => { g.run('shinyAuto = false'); }],
   ]) {
@@ -2984,16 +3239,162 @@ test('back to the chapter: once steering lets go, a chapter switch, or steering 
     assert.equal(g.values.has('cc-landHome'), false); assert.equal(g.timers.size, 0);
   }
 });
-test("back to the chapter: a League's defeat, sending you back to its first room without a run counted, keeps the way home", () => {
-  const g = shinyGame({ stored: { 'cc-itemAuto': 'true' } });
-  for (const ch of [0, 2]) g.ns.STORY.CHAPTERS[ch].steps[0].item = true;
-  g.ns.STORY.leagueOf = (ch) => (ch === 1 || ch === 2 ? [1, 2] : null);
+test('back to the chapter: while steering holds its run a replay cannot start it again, so the chapter is kept when the run ends before steering has left; one with nothing to replay there keeps none', () => {
+  const moveOn = (g, ch) => { Object.assign(g.adv, { chapter: ch, runs: (g.adv.runs | 0) + 1, node: 0, nodes: [...g.adv.nodes] }); };
+  const make = (stored, here = true) => {
+    const g = shinyGame({ stored });
+    if (here) g.ns.STORY.CHAPTERS[0].steps[0].item = true;
+    g.run('tick()'); assert.equal(g.timers.size, 1);   // steering is about to go to chapter 2
+    return g;
+  };
+  // The run ends in the seconds before the move: steering leaves from the chapter the game went on to, and comes back
+  // to the one replayed; steering alone comes back to where it left
+  for (const [stored, home, here] of [[{ 'cc-itemAuto': 'true' }, 0], [{ 'cc-stepAuto': 'true' }, 0], [{ 'cc-auto': 'true', 'cc-picks': '[1]' }, 0], [{ 'cc-itemAuto': 'true' }, 1, false], [{ 'cc-auto': 'true', 'cc-picks': '[333]' }, 1], [{}, 1]]) {
+    const g = make(stored, here);
+    moveOn(g, 1);
+    g.run('tick()'); g.fire(); g.run('tick()'); g.fire();
+    assert.deepEqual(g.calls, [['go', 2]]);
+    g.state.wildN = 102;
+    g.run('tick()'); g.fire(); assert.deepEqual(g.calls.at(-1), ['go', home], JSON.stringify([stored, here]));
+  }
+  // Steering lets go before it left: back all the same. Moved by hand meanwhile, you stay there
+  const off = make({ 'cc-stepAuto': 'true' }); moveOn(off, 1); off.state.wildN = 102;
+  off.run('cancelQueued(); tick()'); off.fire(); assert.deepEqual(off.calls, [['go', 0]]);
+  const hand = make({ 'cc-stepAuto': 'true' }); hand.adv.chapter = 1; hand.state.wildN = 102;
+  hand.run('cancelQueued(); tick()'); assert.deepEqual([hand.timers.size, hand.values.has('cc-landHome')], [0, false]);
+  // Nothing is kept once steering lets go of a run still in its chapter
+  const stay = make({ 'cc-stepAuto': 'true' }); assert.equal(stay.values.has('cc-landHome'), true);
+  stay.state.wildN = 102; stay.run('cancelQueued(); tick()'); assert.equal(stay.values.has('cc-landHome'), false);
+  // The last target caught there: the replay is over, and nothing brings you back
+  const got = shinyGame({ stored: { 'cc-auto': 'true', 'cc-picks': '[1]' } });
+  got.run('tick()'); got.catchMon(1); got.run('checkCatch()');
+  assert.deepEqual([got.run('auto'), got.values.has('cc-landHome')], [false, false]);
+});
+test('back to the chapter: a target caught while steering is away leaves target replay on for the others of the chapter it goes back to; the last one turns it off, and steering goes back alone', () => {
+  for (const [picks, left] of [[[333, 1], [1]], [[333], null]]) {
+    const g = shinyGame({ stored: { 'cc-auto': 'true', 'cc-picks': JSON.stringify(picks) } });
+    g.run('tick()'); g.fire(); assert.deepEqual(g.calls, [['go', 2]]);
+    g.state.wildN = 102; g.catchMon(333);
+    g.run('checkCatch()');
+    assert.deepEqual([g.run('auto'), JSON.parse(g.values.get('cc-picks'))], [!!left, left || [333]]);
+    g.run('tick()'); g.fire(); assert.deepEqual(g.calls.at(-1), ['go', 0]);
+  }
+  // The game moved on as it played the time away, to the next chapter or through the one it goes back to and on, and the
+  // catch is seen meanwhile: still the others of the chapter it goes back to, and it goes back there
+  for (const mid of [1, 0]) {
+    const on = shinyGame({ stored: { 'cc-auto': 'true', 'cc-picks': '[333,1]' } });
+    on.run('tick()'); on.fire(); assert.deepEqual(on.calls, [['go', 2]]);
+    on.ns.CatchUp.busy = true;
+    on.adv.chapter = mid; on.state.wildN = 102; on.catchMon(333);
+    on.run('checkCatch(); tick()');
+    assert.deepEqual([on.run('auto'), JSON.parse(on.values.get('cc-picks'))], [true, [1]]);
+    on.ns.CatchUp.busy = false; on.adv.chapter = 1; on.state.stats = { awayMs: 60000 };
+    on.run('tick()'); on.fire(); assert.deepEqual(on.calls.at(-1), ['go', 0]);
+  }
+});
+test('back to the chapter: Pause while steering is away keeps the way home, after a reload too, and Resume goes back; not once you moved by hand meanwhile', () => {
+  const away = (stored = {}) => {
+    const g = withModes(shinyGame({ stored: { 'cc-auto': 'true', 'cc-picks': '[1]', ...stored } }));
+    return g;
+  };
+  const g = away();
   g.run('tick()'); g.fire(); assert.deepEqual(g.calls, [['go', 2]]);
   g.state.wildN = 102;
-  g.adv.chapter = 1;
+  g.run('pauseAll(); tick()');
+  assert.equal(g.timers.size, 0, 'nothing moves while paused');
+  const back = (x) => { x.run('resumeAll()'); x.run('cancelQueued(); tick()'); return x.timers.size ? (x.fire(), x.calls.at(-1)) : null; };
+  const again = away(Object.fromEntries(g.values));
+  Object.assign(again.adv, { chapter: 2 }); again.state.wildN = 102;
+  again.run('tick()'); assert.equal(again.timers.size, 0);
+  assert.deepEqual(back(again), ['go', 0]);
+  assert.deepEqual(back(g), ['go', 0]);
+  const moved = away();
+  moved.run('tick()'); moved.fire(); moved.state.wildN = 102;
+  moved.run('pauseAll()'); moved.adv.chapter = 1; moved.run('tick()');
+  assert.equal(moved.values.has('cc-landHome'), false);
+  // Steering turned on alone during the pause: Resume brings the replay back, and it goes on where it was
+  const alone = away({ 'cc-shinyAuto': 'false' });
+  alone.run('tick(); pauseAll(); setShinyAuto(true); cancelQueued(); tick()'); alone.fire();
+  assert.deepEqual(alone.calls, [['go', 2]]);
+  alone.state.wildN = 102;
+  assert.deepEqual(back(alone), ['go', 0]);
+  // That steering off again before Resume: the replay still goes back, but not once a target was picked where it took you
+  for (const [pick, to] of [['', ['go', 0]], ['togglePick(333);', null]]) {
+    const off = away({ 'cc-shinyAuto': 'false' });
+    off.run('tick(); pauseAll(); setShinyAuto(true); cancelQueued(); tick()'); off.fire();
+    assert.deepEqual(off.calls, [['go', 2]]);
+    off.state.wildN = 102;
+    off.run(`setShinyAuto(false); cancelQueued(); tick(); ${pick}`);
+    assert.deepEqual(back(off), to);
+  }
+});
+test('back to the chapter: a target picked while paused is for the chapter you are in, and Off after a pause is off: the replay started then stays there', () => {
+  const make = () => {
+    const g = withModes(shinyGame({ stored: { 'cc-auto': 'true', 'cc-picks': '[1]' } }));
+    g.adv.nodes[0].species = [333];
+    g.run('tick()'); g.fire(); assert.deepEqual(g.calls, [['go', 2]]);
+    g.state.wildN = 102;
+    g.run('pauseAll()');
+    assert.equal(g.values.has('cc-landHome'), true);
+    return g;
+  };
+  const picked = make();
+  picked.run('togglePick(1)');
+  assert.equal(picked.values.has('cc-landHome'), true, 'one dropped says nothing of where');
+  picked.run('togglePick(333); resumeAll()');
+  assert.deepEqual([picked.values.has('cc-landHome'), picked.values.get('cc-picks'), picked.run('auto')], [false, '[333]', true]);
+  const off = make();
+  off.run('setMode("off"); setMode("chapter")');
+  assert.deepEqual([off.values.has('cc-landHome'), off.run('auto')], [false, true]);
+  // With no chapter left behind there is none to let go: it joins the others
+  const still = withModes(shinyGame({ stored: { 'cc-auto': 'true', 'cc-picks': '[1]', 'cc-shinyAuto': 'false' } }));
+  still.run('tick(); pauseAll(); togglePick(333); resumeAll()');
+  assert.deepEqual([still.values.get('cc-picks'), still.run('auto')], ['[1,333]', true]);
+});
+test('back to the chapter: with the queue on none is kept, so turning it off later leaves you where it took you', () => {
+  const g = shinyGame({ stored: { 'cc-qauto': 'true', 'cc-queue': '[333]' } });
+  g.run('tick()'); g.fire(); assert.deepEqual(g.calls, [['go', 2]]);
   g.run('tick()');
-  assert.deepEqual(JSON.parse(g.values.get('cc-landHome')), { ch: 0, to: 1, runs: 0, sw: 'items', who: '1:7' });
-  g.fire(); assert.deepEqual(g.calls.at(-1), ['go', 0]);
+  assert.equal(g.values.has('cc-landHome'), false);
+  g.state.wildN = 102;
+  g.run('cancelQueued(); qauto = false; tick()');
+  assert.equal(g.timers.size, 0);
+});
+test('back to the chapter: a defeat that ends the run, which the game counts by chapter, keeps the way home, sent back to the first room of a League or on to the next looped chapter', () => {
+  for (const league of [true, false]) {
+    const g = shinyGame({ stored: { 'cc-itemAuto': 'true' } });
+    for (const ch of [0, 2]) g.ns.STORY.CHAPTERS[ch].steps[0].item = true;
+    if (league) g.ns.STORY.leagueOf = (ch) => (ch === 1 || ch === 2 ? [1, 2] : null);
+    g.adv.deaths = { 0: 4 };
+    g.run('tick()'); g.fire(); assert.deepEqual(g.calls, [['go', 2]]);
+    g.state.wildN = 102;
+    Object.assign(g.adv, { chapter: 1, deaths: { 0: 4, 2: 1 } });
+    g.run('tick()');
+    assert.deepEqual(JSON.parse(g.values.get('cc-landHome')), { ch: 0, to: 1, runs: 5, sw: 'items', who: '1:7' });
+    g.fire(); assert.deepEqual(g.calls.at(-1), ['go', 0]);
+  }
+});
+test('back to the chapter: the time away the game played keeps the way home, though it went on past a gym or through a League\'s rooms without counting a run', () => {
+  const g = shinyGame({ stored: { 'cc-itemAuto': 'true' } });
+  for (const ch of [0, 2]) g.ns.STORY.CHAPTERS[ch].steps[0].item = true;
+  g.state.stats = { awayMs: 5000 };
+  g.run('tick()'); g.fire(); assert.deepEqual(g.calls, [['go', 2]]);
+  g.state.wildN = 102;
+  g.adv.chapter = 1; g.state.stats.awayMs += 1800e3;
+  g.run('tick()'); g.fire(); assert.deepEqual(g.calls.at(-1), ['go', 0]);
+});
+test("back to the chapter: from a League's later room steering goes back to its first, the only one the map lets you into", () => {
+  const g = shinyGame({ stored: { 'cc-itemAuto': 'true' } });
+  g.ns.STORY.CHAPTERS[2].steps[0].item = true;
+  g.ns.STORY.leagueOf = (ch) => (ch === 0 || ch === 1 ? [0, 1] : null);
+  g.adv.chapter = 1;
+  g.run('tick()'); g.fire(); assert.deepEqual(g.calls, [['go', 2]]);
+  const way = g.values.get('cc-landHome');
+  g.state.wildN = 102;
+  g.run('tick()'); g.fire(); assert.deepEqual(g.calls.at(-1), ['go', 0]);
+  // Brought back into it by the game's own loop, it is there in whichever room
+  g.run(`setHome(${way}); cancelQueued()`); Object.assign(g.adv, { chapter: 1, runs: 1 });
+  g.run('tick()'); assert.deepEqual([g.timers.size, g.values.has('cc-landHome')], [0, false]);
 });
 test('shiny landing: with the berry switch on and a berry held, steering plans for a battle only the berry makes shiny when it comes first', () => {
   const make = (have, plan) => {
@@ -3015,7 +3416,7 @@ test('shiny landing: with the berry switch on and a berry held, steering plans f
   assert.equal(make(0, { 101: 0.015, 120: 0.005 }).run('landPlan().n'), 120);
   // Too far ahead, the status names the berry
   const far = make(2, { 141: 0.015, 160: 0.005 }); far.run('tick()');
-  assert.equal(far.timers.size, 0); assert.match(far.frames.at(-1), /第 141 场吃了starf是异色，还要 41 场/);
+  assert.equal(far.timers.size, 0); assert.match(far.frames.at(-1), /吃了starf才有的异色还要 41 场/);
 });
 test('shiny landing: within reach it goes ahead to the chapter of a landing still to come, holds it, starts it again when its wild battles run out, and restarts on time', () => {
   // Too far ahead, the status already names where it will go
@@ -3066,6 +3467,14 @@ test('shiny landing: a target whose one ball needs the capture berry is steered 
   live.g.run('tick()');
   assert.match(live.g.frames.at(-1), /异色333出现了/); assert.equal(live.g.timers.size, 1);
   live.g.fire(); assert.equal(live.clicks.length, 1); assert.deepEqual(live.g.calls, []);
+  // None goes in while the adventure is paused, its hour running on: neither one due then nor one on its way
+  const still = make(1, { wildN: 101, shiny: [100] });
+  still.g.adv.battle = { kind: 'wild', wk: 100, enemies: [{ id: 333, level: 5, shiny: true }] };
+  still.g.run('tick()'); assert.equal(still.g.timers.size, 1);
+  still.g.adv.paused = true; still.g.fire(); still.g.run('tick()');
+  assert.deepEqual([still.clicks, still.g.timers.size, still.g.run('catchState')], [[], 0, null]);
+  still.g.adv.paused = false; still.g.run('tick()'); still.g.fire();
+  assert.equal(still.clicks.length, 1);
 });
 test('shiny landing: of the capture berries that hold the one ball, steering eats the weakest one in the bag; with none there the row names the weakest and says so', () => {
   const make = (held, rolls = [0.2, 0.9, 0.3, 0.1]) => {
@@ -3098,6 +3507,20 @@ test('shiny landing: of the capture berries that hold the one ball, steering eat
   // A ball a Razz Berry does not hold (0.95 ** 4, 0.81) takes the Golden one
   const hard = make({ razz: 1, 'golden-razz': 1 }, [0.2, 0.95, 0.3, 0.1]);
   assert.deepEqual(hit(hard.g), ['golden-razz', true, false]);
+  // A Golden one working that runs out before the battle: the game asks before a Razz Berry takes its place, so another
+  // Golden one is eaten on top of it, and with none in the bag the Razz Berry waits until it has run out
+  const rank = (g) => { g.ns.CONFIG.BUFF_BERRIES['golden-razz'].rank = 2; g.ns.CONFIG.BUFF_BERRIES.razz.rank = 1; };
+  const soon = (g) => { rank(g); g.run('captureAt = () => 1'); g.state.buffs.capture = { key: 'golden-razz', until: Date.now() + 60e3 }; };
+  const top = make({ razz: 1, 'golden-razz': 1 });
+  soon(top.g); top.g.run('tick()'); top.g.fire(); top.g.fire();
+  assert.deepEqual(top.eaten, ['golden-razz']);
+  const wait = make({ razz: 1 });
+  soon(wait.g); wait.g.run('tick()');
+  assert.equal(wait.g.run('catchQueued'), null);
+  assert.deepEqual(JSON.parse(wait.g.run('JSON.stringify(catchState)')), { k: 'after', n: 101, key: 'razz', after: 'golden-razz' });
+  delete wait.g.state.buffs.capture;
+  wait.g.run('tick()'); wait.g.fire(); wait.g.fire();
+  assert.deepEqual(wait.eaten, ['razz']);
 });
 // With an Enigma Berry working as battle 101 starts, its draws anywhere are 444, a species the save has not caught;
 // without, this run's step 2 is 1 and the forest is 333. Clicking the berry's cell in the bag eats one.
@@ -3128,6 +3551,125 @@ test('shiny draw berry: what the shiny is only with a berry in the bag is listed
   assert.deepEqual(JSON.parse(auto.values.get('cc-shinyChoice')), [{ n: 101, id: 1, who: '1:7', auto: true }]);
   assert.deepEqual(auto.clicks, []);
 });
+// Counts the draws made from here on
+const countDraws = (g) => { g.run('var draws = 0; previewWild = ((draw) => (...a) => (draws++, draw(...a)))(previewWild)'); return () => g.run('draws'); };
+test('shiny once: within a pass a battle is drawn once whoever asks; the routes keep their draws after it, for as long as what they read stays', () => {
+  // 101 falls on this run, 110 past it, so only routes give that one
+  const g = shinyGame({ shiny: [101, 110] }), draws = countDraws(g);
+  g.run('withShiny(() => { shinyRows(101, 1, true); landPlan(); })');
+  const once = draws();
+  assert.ok(once > 0);
+  const h = shinyGame({ shiny: [101, 110] }), again = countDraws(h);
+  h.run('withShiny(() => { shinyRows(101, 1, true); landPlan(); berryCatches(101, 1); shinyRows(101, 1, false); landPlan(); })');
+  assert.equal(again(), once);
+  h.run('shinyRows(110, 1, true)');
+  const made = again();
+  h.run('shinyRows(110, 1, true); shinyRows(110, 1, false); berryCatches(110, 1)');
+  assert.equal(again(), made);
+});
+test('shiny once: the battle count, the chapters unlocked, the weather hour, a berry starting, a catch and a pick each give a fresh answer', () => {
+  const ids = (g, n = 101) => Array.from(g.run('shinyOptions(' + n + ')'), (o) => o.id).sort((a, b) => a - b);
+  // The count: 101 moves from this run's step 2 to its step 1
+  const g = shinyGame(), stay = () => g.run('shinyOptions(101).find((o) => o.id === 1).stay');
+  assert.equal(stay(), 1);
+  g.state.wildN = 101; assert.equal(stay(), 0);
+  // The chapters unlocked: the forest goes with chapter 2
+  assert.deepEqual(ids(g), [1, 333]);
+  g.adv.unlocked = 1; assert.deepEqual(ids(g), [1]);
+  // The weather hour: rain in the forest from the next whole hour
+  const w = laterGame();
+  assert.deepEqual(ids(w), [1, 333]);
+  w.setReal(w.base + 60e3); assert.deepEqual(ids(w), [1, 60]);
+  // A Pokédex berry starting, then the species it favours registered
+  const b = drawGame();
+  b.run('previewWild = (node, ch, n, bm) => ({ kind: "guess", level: 5, entries: [{ id: bm.dex > 1 && !regCaught(444, "unova") ? 444 : node.species?.[0] ?? 1, p: 1 }] })');
+  assert.deepEqual(ids(b), [1, 333]);
+  b.state.buffs.dex = { key: 'enigma', until: Date.now() + 3600e3 }; assert.deepEqual(ids(b), [444]);
+  b.catchMon(444); assert.deepEqual(ids(b), [1, 333]);
+  // A shiny caught, its line after those still lacking
+  const c = shinyGame({ stored: { 'cc-shinyPicks': '[]' } }), rows = () => Array.from(c.run('shinyRows(101, 1, true).rows'), (r) => r.id);
+  c.ns.Game.dexState = () => 'seen'; assert.deepEqual(rows(), [1, 333]);
+  c.ns.Game.dexState = (id, shiny) => (shiny && id === 1 ? 'caught' : 'seen'); assert.deepEqual(rows(), [333, 1]);
+  // A pick, first in the rows and alone in the plan
+  c.run('setChoice(101, { n: 101, id: 1, who: trainerKey() })');
+  assert.deepEqual(rows(), [1, 333]); assert.deepEqual(Array.from(c.run('[...landPlan().ids]')), [1]);
+});
+test('shiny once: the look ahead follows a berry eaten, a species registered under one and a new weather', () => {
+  const g = laterGame();
+  g.ns.CONFIG.BUFF_BERRIES.enigma = { family: 'dex', mult: 3 };
+  g.ns.Game.DEX[444] = { captureRate: 255, types: ['normal'] };
+  g.run('previewWild = ((draw) => (node, ch, n, bm) => (bm.dex > 1 && !regCaught(444, "unova") ? { entries: [{ id: 444, p: 1 }] } : draw(node)))(previewWild)');
+  const later = () => Array.from(g.run('shinyLater(101)'), (o) => o.id).sort((a, b) => a - b);
+  assert.deepEqual(later(), [41, 60]);
+  g.state.buffs.dex = { key: 'enigma', until: g.base + 48 * g.H }; assert.deepEqual(later(), [444]);
+  g.catchMon(444); assert.deepEqual(later(), [41, 60]);
+  // Forced to one weather, the game rains nowhere
+  g.ns.WEATHER.forced = 'clear'; g.ns.WEATHER.current = () => null;
+  g.run('previewWild = (node) => ({ entries: [{ id: ns.WEATHER.current(node) ? 60 : ns.DAYTIME.phase().key === "night" ? 41 : 1, p: 1 }] }); laterMemo.clear()');
+  assert.deepEqual(later(), [41]);
+});
+// The shiny tab as the panel draws it, its icons and sprites stubbed; rendered, how often a job asked for a new drawing
+const shinyTabSource = source.slice(source.indexOf('  // The shiny tab: wild shinies, or eggs'), source.indexOf('  // Game Corner. Slots:'));
+function shinyTab(g) {
+  panelLoad(g, {
+    esc: escLine(), ico: 'const ico = (k) => "";', spark: "const spark = () => '';", spr: "const spr = () => '';", itemSrc: 'const itemSrc = (k) => k;',
+    nameOf: 'const nameOf = (id) => String(id);', helpBtn: "const helpBtn = () => '';", GAME_PX: 'const GAME_PX = {};',
+    tog: 'const tog = (act, on, label) => label;', shinyHeldTip: "const shinyHeldTip = () => '';", shinyHeldMark: "const shinyHeldMark = () => '';", shSearchOpen: 'let shSearchOpen = false;',
+    condIcon: 'const condIcon = (k) => "[" + k + "]";', condIcons: 'const condIcons = (ks) => ks.map(condIcon).join("");',
+  }, shinyTabSource);
+  const html = () => g.run('shinyHTML()'), rows = () => [...html().matchAll(/data-shchoose="(\d+)"/g)].map((m) => +m[1]);
+  // Runs the jobs drawing asks for, to the end
+  const settle = () => { html(); for (let i = 0; g.timers.size && i < 200; i++) { g.fire(); if (!g.timers.size) html(); } return html(); };
+  return { ...g, html, rows, settle };
+}
+test('shiny tab: the first drawing shows what is known, the rows then those of the next 24 hours joining as they are worked out', () => {
+  const g = shinyTab(laterGame({ 'cc-shinyOptAll': 'true', 'cc-shinyAuto': 'false' }));
+  assert.match(g.html(), /正在算这一场能是哪些宝可梦/); assert.deepEqual(g.rows(), []);
+  assert.equal(g.timers.size, 1);   // drawn again meanwhile, still one job
+  while (g.timers.size) g.fire();
+  assert.deepEqual(g.rows(), [333, 1]); assert.match(g.html(), /正在算之后 24 小时/);
+  assert.doesNotMatch(g.settle(), /正在算/);
+  assert.deepEqual(g.rows(), [333, 1, 60, 41]);
+  assert.equal(g.clock(), null); assert.equal(g.timers.size, 0);
+  // The game takes its clock over while a job is under way: the job stops, and nothing is drawn ahead
+  const h = shinyTab(laterGame({ 'cc-shinyOptAll': 'true', 'cc-shinyAuto': 'false' }));
+  h.html(); while (h.timers.size) h.fire();
+  h.html(); assert.equal(h.timers.size, 1);
+  h.ns.CatchUp.busy = true; h.fire();
+  assert.deepEqual(h.rows(), [333, 1]); assert.equal(h.timers.size, 0); assert.equal(h.clock(), null);
+});
+test("shiny tab: when to eat a berry reads as battles left and, once the pace is known, about how long; no battle's own number is shown", () => {
+  const make = (stored) => {
+    const g = shinyTab(shinyGame({ wildN: 5000, stored: { 'cc-shinyAuto': 'false', 'cc-berryAuto': 'true', ...stored } }));
+    g.ns.Game.fixedRoll = (key, n, slot) => (key === 'wild' ? ({ 5041: 0.015, 5060: 0.005 })[n] ?? 0.9 : key === 'wildcatch' ? g.rolls.catch[slot] : 0.4);
+    g.ns.CONFIG.BUFF_BERRIES.starf = { family: 'shiny', mult: 2 };
+    g.ns.Game.itemCount = () => 2;
+    return g;
+  };
+  const text = (g) => { const h = g.settle(); assert.doesNotMatch(h.replace(/data-[\w-]+="[^"]*"/g, ''), /50[0-6]\d/); return h; };
+  const pace = (g) => g.run('paceLog.splice(0, paceLog.length, { t: Date.now() - 3600e3, n: 4940 }, { t: Date.now(), n: 5000 })');
+  // No pace yet: 5 battles before it, so 36 from now
+  const g = make();
+  g.run('berryTick()'); assert.match(text(g), /<small>36 场后使用<\/small>/); assert.match(text(g), /36 场后使用starf/);
+  // 60 an hour: as many minutes as battles
+  pace(g); g.run('berryTick()');
+  assert.match(text(g), /<small>36 场后（约 36 分钟）使用<\/small>/); assert.match(text(g), /title="41 场后（约 41 分钟）"/);
+  // The states the switch reports, for the shiny on now, the next one and one further
+  const say = (g, k, n) => { g.run('berryState = { k: ' + JSON.stringify(k) + ', n: ' + n + ' }'); return text(g); };
+  assert.match(say(g, 'miss', 5000), /下一场的异色：抓不住/); assert.match(say(g, 'failed', 4999), /这一场的异色：使用starf失败/);
+  assert.match(say(g, 'lasts', 5041), /41 场后（约 41 分钟）的异色：当前starf管得到/);
+  const en = make({ 'cc-lang': '"en"' });
+  en.run('berryTick()'); assert.match(text(en), /<small>eat one in 36 battles<\/small>/);
+  pace(en); en.run('berryTick()'); assert.match(text(en), /eats a starf in 36 battles \(about 36 min\)/);
+  assert.match(say(en, 'soon', 5001), /eating a starf for the shiny in 1 battle \(about 1 min\)/);
+  // Steering's own line says how far, not which; its capture berry waits for a stronger one to end
+  const far = make({ 'cc-shinyAuto': 'true', 'cc-lang': '"en"', 'cc-berryAuto': 'false' });
+  far.run('tick()'); assert.match(far.frames.at(-1), /^Next shiny: 60 to go; /);
+  far.run('catchState = { k: "after", n: 5060, key: "razz", after: "golden-razz" }');
+  assert.match(text(far), /waits for the active golden-razz to end, then eats a razz/);
+  // Paused, the berries eat nothing until Resume
+  g.run('resting = true'); assert.match(text(g), /已暂停，点「继续」后再吃/);
+});
 test('shiny draw berry: a pick only the berry gives has steering count on it and eat one in time, once; with none held the targets take over', () => {
   // With no pace, eaten within 5 battles of the battle
   assert.deepEqual(JSON.parse(drawGame().run('JSON.stringify(drawDue({ n: 110, w: 100, draws: ["enigma"] }))')), { key: 'enigma', n: 110, now: false, at: 105 });
@@ -3142,6 +3684,13 @@ test('shiny draw berry: a pick only the berry gives has steering count on it and
   // Working until then, it is not eaten again, and the run still lands 444
   g.run('tick()');
   assert.equal(g.timers.size, 0); assert.equal(g.run('drawState'), null); assert.match(g.frames.at(-1), /^本轮第 2 步：444/);
+  // Paused, none goes in until the adventure goes on
+  const still = drawGame();
+  still.run('chooseShiny(444, 101, ["enigma"]); tick()'); assert.equal(still.timers.size, 1);
+  still.adv.paused = true; still.fire(); still.run('tick()');
+  assert.deepEqual([still.clicks, still.timers.size, still.run('drawState')], [[], 0, null]);
+  still.adv.paused = false; still.run('tick()'); still.fire();
+  assert.deepEqual(still.clicks, [100]);
   // None held: the pick gives way to the targets, and nothing is eaten
   const none = drawGame({ have: 0 });
   none.run('chooseShiny(444, 101, ["enigma"])'); none.run('tick()');
@@ -3505,7 +4054,7 @@ test('shiny hold: far off, a held pick passes battles where you set, or leaves y
   assert.deepEqual(g.adv.loops, [1]);
   g.fire(); assert.deepEqual(g.goes(), [['go', 1]]);
   g.run('tick()');
-  assert.match(g.frames.at(-1), /在.*刷场次：第 101 场是异色，还要 51 场；剩 40 场时去.+联盟挂机/);
+  assert.match(g.frames.at(-1), /在.*刷场次：异色还要 51 场；剩 40 场时去.+联盟挂机/);
   assert.equal(g.timers.size, 0);
   // Hidden, the League loops; back, the game plays the time away on it first, and only then do battles pass here again
   g.run('onHide()'); assert.deepEqual(g.adv.loops, ['L']);
@@ -3562,9 +4111,12 @@ test('shiny hold: waiting in a League, the berries kept working that only wild b
   g.enter(3); g.run('tick()');
   assert.match(g.frames.at(-1), /在.+联盟挂机/);
   assert.equal(JSON.parse(g.run('JSON.stringify(renewDue())')).key, 'pinap');
-  // Night: steering leaves to land it, and the shiny berry is kept working again
+  // Night: steering leaves to land it, and on the route the shiny berry is kept working again
   g.setReal(g.base + 3 * g.H);
   g.run('cancelQueued(); tick()');
+  assert.equal(JSON.parse(g.run('JSON.stringify(renewDue())')).key, 'pinap');
+  g.fire(); g.run('tick()');
+  assert.notEqual(g.adv.chapter, 3);
   assert.equal(JSON.parse(g.run('JSON.stringify(renewDue())')).key, 'starf');
 });
 test('shiny hold: a held pick waits in the League with its shiny battle under way as another species, leaving it handing the number back, and with the moves to land it spent', () => {
@@ -3749,6 +4301,18 @@ test('search: with the Forms switch on, a species is followed by those of its fo
   assert.deepEqual(hits(' 47902 ', true), [47902]);
   assert.deepEqual(hits('喷火龙', true), [6, 70061]);
 });
+test('search: a whole name or number comes first, then names that start with the search, then the rest, each in the Pokédex\'s order, in any language the panel has names in', () => {
+  const ctx = vm.createContext({ lang: 'en', T: () => ({}), TEXT: { zh: {} }, window: {}, NS: { FORMS: { LIST: [] } } });
+  vm.runInContext(namesSection, ctx);
+  const names = { en: { 15: 'Beedrill', 52: 'Meowth', 150: 'Mewtwo', 151: 'Mew', 199: 'Slomew', 215: 'Mewling' }, zh: { 15: '大针蜂', 52: '喵喵', 150: '超梦', 151: '梦幻', 199: '呆梦', 215: '梦' } };
+  vm.runInContext(`Object.assign(nameDict, ${JSON.stringify(names)})`, ctx);
+  const hits = (q, max) => Array.from(vm.runInContext(`searchHits(${JSON.stringify(q)}, null, ${max || 8})`, ctx));
+  assert.deepEqual(hits('mew'), [151, 150, 215, 199]);
+  assert.deepEqual(hits('MEW', 1), [151]);
+  assert.deepEqual(hits('me'), [52, 150, 151, 215, 199]);
+  assert.deepEqual(hits('15'), [15]);
+  assert.deepEqual(hits('梦'), [215, 151, 150, 199]);
+});
 test('names: in a language the game has not loaded, form labels come from its pack, fetched once and kept', async () => {
   const names = namesSection;
   // A pack with names enough to be kept (a cache of 100 or fewer is taken for a broken one)
@@ -3816,6 +4380,18 @@ const packOf = (mons, labels = {}) => `window.I18N_DATA["en"]={pokemon:{${Object
 const kalosGame = () => ({
   STORY: { REGIONS: [{ dex: [1, 649] }, { dex: [650, 721] }] },
   FORMS: { LIST: [{ id: 64101, base: 641, form: 'Forme Totémique' }], label: () => '灵兽形态', baseOf: (id) => (id === 64101 ? 641 : id) },
+});
+test('names: the panel\'s other language, which the search asks for, is wanted by its names alone: once kept, its file is not read again on a later load; the panel\'s own is, for the game\'s text', async () => {
+  const load = async (lang, stored = {}) => {
+    const p = namesPage({ stored, fetchText: () => packOf(monsTo(721), { 'Forme Totémique': 'Therian Forme' }) });
+    Object.assign(p.ctx, { lang, NS: { ...kalosGame(), I18n: { lang: 'zh-Hans' } } });
+    await p.run('loadNames("en")');
+    return [p.fetched.length, p.run('nameDict.en[25]'), Object.fromEntries(p.kept)];
+  };
+  const [n, name, kept] = await load('zh');
+  assert.deepEqual([n, name], [1, 'Mon 25']);
+  assert.deepEqual((await load('zh', kept)).slice(0, 2), [0, 'Mon 25']);
+  assert.deepEqual((await load('en', kept)).slice(0, 2), [1, 'Mon 25']);
 });
 test('names: a panel drawn before the game\'s modules does not keep a 649-species cache and old form labels for good', async () => {
   const p = namesPage({
@@ -3942,7 +4518,7 @@ function panelLangPage({ panel = 'zh', gameKey = 'en', stored = {}, files = { 'z
   const kept = new Map([['cc-lang', JSON.stringify(panel)], ['cc-riskOk', '"0.6.0"'], ...Object.entries(stored)]), fetched = [];
   const ctx = vm.createContext({
     ns, console, URL, navigator: { language: 'zh-CN' },
-    document: { hidden: false, title: 'Game', addEventListener() {}, getElementById: () => null },
+    document: { hidden: false, title: 'Game', body: { classList: { contains: () => false } }, addEventListener() {}, getElementById: () => null },
     location: { href: 'https://pokecatch-online.app/', origin: 'https://pokecatch-online.app', reload() {} },
     window: {
       I18N: live ? { [gameKey]: dict } : {},
@@ -4138,6 +4714,25 @@ test('drops: what came in since the chapter started, the team\'s EXP across leve
   g.run('trackDrops()');
   const fresh = g.run('dropGains()');
   assert.deepEqual([fresh.battles, fresh.earned, fresh.xp, fresh.items.length], [0, 0, 0, 0]);
+});
+test('drops: a reset taken back brings the record back with what dropped since; once another chapter has its own, it does nothing', () => {
+  const g = game();
+  g.state.stats = { battles: 10, earned: 500, itemIn: { 'poke-ball': 3 } };
+  g.state.team = ['a'];
+  g.state.mons = [{ uid: 'a', id: 4, level: 10, xp: 0 }];
+  g.ns.Game.xpForNext = () => 100;
+  const gains = () => { g.run('trackDrops()'); const x = g.run('dropGains()'); return [x.battles, x.earned, x.xp, Array.from(x.items, ([id, n]) => [id, n])]; };
+  g.run('trackDrops()');
+  Object.assign(g.state.stats, { battles: 12, earned: 600, itemIn: { 'poke-ball': 5 } }); g.state.mons[0].xp = 30;
+  g.run('undo = resetDrops()');
+  assert.deepEqual(gains(), [0, 0, 0, []]);
+  Object.assign(g.state.stats, { battles: 13, earned: 650, itemIn: { 'poke-ball': 6 } }); g.state.mons[0].xp = 45;
+  assert.deepEqual(gains(), [1, 50, 15, [['poke-ball', 1]]]);
+  g.run('undo()');
+  assert.deepEqual(gains(), [3, 150, 45, [['poke-ball', 3]]]);
+  assert.equal(JSON.parse(g.values.get('cc-drops')).xp, 45);
+  g.run('undo = resetDrops()'); g.adv.chapter = 1; g.run('trackDrops(); undo()');
+  assert.deepEqual(gains(), [0, 0, 0, []]);
 });
 test('drops: a reload carries on, a counter the game started over counts from nought, a member joining counts from then', () => {
   const g = game();
@@ -5376,7 +5971,7 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
   assert.deepEqual(twEggList(twEggGame({ tower: { paid: { '2026-12-07': 200 }, eggs: [{ w: '2026-12-07', f: 150 }] } })).map((e) => [e.f, e.won]), [[150, true]]);
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
-  const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  const warn ='));
+  const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  // Turned off, the script touches nothing'));
   const window = { BUILD: '34d9d7d808' };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
@@ -5398,14 +5993,21 @@ test("build check: any of the game's own bundles passes under the verified BUILD
   // Not readable (a script running outside the page sees no window.BUILD), whatever the address
   delete window.BUILD; assert.equal(refusal(new URL('https://example.com/x.js'), true), 'unread');
 });
-// The boot gate on a page whose game bundle is already in under another build than BUILD (or, given BUILD, under it
-// but too late): the notices it puts on the page as text, the lines it writes to the console, the asks it makes of the
-// network, its timers, on a faked clock and storage. Each answer is a script's text; null fails the ask. gm: the
-// manager's GM_info, none when not given; ua: the browser's user agent.
-function refusedPage({ build = 'ffffffffff', stored = {}, answers = [], lang = 'zh-CN', gm = null, ua = '' } = {}) {
-  const wrapper = source.slice(source.indexOf('(function runOnVerifiedBuild(start) {'), source.indexOf('})(function (gfURL) {'));
-  const values = new Map(Object.entries(stored)), asks = [], timers = new Map(), shown = [], warned = [];
-  let id = 0, now = Date.UTC(2026, 11, 14, 12), started = false;
+// The boot gate on a faked page, clock, storage and network. nodes: those in when it runs; add() inserts more as one
+// batch the MutationObserver sees, as boot.js and Poke'Catch Keep Alive insert them. What it does: the notices it puts
+// on the page as text, the lines it writes to the console, the asks it makes (each answered by the next of answers, a
+// script's text or a Response; null fails it), its timers, and what it hands the script on starting it (kit; null until
+// then, starts counting them). gm: the manager's GM_info, none when not given; ua: the browser's user agent.
+const GATE_AT = Date.UTC(2026, 11, 14, 12), GATE_MAIN = 'https://pokecatch-online.app/bundle/app.0123456789.js';
+const MADE_FOR = source.match(/^ {2}const BUILD = '([0-9a-f]+)';$/m)[1], THIS = source.match(/^ {2}const VERSION = '([\d.]+)';$/m)[1];
+const gateNode = (tagName, props) => ({ tagName, isConnected: true, nodeType: 1, querySelectorAll: () => [], ...props });
+const scriptNode = (src) => gateNode('SCRIPT', { src }), preloadNode = (href) => gateNode('LINK', { rel: 'preload', as: 'script', href });
+// The header of a version whose code is the one of low's, verified on builds
+const verHead = (ver, low, ...builds) => `// ==UserScript==\n// @name         PokeCatch Tools\n// @version      ${ver}\n// @builds       ${[low, ...builds].join(' ')}\n// ==/UserScript==\n`;
+function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = [], lang = 'zh-CN', gm = null, ua = '' } = {}) {
+  const wrapper = source.slice(source.indexOf('(function runOnVerifiedBuild(start) {'), source.indexOf('})(function (gate) {'));
+  const values = new Map(Object.entries(stored)), asks = [], timers = new Map(), shown = [], warned = [], nodes = [...first];
+  let id = 0, now = GATE_AT, kit = null, starts = 0, seen = null;
   const text = (e) => (typeof e === 'string' ? e : (e.textContent || '') + e.children.map(text).join(''));
   const hrefs = (e) => (typeof e === 'string' ? [] : [...(e.href ? [e.href] : []), ...e.children.flatMap(hrefs)]);
   const el = (tag) => {
@@ -5416,11 +6018,13 @@ function refusedPage({ build = 'ffffffffff', stored = {}, answers = [], lang = '
     });
   };
   const ctx = {
-    window: { BUILD: build }, location: { origin: 'https://pokecatch-online.app' }, navigator: { language: lang, userAgent: ua }, URL, AbortController,
+    window: { BUILD: build }, location: { origin: 'https://pokecatch-online.app' }, navigator: { language: lang, userAgent: ua }, URL, AbortController, TextDecoder,
     document: {
-      scripts: [{ tagName: 'SCRIPT', src: 'https://pokecatch-online.app/bundle/app.0123456789.js', isConnected: true }],
-      body: { append: (e) => shown.push(e) }, createElement: el, addEventListener() {}, querySelector: () => null,
+      get scripts() { return nodes.filter((n) => n.tagName === 'SCRIPT'); },
+      querySelectorAll: (sel) => nodes.filter((n) => n.tagName === 'LINK' && (!sel.endsWith('[href]') || n.href)), querySelector: () => null,
+      body: { append: (e) => shown.push(e) }, createElement: el, readyState: 'interactive', addEventListener() {},
     },
+    MutationObserver: class { constructor(fn) { seen = fn; } observe() {} disconnect() { seen = null; } },
     console: { warn: (s) => warned.push(s) }, localStorage: { getItem: (k) => values.get(k) ?? null, setItem: (k, v) => values.set(k, String(v)) },
     Date: { now: () => now },
     setTimeout: (fn, ms) => { timers.set(++id, { fn, at: now + ms }); return id; }, clearTimeout: (t) => timers.delete(t),
@@ -5428,32 +6032,35 @@ function refusedPage({ build = 'ffffffffff', stored = {}, answers = [], lang = '
       asks.push({ url, opts, at: now });
       const a = answers.shift();
       if (a == null) throw new TypeError('Failed to fetch');
-      return { ok: true, text: async () => a };
+      return a instanceof Response ? a : new Response(a);
     },
-    start: () => { started = true; },
+    start: (with_) => { kit = with_; starts++; },
     ...(gm ? { GM_info: gm } : {}),
   };
   vm.runInNewContext(`${wrapper}})(start);`, ctx);
   // Runs the timers due within ms in their order, each ask's answer read before the next
+  const settle = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
   const advance = async (ms) => {
     const end = now + ms;
     for (;;) {
+      await settle();
       const [due] = [...timers].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at);
       if (!due) break;
       timers.delete(due[0]); now = Math.max(now, due[1].at); due[1].fn();
-      for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
     }
     now = end;
   };
   const close = () => shown[0].children.at(-1).listeners.click();
-  return { asks, timers, values, warned, advance, close, notices: () => shown.map(text), links: () => shown.flatMap(hrefs), started: () => started };
+  return { asks, timers, values, warned, advance, close, now: () => now, add: (...xs) => { nodes.push(...xs); seen?.([{ type: 'childList', addedNodes: xs }]); },
+    notices: () => shown.map(text), links: () => shown.flatMap(hrefs), kit: () => kit, starts: () => starts, started: () => starts > 0 };
 }
+// The same with the game's main script already in, by default under another build than BUILD
+const refusedPage = (opts = {}) => gatePage({ build: 'ffffffffff', nodes: [scriptNode(GATE_MAIN)], ...opts });
 test('build check: on another game build the script stays off, and its notice asks its own address on GitHub, as text, whether a version for that build is out: at once, then every 5 minutes; once out it says so, shown again if closed', async () => {
-  const BUILD = source.match(/^ {2}const BUILD = '([0-9a-f]+)';$/m)[1], at = Date.UTC(2026, 11, 14, 12);
+  const BUILD = MADE_FOR, at = GATE_AT;
   const URL0 = 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js';
-  const script = (build, version) => `// ==UserScript==\n// @name         PokeCatch Tools\n// @version      ${version}\n// ==/UserScript==\n\n(function runOnVerifiedBuild(start) {\n  'use strict';\n  const BUILD = '${build}';\n`;
   // GitHub still has this version: the notice says the check goes on, and the next ask waits 5 minutes
-  const p = refusedPage({ answers: [script(BUILD, '6.10.16'), null, script('ffffffffff', '6.10.17')] });
+  const p = refusedPage({ answers: [verHead(THIS, THIS, BUILD), null, verHead('99.0.1', '99.0.1', 'ffffffffff')] });
   await p.advance(0);
   assert.equal(p.started(), false);
   assert.equal(p.asks.length, 1);
@@ -5461,7 +6068,7 @@ test('build check: on another game build the script stays off, and its notice as
   assert.deepEqual([p.asks[0].opts.credentials, p.asks[0].opts.referrerPolicy, p.asks[0].opts.cache], ['omit', 'no-referrer', 'no-store']);
   assert.deepEqual(p.notices(), ['PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布，这里每 5 分钟查一次，出来了会提示；也可以现在更新插件试试，装好后刷新游戏。×']);
   assert.deepEqual(p.links(), [URL0]);
-  assert.deepEqual(JSON.parse(p.values.get('cc-updateCheck')), { build: 'ffffffffff', at });
+  assert.deepEqual(JSON.parse(p.values.get('cc-update')), { ver: THIS, low: THIS, builds: [BUILD], at, ok: true });
   // Closed, it stays closed while none is out; a failed ask counts as none
   p.close();
   await p.advance(5 * 60000 - 1);
@@ -5471,34 +6078,86 @@ test('build check: on another game build the script stays off, and its notice as
   // The version for this build: told at once, the notice shown again, and no more asks
   await p.advance(5 * 60000);
   assert.equal(p.asks.length, 3);
-  assert.deepEqual(p.notices(), ['PokeCatch 工具箱新版 v6.10.17 已适配这次游戏更新：更新插件，装好后刷新游戏。×']);
+  assert.deepEqual(p.notices(), ['PokeCatch 工具箱新版 v99.0.1 已适配这次游戏更新：更新插件，装好后刷新游戏。×']);
   assert.deepEqual(p.links(), [URL0]);
   assert.equal(p.timers.size, 0);
-  assert.deepEqual(JSON.parse(p.values.get('cc-updateCheck')), { build: 'ffffffffff', at: at + 10 * 60000, ver: '6.10.17' });
+  assert.deepEqual(JSON.parse(p.values.get('cc-update')), { ver: '99.0.1', low: '99.0.1', builds: ['ffffffffff'], at: at + 10 * 60000, ok: true });
+  assert.equal(p.values.has('cc-builds'), true);   // of the first ask, whose header is this version's own
   await p.advance(60 * 60000);
   assert.equal(p.asks.length, 3);
   // A reload once it was found tells it without asking
-  const found = refusedPage({ stored: { 'cc-updateCheck': p.values.get('cc-updateCheck') }, lang: 'en-US' });
+  const found = refusedPage({ stored: { 'cc-update': p.values.get('cc-update') }, lang: 'en-US' });
   await found.advance(0);
-  assert.deepEqual([found.asks.length, found.notices()], [0, ['PokeCatch Tools 6.10.17 is out for this game update: Update the userscript, then reload the game.×']]);
-  // One within 5 minutes of an ask that found none waits out the rest; one kept for another build counts for nothing
-  const soon = refusedPage({ stored: { 'cc-updateCheck': JSON.stringify({ build: 'ffffffffff', at: at - 2 * 60000 }) } });
+  assert.deepEqual([found.asks.length, found.notices()], [0, ['PokeCatch Tools 99.0.1 is out for this game update: Update the userscript, then reload the game.×']]);
+  // One within 5 minutes of an ask that found none, the panel's own among them, waits out the rest; a version out for
+  // another build only is not one for this build
+  const past = (min) => ({ 'cc-update': JSON.stringify({ ver: '99.0.0', low: '99.0.0', builds: ['eeeeeeeeee'], at: at - min * 60000, ok: true }) });
+  const soon = refusedPage({ stored: past(2) });
   await soon.advance(3 * 60000 - 1);
   assert.equal(soon.asks.length, 0);
+  assert.match(soon.notices()[0], /^PokeCatch 工具箱这次没有启动：游戏更新了/);
   await soon.advance(1);
   assert.equal(soon.asks.length, 1);
-  const other = refusedPage({ stored: { 'cc-updateCheck': JSON.stringify({ build: 'eeeeeeeeee', at, ver: '6.10.15' }) } });
-  await other.advance(0);
-  assert.equal(other.asks.length, 1);
-  assert.match(other.notices()[0], /^PokeCatch 工具箱这次没有启动：游戏更新了/);
+  const longer = refusedPage({ stored: past(5) });
+  await longer.advance(0);
+  assert.equal(longer.asks.length, 1);
   // Off on BUILD itself (injected too late) with a loops backup stored: its notice and the loops' line, nothing asked
   const late = refusedPage({ build: BUILD, stored: { 'cc-loopsBackup': '[2]', 'cc-lang': '"zh"' } });
   await late.advance(60 * 60000);
   assert.deepEqual([late.asks.length, late.timers.size, late.started()], [0, 0, false]);
   assert.match(late.notices()[0], /^PokeCatch 工具箱这次没有启动：它比游戏晚启动了。[^]*再刷新游戏。它为追捕或「等条件再抓」切换过的游戏循环可能还开着/);
 });
+test('build check: a later version that changed nothing but the build it names lets this one run on that build too, once its header has said so: at once when the answer comes before the main script, else from the next load; one with other code does not', async () => {
+  const bundle = 'https://pokecatch-online.app/bundle/', preloads = [preloadNode(`${bundle}vendor.1a2b3c4d5e.js`), preloadNode(GATE_MAIN)];
+  const same = verHead('99.0.1', THIS, MADE_FOR, 'ffffffffff');
+  // The main script's preload shows the build: asked at once, the answer in before the script itself, which starts it as
+  // on its own build, asked again by boot.js (?r=) or not
+  for (const main of [GATE_MAIN, `${GATE_MAIN}?r=ffffffffff`]) {
+    const p = gatePage({ build: 'ffffffffff', answers: [same] });
+    p.add(...preloads);
+    assert.deepEqual([p.asks.length, p.started()], [1, false]);
+    await p.advance(0);
+    p.add(scriptNode(main));
+    assert.deepEqual([p.starts(), p.notices(), p.warned, p.timers.size], [1, [], [], 0]);
+    assert.deepEqual([p.kit().BUILD, p.kit().VERSION], [MADE_FOR, THIS]);
+    assert.deepEqual(JSON.parse(p.values.get('cc-builds')), { v: THIS, builds: [MADE_FOR, 'ffffffffff'] });
+  }
+  // Too late for this load: off, and the notice asks for no update, only a reload, which starts it without asking
+  const slow = gatePage({ build: 'ffffffffff', answers: [same] });
+  slow.add(...preloads);
+  slow.add(scriptNode(GATE_MAIN));
+  assert.equal(slow.started(), false);
+  assert.match(slow.notices()[0], /^PokeCatch 工具箱这次没有启动：游戏更新了/);
+  await slow.advance(60 * 60000);
+  assert.deepEqual([slow.asks.length, slow.started(), slow.links(), slow.timers.size], [1, false, [], 0]);
+  assert.deepEqual(slow.notices(), ['PokeCatch 工具箱已核对过这次游戏更新，不用更新插件，刷新游戏就能用。×']);
+  const again = gatePage({ build: 'ffffffffff', stored: Object.fromEntries(slow.values) });
+  again.add(...preloads);
+  again.add(scriptNode(GATE_MAIN));
+  assert.deepEqual([again.starts(), again.asks.length, again.notices()], [1, 0, []]);
+  // Kept for another version of the script, the builds are not this one's; and a newer version with other code, whose
+  // line starts after this one, is an update
+  const kept = refusedPage({ stored: { 'cc-builds': JSON.stringify({ v: '1.0.0', builds: ['ffffffffff'] }) }, answers: [verHead('99.0.2', '99.0.1', 'ffffffffff')] });
+  await kept.advance(0);
+  assert.equal(kept.started(), false);
+  assert.match(kept.notices()[0], /^PokeCatch 工具箱新版 v99\.0\.2 已适配这次游戏更新/);
+  // Builds verified after this version came out are kept while versions with other code follow
+  const later = gatePage({ build: 'ffffffffff', stored: { ...Object.fromEntries(slow.values), 'cc-update': kept.values.get('cc-update') } });
+  later.add(...preloads);
+  later.add(scriptNode(GATE_MAIN));
+  assert.equal(later.starts(), 1);
+});
+test("build check: from GitHub the script is read no further than its header's end", async () => {
+  let sent = 0;
+  const part = (s) => new TextEncoder().encode(s), head = verHead('99.0.1', '99.0.1', 'ffffffffff');
+  const body = new ReadableStream({ pull(c) { c.enqueue(part(sent++ ? `// ${'x'.repeat(1000)}\n` : head)); } }, { highWaterMark: 0 });
+  const p = refusedPage({ answers: [new Response(body)] });
+  await p.advance(0);
+  assert.match(p.notices()[0], /v99\.0\.1 已适配这次游戏更新/);
+  assert.deepEqual([sent, p.asks[0].opts.signal.aborted], [1, true]);
+});
 test("build check: started after the game's main script on its build, the notice names the manager's setting that fixes it, and the console says why with the version and manager; a build it can't read, the sandbox setting", async () => {
-  const BUILD = source.match(/^ {2}const BUILD = '([0-9a-f]+)';$/m)[1];
+  const BUILD = MADE_FOR;
   const tm = { scriptHandler: 'Tampermonkey', version: '5.5.1', script: { version: '6.12.24' }, scriptMetaStr: '' };
   const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0';
   const late = refusedPage({ build: BUILD, gm: tm, ua: firefox, lang: 'en-US' });
@@ -5522,73 +6181,56 @@ test("build check: started after the game's main script on its build, the notice
   assert.match(other.warned[0], new RegExp(`已停用：游戏构建 ffffffffff，这版适配的是 ${BUILD}。请更新插件并刷新。Disabled: game build ffffffffff, this version is for ${BUILD}\\. Update the userscript and reload\\.$`));
   assert.match(other.notices()[0], /^PokeCatch 工具箱这次没有启动：游戏更新了/);
 });
-// The boot gate from before the game's main script is in, on a faked document: add() inserts nodes as one batch the
-// MutationObserver sees, as boot.js and Poke'Catch Keep Alive insert them; before: the nodes in when it runs
-function bootPage({ build, before = [] }) {
-  const wrapper = source.slice(source.indexOf('(function runOnVerifiedBuild(start) {'), source.indexOf('})(function (gfURL) {'));
-  const nodes = [...before], warned = [];
-  let started = 0, seen = null;
-  const ctx = {
-    window: { BUILD: build }, navigator: { language: 'zh-CN', userAgent: '' }, URL,
-    document: {
-      get scripts() { return nodes.filter((n) => n.tagName === 'SCRIPT'); },
-      querySelectorAll: (sel) => nodes.filter((n) => n.tagName === 'LINK' && (!sel.endsWith('[href]') || n.href)),
-      querySelector: () => null, readyState: 'interactive', addEventListener() {}, body: null,
-    },
-    MutationObserver: class { constructor(fn) { seen = fn; } observe() {} disconnect() { seen = null; } },
-    console: { warn: (s) => warned.push(s) }, localStorage: { getItem: () => null, setItem() {} },
-    setTimeout: () => 0, clearTimeout() {},
-    start: () => { started++; },
-  };
-  vm.runInNewContext(`${wrapper}})(start);`, ctx);
-  return { add: (...xs) => { nodes.push(...xs); seen?.([{ type: 'childList', addedNodes: xs }]); }, warned, started: () => started };
-}
 test("boot gate: Poke'Catch Keep Alive's copy of the main script (a blob: URL of the game's origin, inserted once boot.js's other scripts are in) starts it, its preload's href taken off or not; a blob: script before then, or of another origin, does not; started after the copy, or on another build, it stays off as for the main script", () => {
-  const BUILD = source.match(/^ {2}const BUILD = '([0-9a-f]+)';$/m)[1];
-  const node = (tagName, props) => ({ tagName, isConnected: true, nodeType: 1, querySelectorAll: () => [], ...props });
-  const script = (src) => node('SCRIPT', { src });
-  const preload = (href) => node('LINK', { rel: 'preload', as: 'script', href });
+  const BUILD = MADE_FOR, script = scriptNode;
   const G = 'https://pokecatch-online.app/bundle/', vendor = `${G}vendor.1a2b3c4d5e.js`, lang = `${G}lang-fr.6f7a8b9c0d.js`;
   const kept = 'blob:https://pokecatch-online.app/0f5c3b2e-43d6-4a79-9f51-99bb3b25d000';
-  const preloads = (main) => [preload(vendor), preload(lang), preload(main)];
+  const preloads = (main) => [preloadNode(vendor), preloadNode(lang), preloadNode(main)];
   // Keep Alive from document-start, as in Chrome: the main script's preload has no href; a blob: script before the
   // language script is in is not the main script's place
-  const p = bootPage({ build: BUILD });
+  const p = gatePage();
   p.add(...preloads(''));
   p.add(script(vendor));
   p.add(script(kept));
-  assert.equal(p.started(), 0);
+  assert.equal(p.starts(), 0);
   p.add(script(lang));
   p.add(script(kept));
-  assert.deepEqual([p.started(), p.warned], [1, []]);
+  assert.deepEqual([p.starts(), p.warned], [1, []]);
   // Run once the page is parsed (Tampermonkey's default on Firefox): the preloads keep their href. A language script
   // boot.js asked again (?r=), and a blob: script of another origin in the main script's place, which is not the copy
-  const q = bootPage({ build: BUILD, before: [...preloads(`${G}app.3e8639af06.js`), script(vendor)] });
+  const q = gatePage({ nodes: [...preloads(`${G}app.3e8639af06.js`), script(vendor)] });
   q.add(script(`${lang}?r=${BUILD}`));
   q.add(script('blob:https://example.com/0f5c3b2e-43d6-4a79-9f51-99bb3b25d000'));
-  assert.equal(q.started(), 0);
+  assert.equal(q.starts(), 0);
   q.add(script(kept));
-  assert.deepEqual([q.started(), q.warned], [1, []]);
+  assert.deepEqual([q.starts(), q.warned], [1, []]);
   // Started after the copy was in: too late
-  const late = bootPage({ build: BUILD, before: [...preloads(''), script(vendor), script(lang), script(kept)] });
-  assert.equal(late.started(), 0);
+  const late = gatePage({ nodes: [...preloads(''), script(vendor), script(lang), script(kept)] });
+  assert.equal(late.starts(), 0);
   assert.match(late.warned[0], /已停用：启动太晚，游戏主脚本已在页面上/);
   // Another build: off, both builds named
-  const other = bootPage({ build: 'ffffffffff', before: [...preloads(''), script(vendor), script(lang)] });
+  const other = gatePage({ build: 'ffffffffff', nodes: [...preloads(''), script(vendor), script(lang)] });
   other.add(script(kept));
-  assert.equal(other.started(), 0);
+  assert.equal(other.starts(), 0);
   assert.match(other.warned[0], new RegExp(`已停用：游戏构建 ffffffffff，这版适配的是 ${BUILD}`));
 });
-test("build check: a copy from Greasy Fork (the @downloadURL Greasy Fork writes into its header) stays off on another game build without asking anything, as Greasy Fork's rules ask, and links to its own address there; one whose header names ours on GitHub asks there as before", async () => {
-  const GF = 'https://update.greasyfork.org/scripts/612345/PokeCatch%20Tools.user.js';
-  const URL0 = 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js';
-  const head = (url) => ({ scriptMetaStr: `// ==UserScript==\n// @name         PokeCatch Tools\n// @version      6.12.13\n// @downloadURL ${url}\n// @updateURL ${url.replace(/\.user\.js$/, '.meta.js')}\n// ==/UserScript==\n` });
-  // A version for this build found before (kept by a copy from GitHub) is not told: Greasy Fork may not have it yet
-  const p = refusedPage({ gm: head(GF), stored: { 'cc-updateCheck': JSON.stringify({ build: 'ffffffffff', at: Date.UTC(2026, 11, 14, 11), ver: '6.12.14' }) } });
-  await p.advance(24 * 3600e3);
-  assert.deepEqual([p.asks.length, p.timers.size, p.started()], [0, 0, false]);
+// The manager's GM_info of a copy whose header names url to update from: ours on GitHub, or the one Greasy Fork writes
+const GF_URL = 'https://update.greasyfork.org/scripts/612345/PokeCatch%20Tools.user.js';
+const gmFrom = (url) => ({ scriptMetaStr: `// ==UserScript==\n// @name         PokeCatch Tools\n// @version      6.12.13\n// @downloadURL ${url}\n// @updateURL ${url.replace(/\.user\.js$/, '.meta.js')}\n// ==/UserScript==\n` });
+test("build check: a copy from Greasy Fork (the @downloadURL Greasy Fork writes into its header) stays off on another game build too, asking only its own header there, once a day with the panel's check, as Greasy Fork's rules ask, and links to its own address there; one whose header names ours on GitHub asks there as before", async () => {
+  const GF = GF_URL, URL0 = 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js', head = gmFrom;
+  // The panel asked 3 hours ago: the next ask is due in 21
+  const p = refusedPage({ gm: head(GF), stored: { 'cc-update': JSON.stringify({ ver: THIS, low: THIS, builds: [MADE_FOR], at: GATE_AT - 3 * 3600e3, ok: true }) }, answers: [null, verHead('99.0.1', THIS, MADE_FOR, 'ffffffffff')] });
+  await p.advance(21 * 3600e3 - 1);
+  assert.deepEqual([p.asks.length, p.started()], [0, false]);
   assert.deepEqual(p.notices(), ['PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布，过一会儿更新插件，装好后刷新游戏。×']);
   assert.deepEqual(p.links(), [GF]);
+  await p.advance(1);
+  assert.deepEqual(p.asks.map((a) => a.url), ['https://update.greasyfork.org/scripts/612345/PokeCatch%20Tools.meta.js']);
+  await p.advance(24 * 3600e3 - 1);
+  assert.equal(p.asks.length, 1);
+  await p.advance(1);
+  assert.deepEqual([p.asks.length, p.timers.size, p.notices()], [2, 0, ['PokeCatch 工具箱已核对过这次游戏更新，不用更新插件，刷新游戏就能用。×']]);
   const en = refusedPage({ gm: head(GF), lang: 'en-US' });
   await en.advance(0);
   assert.deepEqual(en.notices(), ['PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour: in a while, update the userscript, then reload the game.×']);
@@ -5598,51 +6240,81 @@ test("build check: a copy from Greasy Fork (the @downloadURL Greasy Fork writes 
   assert.ok(gh.asks[0].url.startsWith(`${URL0}?t=`));
   assert.deepEqual(gh.links(), [URL0]);
 });
-// The panel's check for a newer version on a faked clock, store and network, for a copy from GitHub or from Greasy Fork
-// (gfURL): the asks it makes, the version it finds, the toasts it shows. Each answer is the text asked for; null fails.
-function updatePanel({ gfURL = null, answers = [], version = '6.12.13' } = {}) {
-  const block = source.slice(source.indexOf('  // A newer version: for a copy from GitHub'), source.indexOf('  function mountUI(root) {'));
-  const values = new Map(), asks = [], toasts = [];
-  let now = Date.UTC(2026, 11, 14, 12);
+// The panel's check for a newer version, with what the boot gate hands it on starting it (gatePage): the version it
+// finds, the toasts it shows
+function updatePanel(opts) {
+  const p = gatePage(opts), toasts = [], kept = new Map();
+  p.add(scriptNode(GATE_MAIN));
+  const block = source.slice(source.indexOf('  // A newer version, as the last ask found it'), source.indexOf('  function mountUI(root) {'));
   const t = { updFail: 'fail', updToast: (v) => `toast ${v}`, updUpToDate: (v) => `latest ${v}` };
-  const ctx = {
-    gfURL, VERSION: version, Date: { now: () => now }, T: () => t, showToast: (s) => toasts.push(s), render() {},
-    store: { get: (k, d) => (values.has(k) ? values.get(k) : d), set: (k, v) => values.set(k, v) },
-    fetch: async (url, opts) => {
-      asks.push({ url, opts });
-      const a = answers.shift();
-      if (a == null) throw new TypeError('Failed to fetch');
-      return { ok: true, text: async () => a, json: async () => JSON.parse(a) };
-    },
-  };
-  const api = vm.runInNewContext(`${block}; ({ checkUpdate, newVersion, INSTALL_URL, update: () => update })`, ctx);
-  const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
-  return { ...api, asks, toasts, settle, later: (ms) => { now += ms; } };
+  const api = vm.runInNewContext(`${block}; ({ checkUpdate, newVersion })`, { ...p.kit(), Date: { now: p.now }, T: () => t, showToast: (s) => toasts.push(s), render() {},
+    store: { get: (k, d) => (kept.has(k) ? kept.get(k) : d), set: (k, v) => kept.set(k, v) } });
+  return { ...p, ...api, toasts };
 }
-test("updates: a copy from GitHub asks for its latest release there at most every 6 hours; one from Greasy Fork asks only its own header there, at most once a day, as Greasy Fork's rules ask, and its update link goes there; Check now asks at once", async () => {
-  const gh = updatePanel({ answers: [JSON.stringify({ tag_name: 'v6.12.14' }), JSON.stringify({ tag_name: 'v6.12.15' })] });
-  gh.checkUpdate(); await gh.settle();
-  assert.deepEqual(gh.asks.map((a) => a.url), ['https://api.github.com/repos/SeaL773/pokecatch-tools/releases/latest']);
+test("updates: a copy from GitHub reads the header of the script there at most every 6 hours; one from Greasy Fork only its own header there, at most once a day, as Greasy Fork's rules ask, and its update link goes there; Check now asks at once; a newer version whose code is this one's is no news", async () => {
+  const URL0 = 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js';
+  const at = (v) => verHead(v, v, 'eeeeeeeeee');
+  const gh = updatePanel({ answers: [at('99.0.1'), at('99.0.2'), null] });
+  gh.checkUpdate(); await gh.advance(0);
+  assert.deepEqual([gh.asks.length, gh.asks[0].url.startsWith(`${URL0}?t=`)], [1, true]);
   assert.deepEqual([gh.asks[0].opts.credentials, gh.asks[0].opts.referrerPolicy], ['omit', 'no-referrer']);
-  assert.deepEqual([gh.newVersion(), gh.toasts], ['6.12.14', ['toast 6.12.14']]);
-  assert.equal(gh.INSTALL_URL, 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js');
-  gh.later(6 * 3600e3 - 1); gh.checkUpdate(); await gh.settle();
+  assert.deepEqual([gh.newVersion(), gh.toasts], ['99.0.1', ['toast 99.0.1']]);
+  assert.equal(gh.kit().INSTALL_URL, URL0);
+  await gh.advance(6 * 3600e3 - 1); gh.checkUpdate(); await gh.advance(0);
   assert.equal(gh.asks.length, 1);
-  gh.later(1); gh.checkUpdate(); await gh.settle();
-  assert.deepEqual([gh.asks.length, gh.newVersion()], [2, '6.12.15']);
-  const GF = 'https://update.greasyfork.org/scripts/612345/PokeCatch%20Tools.user.js';
-  const meta = (v) => `// ==UserScript==\n// @name         PokeCatch Tools\n// @version      ${v}\n// ==/UserScript==\n`;
-  const gf = updatePanel({ gfURL: GF, answers: [meta('6.12.14'), meta('6.12.15'), meta('6.12.16')] });
-  gf.checkUpdate(); await gf.settle();
+  await gh.advance(1); gh.checkUpdate(); await gh.advance(0);
+  assert.deepEqual([gh.asks.length, gh.newVersion()], [2, '99.0.2']);
+  // A failed ask keeps the version found before, and says so to Check now alone
+  gh.checkUpdate(true); await gh.advance(0);
+  assert.deepEqual([gh.asks.length, gh.newVersion(), gh.toasts.at(-1)], [3, '99.0.2', 'fail']);
+  const gf = updatePanel({ gm: gmFrom(GF_URL), answers: [at('99.0.1'), at('99.0.2'), at('99.0.3')] });
+  gf.checkUpdate(); await gf.advance(0);
   assert.deepEqual(gf.asks.map((a) => a.url), ['https://update.greasyfork.org/scripts/612345/PokeCatch%20Tools.meta.js']);
-  assert.deepEqual([gf.newVersion(), gf.update().tag, gf.INSTALL_URL, gf.toasts], ['6.12.14', 'v6.12.14', GF, ['toast 6.12.14']]);
-  gf.later(24 * 3600e3 - 1); gf.checkUpdate(); await gf.settle();
+  assert.deepEqual([gf.newVersion(), gf.kit().INSTALL_URL, gf.toasts], ['99.0.1', GF_URL, ['toast 99.0.1']]);
+  await gf.advance(24 * 3600e3 - 1); gf.checkUpdate(); await gf.advance(0);
   assert.equal(gf.asks.length, 1);
-  gf.checkUpdate(true); await gf.settle();
-  assert.deepEqual([gf.asks.length, gf.newVersion(), gf.toasts.at(-1)], [2, '6.12.15', 'toast 6.12.15']);
-  gf.later(24 * 3600e3); gf.checkUpdate(); await gf.settle();
-  assert.deepEqual([gf.asks.length, gf.newVersion()], [3, '6.12.16']);
+  gf.checkUpdate(true); await gf.advance(0);
+  assert.deepEqual([gf.asks.length, gf.newVersion(), gf.toasts.at(-1)], [2, '99.0.2', 'toast 99.0.2']);
+  await gf.advance(24 * 3600e3); gf.checkUpdate(); await gf.advance(0);
+  assert.deepEqual([gf.asks.length, gf.newVersion()], [3, '99.0.3']);
   assert.ok(gf.asks.every((a) => a.url.startsWith('https://update.greasyfork.org/')));
+  // Only the build moved on: nothing to update to, and the builds it is good on are kept for the next loads
+  const same = updatePanel({ answers: [verHead('99.0.1', THIS, MADE_FOR, 'ffffffffff')] });
+  same.checkUpdate(true); await same.advance(0);
+  assert.deepEqual([same.newVersion(), same.toasts], [null, [`latest ${THIS}`]]);
+  assert.deepEqual(JSON.parse(same.values.get('cc-builds')), { v: THIS, builds: [MADE_FOR, 'ffffffffff'] });
+});
+test('build: the userscript is what src/ holds, its parts in the order of their names', () => {
+  const at = (p) => new URL(`../${p}`, import.meta.url), parts = readdirSync(at('src/')).filter((f) => f.endsWith('.js')).sort();
+  assert.ok(source === parts.map((f) => readFileSync(at(`src/${f}`), 'utf8')).join(''), 'src/ changed since: run node build.mjs');
+});
+// Copies installed run on every build of the @builds line, so a release may only take over the line of the one before it
+// when its code is the same
+test('build: a release takes over the builds of the one before only with the same code', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cc-build-')), boot = (v, line, build) => `// @version      ${v}\n// @builds       ${line}\n  const BUILD = '${build}';\n  const VERSION = '${v}';\n`;
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const build = (...args) => { try { execFileSync(process.execPath, ['build.mjs', ...args], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] }); return null; } catch (e) { return String(e.stderr); } };
+  const line = () => /@builds +(.+)/.exec(readFileSync(join(dir, 'pokecatch-catch-compass.user.js'), 'utf8'))[1];
+  const part = (text) => writeFileSync(join(dir, 'src/100-part.js'), text), release = (v) => { git('add', '-A'); git('commit', '-qm', v); git('tag', `v${v}`); };
+  try {
+    mkdirSync(join(dir, 'src'));
+    copyFileSync(new URL('../build.mjs', import.meta.url), join(dir, 'build.mjs'));
+    writeFileSync(join(dir, 'src/000-boot.js'), boot('1.0.0', '1.0.0 aaaaaaaaaa', 'aaaaaaaaaa'));
+    part('one\n'); git('init', '-q'); build(); release('1.0.0');
+    assert.equal(build('--version', '1.0.1', '--build', 'bbbbbbbbbb'), null);
+    assert.equal(line(), '1.0.0 aaaaaaaaaa bbbbbbbbbb');
+    release('1.0.1');
+    part('two\n'); build('--version', '1.0.2', '--build', 'cccccccccc');
+    assert.equal(line(), '1.0.2 cccccccccc');
+    part('one\n'); build('--version', '1.0.2', '--build', 'cccccccccc');   // changed back before its release
+    assert.equal(line(), '1.0.0 aaaaaaaaaa bbbbbbbbbb cccccccccc');
+    assert.equal(build('--check'), null);
+    // The code changed with the line left as it was: no copy may take it for the same
+    part('three\n'); build();
+    assert.match(build('--check'), /has changed since/);
+    release('1.0.2'); git('tag', '-d', 'v1.0.2');
+    assert.match(build('--version', '1.0.3'), /git fetch --tags/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 // Greasy Fork refuses a version whose @name or @description, in any language, runs past 100 or 500 characters, or whose
 // code passes 2 MB (in characters): synced from GitHub, the copies installed from there would stay on the last one taken
@@ -6259,6 +6931,67 @@ test('underground exact runs: one leaving out of the plan’s order changes the 
   assert.deepEqual([next().floors, next().start, next().sum.money], [30, 1, 3000]);
   assert.ok(g.run('ugTodayHTML(ugState())').includes(`${t('ugIfNext(30)')}</span>`));
 });
+test('underground exact runs: a Pokémon of the plan that levelled up or had its moves changed since asks to work it out again; one out of the box says nothing', async () => {
+  const g = ugExactGame();
+  await ugTeamsOf(g);
+  const t = (k) => g.run(`T().${k}`), says = () => [g.run('ugLive(ugState()).changed'), ugTab(g).run('ugTeamsHTML(ugState())').includes(t('ugChanged'))];
+  const a3 = g.state.mons.find((m) => m.uid === 'a3');
+  assert.deepEqual(says(), [false, false]);
+  a3.level = 51; assert.deepEqual(says(), [true, true]);
+  delete a3.level; assert.deepEqual(says(), [false, false]);
+  a3.ban = ['slash']; assert.deepEqual(says(), [true, true]);
+  delete a3.ban;
+  // The team's stats, as a taste given moves them
+  a3.power = 310; assert.deepEqual(says(), [true, true]);
+  a3.power = 300;
+  g.state.mons.splice(g.state.mons.indexOf(a3), 1); assert.deepEqual(says(), [false, false]);
+  // Worked out again with it changed, it is the plan's again
+  g.state.mons.push(Object.assign(a3, { level: 51 }));
+  await ugTeamsOf(g);
+  assert.deepEqual(says(), [false, false]);
+});
+test('underground exact runs: a Pokémon of the plan that levels up while the search is under way has it asked again too; one a zone holds to a lower level or rank meanwhile does not', async () => {
+  const g = ugExactGame(), a3 = g.state.mons.find((m) => m.uid === 'a3'), sim = g.ns.Underground.simulate, changed = () => g.run('ugLive(ugState()).changed');
+  let n = 0;
+  a3.level = 50;
+  g.ns.Underground.simulate = async (...x) => { if (++n === 5) a3.level = 51; return sim(...x); };
+  await ugTeamsOf(g);
+  assert.ok(n > 5 && changed());
+  // The game's stats of a Pokémon where it stands: an Elite zone holds its rank to the tier, unless asked for in full
+  const z = ugExactGame();
+  z.state.mons.find((m) => m.uid === 'a3').rank = 5;
+  z.ns.Game.statsOf = (m, full) => ({ hp: m.power * (1 + (full || !z.adv.zone?.elite ? m.rank || 0 : Math.min(m.rank || 0, z.adv.zone.elite))) });
+  await ugTeamsOf(z);
+  z.adv.zone = { id: 145, elite: 1 };
+  assert.equal(z.run('ugLive(ugState()).changed'), false);
+});
+test('underground exact runs: while the game still owes the time away, no run is played: a search waits and goes on after, and what a free bay gets is asked again later', async () => {
+  const plays = [], g = ugExactGame(plays);
+  const pump = async (n = 30) => {
+    for (let i = 0; i < n; i++) {
+      await new Promise((resolve) => setImmediate(resolve));
+      for (const [id, x] of [...g.timers]) { g.timers.delete(id); x.fn(); }
+    }
+  };
+  let out = null;
+  g.document.hidden = true;
+  g.run('ugJob = { done: 0, total: 0, stop: false }; ugFindTeams(ugState(), ugJob).then((r) => (ugBest = r))').then((r) => { out = r; });
+  await pump(); assert.deepEqual([plays.length, g.run('ugJob.waits')], [0, true]);
+  // Back, the game plays the time away first
+  g.document.hidden = false; g.ns.CatchUp.busy = true;
+  await pump(); assert.deepEqual([plays.length, out], [0, null]);
+  g.ns.CatchUp.busy = false;
+  await pump(500); assert.deepEqual([out.plan.steps.length, g.run('ugJob.waits')], [2, false]);
+  plays.length = 0;
+  // Bay 0 as it stands: not asked for while held, nor played when the tab is hidden before its turn comes
+  g.state.eventTeams['under:0'] = ['a3', 'a1', 'a2'];
+  const next = () => g.run('ugNextRun(ugState(), ugBays(ugState()).find((b) => b.bay === 0))');
+  g.ns.CatchUp.busy = true; assert.equal(next(), null); await pump(); assert.equal(g.run('ugNextBusy'), false);
+  g.ns.CatchUp.busy = false; assert.equal(next(), null); assert.equal(g.run('ugNextBusy'), true);
+  g.document.hidden = true; await pump(); assert.deepEqual([plays, g.run('ugNextBusy')], [[], false]);
+  g.document.hidden = false; assert.equal(next(), null); await pump();
+  assert.deepEqual([plays, next().floors], [['volcanic:7'], 36]);
+});
 test('underground exact runs: a free bay of the plan’s shows what its team as it stands gets on the number it leaves on in the plan’s order, not on the next one', async () => {
   const plays = [], g = ugExactGame(plays);
   await ugTeamsOf(g);
@@ -6277,6 +7010,12 @@ test('underground exact runs: a free bay of the plan’s shows what its team as 
   plays.length = 0;
   const first = await run(0), second = await run(1);
   assert.deepEqual([plays, first.floors, second.floors], [['volcanic:7', 'flooded:8'], 36, 21]);
+  // EXP gained since moves its run: played again, once, with the last one shown meanwhile
+  plays.length = 0;
+  g.state.mons.find((m) => m.uid === g.state.eventTeams['under:0'][0]).xp = 40;
+  assert.equal(g.run('ugNextRun(ugState(), ugBays(ugState()).find((b) => b.bay === 0))').floors, 36);
+  assert.equal(g.run('ugNextBusy'), true);
+  assert.deepEqual([(await run(0)).floors, (await run(0)).floors, plays], [36, 36, ['volcanic:7']]);
   const t = (k) => g.run(`T().${k}`), html = ugTab(g).run('ugTodayHTML(ugState())');
   assert.ok(html.includes(`${t('ugIfNext(36)')}</span>`));
   assert.ok(html.includes(`${t('ugIfNth(2, 21)')}</span>`));
@@ -6517,7 +7256,7 @@ function battleGame({ mons, need, rule = null, pace = null, zoneTeam = null, eli
   Object.assign(G, {
     sandbox: (state, fn) => { const real = G.S; G.S = state; try { return fn(); } finally { G.S = real; } },
     awayDice: (seed) => ({ seed: +String(seed).split('|').pop() }), setDice: (d) => { dice = d; }, now, setClock: (t) => { clock = t; },
-    enterRegion: () => false, healTeam: () => {}, activeTeam: () => G.S.team, maxHp: () => 100, can: () => null,
+    enterRegion: () => false, healTeam: () => {}, activeTeam: () => G.S.team, maxHp: () => 100, can: () => null, statsOf: (m) => ({ hp: m.power }),
     getMon, allMons: () => [...G.S.mons], underMons: () => (G.S.under?.slots || []).flatMap((s) => s.mons || []), isLegend, speciesOf: species, beingOf: being, oneSpecies, rankOf: (m) => m?.rank || 0,
     eliteTeam: (list) => { let n = 0; return oneSpecies(list).filter((u) => !isLegend(getMon(u)?.id) || n++ < 1); },
     holdsOne: (list, m) => list.some((u) => being(getMon(u)) === being(m) || apart(m, getMon(u))),
@@ -6572,7 +7311,7 @@ async function computeOf(g, key) {
 const btRowSource = source.slice(source.indexOf('  function btCutWhy('), source.indexOf('  // The Battles page: tabs'));
 const escSource = source.slice(source.indexOf('  const esc = '), source.indexOf('\n', source.indexOf('  const esc = ')));
 function rowOf(g, pick) {
-  if (!g.run('typeof btRowHTML === "function"')) g.run(`${g.run('typeof esc') === 'function' ? '' : escSource}\n${g.run('typeof ico') === 'function' ? '' : "const ico = () => '';"}\n${g.run('typeof queueBtn') === 'function' ? '' : queueBtnSource}\nconst nameOf = (id) => String(id), spr = () => '', sprRank = () => '', doneHTML = (s) => s, num = String, ugHM = () => '';\n${btRowSource}`);
+  if (!g.run('typeof btRowHTML === "function"')) g.run(`${g.run('typeof esc') === 'function' ? '' : escSource}\n${g.run('typeof ico') === 'function' ? '' : "const ico = () => '';"}\n${g.run('typeof queueBtn') === 'function' ? '' : queueBtnSource}\nconst nameOf = (id) => String(id), spr = () => '', sprRank = () => '', doneHTML = (s) => s, num = String, ugHM = () => '', condIcon = (k) => \`[\${k}]\`;\n${btRowSource}`);
   return g.run(`btRowHTML(btFights().find(${pick}))`);
 }
 // A result of a fight worked out (now or best) as its chance shows on the Battles page, its details in the tip
@@ -6830,9 +7569,9 @@ test('battles: when no team wins, the team from the box coming closest is still 
 // Move bans on the fake engine: Charizard's flamethrower can burn the legend and its slash cannot. Banned slash, it hits
 // with flamethrower only, which adds bonus(seed) to the team's power on that run; fire-blast it learns past its level,
 // and will-o-wisp it has banned already. The legend can get any status.
-function banGame(bonus) {
+function banGame(bonus, globals = {}) {
   const need = (seed) => (seed % 2 ? 100 : 130);
-  const g = battleGame({ need, mods: () => ({ STATUS: { MOVES: { flamethrower: ['burn', 10], 'will-o-wisp': ['burn', 85], 'fire-blast': ['burn', 10] }, canGet: () => true } }),
+  const g = battleGame({ need, globals, mods: () => ({ STATUS: { MOVES: { flamethrower: ['burn', 10], 'will-o-wisp': ['burn', 85], 'fire-blast': ['burn', 10] }, canGet: () => true } }),
     rule: (team, seed) => {
       const mons = g.ns.Game.S.mons, power = team.reduce((s, u) => s + (mons.find((m) => m.uid === u)?.power || 0), 0);
       return power + (team.includes('fire') && mons.find((m) => m.uid === 'fire')?.ban?.includes('slash') ? bonus(seed) : 0) >= need(seed);
@@ -6845,15 +7584,156 @@ function banGame(bonus) {
   return g;
 }
 test('battles: moves set aside for the best team are offered when it wins more with them, on the shown runs and on fresh ones, with the bans it holds kept; a cut doing better on the shown runs only is not', async () => {
-  // The six (110 power) win the odd runs only; Charizard banning slash wins them all
-  const r = await battleOf(banGame(() => 30));
-  assert.equal(r.best.wins, 30);
+  // The six (110 power) win the odd runs only; Charizard banning slash wins them all. Both chances are those of the
+  // fresh runs, one a team
+  const g = banGame(() => 30), r = await battleOf(g);
+  assert.deepEqual([r.best.wins, r.best.n], [60, 120]);
   assert.deepEqual(JSON.parse(JSON.stringify(r.best.ban)), {
-    bans: { fire: { ban: ['will-o-wisp', 'slash'], cut: ['slash'], k: 'd', keep: ['flamethrower'] } }, wins: 120, was: 60, n: 120,
+    bans: { fire: { ban: ['will-o-wisp', 'slash'], cut: ['slash'], k: 'd', keep: ['flamethrower'] } }, wins: 120, n: 120,
   });
+  assert.deepEqual(Array.from(rowOf(g, '(x) => x.key === "zone:145"').matchAll(/<small>(\d+\/\d+)<\/small><\/b>/g), (m) => m[1]), ['60/120', '120/120']);
   // Banning slash wins the shown runs (from 1000) by luck, and past them no more than without
   const lucky = await battleOf(banGame((seed) => (seed < 2000 ? 30 : 0)));
   assert.equal(lucky.best.ban, undefined);
+  assert.deepEqual([lucky.best.wins, lucky.best.n], [30, 60]);
+});
+test('battles: bans are offered only when clearly better on the fresh runs and by five of them at least', async () => {
+  // Past the shown runs, slash banned wins some even runs the team without loses, and loses some odd ones it wins
+  const offered = async (won, lost) => !!(await battleOf(banGame((seed) => (seed < 2000 ? 30 : seed % 2 ? (seed < 2000 + 2 * lost ? -30 : 0) : seed < 2000 + 2 * won ? 30 : 0)))).best.ban;
+  assert.equal(await offered(5, 0), true);
+  assert.equal(await offered(4, 0), false, 'clear, but four runs');
+  assert.equal(await offered(10, 4), false, 'six runs more, not clear');
+  assert.equal(await offered(12, 4), true);
+});
+test('battles: a team does clearly better when the runs only it wins are ahead of those only the other wins by twice the root of both', () => {
+  const g = game();
+  // both: runs both win, which tell nothing
+  const clear = (w, l, both = 0) => g.run(`btClear({ won: [${[...Array(w).fill(1), ...Array(l).fill(0), ...Array(both).fill(1)]}] }, { won: [${[...Array(w).fill(0), ...Array(l).fill(1), ...Array(both).fill(1)]}] })`);
+  assert.deepEqual([clear(4, 0), clear(3, 0), clear(0, 4)], [true, false, false]);
+  assert.deepEqual([clear(10, 3), clear(10, 4), clear(6, 1), clear(5, 1)], [false, false, false, false]);
+  assert.deepEqual([clear(12, 4), clear(11, 4), clear(4, 0, 50), clear(0, 0, 60)], [true, false, true, false]);
+});
+test('battles: a best team not clearly better than the team in place says about the same and keeps its Apply; one clearly better does not', async () => {
+  const row = async (more) => {
+    // Kyurem's team wins the odd runs and more of the even ones than the team in place
+    const rule = (team, seed) => seed % 2 === 1 || (team.includes('kyurem') && seed % 60 < more);
+    const g = battleGame({ need: () => 1000, rule, zoneTeam: fillers().map((m) => m.uid), mons: [...fillers(), { uid: 'kyurem', id: 646, power: 50 }] });
+    const r = await battleOf(g), html = rowOf(g, '(x) => x.key === "zone:145"');
+    assert.ok(r.best.uids.includes('kyurem') && html.includes('data-bt-apply="zone:145"'));
+    return html.includes(g.run('T().btNear'));
+  };
+  // From run 1000 (40 past a round of 60) on, the even runs under `more` of each 60
+  assert.deepEqual([await row(6), await row(20)], [true, false]);
+});
+test('battles: a result tells the weather and night its runs were played in, and once either is another there, to work it out again', async () => {
+  const g = battleGame({ need: () => 60, mons: fillers() });
+  let w = 'rain';
+  Object.assign(g.ns.WEATHER, { current: () => w, hours: () => [], info: (k) => ({ name: k, icon: '' }) });
+  const name = (k) => g.run(`condName(${JSON.stringify(k)}, ${JSON.stringify(k)})`), row = () => rowOf(g, '(x) => x.key === "zone:145"');
+  // Read again a minute on at the latest
+  const next = () => { delete g.run('btRes["zone:145"]').skyNow; return row(); };
+  const r = await battleOf(g);
+  assert.deepEqual([r.sky.w, r.sky.night], ['rain', false]);
+  assert.ok(row().includes(`[rain]${name('rain')}`) && !row().includes('cc-btlo cc-btsky'));
+  w = null;
+  assert.match(next(), /cc-btlo cc-btsky">[^<]*\[clear\][^<]*\[rain\]/);
+  w = 'rain';
+  assert.ok(!next().includes('cc-btlo cc-btsky'));
+  g.phase('night');
+  assert.match(next(), /cc-btlo cc-btsky">[^<]*\[night\][^<]*\[day\]/);
+});
+test('battles: a fight played as at its opening tells that hour\'s weather, and is out of date only once that hour\'s is another', async () => {
+  const opens = Date.now() + 5 * 3600e3;
+  const g = battleGame({ need: () => 60, shut: (t) => t < opens, mons: fillers() });
+  // Rain now, and at its opening what the forecast says
+  let then = 'sun';
+  Object.assign(g.ns.WEATHER, { current: () => (g.ns.Game.now() >= opens ? then : 'rain'), hours: () => [], info: (k) => ({ name: k, icon: '' }) });
+  const r = await battleOf(g), row = () => { delete r.skyNow; return rowOf(g, '(x) => x.key === "zone:145"'); };
+  assert.equal(r.sky.w, 'sun');
+  assert.ok(row().includes(g.run('T().btAtOpen')) && !row().includes('cc-btlo cc-btsky'));
+  then = 'storm';
+  assert.ok(row().includes(g.run('T().btSkyThen("", "")').slice(0, 5)) && row().includes('cc-btlo cc-btsky'));
+  assert.equal(g.clock(), null);
+});
+test('battles: a fight worked out while open and shut now goes by what its next opening will be, not by now', async () => {
+  // Open by night only, in rain; it shuts by day, and by its next opening it is night again
+  let shut = false;
+  const opens = Date.now() + 5 * 3600e3, closed = (t) => shut && t < opens;
+  const g = battleGame({ need: () => 60, shut: closed, mons: fillers() });
+  let then = 'rain';
+  Object.assign(g.ns.WEATHER, { current: () => (closed(g.ns.Game.now()) ? null : then), hours: () => [], info: (k) => ({ name: k, icon: '' }) });
+  g.ns.DAYTIME.phase = () => ({ key: closed(g.ns.Game.now()) ? 'day' : 'night' });
+  const r = await battleOf(g), row = () => { delete r.skyNow; return rowOf(g, '(x) => x.key === "zone:145"'); };
+  assert.deepEqual([r.when, r.sky.w, r.sky.night], [null, 'rain', true]);
+  shut = true;
+  assert.ok(!row().includes('cc-btlo cc-btsky'));
+  then = 'sun';
+  assert.ok(row().includes(g.run('T().btSkyThen("", "")').slice(0, 5)));
+  assert.equal(g.clock(), null);
+});
+test('battles: a chapter\'s Mega Raid has the weather it has from the chapter you are in, a gym that of its way\'s, in its runs and after', async () => {
+  const { g } = chapterRaidGame({ mons: [{ uid: 'megaA', id: 70031, power: 100 }, ...fillers()] });
+  g.adv.chapter = 0;
+  g.ns.WEATHER.current = () => (g.ns.Game.S.adv.chapter === 0 ? 'rain' : null);
+  const key = g.run('btFights().find((x) => x.kind === "mch").key'), raid = await computeOf(g, key);
+  assert.equal(raid.sky.w, 'rain');
+  assert.ok(!rowOf(g, `(x) => x.key === ${JSON.stringify(key)}`).includes('cc-btlo cc-btsky'));
+  // The second room of a League, fought from its first on
+  const way = gymGame({ mons: [{ uid: 'a', id: 70, level: 38 }], need: () => 30 });
+  way.ns.STORY.leagueOf = (ch) => ([1, 2].includes(ch) ? [1, 2] : null);
+  way.ns.WEATHER.current = () => (way.ns.Game.S.adv.chapter === 1 ? 'rain' : null);
+  Object.assign(way.ns.WEATHER, { hours: () => [], info: (k) => ({ name: k, icon: '' }) });
+  way.adv.chapter = 0;
+  assert.equal((await computeOf(way, 'gym:2')).sky.w, 'rain');
+  assert.ok(!gymRowOf(way, 'gym:2').includes('cc-btlo cc-btsky'));
+});
+test('battles: a fight over or shut by the time its search can start has no result, and the rest of Work out all goes on; a Mega Raid whose hour ended meanwhile is played as at its next', async () => {
+  const mons = [{ uid: 'a', id: 70, level: 38 }], g = gymGame({ mons, need: () => 30 });
+  let state = 'open';
+  g.ns.LegendZones.state = () => state;
+  g.document.hidden = true;
+  g.run('btComputeAll(["zone:145", "gym:1"])');
+  assert.equal(g.run('btJob.key'), 'zone:145');
+  state = 'done'; g.document.hidden = false;
+  for (let i = 0; i < 4; i++) await searched(g);
+  assert.deepEqual([g.run('btRes["zone:145"]'), g.run('btRes["gym:1"].now.wins'), g.run('btAll')], [undefined, 60, null]);
+  const { g: m, live, t0, s0 } = chapterRaidGame({ mons: [{ uid: 'megaA', id: 70031, power: 100 }, ...fillers()], on: [0, 3] });
+  m.ns.WEATHER.hours = () => [{ at: t0 - HOUR, key: 'rain' }];
+  m.run('wxCache = { hour: -1, map: new Map() }; raidTimeCache = { stamp: "", map: new Map() }');
+  const key = m.run('btFights().find((x) => x.kind === "mch").key'), next = (s0 + 3) * HOUR;
+  m.document.hidden = true;
+  m.run(`btCompute(${JSON.stringify(key)})`);
+  live.raid = false; m.ns.Game.time = () => t0 + HOUR;
+  m.ns.MegaChapters.active = () => m.ns.Game.now() === next;
+  m.document.hidden = false;
+  await searched(m);
+  assert.deepEqual([m.run(`btRes[${JSON.stringify(key)}].when`), m.run(`btRes[${JSON.stringify(key)}].best.wins`)], [next, 60]);
+});
+test('battles: with bans offered, the team in place and the best without them show their chances on the same fresh runs', async () => {
+  // Charizard is not in the team in place
+  const g = banGame(() => 30);
+  g.state.eventTeams['zone:145'] = ['f1', 'f2', 'f3', 'f4', 'f5'];
+  const r = await battleOf(g);
+  assert.ok(r.best.ban && r.now.uids.join() !== r.best.uids.join());
+  assert.deepEqual([r.now.n, r.best.n, r.now.won.length, r.best.won.length], [120, 120, 60, 60]);
+});
+test('battles: a member levelled, ranked up or given other moves since is told; Apply bans and Put back on the card are not', async () => {
+  const g = banGame(() => 30, { setInterval: () => 0, clearInterval: () => {} }), fire = () => g.state.mons.find((m) => m.uid === 'fire');
+  const told = () => rowOf(g, '(x) => x.key === "zone:145"').includes(g.run('T().btChanged'));
+  await computeOf(g, 'zone:145');
+  assert.equal(told(), false);
+  assert.equal(g.run('btApply("zone:145", "best", true)'), true);
+  assert.equal(told(), false, 'the bans the card offers, set by it');
+  g.run('banUndo(["fire"])');
+  assert.equal(told(), false, 'put back');
+  fire().ban = ['flamethrower'];
+  assert.equal(told(), true, 'other moves set aside by hand');
+  fire().ban = ['will-o-wisp'];
+  fire().level++;
+  assert.equal(told(), true);
+  fire().level--;
+  fire().rank = 1;
+  assert.equal(told(), true);
 });
 test('battles: Apply puts the best team in without its bans and Apply bans with them, set once as the moves screen sets them; Put back gives the bans it had. Bans changed since it was worked out leave it stale, and bans changed by hand after are yours', async () => {
   const g = banGame(() => 30), fire = () => g.state.mons.find((m) => m.uid === 'fire'), ban = () => Array.from(fire().ban || []);
@@ -6906,6 +7786,48 @@ test('battles: a swap winning the first runs by luck is not offered: the best sw
 });
 // A clock moving 20 s on at every look: a search's time cap is past as soon as it is looked at again
 const slowClock = () => { let t = Date.now(); return class extends Date { static now() { return (t += 20000); } }; };
+test('battles: a search under way waits between two runs while the game still owes the time away, its time limits and progress standing still, and ends as if it had not; stopped meanwhile, it plays no more', async () => {
+  // Every step of the game's takes 40 ms, so the page gets its turn after each run
+  const make = () => {
+    let t = Date.now(), steps = 0;
+    const g = battleGame({ need: (seed) => (seed % 3 ? 100 : 145), mons: [{ uid: 'kyurem', id: 646, power: 100 }, ...fillers()], globals: { Date: class extends Date { static now() { return t; } }, setInterval: () => 0, clearInterval: () => {} } });
+    const step = g.ns.Adventure.step;
+    g.ns.Adventure.step = () => { steps++; t += 40; return step(); };
+    const pump = async (until, n = 4000) => {
+      for (let i = 0; i < n && !until?.(); i++) {
+        await new Promise((resolve) => setImmediate(resolve));
+        for (const [id, x] of [...g.timers]) { g.timers.delete(id); t += x.ms; x.fn(); }
+      }
+    };
+    const key = g.run('btFights()[0].key');
+    return { g, key, pump, steps: () => steps, pass: (ms) => { t += ms; }, start: () => { g.run(`btCompute(${JSON.stringify(key)})`); }, busy: () => g.run('!!btJob'),
+      res: () => g.run(`(() => { const r = btRes[${JSON.stringify(key)}]; return r && JSON.stringify([r.runs, r.now, r.best]); })()`) };
+  };
+  const plain = make(); plain.start(); await plain.pump(() => !plain.busy());
+  assert.ok(plain.res());
+  const held = make(); held.start(); await held.pump(() => held.steps() > 40);
+  for (const [on, off] of [
+    [() => { held.g.document.hidden = true; }, () => { held.g.document.hidden = false; }],
+    [() => { held.g.page.titled = true; }, () => { held.g.page.titled = false; }],
+    [() => { held.g.ns.CatchUp.busy = true; }, () => { held.g.ns.CatchUp.busy = false; }],
+    [() => { held.g.ns.Screens.adventure.parked = true; }, () => { held.g.ns.Screens.adventure.parked = false; }],
+  ]) {
+    on(); await held.pump(() => held.g.run('!!btJob?.waits'));
+    const at = held.steps(), clock = held.g.run('btClock() - btJob.t0');
+    held.pass(3 * 3600e3); await held.pump(null, 20);
+    assert.equal(held.steps(), at);
+    off(); await held.pump(() => held.steps() > at);
+    assert.ok(held.g.run('btClock() - btJob.t0') - clock < 2000, 'the wait is not counted');
+    await held.pump(() => held.steps() > at + 40);
+  }
+  await held.pump(() => !held.busy());
+  assert.equal(held.res(), plain.res());
+  // Stopped while it waits
+  const cut = make(); cut.start(); await cut.pump(() => cut.steps() > 40);
+  cut.g.document.hidden = true; await cut.pump(() => cut.g.run('!!btJob?.waits'));
+  const at = cut.steps(); cut.g.run('btJob.stop = true');
+  await cut.pump(() => !cut.busy()); assert.deepEqual([cut.busy(), cut.steps(), cut.res()], [false, at, undefined]);
+});
 test('battles: swaps doing better at different places are tried together, so one round takes a team several swaps on', async () => {
   // The game's matchup reckoning has it backwards here, so the search starts from the six weakest, and the clock lets one
   // round of swaps start. 1, 2 or 3 in for any of them comes closer; only the three together win
@@ -7179,8 +8101,17 @@ function gymGame({ mons, need, chapter = 1, unlocked = 1, johto = false, pow = P
 const spotSource = source.slice(source.indexOf('  const spotWhere = '), source.indexOf('  // What a legend zone waits for'))
   + source.slice(source.indexOf('  const spotText = '), source.indexOf('\n', source.indexOf('  const spotText = ')));
 function gymRowOf(g, key) {
-  if (!g.run('typeof btRowHTML === "function"')) g.run(`${escSource}\nconst nameOf = (id) => String(id), spr = (id) => \`<i data-sp="\${id}"></i>\`, sprRank = (m) => \`<i data-mon="\${m.id}:\${m.level}"></i>\`, doneHTML = (s) => s, num = String, ugHM = () => '', itemSrc = (k) => k, shinyBadge = () => '', rankBadge = () => '', rankOf = () => 0;\n${spotSource}\n${btRowSource}`);
+  if (!g.run('typeof btRowHTML === "function"')) g.run(`${escSource}\nconst nameOf = (id) => String(id), spr = (id) => \`<i data-sp="\${id}"></i>\`, sprRank = (m) => \`<i data-mon="\${m.id}:\${m.level}"></i>\`, condIcon = (k) => \`[\${k}]\`, doneHTML = (s) => s, num = String, ugHM = () => '', itemSrc = (k) => k, shinyBadge = () => '', rankBadge = () => '', rankOf = () => 0;\n${spotSource}\n${btRowSource}`);
   return g.run(`btRowHTML(btFights().find((x) => x.key === ${JSON.stringify(key)}))`);
+}
+// The whole page of its tab
+const btPageSource = source.slice(source.indexOf('  function battleHTML()'), source.indexOf('  // Eggs: the incubator'));
+function btPageOf(g) {
+  if (!g.run('typeof battleHTML === "function"')) {
+    gymRowOf(g, 'gym:1');   // loads what a row is drawn with
+    g.run(`const helpBtn = () => '', raidMinHTML = () => '', queueBtn = () => '';\n${btPageSource}`);
+  }
+  return g.run('battleHTML()');
 }
 const gymKeys = (g) => Array.from(g.run('btFights().filter((f) => f.kind === "gym").map((f) => [f.key, f.cap, f.here])'), (x) => Array.from(x));
 test('gym planner: lists the gym of a chapter being replayed and the next three unbeaten, in story order while their region is open, each with its level cap and leader\'s team', () => {
@@ -7196,6 +8127,38 @@ test('gym planner: lists the gym of a chapter being replayed and the next three 
   assert.ok(row.includes('<b>Badge C</b>') && !row.includes('Cid'), 'named after its chapter, not its leader');
   assert.ok(row.includes('上限 Lv.40'), 'the level cap shown');
   assert.ok(row.includes('<i data-sp="80"></i><i class="cc-lvb">30</i>') && row.includes('<i data-sp="81"></i><i class="cc-lvb">35</i>'), 'the leader\'s team with levels');
+});
+test('gym planner: by night a gym shows the leader\'s team of then, and a chance worked out by day says to work it out again; back by day, not', async () => {
+  const g = gymGame({ mons: [{ uid: 'a', id: 70, level: 38 }], need: () => 30 });
+  g.ns.WEATHER.current = () => null;
+  Object.assign(g.ns.STORY.CHAPTERS[1].steps.at(-1), { atNight: { leader: 'Nyx', team: [[80, 25]] } });
+  const r = await computeOf(g, 'gym:1');
+  const row = () => { delete r.skyNow; return gymRowOf(g, 'gym:1'); };
+  assert.ok(row().includes('<i data-sp="71"></i><i class="cc-lvb">20</i>') && !row().includes('cc-btsky'));
+  g.phase('night');
+  assert.ok(row().includes('<i data-sp="80"></i><i class="cc-lvb">25</i>') && !row().includes('<i data-sp="71">'));
+  assert.match(row(), /cc-btlo cc-btsky">[^<]*\[night\][^<]*\[day\]/);
+  g.phase('day');
+  assert.ok(!row().includes('cc-btsky'));
+});
+test('gym planner: with every gym of the open regions beaten nothing is listed, neither the last chapter, whose leader has no badge, nor the one replayed; until then both are', () => {
+  const mons = [{ uid: 'a', id: 10, level: 12 }];
+  // The story's last chapter ends on a leader without a badge, and stays the furthest reached once beaten
+  const last = (done = {}) => {
+    const g = gymGame({ mons, chapter: 1, unlocked: 4, johto: true });
+    Object.assign(g.ns.STORY.CHAPTERS[4].steps.at(-1), { leader: 'AZ', badge: null });
+    g.adv.badges = ['A', 'B', 'C', 'D'];
+    Object.assign(g.adv, done);
+    return g;
+  };
+  assert.deepEqual(gymKeys(last()), [['gym:1', 30, true], ['gym:4', 60, false]]);
+  // Beaten by the game's records: its reward paid, or a win counted
+  for (const done of [{ paidLeaders: { '4:AZ': 1 } }, { gyms: { 4: { AZ: { w: 1, l: 2 } } } }]) assert.deepEqual(gymKeys(last(done)), []);
+  assert.deepEqual(gymKeys(last({ gyms: { 4: { AZ: { w: 0, l: 2 } } } })), [['gym:1', 30, true], ['gym:4', 60, false]]);
+  // The region ahead still shut: none either, until it opens
+  const shut = gymGame({ mons, chapter: 0, unlocked: 3 });
+  shut.adv.badges = ['A', 'B', 'C', 'D'];
+  assert.deepEqual(gymKeys(shut), []);
 });
 test('gym planner: the box trained to the cap evolves by level as the game would, beats a gym the current levels lose, and the real save is never touched', async () => {
   // 10 and 30 at level 12: 24 against the 150 every run asks. At the cap of 40, 10 has become 11 (3 × 40) and 30, which
@@ -7258,7 +8221,7 @@ test('gym planner: the trained team, when not the best now, has its own Apply, w
   const line = (head, label) => lineIn(gymRowOf(g, 'gym:2'), head, label);
   // No team wins now, so there is no best to put in: the team in place, then at the cap it and the trained team
   assert.deepEqual(labels(), ['对手', '当前', '当前', '最佳']);
-  assert.ok(line('练到 Lv.40', '当前').includes('>0%</b>') && line('练到 Lv.40', '当前').includes('title="60 Lv.38 → 40"><i data-sp="60"></i><i class="cc-lvb cc-lvup">+2</i>'), 'the team in place at the cap, with the levels to gain');
+  assert.ok(line('练到 Lv.40', '当前').includes('>0%<small>0/60</small></b>') && line('练到 Lv.40', '当前').includes('title="60 Lv.38 → 40"><i data-sp="60"></i><i class="cc-lvb cc-lvup">+2</i>'), 'the team in place at the cap, with the levels to gain');
   assert.ok(!line('练到 Lv.40', '当前').includes('</button>'), 'nothing to apply: it is in place');
   assert.ok(line('练到 Lv.40', '最佳').includes('>应用</button>'), 'Apply beside the trained team');
   assert.equal(g.run('btApply("gym:2", "trained")'), true);
@@ -7266,9 +8229,9 @@ test('gym planner: the trained team, when not the best now, has its own Apply, w
   assert.ok(g.calls.some(([c]) => c === 'save'), 'saved');
   const now = g.run('btRes["gym:2"].now');
   assert.deepEqual([Array.from(now.uids), now.wins, now.n], [['b'], 0, 60]);
-  assert.ok(line('练到 Lv.40', '最佳').includes('已应用') && !line('练到 Lv.40', '最佳').includes('</button>'), 'marked applied');
+  assert.ok(line('练到 Lv.40', '最佳').includes('data-bt-which="back"') && !line('练到 Lv.40', '最佳').includes('>应用</button>'), 'put in: the team before can be put back');
   assert.deepEqual(labels(), ['对手', '当前', '当前', '最佳'], 'the card keeps its rows');
-  assert.ok(line('练到 Lv.40', '当前').includes('>100%</b>') && line('练到 Lv.40', '当前').includes('data-sp="31"'), 'the team now in place at the cap');
+  assert.ok(line('练到 Lv.40', '当前').includes('>100%<small>60/60</small></b>') && line('练到 Lv.40', '当前').includes('data-sp="31"'), 'the team now in place at the cap');
   // With a best now to put in (50 at level 39, 156 now, 160 at the cap, against 155), its Apply makes it the team in
   // place, the row then showing it at the cap
   const b2 = gymGame({ mons: [{ uid: 'a', id: 60, level: 38 }, { uid: 'c', id: 50, level: 39 }, { uid: 'b', id: 31, level: 5 }], need: () => 155 });
@@ -7277,7 +8240,286 @@ test('gym planner: the trained team, when not the best now, has its own Apply, w
   assert.deepEqual([Array.from(r2.best.uids), r2.best.wins, Array.from(r2.trained.uids), Object.keys(r2.atCap).sort()], [['c'], 60, ['b'], ['a', 'c']]);
   assert.equal(b2.run('btApply("gym:2")'), true);
   const held = lineIn(gymRowOf(b2, 'gym:2'), '练到 Lv.40', '当前');
-  assert.ok(held.includes('title="50 Lv.39 → 40"') && held.includes('>100%</b>'), 'the best put in, at the cap');
+  assert.ok(held.includes('title="50 Lv.39 → 40"') && held.includes('>100%<small>60/60</small></b>'), 'the best put in, at the cap');
+});
+// A main team of 70 and 71 at a gym only 32 beats, one a team: Apply puts 32 in
+const plain0 = (x) => JSON.parse(JSON.stringify(x));
+function mainGame(teamSets) {
+  const g = gymGame({ mons: [{ uid: 'a', id: 70, level: 38 }, { uid: 'b', id: 32, level: 38 }, { uid: 'c', id: 71, level: 30 }], need: () => 155 });
+  g.ns.CONFIG.TEAM_SIZE = 1; g.state.team = ['a', 'c'];
+  if (teamSets) g.state.teamSets = teamSets;
+  // The game's saved teams, as it draws them: the one in use takes the main team, else the first holding the same one is
+  const draw = () => { const S = g.state, T = (S.teamSets ||= { list: [[...S.team], null, null], on: 0 }); if (T.on == null) { const i = T.list.findIndex((x) => x?.join() === S.team.join()); if (i >= 0) T.on = i; } else T.list[T.on] = [...S.team]; };
+  const plain = (x) => JSON.parse(JSON.stringify(x)), row = (key = 'gym:2') => gymRowOf(g, key);
+  return { g, draw, plain, row, back: (key = 'gym:2') => row(key).includes('data-bt-which="back"') };
+}
+test('battles: Apply on a gym keeps the main team it replaces, through a second Apply and a reload, and puts it back with the game\'s saved team in use as it was', async () => {
+  const sets = { list: [['b'], ['a', 'c'], null], on: 1 }, { g, draw, plain, row, back } = mainGame(plain0(sets));
+  await computeOf(g, 'gym:2');
+  assert.equal(back(), false);
+  assert.equal(g.run('btApply("gym:2")'), true);
+  draw();
+  assert.deepEqual([plain(g.state.team), plain(g.state.teamSets.list[1]), back()], [['b'], ['b'], true]);
+  // A second Apply, of another team: the first one's original stays
+  g.run('btRes["gym:2"].best = { ...btRes["gym:2"].best, uids: ["c"] }');
+  assert.equal(g.run('btApply("gym:2")'), true);
+  draw();
+  // The page reloaded: no result, and what was kept read back from storage
+  g.run('delete btRes["gym:2"]; mainWas = store.get("mainWas", null)');
+  assert.ok(back() && row().includes(g.run('T().btMainWas')));
+  assert.equal(back('gym:3'), false, 'on the card it was put in from');
+  assert.equal(g.run('btApply("gym:2", "back")'), true);
+  draw();
+  assert.deepEqual([plain(g.state.team), plain(g.state.teamSets)], [['a', 'c'], sets]);
+  assert.equal(back(), false);
+  // Worked out and applied again, put back: the card offers Apply as before
+  await computeOf(g, 'gym:2');
+  g.run('btApply("gym:2"); btApply("gym:2", "back")');
+  assert.ok(!back() && row().includes('data-bt-apply="gym:2"') && !row().includes(g.run('T().btMoved')));
+});
+test('battles: a main team kept before the game has made its saved teams goes back into the first, and is no longer kept once that one holds a team of yours applied over', async () => {
+  const { g, draw, plain, back } = mainGame();
+  await computeOf(g, 'gym:2');
+  g.run('btApply("gym:2")');
+  draw();
+  assert.deepEqual(plain(g.state.teamSets), { list: [['b'], null, null], on: 0 });
+  g.run('btApply("gym:2", "back")');
+  draw();
+  assert.deepEqual(plain(g.state.teamSets), { list: [['a', 'c'], null, null], on: 0 });
+  delete g.state.teamSets;
+  g.run('btApply("gym:2")');
+  draw();
+  g.state.team = ['c'];
+  g.run('btApply("gym:2"); btApply("gym:2", "back")');
+  assert.deepEqual(plain(g.state.team), ['c']);
+  g.state.team = ['b'];
+  assert.equal(back(), false);
+});
+test('battles: with no saved team in use before Apply, putting the main team back leaves the saved one holding the applied team as it is', async () => {
+  const sets = { list: [['b'], null, null], on: null }, { g, draw, plain } = mainGame(plain0(sets));
+  await computeOf(g, 'gym:2');
+  g.run('btApply("gym:2")');
+  draw();
+  assert.equal(g.state.teamSets.on, 0, 'the game takes the saved team holding the same Pokémon as the one in use');
+  g.run('btApply("gym:2", "back")');
+  draw();
+  assert.deepEqual([plain(g.state.team), plain(g.state.teamSets)], [['a', 'c'], sets]);
+});
+test('battles: the main team is still offered back with one of the team put in out of the box, on an expedition or traded, and once it is back', async () => {
+  const g = gymGame({ mons: [{ uid: 'a', id: 70, level: 38 }, { uid: 'b', id: 32, level: 38 }, { uid: 'd', id: 31, level: 38 }, { uid: 'c', id: 71, level: 30 }], need: () => 155 });
+  g.ns.CONFIG.TEAM_SIZE = 2; g.state.team = ['a', 'c'];
+  // Each tick notes who is out of the box
+  const back = () => { g.run('mainOut()'); return gymRowOf(g, 'gym:2').includes('data-bt-which="back"'); };
+  await computeOf(g, 'gym:2');
+  assert.equal(g.run('btApply("gym:2")'), true);
+  assert.deepEqual(Array.from(g.state.team).sort(), ['b', 'd']);
+  // The game takes one that leaves the box out of the team too, and puts it back in a free place
+  const [out] = g.state.team, mon = g.state.mons.find((m) => m.uid === out);
+  const leave = () => { g.state.mons.splice(g.state.mons.indexOf(mon), 1); g.state.team.splice(g.state.team.indexOf(out), 1); g.state.under = { slots: [{ mons: [mon] }] }; };
+  leave();
+  assert.equal(back(), true);
+  g.state.under = { slots: [] }; g.state.mons.push(mon); g.state.team.unshift(out);
+  assert.equal(back(), true);
+  // One caught since takes the free place by itself, and the one back finds none; one you had already is in by your hand
+  leave(); assert.equal(back(), true);
+  g.state.mons.push({ uid: 'new', id: 90, level: 5, caughtAt: Date.now() + 1000 }, { uid: 'old', id: 91, level: 5, caughtAt: Date.now() - 1000 });
+  g.state.team.push('new');
+  assert.equal(back(), true);
+  g.state.under = { slots: [] }; g.state.mons.push(mon);
+  assert.equal(back(), true);
+  g.state.team[1] = 'old';
+  assert.equal(back(), false);
+  g.state.team[1] = 'new';
+  assert.equal(g.run('btApply("gym:2", "back")'), true);
+  assert.deepEqual(Array.from(g.state.team), ['a', 'c']);
+  assert.equal(back(), false);
+  // A place left free with the one put in there in the box is your doing, and the team as you left it is the next one kept
+  assert.equal(g.run('btApply("gym:2")'), true);
+  g.state.team.pop();
+  const left = Array.from(g.state.team);
+  assert.equal(back(), false);
+  assert.equal(g.run('btApply("gym:2")'), true);
+  assert.equal(g.run('btApply("gym:2", "back")'), true);
+  assert.deepEqual(Array.from(g.state.team), left);
+});
+test('battles: the main team is still offered back once a Pokémon out on an expedition when it was put in comes home into a free place; a team you made of others, one put in left out, is yours and the next one kept', async () => {
+  const mons = [{ uid: 'a', id: 70, level: 38 }, { uid: 'b', id: 32, level: 38 }, { uid: 'd', id: 31, level: 38 }, { uid: 'c', id: 71, level: 30 }];
+  const make = async () => {
+    const away = { uid: 'x', id: 50, level: 5, caughtAt: 1 }, g = gymGame({ mons: plain0(mons), need: () => 155 });
+    g.ns.CONFIG.TEAM_SIZE = 3; g.state.team = ['a', 'c']; g.state.under = { slots: [{ mons: [away] }] };
+    await computeOf(g, 'gym:2');
+    g.run('btRes["gym:2"].best = { ...btRes["gym:2"].best, uids: ["b", "d"] }');
+    assert.equal(g.run('btApply("gym:2")'), true);
+    return { g, away, back: () => { g.run('mainOut()'); return gymRowOf(g, 'gym:2').includes('data-bt-which="back"'); } };
+  };
+  const { g, away, back } = await make();
+  assert.equal(back(), true);
+  g.state.under.slots = []; g.state.mons.push(away); g.state.team.push('x');
+  assert.deepEqual([back(), back()], [true, true]);
+  assert.equal(g.run('btApply("gym:2", "back")'), true);
+  assert.deepEqual(Array.from(g.state.team), ['a', 'c']);
+  // One put in swapped for one caught since, by your hand: the one put in is in the box
+  const own = await make();
+  own.g.state.mons.push({ uid: 'new', id: 90, level: 5, caughtAt: Date.now() + 1000 });
+  own.g.state.team = ['b', 'new'];
+  assert.equal(own.back(), false);
+  assert.equal(own.g.run('btApply("gym:2") && btApply("gym:2", "back")'), true);
+  assert.deepEqual(Array.from(own.g.state.team), ['b', 'new']);
+  // One put in evolves into the species of another put in: the game keeps one of the two in the team, the other in the
+  // box, and the one kept evolves again
+  const evo = await make();
+  evo.g.state.mons.find((m) => m.uid === 'd').id = 32;
+  evo.g.state.team = ['d'];
+  assert.equal(evo.back(), true);
+  evo.g.state.mons.find((m) => m.uid === 'd').id = 99;
+  assert.equal(evo.back(), true);
+  assert.equal(evo.g.run('btApply("gym:2") && btApply("gym:2", "back")'), true);
+  assert.deepEqual(Array.from(evo.g.state.team), ['a', 'c']);
+});
+test('battles: each of the game\'s saved teams in use at Apply keeps the main team it had, offered back while it is in use', async () => {
+  const { g, draw, plain, back } = mainGame({ list: [['a', 'c'], ['c'], null], on: 0 });
+  await computeOf(g, 'gym:2');
+  g.run('btApply("gym:2")'); draw();
+  // The other saved team looked at and replaced as well
+  Object.assign(g.state, { team: ['c'] }); g.state.teamSets.on = 1; draw();
+  assert.equal(back(), false);
+  g.run('btApply("gym:2")'); draw();
+  assert.deepEqual([plain(g.state.teamSets.list), back()], [[['b'], ['b'], null], true]);
+  g.state.teamSets.on = 0;
+  g.run('btApply("gym:2", "back")'); draw();
+  assert.deepEqual([plain(g.state.team), back()], [['a', 'c'], false]);
+  g.state.team = ['b']; g.state.teamSets.on = 1; draw();
+  assert.equal(back(), true);
+  g.run('btApply("gym:2", "back")'); draw();
+  assert.deepEqual(plain(g.state.teamSets), { list: [['a', 'c'], ['c'], null], on: 1 });
+});
+test('battles: a team put in from one gym then one from another: put back, neither card says the team changed', async () => {
+  const { g, plain, back, row } = mainGame();
+  await computeOf(g, 'gym:1'); await computeOf(g, 'gym:2');
+  g.run('btRes["gym:1"].best = { ...btRes["gym:1"].best, uids: ["b"] }; btRes["gym:2"].best = { ...btRes["gym:2"].best, uids: ["c"] }; btApply("gym:1"); btApply("gym:2")');
+  assert.deepEqual([plain(g.state.team), back('gym:1'), back('gym:2')], [['c'], false, true]);
+  assert.equal(g.run('btApply("gym:2", "back")'), true);
+  assert.deepEqual(plain(g.state.team), ['a', 'c']);
+  for (const key of ['gym:1', 'gym:2']) assert.ok(!row(key).includes(g.run('T().btMoved')) && row(key).includes(`data-bt-apply="${key}"`), key);
+});
+test('battles: with every gym beaten the page offers the main team back on its own, for a day', async () => {
+  const beaten = async () => {
+    const m = mainGame();
+    await computeOf(m.g, 'gym:2');
+    m.g.run('btApply("gym:2")');
+    m.page = () => btPageOf(m.g).includes('data-bt-apply="" data-bt-which="back"');
+    assert.equal(m.page(), false, 'on its card while there is one');
+    m.g.adv.badges.push('B', 'C', 'D');
+    Object.assign(m.g.adv, { chapter: 3, unlocked: 3 });
+    assert.equal(m.page(), true);
+    return m;
+  };
+  const { g, plain, page } = await beaten();
+  assert.equal(g.run('btApply("", "back")'), true);
+  assert.deepEqual([plain(g.state.team), page(), g.values.has('cc-mainWas')], [['a', 'c'], false, false]);
+  const late = await beaten();
+  late.g.run('const real = Date.now; Date.now = () => real() + 25 * 3600e3');
+  assert.deepEqual([late.page(), late.g.run('btApply("", "back")'), late.plain(late.g.state.team)], [false, false, ['b']]);
+});
+test('battles: the main team is not offered back while you have another one in, and is again once the one put in is back; a Pokémon gone since is left out; with the gym beaten the next gym\'s card offers it', async () => {
+  const hand = mainGame();
+  await computeOf(hand.g, 'gym:2');
+  hand.g.run('btApply("gym:2")');
+  assert.equal(hand.back(), true);
+  hand.g.state.team = ['c'];
+  assert.deepEqual([hand.back(), hand.g.run('btApply("gym:2", "back")')], [false, false]);
+  hand.g.state.team = ['b'];
+  assert.equal(hand.back(), true, 'another saved team was only looked at');
+  // Applied over a team of your own, that one is the team to go back to
+  hand.g.state.team = ['c'];
+  assert.equal(hand.g.run('btApply("gym:2") && btApply("gym:2", "back")'), true);
+  assert.deepEqual([hand.plain(hand.g.state.team), hand.g.values.has('cc-mainWas')], [['c'], false]);
+  const gone = mainGame();
+  await computeOf(gone.g, 'gym:1');
+  gone.g.run('btRes["gym:1"].best = { ...btRes["gym:1"].best, uids: ["b"] }; btApply("gym:1")');
+  gone.g.state.mons.splice(0, 1);
+  gone.g.adv.badges.push('B');
+  Object.assign(gone.g.adv, { chapter: 2, unlocked: 2 });
+  assert.deepEqual([gone.back('gym:2'), gone.back('gym:3')], [true, false]);
+  assert.equal(gone.g.run('btApply("gym:2", "back")'), true);
+  assert.deepEqual(gone.plain(gone.g.state.team), ['c']);
+});
+test('battles: during an expedition the main team put back is the one of the gym\'s side', async () => {
+  const g = gymGame({ mons: [{ uid: 'a', id: 50, level: 60, reg: 'johto' }, { uid: 'c', id: 30, level: 30, reg: 'johto' }, { uid: 'b', id: 90, level: 30, reg: 'unova' }], need: () => 150, chapter: 4, unlocked: 4, johto: true });
+  g.state.team = ['b'];
+  g.state.link = { from: 'unova', to: 'johto', side: 'from', stash: { team: ['c'] } };
+  g.ns.Game.can = (m, kind, reg) => (kind !== 'region' || (reg === 'johto') === ((m.reg || 'kanto') === 'johto') ? null : 'linked');
+  await computeOf(g, 'gym:4');
+  g.run('btApply("gym:4")');
+  // Crossed over since: the game swaps the two sides' teams
+  const L = g.state.link;
+  [g.state.team, L.stash.team, L.side] = [L.stash.team, g.state.team, 'to'];
+  assert.equal(g.run('btApply("gym:4", "back")'), true);
+  assert.deepEqual([Array.from(g.state.team), Array.from(L.stash.team)], [['c'], ['b']]);
+});
+test('battles: a main team put in while a new region is played apart is still offered back once the regions are joined, the saved teams the game then numbers anew left as they are', async () => {
+  const g = gymGame({ mons: [{ uid: 'a', id: 50, level: 60, reg: 'johto' }, { uid: 'c', id: 30, level: 30, reg: 'johto' }, { uid: 'b', id: 90, level: 30, reg: 'unova' }], need: () => 150, chapter: 4, unlocked: 4, johto: true });
+  g.state.team = ['c']; g.state.teamSets = { list: [['c'], ['a', 'c']], on: 0 };
+  g.state.travel = { to: ['johto'] };
+  g.state.link = { from: 'unova', to: 'johto', side: 'to', stash: { team: ['b'], teamSets: { list: [['b']], on: 0 } } };
+  g.ns.Game.can = (m, kind, reg) => (kind !== 'region' || !g.state.link || (reg === 'johto') === ((m.reg || 'kanto') === 'johto') ? null : 'linked');
+  await computeOf(g, 'gym:4');
+  g.run('btApply("gym:4")');
+  // Joined, the main team is that of the side you are on, and the saved teams of both are one list, none in use until
+  // the game draws them
+  delete g.state.link;
+  g.state.teamSets = { list: [['b'], ['a', 'c'], ['a']], on: 2 };
+  assert.ok(gymRowOf(g, 'gym:4').includes('data-bt-which="back"'));
+  assert.equal(g.run('btApply("gym:4", "back")'), true);
+  assert.deepEqual([Array.from(g.state.team), JSON.parse(JSON.stringify(g.state.teamSets))], [['c'], { list: [['b'], ['a', 'c'], ['a']], on: null }]);
+});
+test('battles: of two Pokémon alike, one from each side, the game keeps one as the regions are joined; it stands for the other in the main team put in and in the one put back', async () => {
+  const g = gymGame({ mons: [{ uid: 'a', id: 50, level: 60, reg: 'johto' }, { uid: 'c', id: 30, level: 30, reg: 'johto' }, { uid: 'A', id: 50, level: 70, reg: 'unova' }, { uid: 'C', id: 30, level: 40, reg: 'unova' }, { uid: 'S', id: 30, level: 40, reg: 'unova', shiny: true }], need: () => 150, chapter: 4, unlocked: 4, johto: true });
+  g.state.team = ['c'];
+  g.state.travel = { to: ['johto'] };
+  g.state.link = { from: 'unova', to: 'johto', side: 'to', stash: { team: ['A'] } };
+  g.ns.Game.can = (m, kind, reg) => (kind !== 'region' || !g.state.link || (reg === 'johto') === ((m.reg || 'kanto') === 'johto') ? null : 'linked');
+  await computeOf(g, 'gym:4');
+  g.run('btApply("gym:4")');
+  assert.deepEqual(Array.from(g.state.team), ['c', 'a']);
+  delete g.state.link;
+  g.state.mons = g.state.mons.filter((m) => 'SAC'.includes(m.uid)).reverse();
+  g.state.team = ['C', 'A'];
+  assert.ok(gymRowOf(g, 'gym:4').includes('data-bt-which="back"'));
+  assert.equal(g.run('btApply("gym:4", "back")'), true);
+  assert.deepEqual(Array.from(g.state.team), ['C']);
+});
+test('battles: a main team kept for one side is not offered on the other\'s gyms, though that one has one alike in, nor once the regions are joined; and one alike of the other side does not stand for one that is gone', async () => {
+  const g = gymGame({ mons: [{ uid: 'A', id: 50, level: 60, reg: 'unova' }, { uid: 'C', id: 30, level: 30, reg: 'unova' }, { uid: 'a', id: 50, level: 70, reg: 'johto' }, { uid: 'c', id: 30, level: 40, reg: 'johto' }], need: () => 155, unlocked: 4, johto: true });
+  g.ns.CONFIG.TEAM_SIZE = 1; g.state.team = ['C'];
+  g.state.travel = { to: ['johto'] };
+  g.state.link = { from: 'unova', to: 'johto', side: 'from', stash: { team: ['a'] } };
+  g.ns.Game.can = (m, kind, reg) => (kind !== 'region' || !g.state.link || (reg === 'johto') === (m.reg === 'johto') ? null : 'linked');
+  const back = (key) => gymRowOf(g, key).includes('data-bt-which="back"');
+  await computeOf(g, 'gym:1');
+  g.run('btApply("gym:1")');
+  assert.deepEqual([Array.from(g.state.team), back('gym:1'), back('gym:4')], [['A'], true, false]);
+  g.state.mons = g.state.mons.filter((m) => m.uid !== 'C');
+  assert.equal(back('gym:1'), false);
+  // Offered on its own, its side's gyms beaten, in a legend zone of its side entered from the other's chapters
+  const { badges, chapter } = g.adv, alone = () => Array.from(g.run('mainLone()?.team || []'));
+  Object.assign(g.adv, { badges: ['A', 'B', 'C', 'D'], chapter: 4 });
+  assert.deepEqual(alone(), []);
+  g.state.mons.push({ uid: 'C', id: 30, level: 30, reg: 'unova' });
+  assert.deepEqual(alone(), ['C']);
+  Object.assign(g.adv, { badges, chapter });
+  assert.equal(back('gym:1'), true);
+  // Joined: the other side's team is the main one, with the one the game kept of the two alike in it
+  delete g.state.link;
+  g.state.mons = g.state.mons.filter((m) => m.uid !== 'a');
+  assert.deepEqual([Array.from(g.state.team), back('gym:1'), back('gym:4')], [['A'], false, false]);
+});
+test('gym planner: every part of the plan is played at the moment it starts, as its chances are compared', async () => {
+  const g = gymGame({ mons: [{ uid: 'a', id: 10, level: 12 }, { uid: 'b', id: 30, level: 12 }], need: () => 150 });
+  const step = g.ns.Adventure.step, clocks = new Set();
+  g.ns.Adventure.step = () => { clocks.add(g.clock()); return step(); };
+  await computeOf(g, 'gym:2');
+  assert.deepEqual([clocks.size, clocks.has(null), g.clock()], [1, false, null]);
 });
 test('gym planner: the team in place trained stands for the trained team when it wins more of the runs shown, though the search took another', async () => {
   // One a team: 60 at level 38, the team in place (160 at the cap of 40), and 31 at level 5 (158 at the cap, its stats
@@ -7296,17 +8538,18 @@ test('gym planner: the team in place trained stands for the trained team when it
   assert.deepEqual([Array.from(r.trained.uids), r.trained.wins, r.trained.n], [['a'], 60, 60]);
   const row = gymRowOf(g, 'gym:2'), trained = row.slice(row.indexOf('cc-bthd">练到 Lv.40<'));
   assert.deepEqual(Array.from(trained.matchAll(/class="cc-btl">([^<]*)</g), (m) => m[1]), ['当前'], 'one row: the team in place');
-  assert.ok(trained.includes('>100%</b>') && trained.includes('已是最佳') && !trained.includes('</button>'));
+  assert.ok(trained.includes('>100%<small>60/60</small></b>') && trained.includes('已是最佳') && !trained.includes('</button>'));
 });
 test('gym planner: a catch on the way that wins more runs is recommended with where and how often it is met, and a gift\'s options are compared', async () => {
   // Odd runs ask 150, even ones 250: the trained pair (160) wins only the odd. Species 50 (4 × 40) from Route 1 wins
-  // them all; of the rest only gift option 60 does as well, 61 adds nothing
+  // them all; of the rest only gift option 60 does as well, 61 adds nothing. The catch's chance and gain are those of
+  // 120 fresh runs, half of them odd
   const g = gymGame({ mons: [{ uid: 'a', id: 10, level: 12 }, { uid: 'b', id: 30, level: 12 }], need: (seed) => (seed % 2 ? 150 : 250) });
   const before = JSON.stringify(g.state);
   const r = await computeOf(g, 'gym:2');
   assert.ok(r.trained.wins > 0 && r.trained.wins < r.trained.n, 'the trained pair wins some runs');
   assert.equal(r.full, false);
-  assert.deepEqual(Array.from(r.catches, (c) => [c.id, c.how.k, c.how.ch, c.wins, c.n, c.gain]), [[50, 'spot', 1, 60, 60, 60 - r.trained.wins]]);
+  assert.deepEqual(Array.from(r.catches, (c) => [c.id, c.how.k, c.how.ch, c.wins, c.n, c.gain]), [[50, 'spot', 1, 120, 120, 60]]);
   assert.match(r.catches[0].mon.uid, /^cc-plan-/);
   assert.equal(r.gifts.length, 1);
   assert.deepEqual(Array.from(r.gifts[0].options, (o) => [o.id, o.wins]), [[60, 60], [61, r.trained.wins]]);
@@ -7316,9 +8559,19 @@ test('gym planner: a catch on the way that wins more runs is recommended with wh
   const row = gymRowOf(g, 'gym:2'), how = g.run('spotText(btRes["gym:2"].catches[0].how.s)');
   assert.match(how, /约 \d+ 场一遇/, 'the Pokédex says how often');
   assert.ok(row.includes(g.run('T().btCatchHead')) && row.includes('data-sp="50"') && row.includes(g.run('esc')(how)), 'the catch, as met, with where and how often');
-  assert.ok(row.includes(`+${Math.round((100 * (60 - r.trained.wins)) / 60)}%`), 'the runs it adds');
+  assert.ok(row.includes('+50%') && row.includes('120/120'), 'the runs it adds, and of how many');
   assert.match(row, /礼物选择 · [^<]*Lab/);
   assert.match(row, /data-sp="60"[^]*?cc-pill cc-good">最佳/);
+});
+test('gym planner: a catch winning a few of the shown runs more by luck is not recommended, and the card says none makes a clear difference; gift options as good as each other are marked about the same', async () => {
+  // Shown, the even runs ask 250, which the trained pair (160) loses and 50, 60 or 61 (4 × 40 more) wins; on the fresh
+  // runs all but two of the 120 ask what the pair has
+  const g = gymGame({ mons: [{ uid: 'a', id: 10, level: 12 }, { uid: 'b', id: 30, level: 12 }], need: (seed) => ((seed < 3000 ? seed % 2 : seed > 3001) ? 150 : 250), pow: { ...POW, 61: 4 } });
+  const r = await computeOf(g, 'gym:2'), row = gymRowOf(g, 'gym:2');
+  assert.deepEqual([r.full, r.catches.length], [false, 0]);
+  assert.ok(row.includes(g.run('T().btCatchNone')) && !row.includes(g.run('T().btCatchHead')));
+  assert.deepEqual([r.gifts[0].best, Array.from(r.gifts[0].near).sort()], [null, [60, 61]]);
+  assert.equal(row.split(`<span class="cc-pill">${g.run('T().btNear')}</span>`).length - 1, 2);
 });
 test('gym planner: during an expedition a catch on the way is from the region it is met in, and one of a species held only on the other side is still offered', async () => {
   // Linked to Johto, only Johto's Pokémon fight there (the game's rule; one with no region is Kanto's). The Johto 50
@@ -7328,7 +8581,7 @@ test('gym planner: during an expedition a catch on the way is from the region it
   g.state.link = { to: 'johto', side: 'to' };
   g.ns.Game.can = (m, kind, reg) => (kind !== 'region' || (reg === 'johto') === ((m.reg || 'kanto') === 'johto') ? null : 'linked');
   const r = await computeOf(g, 'gym:4');
-  assert.deepEqual(Array.from(r.catches, (c) => [c.id, c.how.ch, c.wins, c.n]), [[90, 4, 60, 60]]);
+  assert.deepEqual(Array.from(r.catches, (c) => [c.id, c.how.ch, c.wins, c.n]), [[90, 4, 120, 120]]);
 });
 test('gym planner: during an expedition a gym on the other side is weighed against, and Apply sets, the main team kept there, the one in use here left alone', async () => {
   // You are on Unova's side, its 90 in use. Eve's gym, in Johto, asks 150: more than the 30 kept there has (3 × 30),
@@ -7351,7 +8604,7 @@ test('gym planner: a catch you can get now comes before one further on, even add
   g.ns.Game.DEX = { ...g.ns.Game.DEX, 50: { captureRate: 51 } };
   const r = await computeOf(g, 'gym:2');
   assert.equal(r.trained.wins, 20);
-  assert.deepEqual(Array.from(r.catches, (c) => [c.id, c.how.ch, c.now, c.wins]), [[50, 1, true, 40], [80, 2, false, 60]]);
+  assert.deepEqual(Array.from(r.catches, (c) => [c.id, c.how.ch, c.now, c.wins]), [[50, 1, true, 80], [80, 2, false, 120]]);
   assert.equal(r.catches[0].chance, 0.2);
   assert.match(gymRowOf(g, 'gym:2'), /data-sp="50"[^]*?约 \d+ 场一遇 · 捕获率 20%/);
 });
@@ -7654,7 +8907,7 @@ test('queue Mega Raid: a queued stone\'s Mega Raid up now is worked out, its bes
   assert.match(g.frames.at(-1), /slowbronite：最佳队伍胜率 100%，已换上，前往超级团体战/);
   assert.deepEqual(Array.from(g.state.eventTeams['zone:9070801']), ['megaA', 'f1', 'f2', 'f3', 'f4', 'f5']);
   g.fire(); assert.deepEqual(g.calls.filter((c) => c[0] !== 'save'), [['zone', 9070801]]);
-  g.run('tick()'); assert.match(g.frames.at(-1), /超级团体战 · kanto · Route 12-13 · 游戏会一直重打 · slowbronite还要赢 2 场/);
+  g.run('tick()'); assert.match(g.frames.at(-1), /超级团体战 · kanto · Route 12-13 · slowbronite还要赢 2 场/);
   assert.equal(g.timers.size, 0);
   // A win counts; the stone found ends the hunt there
   g.state.mega = { g: {}, s: {}, r: { slowbronite: 1 } }; g.adv.nodes = [{ ...g.adv.nodes[0] }];
@@ -7703,7 +8956,7 @@ test('queue legend zone: a zone whose team holds one that can\'t go in gets the 
   const g = zoneTeamGame({ mons: box, need: (seed) => (seed % 2 ? 140 : 300), zoneTeam: ['away', 'weak'], under: [{ uid: 'away', id: 485, power: 500 }] });
   assert.match(g.run('zoneStateText(zoneInfo(145), 145)'), /^队伍里的485现在上不了场.+；队列会先模拟，胜率够就换上能上场的最佳队伍再进$/);
   g.run('tick()');
-  assert.match(g.frames.at(-1), /145：传说区域的队伍里有上不了场的，正在模拟能上场的最佳队伍/);
+  assert.match(g.frames.at(-1), /145：队伍里有上不了场的，正在模拟能上场的最佳队伍/);
   await searched(g);
   assert.deepEqual(g.calls.filter((c) => c[0] !== 'save'), []);
   const p = g.run('btRes["zone:145"].best.wins / btRes["zone:145"].best.n');
@@ -7739,7 +8992,7 @@ test('queue legend zone: a zone with no team of its own, where the game would se
   g.state.team = ['trainee'];
   assert.match(g.run('zoneStateText(zoneInfo(145), 145)'), /^区域没单独配队，进去会用主队伍；队列会先模拟，胜率够就换上能上场的最佳队伍再进$/);
   g.run('tick()');
-  assert.match(g.frames.at(-1), /145：传说区域没单独配队，进去会用主队伍；正在模拟最佳队伍/);
+  assert.match(g.frames.at(-1), /145：传说区域没单独配队，正在模拟最佳队伍/);
   await searched(g);
   assert.deepEqual(g.calls.filter((c) => c[0] !== 'save'), []);
   const p = g.run('btRes["zone:145"].best.wins / btRes["zone:145"].best.n');
@@ -7833,7 +9086,7 @@ test('queue ✦: a zone\'s ✦ step added on its Battles row is an entry of its 
   assert.ok(Array.from(g.state.eventTeams['zone:145']).includes('mewtwo'));
   g.run('tick()'); assert.match(g.frames.at(-1), /去传说区域抓异色145/);
   g.fire(); assert.deepEqual(g.calls.filter((c) => c[0] !== 'save'), [['zone', 145, 6]]);
-  g.run('tick()'); assert.match(g.frames.at(-1), /精英 ✦ · .+ · 游戏会一直重打到抓到异色145 · 每赢一次 1% · 已投 0 球/);
+  g.run('tick()'); assert.match(g.frames.at(-1), /精英 ✦ · 异色145 · .+ · 每胜 1% · 已投 0 球/);
   assert.equal(g.timers.size, 0);
   // The game fights again after each loss: four lost, one won, then four lost leave it in; the fifth in a row does not
   for (let i = 0; i < 4; i++) g.fight();
@@ -7852,7 +9105,7 @@ test('queue ✦: at stage 2 the queue goes in to catch, the Balls thrown so far 
   assert.equal(g.run('btRes["elite:145:c2"].best.wins > 0'), true);
   g.run('tick(); tick()'); g.fire();
   assert.deepEqual(g.calls.filter((c) => c[0] !== 'save'), [['zone', 145, 6]]);
-  g.run('tick()'); assert.match(g.frames.at(-1), /游戏会一直重打到抓到异色145 · 每赢一次 1% · 已投 3 球/);
+  g.run('tick()'); assert.match(g.frames.at(-1), /精英 ✦ · 异色145 · .+ · 每胜 1% · 已投 3 球/);
   g.state.stats.wins++; g.state.elite[145].cx.tries = 4; g.fight();
   assert.match(g.frames.at(-1), /已投 4 球/);
   assert.equal(g.run('zoneRun.lost'), 0);
@@ -7964,7 +9217,7 @@ test('battles: the week\'s Legendary Mega Raid sits at its capture step until th
   g.ns.CONFIG.ELITE.CHROMA = { CATCH: 0.01 };
   const f = g.run('btFights().find((x) => x.kind === "mraid")');
   assert.deepEqual([f.key, f.tier, f.chroma], ['mraid:71501:2026-12-01:7', 7, 0]);
-  assert.match(rowOf(g, '(x) => x.kind === "mraid"'), /本周传说超级团体战 · 捕获 · 每赢一次 1% 抓到/);
+  assert.match(rowOf(g, '(x) => x.kind === "mraid"'), /本周传说超级团体战 · 捕获 · 每胜 1% 抓到/);
   const res = await battleOf(g, 'mraid');
   assert.deepEqual(Array.from(res.best.uids), ['mewtwo', 'megaA', 'f1', 'f2', 'f3', 'f4']);
   assert.equal(res.best.wins, 60);
@@ -8066,9 +9319,13 @@ test('battles: an Elite League is listed at its next tier and played as the game
 
 // The daily modes on a fake game. The Pokéblock boss's attack comes from a stand-in for the game's plan, worked out from
 // the team in order and the day: later places strike more often, and each of its four steps is a bar of 100. A Candy
-// Factory run, started as the game's newRun starts one (once a day, with the mode's own team), reaches a floor set by
-// the team's power and the run's seed. Pokémon with id 999 come from across a link, which neither mode lets in.
+// Factory run, started as the game's newRun starts one (once a day, with the mode's own team), has one of its team go
+// down a step and reaches a floor set by the team's power and the run's seed. The module reads the run's Pokémon from a
+// cache, made anew by a new run and emptied by finish only when there is a run, as the game's. Pokémon with id 999 come
+// from across a link, which neither mode lets in.
 function dailyGame({ mons, teams = {}, played = false }) {
+  let cache = null;
+  const own = () => (cache ||= (G.S.candy.run?.mons || []));
   const day = { day: '2026-03-01', boss: 143, taste: 'atk', type: 'fire' }, days = [];
   const STEPS = [{ lv: 50 }, { lv: 70 }, { lv: 85 }, { lv: 100 }];
   const plan = (team, d) => {
@@ -8079,13 +9336,13 @@ function dailyGame({ mons, teams = {}, played = false }) {
   const g = game({ more: () => ({
     LegendZones: { ZONES: [], ROAM_ZONES: [], leagueOpen: () => false, leagueBest: () => 0 },
     BlocBoss: { TEAM_KEY: 'bloc', unlocked: () => true, today: () => day, allowed: (m) => m.id !== 999, stepsOf: () => STEPS, plan },
-    CandyRun: { TEAM_KEY: 'candy', unlocked: () => true, today: () => day, allowed: (m) => m.id !== 999, poolOf: () => [{ id: 4 }] },
+    CandyRun: { TEAM_KEY: 'candy', unlocked: () => true, today: () => day, allowed: (m) => m.id !== 999, poolOf: () => [{ id: 4 }], finish: () => { if (G.S.candy.run) { G.S.candy.run = null; cache = null; } } },
   }) });
   const G = g.ns.Game, getMon = (u) => G.S.mons.find((m) => m.uid === u);
   let dice = null;
   Object.assign(G, {
     sandbox: (state, fn) => { const real = G.S; G.S = state; try { return fn(); } finally { G.S = real; } },
-    awayDice: (seed) => ({ seed: +String(seed).split('|').pop() }), setDice: (d) => { dice = d; },
+    awayDice: (seed) => ({ seed: +String(seed).split('|').pop() }), setDice: (d) => { dice = d; }, setClock: (t) => { g.clock = t; },
     getMon, allMons: () => [...G.S.mons], underMons: () => [], isLegend: () => false, speciesOf: (m) => m && `sp:${m.id}`,
     // As the game's: every Mega (an id from 70000) one being, so a team holds one Mega
     beingOf: (m) => m && (m.id >= 70000 ? 'mega' : `mon:${m.id}`), holdsOne: (list, m) => list.some((u) => G.beingOf(getMon(u)) === G.beingOf(m)),
@@ -8096,14 +9353,17 @@ function dailyGame({ mons, teams = {}, played = false }) {
     startTower: (_ignore, kind, from) => {
       const S = G.S;
       if (kind !== 'candy' || S.candy?.run || S.candy?.played === day.day) return false;
-      S.candy = { ...S.candy, played: day.day, run: { floor: from, team: [...S.eventTeams.candy] } };
+      S.candy = { ...S.candy, played: day.day, run: { floor: from, team: [...S.eventTeams.candy], mons: S.eventTeams.candy.map((u) => ({ id: getMon(u).id, hp: 1 })) } };
+      cache = null;
       S.adv.tower = { kind };
       return true;
     },
     step: () => {
       const S = G.S, power = S.candy.run.team.reduce((s, u) => s + (getMon(u)?.power || 0), 0);
+      const up = own().find((m) => m.hp > 0);
+      if (up) { up.hp = 0; return [{ type: 'enemyKo' }]; }
       S.adv.tower = null;
-      S.candy.run = null;
+      g.ns.CandyRun.finish();
       return [{ type: 'towerEnd', floor: Math.floor(power / 10) + (dice.seed % 3) }];
     },
   });
@@ -8153,6 +9413,22 @@ test('battles: Candy Factory runs start fresh from floor 1 even after today\'s, 
   g.state.candy.run = null;
   assert.equal(g.run('btApply("candy:2026-03-01")'), true);
   assert.deepEqual(Array.from(g.state.eventTeams.candy), Array.from(res.best.uids));
+});
+test('battles: the Candy Factory\'s port playing as the game does stays on, each part of a run checked read from its own run; one playing apart is turned off and the floors shown stay the game\'s', async () => {
+  const search = async (port) => {
+    const mons = Array.from({ length: 6 }, (_, i) => ({ uid: `c${i + 1}`, id: 201 + i, power: 10 * (i + 1) }));
+    const g = dailyGame({ mons, teams: { candy: mons.map((m) => m.uid) } });
+    if (port) g.run(`btEng = { tower: (adv, max) => {
+      let steps = 0, end = null;
+      while (!end && adv.tower && steps < max) { end = (NS.Adventure.step() || []).find((e) => e.type === 'towerEnd') || null; steps++; ${port} }
+      return { end, steps, ties: 0 };
+    } }`);
+    const res = await battleOf(g, 'candy');
+    return [res.now.floor, res.now.top, res.now.n, port ? g.run('btTrialEng.candy.on') : null];
+  };
+  assert.deepEqual(await search(null), [22, 23, 12, null]);
+  assert.deepEqual(await search('/* as the game */'), [22, 23, 12, true]);
+  assert.deepEqual(await search('if (end) end.floor += 5;'), [22, 23, 12, false]);
 });
 test('battles: a Candy Factory team in place short of a full one is offered full, even when the one more adds no floor', async () => {
   // Five strong ones in place and a weak one whose power adds no floor to theirs: the five alone get as far
@@ -8220,7 +9496,7 @@ function towerGame({ mons, run = null, hold = false, banFloors = 0, mods = {} })
   let dice = null;
   Object.assign(G, {
     sandbox: (state, fn) => { const real = G.S; G.S = state; try { return fn(); } finally { G.S = real; } },
-    awayDice: (seed) => ({ seed: +String(seed).split('|').pop() }), setDice: (d) => { dice = d; }, regionDone: (k) => k === 'hoenn',
+    awayDice: (seed) => ({ seed: +String(seed).split('|').pop() }), setDice: (d) => { dice = d; }, setClock: (t) => { g.clock = t; }, regionDone: (k) => k === 'hoenn',
   });
   Object.assign(g.ns.Adventure, {
     ensure: () => G.S.adv,
@@ -8294,6 +9570,65 @@ test("battles: the Battle Tower's port is held to the game's steps, so one that 
   assert.deepEqual(await search(plays(0)), { shown: game.shown, on: true });
   assert.deepEqual(await search(plays(5)), { shown: game.shown, on: false });
   assert.deepEqual(await search('() => { throw new Error("port"); }'), { shown: game.shown, on: false });
+});
+test("battles: a Battle Tower port playing apart from the game only deep in a run, past a speed tie, is found out by the part of a run checked there", async () => {
+  // 60 in the box: a run is some 120 steps. The port ties on its first step and, from floor 90 on, leaves one standing
+  // that the game has down
+  const search = async (from) => {
+    const g = towerGame({ mons: towerMons(60) });
+    g.run(`btEng = { tower: (adv, max) => {
+      let steps = 0, end = null, ties = 0;
+      while (!end && adv.tower && steps < max) {
+        const run = NS.Game.S.tower.run;
+        if (run.floor === 1) ties++;
+        end = (NS.Adventure.step() || []).find((e) => e.type === 'towerEnd') || null; steps++;
+        if (!end && run.floor === ${from}) run.mons[59].hp = 0;
+      }
+      return { end, steps, ties };
+    } }`);
+    const res = await battleOf(g, 'tower');
+    return [res.fresh.floor, res.fresh.lo, res.fresh.hi, g.run('btTrialEng.tower.on')];
+  };
+  assert.deepEqual(await search(0), [121, 120, 122, true]);
+  assert.deepEqual(await search(90), [121, 120, 122, false]);
+});
+test('battles: the Battle Tower\'s week ending while it is worked out ends the search, and its port stays on', async () => {
+  const g = towerGame({ mons: towerMons(6) });
+  g.run(`btEng = { tower: (adv, max) => {
+    let steps = 0, end = null;
+    while (!end && adv.tower && steps < max) { end = (NS.Adventure.step() || []).find((e) => e.type === 'towerEnd') || null; steps++; }
+    return { end, steps, ties: 0 };
+  } }`);
+  // The new week starts some looks into the search
+  const weekKey = g.ns.Tower.weekKey;
+  let looks = 0, failed = null;
+  g.ns.Tower.weekKey = () => (++looks > 10 ? '2026-12-07' : weekKey());
+  g.run('(() => { const f = btFights().find((x) => x.kind === "tower"); return btSearchOf(f)(f, { runs: 0, stop: false }); })()').catch((e) => { failed = e; });
+  for (let i = 0; i < 2000 && !failed; i++) {
+    await new Promise((resolve) => setImmediate(resolve));
+    for (const [id, t] of [...g.timers]) { g.timers.delete(id); t.fn(); }
+  }
+  assert.ok(failed?.over);
+  assert.equal(g.run('btTrialEng.tower.on'), true);
+});
+test('battles: while a Battle Tower run waits its turn, the game\'s dice and clock are its own again and its module reads the live run', async () => {
+  const mons = towerMons(6);
+  const g = towerGame({ mons, run: { week: '2026-11-30', floor: 5, mons: mons.map((m, i) => ({ uid: `t:${m.uid}`, id: m.id, hp: i ? 0 : 1 })) } });
+  let dice = null, seen = 0, t = Date.now();
+  const setDice = g.ns.Game.setDice, live = g.state.tower.run;
+  g.ns.Game.setDice = (d) => { dice = d; setDice(d); };
+  // Every look at the clock is 40 ms on, so each step is a piece of its own
+  g.run('globalThis.Date = class extends Date { static now() { return globalThis.lookAt(); } }');
+  g.run('globalThis').lookAt = () => (t += 40);
+  let res = null;
+  g.run('(() => { const f = btFights().find((x) => x.kind === "tower"); return btTowerSearch(f, { runs: 0, stop: false }); })()').then((r) => { res = r; });
+  for (let i = 0; i < 5000 && !res; i++) {
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual([dice, g.clock ?? null, g.ns.Tower.left(), g.state.tower.run === live, live.floor], [null, null, 1, true, 5]);
+    for (const [id, timer] of [...g.timers]) { g.timers.delete(id); timer.fn(); seen++; }
+  }
+  assert.ok(seen > 50, 'in pieces');
+  assert.deepEqual([res.fresh.lo, res.fresh.hi, res.cont.lo, res.cont.hi], [12, 14, 6, 8]);
 });
 // The Battle Tower's bans on the fake game (towerGame, each copy holding tackle banned taking a run banFloors on):
 // Seviper (rank 0, level 100) hits with tackle or sludge bomb, which poisons 30% of the time, and has glare banned
@@ -8386,10 +9721,10 @@ function raidGame({ mons, held, friends = [], raids }) {
     if ((R.bots[r]?.length || 0) < 6) { R.bots[r] = Array.from({ length: 6 }, (_, i) => ({ key: `bot-new${i}`, name: `New ${i}`, mons: [{ uid: `bot-new${i}-0`, id: 40 + i, power: 1 }] })); R.pick[r] = []; }
     return R.bots[r];
   };
-  let dice = null;
+  let dice = null, clock = null;
   Object.assign(G, {
     sandbox: (state, fn) => { const real = G.S; G.S = state; try { return fn(); } finally { G.S = real; } },
-    awayDice: (seed) => ({ seed: +String(seed).split('|').pop() }), setDice: (d) => { dice = d; }, maxHp: (e) => e.max,
+    awayDice: (seed) => ({ seed: +String(seed).split('|').pop() }), setDice: (d) => { dice = d; }, setClock: (t) => { clock = t; }, maxHp: (e) => e.max,
     getMon, allMons: () => [...G.S.mons], underMons: () => [], isLegend: () => false, beingOf: (m) => m && `mon:${m.id}`,
     holdsOne: (list, m) => list.some((u) => getMon(u)?.id === m?.id), eventTeam: (key) => (G.S.eventTeams[key] ||= []),
   });
@@ -8426,7 +9761,7 @@ function raidGame({ mons, held, friends = [], raids }) {
   g.state.team = [];
   g.state.eventTeams = { 'raid:kanto': held };
   if (raids) g.state.raids = raids;
-  return { ...g, posts, emits };
+  return { ...g, posts, emits, clock: () => clock };
 }
 const pair = (key, name, a, b) => ({ key, name, mons: [{ uid: `${key}-0`, id: 10 + a, power: a }, { uid: `${key}-1`, id: 11 + b, power: b }] });
 test('raids: the best of your two and of the allies offered, the faster of two always winning, friends first of two alike; the save and the news feed stay as they were and the Events page is never redrawn; Apply puts your two in and picks the allies', async () => {
@@ -8463,6 +9798,20 @@ test('raids: the best of your two and of the allies offered, the faster of two a
   assert.deepEqual(Array.from(g.state.eventTeams['raid:kanto']), ['a', 'b']);
   assert.deepEqual(Array.from(g.state.raids.pick.kanto), Array.from(res.best.allies));
   assert.ok(g.calls.some((c) => c[0] === 'save'));
+});
+test('raids: a best team no surer than the one in place but faster is offered for that, not as about the same; all runs are played at the moment the search starts', async () => {
+  const friends = ['Gary', 'Tracey'].map((name) => ({ uid: name.toLowerCase(), name, status: 'accepted', raidBy: pair(name[0], name, 10, 10).mons }));
+  const trainers = [pair('bot-s', 'Strong', 101, 100), pair('bot-u', 'Strong2', 101, 100), ...[1, 2, 3, 4].map((i) => pair(`bot-w${i}`, `Weak ${i}`, 10, 10))];
+  const g = raidGame({
+    mons: ['a', 'b'].map((uid, i) => ({ uid, id: 101 + i, power: 60 })), held: ['a', 'b'], friends,
+    raids: { done: {}, pick: { kanto: ['f-gary', 'f-tracey'] }, bots: { kanto: trainers }, botsV: 3, botsBoss: { kanto: 6 }, allies: [] },
+  });
+  const step = g.ns.Adventure.step, clocks = new Set();
+  g.ns.Adventure.step = () => { clocks.add(g.clock()); return step(); };
+  const r = await battleOf(g, 'raid'), row = rowOf(g, '(x) => x.kind === "raid"');
+  assert.deepEqual([r.now.wins, r.best.wins, r.best.turns < r.now.turns], [60, 60, true]);
+  assert.ok(row.includes('data-bt-apply') && !row.includes(g.run('T().btNear')));
+  assert.deepEqual([clocks.size, clocks.has(null), g.clock()], [1, false, null]);
 });
 test('raids: a region whose trainers the game has not drawn in the save, or would draw again as it opens (for another boss, or with another stat), waits for you to open it there, the save left as it was; a Battles tab kept from an earlier version opens on Raids', () => {
   const six = (stat) => [1, 2, 3, 4, 5, 6].map((i) => ({ key: `bot-${i}`, name: `Bot ${i}`, mons: [{ uid: `bot-${i}-0`, id: 40 + i, power: 1, ...(stat ? { statMult: stat } : {}) }] }));

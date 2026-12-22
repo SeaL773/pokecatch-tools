@@ -29,18 +29,20 @@ Source code, release notes and issues: [github.com/SeaL773/pokecatch-tools](http
 </tr>
 <tr>
 <td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/gems-en.png" width="100%" alt="Mining, the next gems: for each geode, the gems it opens into next, the ones a tier above or with a Mega Stone framed"><br><b>Geode gems</b><br>What each geode opens into next</td>
-<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/battles-en.png" width="100%" alt="Battles tab, Next gyms: the next gym's opponents and level cap, your odds at today's levels and trained to the cap, and the best team with an Apply button"><br><b>Battles</b><br>Your odds and the best team</td>
+<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/battles-en.png" width="100%" alt="Battles tab, Gyms: the next gym's opponents and level cap, your odds at today's levels and trained to the cap, and the best team with an Apply button"><br><b>Battles</b><br>Your odds and the best team</td>
 <td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/elite-en.png" width="100%" alt="Battles, Elite: a region's legends at their next Elite tier, the odds of your current team and of the best one, with an Apply button"><br><b>Elite</b><br>Your odds at each legend's next tier</td>
 </tr>
 </table>
 
-**Mining** also shows each team's exact floors and loot. **Battles** also works out the roaming legendaries you have not caught yet (under **Legends**), and shows the moves worth banning in a fight, and those that take the Battle Tower higher, which **Apply bans** sets once and **Put back** undoes. Each section's **?** explains it in full.
+**Mining** also shows each team's exact floors and loot. **Battles** also works out the roaming legendaries you have not caught yet (under **Legends**), and shows the moves worth banning in a fight, and those that take the Battle Tower higher, which **Apply bans** sets once and **Put back** undoes. Each chance shows the runs it comes from and, where it matters, the weather; a card tells you when to work it out again. For a gym or a roaming legendary, **Apply** replaces your main team, and **Put team back** returns it; the **Gyms** view is there while you have a gym or Champion left to beat. Each section's **?** explains it in full.
+
+The search on **Hunt** and **Shiny** takes a Pokémon's English or Chinese name. After you remove a queue entry, sort the queue or reset the drops, a message offers **Undo** for 8 seconds.
 
 The game's own **Tastes** window also gets a **Rainbow Pokéblock forecast**: the tastes the [PokeCatch Online guide](https://eeeeeeeedison.github.io/pokecatch-online-guide/) recommends, what each of the next 5 Rainbow Pokéblocks draws, and the first block that gets the dislike right, then both.
 
-The game's own **Trade** screen shows under each of your offers how it ends and when, which the game settles as you post it. A shiny offer nobody will take comes back with its fee as it expires, holding one of the day's shiny trades until then; withdrawing it frees that, but its fee is not paid back. Posting a shiny for a given species also shows its exact chance of being accepted, which follows the demand and the market's mood when a trainer comes.
+The game's own **Trade** screen shows under each of your offers how it ends and when, which the game settles as you post it. A shiny offer nobody will take comes back with its fee as it expires, holding one of the day's shiny trades until then; withdrawing it frees that, but its fee is not paid back. Posting a shiny for a given species also shows its exact chance of being accepted, which follows the demand and how busy the market is while it is up.
 
-Battles and Mining play their fights in a port of the game's own battle code, checked against the game's as they go (a port that runs apart is turned off and the game's is used), so teams are worked out several times faster. Each chance shows how long a win takes at your game speed. Of two teams that do as well, the one with shinies is picked. In a fight the queue plays again and again, a team with fewer Pokémon, down to one, is picked when it wins as often and faster: a legend zone's boss takes on the whole team at once and has the same health however many come, so one far weaker than the rest only slows it down.
+Battles and Mining play their fights in a port of the game's own battle code, checked against the game's as they go (a port that runs apart is turned off and the game's is used), so teams are worked out several times faster. Under each chance is how long a win takes at your game speed. Of two teams that do as well, the one with shinies is picked. In a fight the queue plays again and again, a team with fewer Pokémon, down to one, is picked when it wins as often and faster: a legend zone's boss takes on the whole team at once and has the same health however many come, so one far weaker than the rest only slows it down.
 
 ## Install
 
@@ -54,15 +56,15 @@ Your manager keeps the script up to date from Greasy Fork; **Settings** shows th
 
 ## Automation
 
-Choose a mode on the **Hunt** tab's **Auto** card. The status bar at the top shows what is running; **Pause** and **Resume** switch it in one tap. Before the first use, select **Got it** in the panel.
+Choose a mode on the **Hunt** tab's **Auto** card. The status bar at the top shows what is running; **Pause** holds everything automatic at once, berries and coin drops too, until **Resume**. Before the first use, select **Got it** in the panel.
 
 | Feature | Where | What it does |
 | --- | --- | --- |
-| **Replay chapter** | Hunt · Auto | Replays after your targets, after the items or after step N |
+| **Replay chapter** | Hunt · Auto | Replays after your targets, after the items or after step N; with several targets, a catch leaves it on the rest |
 | **Hunt queue** | Hunt · Auto | Goes to the best chapter and works through your queue in order |
 | **Elite ✦** | Battles · Elite | Queues a legend's shiny past Elite V, or a Genesect Drive's shiny raid; the hunt queue puts in the best team and fights until the catch |
 | **Steer to shinies** | Shiny | Lands the next wild shiny on the one you picked; while a shiny is still due on the run, the other modes wait for its battle |
-| **Berries** | Hunt · Berries | Eats rarity berries for the target and keeps buff berries on |
+| **Berries** | Hunt · Berries | Eats rarity berries for the target and keeps buff berries on; one of no use where you are waits |
 | **Auto drop** | Casino · Coin Pusher | Drops coins on the landing, for the prize set as your goal |
 
 Every move waits a random 1.5–4 seconds and uses the game's own controls.
@@ -81,12 +83,13 @@ Every move waits a random 1.5–4 seconds and uses the game's own controls.
 - **No save edits of its own.** Changes go through the game's own controls; **Apply** sets a team the way the game's team pickers do, and **Apply bans** sets bans the way the game's moves screen does.
 - **Advice only where it says so.** Slots and pachinko never spin; the Coin Pusher drops only while **Auto drop** is on; Mining never sends; fights are worked out on a copy of your save in the game's sandbox, and the copy is never saved or sent.
 - **Own storage.** Settings and the queue live under `cc-*` keys, plus a few shared with Egg Stargazing.
-- **Network.** Only the game's own files, and a check of Greasy Fork for a newer version at most once a day. No analytics; `@grant none`.
-- **Checked builds only.** After a game update it stays off until a compatible version is out; while off it only shows a notice at the top of the page, with an update link.
+- **Network.** Only the game's own files, and a check of Greasy Fork at most once a day: the newest version, and the game builds it is checked on. No analytics; `@grant none`.
+- **Checked builds only.** After a game update it stays off, with only a notice at the top of the page, until that update has been checked. If the update changes nothing for the script, your version stays as it is and starts again once you reload the game; if it does, a new version follows, and the notice links to it.
 
 ## Troubleshooting
 
-- **No button after a game update:** a new version usually follows within half an hour. Click **Update the userscript** in the notice at the top of the page (or check for updates in your manager), then refresh the game.
+- **No button after a game update:** the update is usually checked within half an hour. After a while, click **Update the userscript** in the notice at the top of the page (or check for updates in your manager), then refresh the game.
+- **Something looks wrong:** click **Copy details** in **Settings** and paste it into your report: the version, what is switched on and where errors happened, nothing of your save.
 - **Installed while the game was open:** refresh the game.
 - **A notice says it started after the game:** refresh the game. If the notice comes back: in Tampermonkey on Firefox, open **Settings**, set **Config mode** to **Advanced**, then under **Security** set **Content Script API** to **UserScripts API**, the default (**UserScripts API Dynamic** starts it only after the game has loaded), and click **Save**; in Violentmonkey, turn on **Synchronous page mode** under **Settings** → **Advanced**.
 - **No button and no notice:** press F12 and open the **Console**: the line starting with `[PokeCatch Tools` says why it stopped and which version is installed. Include it when you report a problem.

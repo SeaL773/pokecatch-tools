@@ -1,0 +1,336 @@
+  // ---------- Drop stats (game v0.6.1) ----------
+  // What the game's own counters gained since this chapter started here (a League's rooms count as one, as its runs go
+  // on through them and a defeat sends them back to the first: dropCh), or since a reset: battles, catches, eggs
+  // hatched, prize money (Game.earn), coins, and every item into the bag but those bought (dropShops). Mega Stones never
+  // reach the bag: the game keeps each one's [held, used] count in S.mega (g normal, s shiny), and their sum only grows.
+  // EXP has no counter: each team member's level and progress is read every tick, with xpForNext for the levels in
+  // between, so EXP lost at the level cap does not count, nor EXP over a reading candies were fed in (dropFed). Kept in
+  // cc-drops: a reload carries on for the same trainer and chapter.
+  const DROP_COUNTS = ['battles', 'caught', 'hatched', 'earned', 'coinIn'];
+  const dropsState = (v) => (v && typeof v === 'object' && typeof v.who === 'string' && Number.isFinite(v.at) && Number.isFinite(v.xp)
+    && v.base && typeof v.base === 'object' && v.team && typeof v.team === 'object' ? v : null);
+  let drops = dropsState(store.get('drops', null));
+  // The chapter drops count for: a League's first room for each of its rooms
+  const dropCh = (ch) => { try { return NS.STORY.leagueOf(ch)?.[0] ?? ch; } catch { return ch; } };
+  // A purchase is one call in the game: it takes the price and puts the item in the bag, counted in stats.itemIn as a
+  // drop is. The shop's price is counted in stats.spent (shop, or candy for EXP Candies), the Battle Tower's Battle
+  // Points in S.tower.bpOut; the event shop's shards have no such count, so those gone from S.events.shards stand for
+  // it. At each reading what a shop took since the last one (dropSeen) bought the items that came in with it: its
+  // costliest first, as many as both allow, so a drop of the same item in between stays a drop.
+  const dropShops = () => {
+    const C = NS.CONFIG || {}, G = NS.Game;
+    const each = (list, price) => (Array.isArray(list) ? list : []).map((e) => ({ id: e.id, price: price(e), n: +e.amount || 1 })).filter((e) => e.price > 0);
+    return [
+      [(S) => (+S.stats?.spent?.shop || 0) + (+S.stats?.spent?.candy || 0), each(C.SHOP, (e) => { try { return +G.shopPrice(e) || 0; } catch { return 0; } })],
+      [(S) => +S.tower?.bpOut || 0, each(C.TOWER?.SHOP, (e) => +e.price || 0)],
+      [(S) => -(+S.events?.shards || 0), each((C.EVENT_SHOP || []).filter((e) => e.cost === 'shards'), (e) => +e.price || 0)],
+    ];
+  };
+  // EXP Candies and Rare Candies fed from the bag go to any Pokémon, and the game counts them nowhere: so a reading over
+  // which the bag lost one (those come in counted) adds no EXP, and a battle won within the same tick goes uncounted
+  // rather than the candies counting. One sold does the same.
+  const dropCandies = () => Object.fromEntries([...Object.keys(NS.CONFIG?.EXP_CANDIES || {}), 'rare-candy'].map((k) => [k, heldCount(k)]));
+  const dropFed = (seen, now, held) => !!seen?.held && Object.entries(held).some(([k, n]) => (seen.held[k] || 0) + (now.items[k] || 0) - (seen.items[k] || 0) > n);
+  let dropSeen = null;
+  function dropCounts() {
+    const S = NS.Game.S, st = S.stats || {}, out = { items: {}, megas: {} };
+    for (const k of DROP_COUNTS) out[k] = Math.max(0, Math.floor(+st[k] || 0));
+    for (const [id, n] of Object.entries(st.itemIn && typeof st.itemIn === 'object' ? st.itemIn : {})) if (+n > 0) out.items[id] = Math.floor(+n);
+    // A shiny Mega Stone counts under its key with a trailing *
+    for (const [side, mark] of [['g', ''], ['s', '*']]) {
+      const held = S.mega?.[side];
+      for (const [key, v] of Object.entries(held && typeof held === 'object' ? held : {})) {
+        const n = gemSum(v);
+        if (n > 0) out.megas[key + mark] = n;
+      }
+    }
+    return out;
+  }
+  // The EXP one Pokémon took in between two readings: the rest of its old level, the levels between, its new progress
+  function xpBetween([lv, xp], m) {
+    if (!(m.level > lv || (m.level === lv && m.xp > xp))) return 0;
+    let sum = m.xp - xp;
+    for (let l = lv; l < m.level; l++) sum += Math.max(0, +NS.Game.xpForNext?.(l, m) || 0);
+    return Math.max(0, sum);
+  }
+  function trackDrops() {
+    const adv = ADV(), S = NS.Game.S, who = trainerKey(), before = JSON.stringify(drops);
+    if (!drops || drops.who !== who || (!special(adv) && drops.ch !== dropCh(adv.chapter))) {
+      dropSeen = null;
+      // A fresh start waits until the game has played any time away, which belongs to before it
+      if (catchUpOwed()) {
+        drops = null;
+        if (before !== 'null') store.del('drops');
+        return;
+      }
+      drops = { who, ch: special(adv) ? null : dropCh(adv.chapter), at: Date.now(), base: dropCounts(), xp: 0, team: {}, bought: {} };
+    }
+    // A counter the game started over counts again from nought
+    const now = dropCounts(), base = drops.base;
+    for (const k of DROP_COUNTS) if (!Number.isFinite(base[k])) base[k] = now[k]; else if (now[k] < base[k]) base[k] = 0;
+    for (const k of ['items', 'megas']) {
+      if (!base[k] || typeof base[k] !== 'object') base[k] = { ...now[k] };
+      for (const [id, n] of Object.entries(base[k])) if (!((now[k][id] || 0) >= n)) base[k][id] = 0;
+    }
+    // What each shop took since the last reading bought the items that came in with it (dropShops)
+    const shops = dropShops(), seen = dropSeen, held = dropCandies();
+    const bought = drops.bought && typeof drops.bought === 'object' ? drops.bought : (drops.bought = {});
+    dropSeen = { items: now.items, paid: shops.map(([paid]) => paid(S)), held };
+    if (seen) {
+      const came = {};
+      for (const [id, n] of Object.entries(now.items)) if (n > (seen.items[id] || 0)) came[id] = n - (seen.items[id] || 0);
+      shops.forEach(([, list], i) => {
+        let left = dropSeen.paid[i] - seen.paid[i];
+        for (const e of list.filter((e) => came[e.id] >= e.n).sort((a, b) => b.price - a.price)) {
+          const k = Math.min(Math.floor(left / e.price), Math.floor(came[e.id] / e.n));
+          if (k > 0) { bought[e.id] = (bought[e.id] || 0) + k * e.n; came[e.id] -= k * e.n; left -= k * e.price; }
+        }
+      });
+    }
+    // The team fighting (the road's, as the game gives battles' EXP); a member that joins it counts from its first
+    // reading
+    const mons = new Map((S.mons || []).map((m) => [m.uid, m])), team = {}, fed = dropFed(seen, now, held);
+    for (const uid of teamUidsNow()) {
+      const m = mons.get(uid);
+      if (!m || !Number.isFinite(m.level) || !Number.isFinite(m.xp)) continue;
+      const was = drops.team[uid];
+      if (!fed && Array.isArray(was) && Number.isFinite(was[0]) && Number.isFinite(was[1])) drops.xp += xpBetween(was, m);
+      team[uid] = [m.level, m.xp];
+    }
+    drops.team = team;
+    if (JSON.stringify(drops) !== before) store.set('drops', drops);
+  }
+  // What came in so far: the counts, the items not bought and the Mega Stones ([key, shiny, n]) by how many came in, and
+  // the shinies caught or hatched since the start
+  function dropGains() {
+    if (!drops) return null;
+    const now = dropCounts(), base = drops.base, out = { ms: Math.max(0, Date.now() - drops.at), xp: Math.round(drops.xp) };
+    for (const k of DROP_COUNTS) out[k] = Math.max(0, now[k] - (base[k] || 0));
+    const gained = (k, less) => Object.entries(now[k]).map(([id, n]) => [id, n - (+base[k]?.[id] || 0) - (+less?.[id] || 0)]).filter(([, n]) => n > 0)
+      .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+    out.items = gained('items', drops.bought);
+    out.megas = gained('megas').map(([id, n]) => [id.replace(/\*$/, ''), id.endsWith('*'), n]);
+    out.shiny = (NS.Game.S.mons || []).filter((m) => m.shiny && +m.caughtAt >= drops.at).length;
+    return out;
+  }
+  // Starts the record over. Returns its undo: the former record, read up to the reset, goes on with the EXP and purchases
+  // since added; its other counts come from the game's own counters, which never stopped. Nothing once another chapter or
+  // trainer has begun a record of its own.
+  function resetDrops() {
+    trackDrops();
+    const was = drops;
+    drops = null;
+    trackDrops();
+    return () => {
+      trackDrops();
+      const now = drops;
+      if (!was || (now && (now.who !== was.who || (now.ch != null && now.ch !== was.ch)))) return;
+      if (now) {
+        was.xp += now.xp; was.team = now.team;
+        for (const [id, n] of Object.entries(now.bought)) was.bought[id] = (was.bought[id] || 0) + n;
+      }
+      drops = was;
+      store.set('drops', drops);
+    };
+  }
+
+  // ---------- Eggs (game v0.6.1) ----------
+  // Read-only daycare forecast (was Egg Stargazing). Egg #k: fixedRoll('egg', k, 1) picks the laying parent,
+  // fixedRoll('egg', k, 2) makes a Pichu egg from Pikachu or Raichu the Spiky-eared Pichu, and the egg is shiny when
+  // fixedRoll('egg', k) < rate. Who lays is the game's own check (Game.canLay); what it lays and the rates follow the
+  // game's data, read live: its PENSION config, its pre-evolutions (Game.PREVO), form eggs (FORMS.LIST) and regions
+  // (STORY.REGIONS). From v0.5.192 a game linked to an account asked the server whether a numbered egg is shiny when it
+  // hatched (Cloud.eggOpen), which nothing here can foresee: for one, only who lays what is forecast. Since v0.6.24 the
+  // game rolls every egg itself (serverRolls).
+  const EGG_SEARCH = 30000, EGG_LATER = 16;   // eggs searched for the next of each tier; eggs listed after the next
+  const eggPension = () => NS.CONFIG?.PENSION || {};
+  // The game's egg shiny rates: base, a shiny parent (one laid by an older version), a Belue Berry's factor
+  const eggRates = () => {
+    const P = eggPension();
+    return { base: +P.SHINY_RATE || 1 / 512, parent: +P.SHINY_PARENT_RATE || 1 / 16, old: +P.SHINY_PARENT_RATE_OLD || 0.1, berry: +P.SHINY_BERRY_MULT || 2 };
+  };
+  const eggBase = (id) => { try { return NS.FORMS?.baseOf?.(id) ?? id; } catch { return id; } };
+  // The egg a form lays (Burmy's cloaks, Rotom's appliances, Deerling's seasons, Flabébé's flowers, Pumpkaboo's sizes)
+  const eggFormEgg = (id) => { try { return (NS.FORMS?.LIST || []).find((f) => f.id === id)?.egg ?? null; } catch { return null; } };
+  // Save fields are untrusted (imports, other tools): ids and egg numbers end up in markup and loops
+  const eggArr = (v) => (Array.isArray(v) ? v : []);
+  const eggIsId = (v) => Number.isInteger(v) && v > 0;
+  const eggCount = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : null);
+
+  // A game linked to an account: these are the game's own account keys; only their existence is checked.
+  const EGG_CLOUD_KEYS = ['pokecatch-cloud-user', 'sb-qglircqqrtgdvxawisoz-auth-token'];
+  const eggLinked = () => EGG_CLOUD_KEYS.some((k) => { try { return !!localStorage.getItem(k); } catch { return false; } });
+  // Whether the game asks its server what an egg, a Battle Tower egg or an expedition brings, as its Cloud.eggServer has
+  // it (read from what that reads; never called): it did for a game linked to an account until v0.6.24, when the game
+  // went solo (CONFIG.SOLO: an account only keeps the save online), and has rolled them all itself since, from the save,
+  // as the panel does
+  const serverRolls = () => !NS.CONFIG?.SOLO && eggLinked();
+
+  function eggRead() {
+    let s;
+    try { s = NS?.Game?.S; } catch { return null; }
+    if (!s || typeof s !== 'object') return null;
+    const p = s.pension && typeof s.pension === 'object' ? s.pension : {};
+    const laid = eggArr(p.eggs);
+    const eggs = laid.filter((e) => e && typeof e === 'object' && eggIsId(e.id));
+    const regions = NS.STORY?.REGIONS || [];
+    const ranges = ['kanto', ...eggArr(s.travel?.to), s.link?.to].filter((k) => typeof k === 'string')
+      .map((k) => regions.find((r) => r.key === k)?.dex).filter((d) => Array.isArray(d) && d.length === 2);
+    const mons = eggArr(p.mons).map((x) => x && x.mon).filter((m) => m && typeof m === 'object' && eggIsId(m.id));
+    // Who lays: the game's own check (its breeding Ditto, noEgg, the species it bars and their quests, the Audino
+    // nurse, rarity), asked in its sandbox on a copy of the save, as the nurse's check fills in Mega's record if missing
+    let parents = [];
+    try { if (mons.length) parents = NS.Game.sandbox({ ...s, mega: s.mega && JSON.parse(JSON.stringify(s.mega)) }, () => mons.filter((m) => NS.Game.canLay(m))); } catch {}
+    // Gift eggs waiting for room in the incubator take the next numbers: the game places them before the daycare lays
+    const gifts = eggArr(p.wait).length, R = eggRates();
+    return {
+      save: s,
+      server: serverRolls(),
+      eggs,
+      roll: (k, slot = 0) => NS.Game.fixedRoll('egg', k, slot),
+      gifts,
+      next: (eggCount(p.laid) ?? eggCount((+s.stats?.hatched || 0) + laid.length) ?? 0) + gifts,
+      parents,
+      charges: +p.bx || 0,
+      rates: R,
+      tiers: [R.base, R.base * R.berry, R.parent, R.parent * R.berry],
+      // A species counts by its national number, as the game's own check does
+      isOpen: (id) => { const b = eggBase(id), n = NS.Game.DEX?.[b]?.num ?? b; return ranges.some(([a, z]) => n >= a && n <= z); },
+    };
+  }
+
+  const eggParentAt = (st, k) => (st.parents.length ? st.parents[Math.floor(st.roll(k, 1) * st.parents.length)] : null);
+  // What parent pid lays: the game's LAYS, else its form's egg, else the earliest pre-evolution it reaches through open
+  // regions. Given the egg number, a Pichu egg from Pikachu or Raichu is the Spiky-eared Pichu when
+  // fixedRoll('egg', k, 2) < rate.
+  function eggSpeciesOf(st, pid, k = null) {
+    const P = eggPension(), prevo = NS.Game.PREVO || {};
+    let sp = P.LAYS?.[pid] ?? eggFormEgg(pid);
+    if (sp == null) {
+      sp = eggBase(pid);
+      while (prevo[sp] && st.isOpen(prevo[sp].from)) sp = prevo[sp].from;
+    }
+    const spiky = P.SPIKY_PICHU;
+    if (k !== null && spiky && sp === spiky.egg && eggArr(spiky.parents).includes(pid) && st.roll(k, 2) < spiky.rate) sp = spiky.form;
+    return sp;
+  }
+  function eggWillBeShiny(st, k) {
+    const p = eggParentAt(st, k), R = st.rates;
+    if (!p) return false;
+    return st.roll(k) < (p.shiny ? Math.max(R.parent, R.base) : R.base) * (k - st.next < st.charges ? R.berry : 1);
+  }
+  // What egg k takes to be shiny from its own roll, whoever lays it (Egg Stargazing's tiers, st.tiers): 0 nothing, 1 a
+  // Belue Berry, 2 a shiny parent, 3 both; -1 more than these
+  const eggTier = (st, k) => { const r = st.roll(k); return st.tiers.findIndex((m) => r < m); };
+  const eggRateOf = (sp, bx, R = eggRates()) => Math.max(sp ? (+sp === 2 ? R.parent : R.old) : 0, R.base) * (bx ? R.berry : 1);
+  // The local formula for an egg already laid (the game's own fallback when it does not ask the server).
+  // An egg without a number (laid before numbered eggs) rolls on a hash the game does not expose: unknown.
+  const eggFormulaShiny = (st, e) => (Number.isInteger(e.k) ? st.roll(e.k) < eggRateOf(e.sp, e.bx, st.rates) : null);
+  // Settled result: the server's answer (so), a fixed result, or the formula when the game rolls locally.
+  // null while the server has yet to settle it (serverRolls).
+  function eggResult(st, e) {
+    if (Number.isInteger(e.so)) return e.so === 1;
+    if ('shiny' in e) return !!e.shiny;
+    if (st.server && Number.isInteger(e.k)) return null;
+    return eggFormulaShiny(st, e);
+  }
+
+  // Plain data for the Eggs tab; null without a save. Shiny fields: true/false, or null when unknown (an egg the server
+  // has yet to settle). later: the EGG_LATER eggs after the next one, who lays each and what; rolled here, with what each
+  // takes to be shiny (tier: eggTier) and whether it is with the parents and Belue charges in place (shiny). A game whose
+  // eggs the server settles (server) gets who lays what only: no shiny forecast, no tiers. tiers: the next egg of each
+  // tier, null when none within EGG_SEARCH.
+  function eggView() {
+    const st = eggRead();
+    if (!st) return null;
+    const now = gameNow();
+    const view = {
+      server: st.server, next: st.next, gifts: st.gifts, charges: eggCount(st.charges) ?? 0,
+      hatched: eggCount(+st.save.stats?.hatched), noParent: !st.parents.length,
+      incubator: st.eggs.map((e) => {
+        const hatchAt = +e.hatchAt || 0, span = hatchAt - (+e.laidAt || 0), left = Math.max(0, hatchAt - now);
+        return {
+          k: Number.isInteger(e.k) ? e.k : null, id: e.id, left, ready: left <= 0,
+          pct: span > 0 ? Math.max(0, Math.min(100, Math.round((1 - left / span) * 100))) : 100,
+          shiny: eggResult(st, e),
+        };
+      }),
+      nextEgg: null, later: [], tiers: st.server ? [] : st.tiers.map(() => null),
+    };
+    const p0 = eggParentAt(st, st.next);
+    if (!p0) return view;
+    view.nextEgg = { k: st.next, parent: p0.id, parentShiny: !!p0.shiny, species: eggSpeciesOf(st, p0.id, st.next), shiny: st.server ? null : eggWillBeShiny(st, st.next) };
+    // The EGG_LATER eggs after the next one, counting steps, so even a huge egg number ends
+    for (let i = 1; i <= EGG_LATER; i++) {
+      const k = st.next + i, p = eggParentAt(st, k), e = { k, parent: p.id, species: eggSpeciesOf(st, p.id, k) };
+      view.later.push(st.server ? e : { ...e, tier: eggTier(st, k), shiny: eggWillBeShiny(st, k) });
+    }
+    if (st.server) return view;
+    // The first of each tier, in one pass ahead; counting steps, so even a huge egg number ends
+    for (let i = 0, left = view.tiers.length; left && i < EGG_SEARCH; i++) {
+      const tier = eggTier(st, st.next + i);
+      if (tier >= 0 && tier < view.tiers.length && view.tiers[tier] == null) { view.tiers[tier] = st.next + i; left--; }
+    }
+    return view;
+  }
+
+  // ---- Battle Tower eggs ----
+  // A Battle Tower egg (S.tower.eggs: { w: its week, f: its floor }) hatches a shiny the game picks as it is opened, the
+  // first one waiting first (Tower.openEgg): fixedRoll('tower', '<w>:<f>') over the species it can be, as the Tower lists
+  // them then (towerEggPool). Each one opened puts its shiny in its home, which the list leaves out for the next, so the
+  // eggs after the first go as if each before hatched what is shown. This week's eggs still to win come after those
+  // waiting: the floors that give one (TOWER.STEPS.EGGS) past the last one paid out this week (S.tower.paid), once the
+  // Tower is open. A game whose eggs the server settles (serverRolls) gets none: the server picks.
+  // The species a Battle Tower egg can be, as the Tower lists them: those of Kanto and the regions you have completed,
+  // not legendary, mythical or evolved, nor barred from eggs or held for quests (PENSION.NO_EGG, ONLINE_TRADE.QUEST); of
+  // them, the first kind there are any of: none of whose family is shiny in its home (Game.famPool), not shiny there
+  // itself, its shiny no duplicate there (Game.isDup), any; by national number, Pikachu when none. got: the shinies the
+  // eggs before put in each home.
+  function towerEggPool(got = new Map()) {
+    const G = NS.Game, C = NS.CONFIG, evolved = new Set(Object.values(NS.EVOLUTIONS || {}).flat().map((e) => e?.to));
+    const regs = (NS.STORY?.REGIONS || []).filter((r) => Array.isArray(r.dex) && (r.key === 'kanto' || G.regionDone?.(r.key)));
+    const barred = new Set([...(C.PENSION?.NO_EGG || []), ...(C.ONLINE_TRADE?.QUEST || [])]);
+    const all = (NS.POKEDEX || []).filter((p) => G.DEX?.[p.id] && !p.legendary && !p.mythical && !evolved.has(p.id) && !barred.has(p.id)
+      && regs.some((r) => p.id >= r.dex[0] && p.id <= r.dex[1])).map((p) => p.id);
+    // Each home's shinies, as species and as families, with those the eggs before put there
+    const home = (id) => G.nativeHome(id, undefined), pools = new Map();
+    const pool = (h) => {
+      if (!pools.has(h)) { const ids = [...G.famPool(h, true).map((m) => m.id), ...(got.get(h) || [])]; pools.set(h, { ids: new Set(ids), roots: new Set(ids.map((id) => G.famRoot(id))) }); }
+      return pools.get(h);
+    };
+    const fresh = all.filter((id) => !pool(home(id)).ids.has(id));
+    const first = fresh.filter((id) => !pool(home(id)).roots.has(G.famRoot(id)));
+    // Game.isDup holds a shiny a duplicate only when its home has one, so the third kind matters, and is asked, only when
+    // every species' shiny is in its home
+    const pick = first.length ? first : fresh.length ? fresh : all.filter((id) => !(got.get(home(id)) || []).includes(id) && !G.isDup({ id, shiny: true }, home(id)));
+    return (pick.length ? pick : all.length ? all : [25]).slice().sort((a, b) => a - b);
+  }
+  // Each Battle Tower egg in the order it opens, with the shiny it hatches: { w, f, won (waiting, else still to win), id };
+  // [] with none, null while the game cannot tell. Worked out again as what it turns on changes, or every few seconds.
+  let towerCache = { stamp: '', list: null };
+  function towerEggs() {
+    const G = NS.Game, S = G?.S;
+    if (!S || serverRolls() || ['fixedRoll', 'famPool', 'famRoot', 'nativeHome', 'isDup'].some((k) => typeof G[k] !== 'function')) return null;
+    const tw = S.tower && typeof S.tower === 'object' ? S.tower : {}, steps = NS.CONFIG?.TOWER?.STEPS || {};
+    let week = null;
+    try { week = NS.Tower?.weekKey?.() ?? null; } catch {}
+    const paid = week ? Math.max(0, +tw.paid?.[week] || 0) : 0;
+    const open = typeof week === 'string' && (!!G.regionDone?.('hoenn') || !!tw.ignoreLock) && !(steps.from && week < steps.from);
+    const list = [...eggArr(tw.eggs).filter((e) => e && typeof e.w === 'string' && Number.isInteger(e.f)).map((e) => ({ w: e.w, f: e.f, won: true })),
+      ...(open ? eggArr(steps.EGGS).filter((f) => Number.isInteger(f) && f > paid).map((f) => ({ w: week, f, won: false })) : [])];
+    if (!list.length) return [];
+    // What the list turns on, read cheaply: who you are, the eggs, how many Pokémon and shinies you have, the dex, the
+    // regions completed; the rest (which home each shiny is in) every ten seconds
+    const mons = eggArr(S.mons), done = (NS.STORY?.REGIONS || []).map((r) => (G.regionDone?.(r.key) ? 1 : 0)).join('');
+    const stamp = JSON.stringify([trainerKey(), list, mons.length, mons.filter((m) => m?.shiny).length, Object.keys(S.dex || {}).length, done, Math.floor(Date.now() / 10000)]);
+    if (towerCache.stamp === stamp) return towerCache.list;
+    const got = new Map();
+    const out = list.map((e) => {
+      const pool = towerEggPool(got), id = pool[Math.floor(G.fixedRoll('tower', `${e.w}:${e.f}`) * pool.length)] || 25, h = G.nativeHome(id, undefined);
+      got.set(h, [...(got.get(h) || []), id]);
+      return { ...e, id };
+    });
+    towerCache = { stamp, list: out };
+    return out;
+  }
+
