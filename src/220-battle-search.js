@@ -4,8 +4,9 @@
   const btMon = (uid) => NS.Game.getMon(uid) || btAwayMons().find((m) => m?.uid === uid) || null;
   // A friend's Pokémon borrowed for a fight (game v0.6.30), lent on it: in that fight's own team, one at most, until it
   // has won there. The box does not hold it: the game keeps it in S.fl.copies and finds it there by its uid (Game.getMon).
-  // The search takes it as one of yours while the team holds it, and never offers another
-  const btLent = (f) => btHeld(f).map((u) => NS.Game.getMon(u)).filter((m) => m?.lent);
+  // The search takes it as one of yours while the team holds it, and never offers another; a raid takes several, and its
+  // search weighs all your friends can lend it now (f.lend, btRaidDays)
+  const btLent = (f) => f.lend || btHeld(f).map((u) => NS.Game.getMon(u)).filter((m) => m?.lent);
   // The box on a copy of the save (base), those out on an expedition included, a friend's borrowed for one not
   const btOwn = (base) => [...(base.mons || []), ...(base.under?.slots || []).flatMap((s) => (Array.isArray(s?.mons) ? s.mons : []))].filter((m) => m && !m.lent);
   // The box for this fight, expeditions included, each with the game's matchup reckoning against its foes (the one its

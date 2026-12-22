@@ -247,16 +247,16 @@
   // the region
   const btDaily = (f) => f.kind === 'bloc' || f.kind === 'candy';
   const btCan = (f, m) => { try { return f.kind === 'raid' || f.kind === 'wb' || (btDaily(f) ? !!(f.kind === 'bloc' ? NS.BlocBoss : NS.CandyRun).allowed(m) : NS.Game.can(m, btZone(f) ? 'zone' : 'region', btZone(f) ? f.id : f.reg) == null); } catch { return false; } };
-  const btSize = (f) => (f.kind === 'bloc' ? NS.CONFIG.BLOC_BOSS?.TEAM : f.kind === 'candy' ? NS.CONFIG.CANDY_RUN?.TEAM : f.kind === 'raid' ? NS.CONFIG.RAID?.MINE : 0) || NS.CONFIG.TEAM_SIZE || 6;
+  const btSize = (f) => (f.kind === 'bloc' ? NS.CONFIG.BLOC_BOSS?.TEAM : f.kind === 'candy' ? NS.CONFIG.CANDY_RUN?.TEAM : 0) || NS.CONFIG.TEAM_SIZE || 6;
   // The game's team rules, asked of its own functions: one of each Pokémon (of each species in Elite fights and Elite
   // Leagues), one Mega, no pair it keeps apart (Reshiram with White Kyurem, Zekrom with Black Kyurem), and in Elite
   // fights and Elite Leagues one legendary or mythical at most. Every team the game holds keeps to the first three: its
   // team pickers drop what breaks them, the daily modes' too, and a Pokémon made a Mega drops another Mega from each team
-  // holding it; a raid's keeps your two to its rules for a zone. Asked of the box given (the gym planner's, trained),
-  // else of yours.
+  // holding it. A raid's keeps yours and the borrowed to them together, and one legendary of yours at most (since
+  // v0.6.31). Asked of the box given (the gym planner's, trained), else of yours.
   function btFits(f, uids, box = null) {
     const G = NS.Game, check = () => (btElite(f) || f.kind === 'league' ? G.eliteTeam(uids).length === uids.length
-      : uids.every((u, i) => !G.holdsOne(uids.slice(0, i), G.getMon(u))));
+      : uids.every((u, i) => !G.holdsOne(uids.slice(0, i), G.getMon(u))) && (f.kind !== 'raid' || uids.filter((u) => !NS.FriendLend.isCopy(u) && G.isLegend(G.getMon(u).id)).length <= NS.CONFIG.RAID.LEGENDS));
     const S = G.S;
     if (box) return G.sandbox({ ...S, mons: box }, check);
     if (uids.every((u) => G.getMon(u))) return check();
@@ -270,11 +270,16 @@
   // that of the side you are not on is kept aside until you cross over; a fight of no region (Arceus) crosses to none
   const btMainTeam = (reg) => { const G = NS.Game, S = G.S, L = S.link; return L && reg && G.sideOf(reg) !== L.side ? L.stash.team : S.team; };
   // The team the game holds for a fight, as its team screen shows it: the fight's own team or else the main one, without
-  // the Pokémon the zone does not let in (the game drops those itself); for a daily mode or a raid its own team, as many
-  // as go
+  // the Pokémon the zone does not let in (the game drops those itself); for a daily mode its own team, as many as go; for
+  // a raid yours, then those borrowed for it, as the game's Raids module tells them, asked on a copy of the raid's team,
+  // which the game takes those gone out of
   function btHeld(f) {
     const G = NS.Game, S = G.S, has = (u) => !!G.getMon(u);
-    if (btDaily(f) || f.kind === 'raid') return (S.eventTeams?.[f.team] || []).filter((u) => has(u) && btCan(f, G.getMon(u))).slice(0, btSize(f));
+    if (f.kind === 'raid') {
+      return G.sandbox({ ...S, eventTeams: { ...S.eventTeams, [f.team]: [...(S.eventTeams?.[f.team] || [])] } },
+        () => [...NS.Raids.mine(f.reg).slice(0, NS.CONFIG.RAID.MINE), ...NS.Raids.lentOf(f.reg)]);
+    }
+    if (btDaily(f)) return (S.eventTeams?.[f.team] || []).filter((u) => has(u) && btCan(f, G.getMon(u))).slice(0, btSize(f));
     const own = btOnRun(f) ? [] : (S.eventTeams?.[f.team] || []).filter((u) => has(u) && (!btZone(f) || btCan(f, G.getMon(u))));
     return own.length ? own : (btMainTeam(f.reg) || []).filter(has);
   }

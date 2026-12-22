@@ -5972,13 +5972,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  // Turned off, the script touches nothing'));
-  const window = { BUILD: 'dcdf308f28' };
+  const window = { BUILD: '3414d6b575' };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=dcdf308f28`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=dcdf308f28`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=3414d6b575`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=3414d6b575`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -7348,8 +7348,8 @@ async function computeOf(g, key) {
 // stubbed)
 const btRowSource = source.slice(source.indexOf('  function btCutWhy('), source.indexOf('  // The Battles page: tabs'));
 const escSource = source.slice(source.indexOf('  const esc = '), source.indexOf('\n', source.indexOf('  const esc = ')));
-function rowOf(g, pick) {
-  if (!g.run('typeof btRowHTML === "function"')) g.run(`${g.run('typeof esc') === 'function' ? '' : escSource}\n${g.run('typeof ico') === 'function' ? '' : "const ico = () => '';"}\n${g.run('typeof queueBtn') === 'function' ? '' : queueBtnSource}\nconst nameOf = (id) => String(id), spr = () => '', sprRank = () => '', doneHTML = (s) => s, num = String, ugHM = () => '', condIcon = (k) => \`[\${k}]\`;\n${btRowSource}`);
+function rowOf(g, pick, pic = "() => ''") {
+  if (!g.run('typeof btRowHTML === "function"')) g.run(`${g.run('typeof esc') === 'function' ? '' : escSource}\n${g.run('typeof ico') === 'function' ? '' : "const ico = () => '';"}\n${g.run('typeof queueBtn') === 'function' ? '' : queueBtnSource}\nconst nameOf = (id) => String(id), spr = () => '', sprRank = ${pic}, doneHTML = (s) => s, num = String, ugHM = () => '', condIcon = (k) => \`[\${k}]\`;\n${btRowSource}`);
   return g.run(`btRowHTML(btFights().find(${pick}))`);
 }
 // A result of a fight worked out (now or best) as its chance shows on the Battles page, its details in the tip
@@ -9836,52 +9836,77 @@ test('battles: Battle Tower bans going less than a floor higher on the same runs
 });
 
 // Today's raid on a fake game, kept as the game's Raids module keeps it: its record in the save, which its getters set
-// up (they count each read there) and in which they draw a region's trainers at random when it has none; your friends'
-// pairs from the friends list the game has loaded, the accepted ones only. A raid starts as the game's starts it: your
-// two from the raid's team, the allies picked made into allies, the event written. From the next step the team (your
-// two and the allies' pairs) deals its power to the boss each turn; the boss falls when its health (400 to 600 by the
-// run's seed) runs out, and the team after 4 turns. At the fall the game throws its ball: any catch rate left catches
-// the boss and posts it to the news feed; then it records the throw, which has its Raids page redrawn. A boss that
-// cannot be caught (nocatch, as the game marks a chapter's boss) leaves calm instead: no ball, nothing recorded.
-function raidGame({ mons, held, friends = [], raids }) {
-  const date = '2026-12-06', posts = [], emits = [];
+// up (they count each read there) and in which they draw a region's trainers at random when it has none. What your
+// friends lend comes from the friends list the game has loaded, the accepted ones only (uid f:friend:n), asked for in
+// the save too (counted); one used today, or of a region whose League you have not won (far), cannot be borrowed. A raid
+// starts as the game's starts it: two of yours from the raid's team, the first legendary alone, with the borrowed in it
+// (four at most) and the trainers' in the places left made into allies, the borrowed used up for the day and out of
+// every team, new trainers drawn, the event written; a team of more than those places, which the game's picker never
+// makes, fails. From the next step the team deals its power to the boss each turn, a borrowed one its power times its
+// friendship's bonus; the boss falls when its health (400 to 600 by the run's seed) runs out, and the team after 4
+// turns. At the fall the game throws its ball: any catch rate left catches the boss and posts it to the news feed; then
+// it records the throw, which has its Raids page redrawn. A boss that cannot be caught (nocatch, as the game marks a
+// chapter's boss) leaves calm instead: no ball, nothing recorded. As in the game, a sandbox opens no other.
+function raidGame({ mons, held, friends = [], raids, used = [] }) {
+  const date = '2026-12-06', posts = [], emits = [], teamKey = (r) => `raid:${r}`;
   const g = game({ more: () => ({
     LegendZones: { ZONES: [], ROAM_ZONES: [], leagueOpen: () => false, leagueBest: () => 0 },
     News: { share: (x) => posts.push(x) },
     Cloud: { friends: { list: friends } },
+    FriendGifts: { bonus: (pts) => (pts >= 80 ? 1.15 : 1) },
+    FriendLend: {
+      isCopy: (u) => String(u).startsWith('f:'), friendOf: (u) => accepted().find((x) => x.uid === u) || null, total: (x) => x?.pts || 0,
+      offers: () => { G.S.fl.reads = (G.S.fl.reads || 0) + 1; return lends(); }, lock: (m) => (m.far ? 'far' : G.S.fl.used[m.uid] ? 'used' : null),
+    },
     Raids: {
-      dateKey: () => date, ready: () => true, regions: () => (rec(), [{ key: 'kanto' }]), bossOn: () => 6, teamKey: (r) => `raid:${r}`,
+      dateKey: () => date, ready: () => true, regions: () => (rec(), [{ key: 'kanto' }]), bossOn: () => 6, teamKey,
       done: (r) => !!rec().done[r], tried: () => 0, pity: () => 0, emit: () => emits.push(g.ns.Game.S === g.state),
-      offers: (r) => [...g.ns.Cloud.friends.list.filter((f) => f.status === 'accepted').map((f) => ({ key: `f-${f.uid}`, name: f.name, friend: true, mons: f.raidBy })), ...bots(r)],
+      mine: (r) => { let n = 0; return G.eventTeam(teamKey(r)).filter((u) => !FL.isCopy(u) && !(G.isLegend(getMon(u).id) && n++)); },
+      lentOf: (r) => G.eventTeam(teamKey(r)).filter((u) => FL.isCopy(u) && !FL.lock(getMon(u))).slice(0, 4),
+      lentGroups: (r) => {
+        const out = [];
+        for (const u of RD.lentOf(r)) {
+          const { lent, ...m } = getMon(u), who = FL.friendOf(lent.from), key = `f-${lent.from}`, k = g.ns.FriendGifts.bonus(FL.total(who));
+          if (!out.some((x) => x.key === key)) out.push({ key, name: who?.name || lent.name, friend: true, mons: [] });
+          const { name, mons } = out.find((x) => x.key === key);
+          mons.push({ ...m, uid: `rl-${key}-${mons.length}`, bot: true, owner: name, copy: u, ...(k > 1 ? { statMult: k } : {}) });
+        }
+        let room = 4 - out.reduce((s, x) => s + x.mons.length, 0);
+        for (const b of bots(r)) { if (room <= 0) break; const mons = b.mons.slice(0, room); room -= mons.length; out.push({ key: b.key, name: b.name, mons }); }
+        return out;
+      },
     },
   }) });
-  const G = g.ns.Game, getMon = (u) => G.S.mons.find((m) => m.uid === u);
+  const G = g.ns.Game, FL = g.ns.FriendLend, RD = g.ns.Raids, accepted = () => g.ns.Cloud.friends.list.filter((x) => x.status === 'accepted');
+  const lends = () => accepted().flatMap((x) => x.lend.map((m, i) => ({ ...m, uid: `f:${x.uid}:${i}`, level: 100, lent: { from: x.uid, name: x.name, u: String(i) } })));
+  const getMon = (u) => (FL.isCopy(u) ? G.S.fl.copies[u] || lends().find((m) => m.uid === u) : G.S.mons.find((m) => m.uid === u)) || null;
   const rec = () => { const R = (G.S.raids ||= { done: {}, pick: {}, bots: {}, botsV: 3, allies: [] }); R.reads = (R.reads || 0) + 1; return R; };
-  const bots = (r) => {
-    const R = rec();
-    if ((R.bots[r]?.length || 0) < 6) { R.bots[r] = Array.from({ length: 6 }, (_, i) => ({ key: `bot-new${i}`, name: `New ${i}`, mons: [{ uid: `bot-new${i}-0`, id: 40 + i, power: 1 }] })); R.pick[r] = []; }
-    return R.bots[r];
-  };
-  let dice = null, clock = null;
+  const draw = (r) => (rec().bots[r] = Array.from({ length: 6 }, (_, i) => ({ key: `bot-new${i}`, name: `New ${i}`, mons: [0, 1].map((k) => ({ uid: `bot-new${i}-${k}`, id: 40 + 2 * i + k, power: 1 })) })));
+  const bots = (r) => ((rec().bots[r]?.length || 0) < 6 ? draw(r) : rec().bots[r]);
+  let dice = null, clock = null, inside = false;
   Object.assign(G, {
-    sandbox: (state, fn) => { const real = G.S; G.S = state; try { return fn(); } finally { G.S = real; } },
+    sandbox: (state, fn) => { if (inside) throw new Error('sandbox'); const real = G.S; G.S = state; inside = true; try { return fn(); } finally { G.S = real; inside = false; } },
     awayDice: (seed) => ({ seed: +String(seed).split('|').pop() }), setDice: (d) => { dice = d; }, setClock: (t) => { clock = t; }, maxHp: (e) => e.max,
-    getMon, allMons: () => [...G.S.mons], underMons: () => [], isLegend: () => false, beingOf: (m) => m && `mon:${m.id}`,
-    holdsOne: (list, m) => list.some((u) => getMon(u)?.id === m?.id), eventTeam: (key) => (G.S.eventTeams[key] ||= []),
+    getMon, allMons: () => [...G.S.mons], underMons: () => [], isLegend: (id) => id >= 140 && id < 150, beingOf: (m) => m && (m.mega ? 'mega' : `mon:${m.id}`),
+    holdsOne: (list, m) => list.some((u) => G.beingOf(getMon(u)) === G.beingOf(m)),
+    eventTeam: (key) => { const list = (G.S.eventTeams[key] ||= []); for (let i = list.length - 1; i >= 0; i--) if (!getMon(list[i])) list.splice(i, 1); return list; },
   });
   Object.assign(g.ns.Adventure, {
-    ensure: () => G.S.adv, counterParts: (m) => ({ value: m.power, dot: 0, para: 0 }),
+    ensure: () => G.S.adv, counterParts: (m) => ({ value: m.power * (m.statMult || 1), dot: 0, para: 0 }),
     startRaid: (r) => {
-      const S = G.S, R = rec(), chosen = g.ns.Raids.offers(r).filter((o) => (R.pick[r] || []).includes(o.key));
-      if (R.done[r] || !(S.eventTeams[`raid:${r}`] || []).some(getMon) || chosen.length < 2) return false;
-      R.allies = chosen.flatMap((o) => o.mons.map((m) => ({ ...m })));
+      const S = G.S, R = rec(), lent = G.eventTeam(teamKey(r)).filter(FL.isCopy).length;
+      if (lent > 4 || G.eventTeam(teamKey(r)).length - lent > 2) throw new Error('more than the raid takes');
+      if (R.done[r] || !RD.mine(r).length) return false;
+      R.allies = RD.lentGroups(r).flatMap((x) => x.mons.map((m) => ({ ...m })));
+      for (const m of R.allies) if (m.copy) { S.fl.used[m.copy] = 1; for (const t of Object.values(S.eventTeams)) if (t.includes(m.copy)) t.splice(t.indexOf(m.copy), 1); delete m.copy; }
+      draw(r);
       Object.assign(S.adv, { event: { raid: true, reg: r, date }, nodes: [{ type: 'static', raid: true, rate: 2.55 }], node: 0, battle: null });
       return true;
     },
     step: () => {
       const S = G.S, adv = S.adv, hp = 400 + 100 * (dice.seed % 3);
       if (!adv.battle) { const n = adv.nodes[0]; adv.battle = { turn: 0, rate: n.rate, enemies: [{ hp, max: hp, nocatch: !!n.nocatch }] }; return [{ type: 'battleStart' }]; }
-      const b = adv.battle, power = [...S.eventTeams[`raid:${adv.event.reg}`].map(getMon), ...rec().allies].reduce((s, m) => s + (m?.power || 0), 0);
+      const b = adv.battle, power = [...RD.mine(adv.event.reg).slice(0, 2).map(getMon), ...rec().allies].reduce((s, m) => s + m.power * (m.statMult || 1), 0);
       b.turn++;
       b.enemies[0].hp -= power;
       if (b.enemies[0].hp <= 0) {
@@ -9896,71 +9921,118 @@ function raidGame({ mons, held, friends = [], raids }) {
       return [{ type: 'turn' }];
     },
   });
-  Object.assign(g.ns.CONFIG, { TEAM_SIZE: 6, RAID: { UNLOCK: 'Maître', MINE: 2, ALLIES: 2, BOTS: 6, PITY: 150, LEVEL: 100 } });
+  Object.assign(g.ns.CONFIG, { TEAM_SIZE: 6, RAID: { UNLOCK: 'Maître', MINE: 2, ALLIES: 2, LENT: 4, LEGENDS: 1, BOTS: 6, PITY: 150, LEVEL: 100 } });
   g.state.adv.badges.push('Maître');
   g.state.mons.push(...mons);
   g.state.team = [];
   g.state.eventTeams = { 'raid:kanto': held };
+  g.state.fl = { copies: {}, used: Object.fromEntries(used.map((u) => [u, 1])) };
   if (raids) g.state.raids = raids;
   return { ...g, posts, emits, clock: () => clock };
 }
-const pair = (key, name, a, b) => ({ key, name, mons: [{ uid: `${key}-0`, id: 10 + a, power: a }, { uid: `${key}-1`, id: 11 + b, power: b }] });
-test('raids: the best of your two and of the allies offered, the faster of two always winning, friends first of two alike; the save and the news feed stay as they were and the Events page is never redrawn; Apply puts your two in and picks the allies', async () => {
-  // Your two in place (30 each) with the two weak friends picked (20 a pair) take down only the weakest boss. The
-  // strongest two (60 each) win every run with any allies: slowly with those two friends, in fewer turns with stronger
-  // allies, where two friends' pairs (100 each) do as well as a trainer's (101, a little stronger by matchup). So the
-  // faster team has to win over the one with more friends, and the friends over the trainer of two alike. A pending
-  // friend's pair is not offered.
-  const friends = [
-    { uid: 'ash', name: 'Ash', status: 'accepted', raidBy: pair('a', 'Ash', 50, 50).mons },
-    { uid: 'misty', name: 'Misty', status: 'pending', raidBy: pair('m', 'Misty', 300, 300).mons },
-    { uid: 'brock', name: 'Brock', status: 'accepted', raidBy: pair('b', 'Brock', 50, 50).mons },
-    { uid: 'gary', name: 'Gary', status: 'accepted', raidBy: pair('g', 'Gary', 10, 10).mons },
-    { uid: 'tracey', name: 'Tracey', status: 'accepted', raidBy: pair('t', 'Tracey', 10, 10).mons },
-  ];
-  const trainers = [pair('bot-s', 'Strong', 51, 50), ...[1, 2, 3, 4, 5].map((i) => pair(`bot-w${i}`, `Weak ${i}`, 10, 10))];
+// What a friend lends, by power, of species id and on; and a raid's record with its six trainers drawn, two Pokémon each,
+// as strong as given, else 10
+const lender = (uid, name, id, powers, more = {}) => ({ uid, name, status: 'accepted', lend: powers.map((power, i) => ({ id: id + i, power })), ...more });
+const raidRec = (...powers) => ({ done: {}, pick: {}, botsV: 3, botsBoss: { kanto: 6 }, allies: [], bots: { kanto: [0, 1, 2, 3, 4, 5].map((i) => ({
+  key: `bot-${i}`, name: `Trainer ${i + 1}`, mons: [0, 1].map((k) => ({ uid: `bot-${i}-${k}`, id: 40 + 2 * i + k, power: powers[i] || 10 })),
+})) } });
+const lentIn = (uids) => Array.from(uids).filter((u) => u.startsWith('f:')).sort(), RAID_ROW = '(x) => x.kind === "raid"', RAID_KEY = '"raid:kanto:2026-12-06"';
+test('raids: your best two with the best your friends can lend, the faster of two always winning, more friends of two alike; trainers take the places left; the save and the news feed stay as they were and the Events page is never redrawn; Apply puts them all in the raid\'s team', async () => {
+  // Your two in place (35 each) with a weak one borrowed (4), three places left to trainers (10 each), take down only the
+  // weakest boss. The strongest two (60 each) win every run with whoever beside them, in two turns with any four worth
+  // 180: Ash's three and Brock's, or, no slower and with one friend more, two of Ash's, Brock's and Cilan's. A pending
+  // friend's, one used today and one of a region whose League you have not won are never borrowed. One Cilan lends no
+  // more is left out, for the game alone to take out of the save's team.
+  const friends = [lender('ash', 'Ash#11', 200, [80, 70, 58]), lender('misty', 'Misty', 210, [300], { status: 'pending' }), lender('brock', 'Brock', 220, [50, 400, 400]), lender('cilan', 'Cilan#77', 230, [4])];
+  friends[2].lend[2].far = true;
   const g = raidGame({
-    mons: [['a', 60], ['b', 60], ['c', 30], ['d', 30], ['e', 5]].map(([uid, power], i) => ({ uid, id: 101 + i, power })), held: ['c', 'd'], friends,
-    raids: { done: {}, pick: { kanto: ['f-gary', 'f-tracey'] }, bots: { kanto: trainers }, botsV: 3, botsBoss: { kanto: 6 }, allies: [] },
+    mons: [['a', 60], ['b', 60], ['c', 35], ['d', 35], ['e', 5]].map(([uid, power], i) => ({ uid, id: 101 + i, power })), held: ['c', 'd', 'f:cilan:0', 'f:cilan:1'], friends, raids: raidRec(), used: ['f:brock:1'],
   });
   const before = JSON.stringify(g.state);
   const res = await battleOf(g, 'raid');
-  assert.deepEqual(Array.from(res.best.uids), ['a', 'b']);
-  assert.deepEqual(Array.from(res.best.allies).sort(), ['f-ash', 'f-brock']);
+  assert.deepEqual(Array.from(res.now.uids), ['c', 'd', 'f:cilan:0']);
+  assert.deepEqual(Array.from(res.best.uids).slice(0, 2).sort(), ['a', 'b']);
+  assert.deepEqual([lentIn(res.best.uids).length, [...new Set(lentIn(res.best.uids).map((u) => u.split(':')[1]))]], [4, ['ash', 'brock', 'cilan']]);
+  assert.ok(lentIn(res.best.uids).includes('f:brock:0'));
   assert.deepEqual([res.best.wins, res.best.turns, res.now.wins], [60, 2, 20]);
-  assert.deepEqual(Array.from(res.now.allies), ['f-gary', 'f-tracey']);
+  // Whose each Pokémon beside your two is: the borrowed by friend, then the trainers', in turn, as far as there is room
+  const beside = (x) => JSON.parse(JSON.stringify(x.allies.map((y) => [y.name, y.friend, y.mons.length])));
+  assert.deepEqual(beside(res.now), [['Cilan#77', true, 1], ['Trainer 1', false, 2], ['Trainer 2', false, 1]]);
+  assert.ok(!beside(res.best).some(([, friend]) => !friend));
+  assert.ok(rowOf(g, RAID_ROW, '(m, cls, more) => `<${m.id} ${more}>`').includes('<103 ><104 ><230 向 Cilan 借的><40 Trainer 1><41 Trainer 1><42 Trainer 2>'));
   // Nothing caught, posted or recorded, so the game's Raids page is never redrawn; the save as it was. Apply redraws it
   // from the save
   assert.deepEqual(g.posts, []);
   assert.equal(JSON.stringify(g.state), before);
   assert.deepEqual(g.emits, []);
-  assert.equal(g.run('btApply("raid:kanto:2026-12-06")'), true);
+  assert.equal(g.run(`btApply(${RAID_KEY})`), true);
   assert.deepEqual(g.emits, [true]);
-  assert.deepEqual(Array.from(g.state.eventTeams['raid:kanto']), ['a', 'b']);
-  assert.deepEqual(Array.from(g.state.raids.pick.kanto), Array.from(res.best.allies));
+  assert.deepEqual(Array.from(g.state.eventTeams['raid:kanto']), Array.from(res.best.uids));
   assert.ok(g.calls.some((c) => c[0] === 'save'));
 });
-test('raids: a best team no surer than the one in place but faster is offered for that, not as about the same; all runs are played at the moment the search starts', async () => {
-  const friends = ['Gary', 'Tracey'].map((name) => ({ uid: name.toLowerCase(), name, status: 'accepted', raidBy: pair(name[0], name, 10, 10).mons }));
-  const trainers = [pair('bot-s', 'Strong', 101, 100), pair('bot-u', 'Strong2', 101, 100), ...[1, 2, 3, 4].map((i) => pair(`bot-w${i}`, `Weak ${i}`, 10, 10))];
+test('raids: one legendary of yours at most, one Mega and one of each Pokémon across yours and the borrowed; a borrowed one adding nothing is left out', async () => {
+  // Without the rules the strongest would be both legendaries with the borrowed Mega, or your legendary and your Mega
+  // with it, down in one turn on a boss of 500 too. By them these two go with the 90, 60 and 40, a trainer's (10) doing
+  // in the last place as well as the 20 would
+  const lend = [{ id: 300, power: 97, mega: true }, { id: 301, power: 90 }, { id: 302, power: 60 }, { id: 303, power: 40 }, { id: 304, power: 20 }];
   const g = raidGame({
-    mons: ['a', 'b'].map((uid, i) => ({ uid, id: 101 + i, power: 60 })), held: ['a', 'b'], friends,
-    raids: { done: {}, pick: { kanto: ['f-gary', 'f-tracey'] }, bots: { kanto: trainers }, botsV: 3, botsBoss: { kanto: 6 }, allies: [] },
+    mons: [{ uid: 'l1', id: 140, power: 120 }, { uid: 'l2', id: 141, power: 118 }, { uid: 'm', id: 102, power: 95, mega: true }, { uid: 'k', id: 103, power: 50 }],
+    held: ['l1', 'l2'], friends: [{ ...lender('ash', 'Ash', 0, []), lend }, lender('brock', 'Brock', 220, [])], raids: raidRec(),
+  });
+  const r = await battleOf(g, 'raid');
+  // The game sends the first legendary of a team alone
+  assert.deepEqual(Array.from(r.now.uids), ['l1']);
+  assert.deepEqual([Array.from(r.best.uids).slice(0, 2).sort(), lentIn(r.best.uids)], [['l1', 'm'], ['f:ash:1', 'f:ash:2', 'f:ash:3']]);
+  // One of the kind you send is not borrowed beside it
+  const twin = raidGame({ mons: [{ uid: 'a', id: 101, power: 100 }, { uid: 'b', id: 102, power: 90 }], held: ['a', 'b'], friends: [{ ...lender('ash', 'Ash', 0, []), lend: [{ id: 101, power: 99 }, { id: 301, power: 80 }] }], raids: raidRec() });
+  assert.deepEqual(Array.from((await battleOf(twin, 'raid')).best.uids), ['a', 'b', 'f:ash:1']);
+});
+test('raids: of two friends lending the same Pokémon the one stronger with the stats your friendship adds is borrowed, and fights with them', async () => {
+  // Beside your two and three trainers, Ash's (100) falls short of a boss of 500 in one turn; Brock's (95) with his 15%
+  // does not
+  const r = await battleOf(raidGame({
+    mons: ['a', 'b'].map((uid, i) => ({ uid, id: 101 + i, power: 100 })), held: ['a', 'b'], raids: raidRec(65, 65),
+    friends: [lender('ash', 'Ash', 200, [100]), lender('brock', 'Brock', 200, [95], { pts: 80 })],
+  }), 'raid');
+  assert.deepEqual([Array.from(r.best.uids), Math.round(3 * r.best.turns)], [['a', 'b', 'f:brock:0'], 4]);
+});
+test('raids: a best team no surer than the one in place but faster is offered for that, not as about the same, the borrowed left out for stronger trainers; all runs are played at the moment the search starts', async () => {
+  const g = raidGame({
+    mons: ['a', 'b'].map((uid, i) => ({ uid, id: 101 + i, power: 60 })), held: ['a', 'b', 'f:gary:0', 'f:tracey:0'],
+    friends: [lender('gary', 'Gary', 200, [10]), lender('tracey', 'Tracey', 210, [10])], raids: raidRec(101, 100),
   });
   const step = g.ns.Adventure.step, clocks = new Set();
   g.ns.Adventure.step = () => { clocks.add(g.clock()); return step(); };
-  const r = await battleOf(g, 'raid'), row = rowOf(g, '(x) => x.kind === "raid"');
-  assert.deepEqual([r.now.wins, r.best.wins, r.best.turns < r.now.turns], [60, 60, true]);
+  const r = await battleOf(g, 'raid'), row = rowOf(g, RAID_ROW);
+  assert.deepEqual([r.now.wins, r.best.wins, r.best.turns < r.now.turns, Array.from(r.best.uids)], [60, 60, true, ['a', 'b']]);
   assert.ok(row.includes('data-bt-apply') && !row.includes(g.run('T().btNear')));
   assert.deepEqual([clocks.size, clocks.has(null), g.clock()], [1, false, null]);
 });
+test('raids: a raid takes the borrowed out of its team as it starts and uses them up for the day: its card keeps to the team put in while the raid is fought, then says it changed; Apply puts none of them in again', async () => {
+  const g = raidGame({ mons: ['a', 'b'].map((uid, i) => ({ uid, id: 101 + i, power: 60 })), held: ['a', 'b'], friends: [lender('ash', 'Ash', 200, [200])], raids: raidRec() });
+  const team = () => Array.from(g.state.eventTeams['raid:kanto']), row = () => { g.run('btRaidMemo = null'); return rowOf(g, RAID_ROW); }, moved = g.run('T().btMoved');
+  await battleOf(g, 'raid');
+  assert.equal(g.run(`btApply(${RAID_KEY})`), true);
+  assert.deepEqual(team(), ['a', 'b', 'f:ash:0']);
+  assert.ok(!row().includes(moved));
+  assert.equal(g.ns.Adventure.startRaid('kanto'), true);
+  assert.deepEqual(team(), ['a', 'b']);
+  assert.ok(!row().includes(moved) && row().includes(g.run('T().btApplied')));
+  g.state.adv.event = null;
+  assert.ok(row().includes(moved));
+  assert.equal(g.run(`btApply(${RAID_KEY})`), false);
+  assert.ok(row().includes(g.run('T().btStale')));
+  assert.deepEqual(team(), ['a', 'b']);
+  assert.deepEqual(Array.from((await battleOf(g, 'raid')).best.uids), ['a', 'b']);
+});
 test('raids: a region whose trainers the game has not drawn in the save, or would draw again as it opens (for another boss, or with another stat), waits for you to open it there, the save left as it was; a Battles tab kept from an earlier version opens on Raids', () => {
-  const six = (stat) => [1, 2, 3, 4, 5, 6].map((i) => ({ key: `bot-${i}`, name: `Bot ${i}`, mons: [{ uid: `bot-${i}-0`, id: 40 + i, power: 1, ...(stat ? { statMult: stat } : {}) }] }));
-  for (const raids of [undefined, { done: {}, pick: {}, bots: {}, botsV: 3, allies: [] }, { done: {}, pick: {}, bots: { kanto: six() }, botsV: 3, botsBoss: { kanto: 7 }, allies: [] }, { done: {}, pick: {}, bots: { kanto: six(0.9) }, botsV: 3, botsBoss: { kanto: 6 }, allies: [] }]) {
-    const g = raidGame({ mons: [{ uid: 'a', id: 101, power: 60 }, { uid: 'b', id: 102, power: 60 }], held: ['a', 'b'], raids });
+  const none = { done: {}, pick: {}, bots: {}, botsV: 3, allies: [] }, other = { ...raidRec(), botsBoss: { kanto: 7 } }, weak = raidRec();
+  for (const b of weak.bots.kanto) for (const m of b.mons) m.statMult = 0.9;
+  for (const raids of [undefined, none, other, weak]) {
+    const g = raidGame({ mons: [{ uid: 'a', id: 101, power: 60 }, { uid: 'b', id: 102, power: 60 }], held: ['a', 'b'], friends: [lender('ash', 'Ash', 200, [50])], raids });
     const before = JSON.stringify(g.state);
     const f = g.run('btFights().find((x) => x.kind === "raid")');
-    assert.deepEqual([f.ready, f.drawn, f.offers.length, g.run(`btOff(btFights().find((x) => x.kind === "raid"))`)], [true, false, 0, true]);
+    assert.deepEqual([f.ready, f.drawn, f.lend.length, g.run(`btOff(btFights().find((x) => x.kind === "raid"))`)], [true, false, 0, true]);
     assert.equal(JSON.stringify(g.state), before);
   }
   assert.equal(game({ stored: { 'cc-btView': '"daily"' } }).run('btView'), 'raid');

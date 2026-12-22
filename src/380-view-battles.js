@@ -24,10 +24,8 @@
       return sprRank(m, why ? 'cc-btcut' : out ? 'cc-btout' : '', why ? t.btCutNote(rawName(m.id), why) : out ? t.btAwayTag : m.lent ? t.btLentTag(String(m.lent.name || '').split('#')[0]) : '');
     }).join('')}${more}</span>`;
   }
-  // A raid's allies, after your two: each one's pair, set apart, with its rank as the game gives it (a friend's, the
-  // higher of what the friend shares for raids and in their team) and whose it is on hover
-  const btAllyName = (o) => (o.friend ? T().btRaidFriend(o.name) : o.name);
-  const btAlliesHTML = (keys, info) => keys.map((k) => info?.[k]).filter(Boolean).map((o) => o.mons.map((m, i) => sprRank(m, i ? '' : 'cc-btsep', btAllyName(o))).join('')).join('');
+  // A raid's allies, after your two: those each friend lends, then each trainer's, set apart, with whose they are on hover
+  const btAlliesHTML = (groups) => groups.map((g) => g.mons.map((m, i) => sprRank(m, i ? '' : 'cc-btsep', g.friend ? T().btLentTag(String(g.name).split('#')[0]) : g.name)).join('')).join('');
   // A story step's trainer (a gym leader, a chapter boss, a challenger) as the game draws them, from its own assets
   const btTrainerSrc = (s) => (/^[\w-]+$/.test(s?.sprite || '') ? `assets/trainers/${s.sprite}.png` : '');
   // An Event page fight whose day the game has not loaded yet; the tab says once which page to open
@@ -236,13 +234,16 @@
       // A best winning none of the runs but with moves set aside is offered as one winning some
       const sent = r.now?.uids || [], lost = !btDaily(f) && !r.best.wins && !r.best.ban, raid = f.kind === 'raid';
       const cut = new Map((r.now?.held || []).filter((u) => !sent.includes(u) && btMon(u)).map((u) => [u, btCutWhy(f, sent, u)]));
-      // A raid's team is your two and its allies' pairs
-      const team = (x) => (raid ? btTeamHTML(x.uids, null, btAlliesHTML(x.allies, r.allies)) : x === r.now ? btTeamHTML(x.held || x.uids, cut) : btTeamHTML(x.uids));
+      // A raid's team is your two, then the borrowed and the trainers' as the game lists them
+      const yours = (uids) => uids.filter((u) => !NS.FriendLend.isCopy(u));
+      const team = (x) => (raid ? btTeamHTML(yours(x.uids), null, btAlliesHTML(x.allies)) : x === r.now ? btTeamHTML(x.held || x.uids, cut) : btTeamHTML(x.uids));
       const line = (label, x, end = '', near = '') => btLineHTML(label, btScoreHTML(f, x) + near, team(x), end);
-      const same = (x, y) => !!x && !!y && x.uids.join() === y.uids.join() && (!raid || x.allies.join() === y.allies.join());
-      // The team the game sends changed since it was worked out, other than by Apply: the rows are of the team then
+      const same = (x, y) => !!x && !!y && x.uids.join() === y.uids.join();
+      // The team the game sends changed since it was worked out, other than by Apply: the rows are of the team then. A
+      // raid takes the borrowed out of its team as it starts, so while it is fought your two alone tell
       let moved = false;
-      try { moved = !!r.now && btTeamNow(f).join() !== r.now.uids.join(); } catch {}
+      const told = (uids) => (raid && busy ? yours(uids) : uids).join();
+      try { moved = !!r.now && told(btTeamNow(f)) !== told(r.now.uids); } catch {}
       const base = 'was' in r ? r.was : r.now, split = !lost && !same(r.best, base), put = !moved && same(r.now, r.best);
       // A best not clearly better than the team in place says so under its chance (btNearHTML)
       const near = split && !put ? btNearHTML(r.best, r.now) : '';

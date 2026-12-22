@@ -51,12 +51,13 @@
   }
   // Today's raids as the game's Raids module lists them (one for each region, Kalos once its League is won, or the one
   // drawn for you), each with its boss in the form the game fights it in today (a Vivillon's pattern), today's tries and
-  // the Master Ball gauge, and the allies it offers: your friends' pairs first, as the game
-  // shows them, from what it has loaded of your friends, then its trainers'. Asked in the game's sandbox on a copy of
-  // the save, as the module's getters set their record up in the save and draw a region's trainers the first time; a
-  // region whose trainers the game has not drawn in your save yet, or would draw again as it opens (since v0.6.24 for
-  // another boss, or with another stat than its trainers' BOT_STATS), waits for you to open it there, as trainers drawn
-  // on a copy would not be yours. Kept a few seconds, the list being drawn on each refresh.
+  // the Master Ball gauge, and the Pokémon your friends can lend it now (since v0.6.31): those in its team, then the
+  // others the game has loaded, without those borrowed today already or of a region whose League you have not won. Asked
+  // in the game's sandbox on a copy of the save, as the game's getters set their records up in the save and draw a
+  // region's trainers, who take the places left, the first time; a region whose trainers the game has not drawn in your
+  // save yet, or would draw again as it opens (since v0.6.24 for another boss, or with another stat than its trainers'
+  // BOT_STATS), waits for you to open it there, as trainers drawn on a copy would not be yours. Kept a few seconds, the
+  // list being drawn on each refresh.
   // With the game drawing one raid a day, today's draw as well (btRaidDraw): the raids it can fall on, one for each
   // region whose League you have beaten (the game's lane, those it marks won), each with its boss as fought today; the
   // region drawn once the game has drawn it; whether a reroll is left, or was used.
@@ -75,13 +76,14 @@
             draw = { date, lane, drawn: RD.drawn?.() ?? null, reroll: !!RD.canReroll?.(), rerolled: !!RD.rerolledToday?.() };
           }
         } catch { draw = null; }
+        const FL = NS.FriendLend, free = FL.offers().filter((m) => !FL.lock(m));
         return RD.regions().map((r) => {
           const reg = r.key, boss = ready ? RD.bossOn(reg) ?? null : null, bots = R?.bots?.[reg];
           const drawn = R?.botsV === 3 && (bots?.length || 0) >= C.BOTS && String(R.botsBoss?.[reg] ?? '') === String(boss ?? '') && !bots.some((b) => b?.mons?.some((m) => (m?.statMult || 1) !== (C.BOT_STATS || 1)));
           return {
             kind: 'raid', key: `raid:${reg}:${date}`, reg, date, boss, form: boss != null ? RD.formOf?.(boss, reg, date) ?? boss : null, team: RD.teamKey(reg), ready: boss != null, drawn,
             done: boss != null && RD.done(reg), tries: RD.tried(reg, date) || 0, pity: RD.pity(reg, date) || 0,
-            offers: boss != null && drawn ? RD.offers(reg).map((o) => ({ key: o.key, name: o.name, friend: !!o.friend, mons: o.mons.map((m) => ({ ...m })) })) : [],
+            lend: boss != null && drawn ? [...new Map([...RD.lentOf(reg).map(G.getMon), ...free].map((m) => [m.uid, { ...m }])).values()] : [],
           };
         });
       }) || [];
@@ -90,14 +92,15 @@
     return list;
   }
   const btRaidDraw = () => (btRaidDays(), btRaidMemo?.S === NS.Game.S ? btRaidMemo.draw : null);
-  // One raid run in the game's engine, on a copy of the save holding only your two, with the allies picked: the raid
-  // started as the game starts it (the picks made into allies, the team healed), and the boss fought until it falls or
-  // the team does, all at one moment (when). In the copy the boss is one that cannot be caught, as the game makes a
-  // chapter's boss: at its fall the game throws no ball and only says it fled, calm, so nothing is caught, recorded or
-  // shared, and the Raids module never has its Events page redrawn (each redraw rebuilds the page, its scenes
-  // flickering); its catch rate is put to 0 and the Master Ball gauge emptied as well. Won with the boss down, in the
-  // turns it took; lost with the team down, the share of the boss's health taken telling how close; null when the game
-  // would not start it. With use (btTrial), the boss, once met, is played in the battle port (use.E) to the fight's end.
+  // One raid run in the game's engine, on a copy of the save holding only your two and those borrowed: the raid started
+  // as the game starts it (the borrowed and the trainers in the places left made into allies, the team healed), and the
+  // boss fought until it falls or the team does, all at one moment (when). In the copy the boss is one that cannot be
+  // caught, as the game makes a chapter's boss: at its fall the game throws no ball and only says it fled, calm, so
+  // nothing is caught, recorded or shared, and the Raids module never has its Events page redrawn (each redraw rebuilds
+  // the page, its scenes flickering); its catch rate is put to 0 and the Master Ball gauge emptied as well. Won with the
+  // boss down, in the turns it took; lost with the team down, the share of the boss's health taken telling how close;
+  // null when the game would not start it. With use (btTrial), the boss, once met, is played in the battle port (use.E)
+  // to the fight's end.
   function btRaidTrial(f, state, seed, when = null, use = null) {
     const G = NS.Game, A = NS.Adventure;
     let r = null;
@@ -131,34 +134,39 @@
     });
     return r;
   }
-  // Today's raid: your two and two allies, each a friend's pair or a trainer's as the game offers them. Your two come
-  // from the box's strongest by the game's matchup reckoning against the boss, expeditions included, under its team
-  // rules; the allies from all it offers. The two in place with the allies picked, and the strongest by matchup with
-  // those allies and with the strongest allies, are played as the best team's search plays them (btTop); then each
-  // place, yours and the allies', takes each candidate (btCands) or offer, and the best of those takes over when it
-  // does better: more runs won, then the boss down in fewer turns (each loop of a raid throws one ball, so a faster team
-  // throws more), then fewer out on an expedition, then more friends. Last, the team in place and the best are played
-  // on 60 runs not used to pick; the best is offered when it wins more of them, or as many in fewer turns. All are played
-  // at the moment the search starts, as a best team's are.
+  // Today's raid: two of yours, one legendary among them at most, and up to four Pokémon your friends lend, the trainers
+  // the game has drawn for it taking the places left, in their order (since v0.6.31). Yours come from the box's strongest
+  // by the game's matchup reckoning against the boss, expeditions included, the borrowed from all your friends can lend
+  // now, each with the stats your friendship adds, as the game gives them; all under the raid's team rules. The team in
+  // place, and the strongest by matchup, with those borrowed already, with the strongest to borrow and with the trainers
+  // alone, are played as the best team's search plays them (btTop); then each place of yours takes each candidate
+  // (btCands), and each borrowed place too, or is left to the trainers, and the best of those takes over when it does
+  // better: more runs won, then the boss down in fewer turns (each loop of a raid throws one ball, so a faster team
+  // throws more), then fewer out on an expedition, then more friends (a catch brings a point of friendship with each),
+  // then fewer borrowed, as the raid uses them up for the day. Last, the team in place and the best are played on 60 runs
+  // not used to pick; the best is offered when it wins more of them, or as many in fewer turns. All are played at the
+  // moment the search starts, as a best team's are.
   async function btRaidSearch(f, job) {
-    const G = NS.Game, C = NS.CONFIG.RAID, base = JSON.parse(JSON.stringify(G.S)), clock = G.now();
-    const mons = new Map(btOwn(base).map((m) => [m.uid, m]));
-    const offers = f.offers, mine = C.MINE, two = C.ALLIES, foes = btFoes(f), pool = await btPool(f, foes, job);
-    if (pool.length < mine || offers.length < two) return { none: true, at: Date.now() };
-    // The allies by their pair's matchup, friends first of two alike
-    const ov = new Map(offers.map((o) => [o.key, o.mons.reduce((s, m) => { try { return s + (+NS.Adventure.counterParts(m, foes[0]).value || 0); } catch { return s; } }, 0)]));
-    const ranked = [...offers].sort((a, b) => ov.get(b.key) - ov.get(a.key) || b.friend - a.friend).map((o) => o.key), friend = new Set(offers.filter((o) => o.friend).map((o) => o.key));
-    const held = btHeld(f).filter((u) => mons.has(u)), picked = [...new Set(base.raids?.pick?.[f.reg] || [])].filter((k) => k && ov.has(k));
+    const G = NS.Game, C = NS.CONFIG.RAID, FL = NS.FriendLend, base = JSON.parse(JSON.stringify(G.S)), clock = G.now(), foes = btFoes(f), took = btHeld(f);
+    const mons = new Map(btOwn(base).map((m) => [m.uid, m])), lend = new Map(f.lend.map((m) => [m.uid, m]));
+    const pool = await btPool(f, foes, job, [...mons.values()]);
+    if (!pool.length) return { none: true, at: Date.now() };
+    const loans = await btPool(f, foes, job, G.sandbox(base, () => f.lend.map((m) => ({ ...m, statMult: NS.FriendGifts.bonus(FL.total(FL.friendOf(m.lent.from))) }))));
+    const strong = loans.map((p) => p.mon.uid), lentTo = (us) => Object.fromEntries(us.map((u) => [u, lend.get(u)]));
+    // The rules are asked of the save as the search read it, with all there is to borrow
+    const all = { ...base, mons: [...mons.values()], fl: { ...base.fl, copies: lentTo([...lend.keys()]) } }, fits = (t) => G.sandbox(all, () => btFits(f, [...t.mine, ...t.lent]));
+    // A team's save, holding only it; the same Pokémon in another order are the same team
+    const saveOf = (t) => ({ ...base, mons: btTeamMons(base, mons, t.mine), team: [...t.mine], road: null, muted: true, eventTeams: { [f.team]: [...t.mine, ...t.lent] }, fl: { ...base.fl, copies: lentTo(t.lent) } });
+    const keyOf = (t) => [t.mine, t.lent].map((us) => [...us].sort().join()).join('|');
     const runs = new Map();
     let slice = Date.now();
     const play = async (t, from, n) => {
-      const key = `${t.mine.join()}|${t.allies.join()}`, rs = runs.get(key) || runs.set(key, []).get(key);
+      const key = keyOf(t), rs = runs.get(key) || runs.set(key, []).get(key);
       let state = null;
       for (let i = from; i < from + n; i++) {
         if (rs[i]) continue;
         if (job.stop) throw new Error('stopped');
-        state ||= JSON.stringify({ ...base, mons: btTeamMons(base, mons, t.mine), team: [...t.mine], road: null, muted: true,
-          eventTeams: { [f.team]: [...t.mine] }, raids: { ...base.raids, pick: { ...base.raids?.pick, [f.reg]: [...t.allies] } } });
+        state ||= JSON.stringify(saveOf(t));
         rs[i] = btTrial(f.kind, (s, use) => btRaidTrial(f, s, i, clock, use), () => JSON.parse(state));
         if (!rs[i]) throw new Error('the raid would not start');
         job.runs++;
@@ -166,7 +174,7 @@
       }
       return rs.slice(from, from + n);
     };
-    const away = new Set(pool.filter((p) => p.out).map((p) => p.mon.uid)), outN = (t) => t.mine.filter((u) => away.has(u)).length, friends = (t) => t.allies.filter((k) => friend.has(k)).length;
+    const away = new Set(pool.filter((p) => p.out).map((p) => p.mon.uid)), outN = (t) => t.mine.filter((u) => away.has(u)).length, friends = (t) => new Set(t.lent.map((u) => lend.get(u).lent.from)).size;
     const score = async (t, from, n) => {
       const rs = await play(t, from, n), won = rs.filter((r) => r.win);
       return { s: rs.reduce((s, r) => s + (r.win ? 1 : r.prog / 2), 0) / n, turns: won.length ? won.reduce((s, r) => s + r.turns, 0) / won.length : Infinity };
@@ -175,33 +183,30 @@
       if (Math.abs(x.s - y.s) > 1e-9) return x.s > y.s;
       if (x.turns < y.turns * BT_FASTER) return true;
       if (y.turns < x.turns * BT_FASTER) return false;
-      return outN(x.team) < outN(y.team) || (outN(x.team) === outN(y.team) && friends(x.team) > friends(y.team));
+      return (outN(x.team) - outN(y.team) || friends(y.team) - friends(x.team) || x.team.lent.length - y.team.lent.length) < 0;
     };
-    // Your two filled up with the strongest that fit the rules, the given ones first while they fit (with home, none out
-    // on an expedition); the allies with the strongest, the given ones first
-    const fill = (start, home = false) => {
-      const team = [];
-      for (const u of [...start, ...pool.filter((p) => !(home && p.out)).map((p) => p.mon.uid)]) if (team.length < mine && !team.includes(u) && btFits(f, [...team, u])) team.push(u);
-      return team;
+    // Yours filled up with the strongest that fit the rules, the given ones first while they fit (with home, none out on
+    // an expedition), then the borrowed with the first given that fit beside them
+    const fill = (mine, lent, home = false) => {
+      const t = { mine: [], lent: [] };
+      for (const u of [...mine, ...pool.filter((p) => !(home && p.out)).map((p) => p.mon.uid)]) if (t.mine.length < C.MINE && fits({ mine: [...t.mine, u], lent: [] })) t.mine.push(u);
+      for (const u of lent) if (t.lent.length < C.LENT && fits({ mine: t.mine, lent: [...t.lent, u] })) t.lent.push(u);
+      return t;
     };
-    const allies = (start) => [...new Set([...start, ...ranked])].slice(0, two);
-    const cur = held.length === mine && picked.length === two ? { mine: held, allies: picked } : null, starts = [];
-    for (const t of [cur, { mine: fill(held), allies: allies(picked) }, { mine: fill([]), allies: allies(picked) }, { mine: fill([]), allies: allies([]) }, { mine: fill([], true), allies: allies([]) }]) {
-      if (t && t.mine.length === mine && t.allies.length === two && !starts.some((s) => s.mine.join() === t.mine.join() && s.allies.join() === t.allies.join())) starts.push(t);
+    const own = took.filter((u) => mons.has(u)), held = took.filter((u) => lend.has(u)), cur = own.length ? { mine: own, lent: held } : null, starts = [];
+    for (const t of [cur, fill(own, [...held, ...strong]), fill([], [...held, ...strong]), fill([], strong), fill([], strong, true), fill([], [])]) {
+      if (t?.mine.length && !starts.some((s) => keyOf(s) === keyOf(t))) starts.push(t);
     }
-    if (!starts.length) return { none: true, at: Date.now() };
-    const cands = btCands(pool, BT_CANDS, btStats(pool, f)), t0 = btClock(), round = (k) => k * BT_SCREEN + Math.min(BT_KEEP, k) * BT_CONFIRM;
-    const key = (t) => `${t.mine.join()}|${t.allies.join()}`, finals = (t) => (cur && !(t && key(t) === key(cur)) ? 2 : 1) * BT_FINAL;
+    const cands = btCands(pool, BT_CANDS, btStats(pool, f)), loan = btCands(loans, BT_CANDS, btStats(loans, f)), t0 = btClock(), round = (k) => k * BT_SCREEN + Math.min(BT_KEEP, k) * BT_CONFIRM;
+    const finals = (t) => (cur && !(t && keyOf(t) === keyOf(cur)) ? 2 : 1) * BT_FINAL;
     // The runs this takes, about, for the progress shown, reckoned as the best team's search does
-    job.total = job.runs + round(starts.length) + 2 * round(mine * Math.max(1, cands.length - mine) + two * Math.max(1, ranked.length - two)) + finals(null);
+    job.total = job.runs + round(starts.length) + 2 * round(C.MINE * cands.length + C.LENT * loan.length) + finals(null);
     let best = await btTop(starts, score, better, BT_SCREEN, BT_CONFIRM);
+    // A list with each of its places, and the next free one, taken by each candidate
+    const swaps = (list, size, us) => us.filter((u) => !list.includes(u)).flatMap((u) => Array.from({ length: Math.min(size, list.length + 1) }, (_, i) => { const next = [...list]; next[i] = u; return next; }));
     for (let r = 0; r < BT_ROUNDS && btClock() - t0 < BT_CAP; r++) {
-      const { mine: ms, allies: as } = best.team, next = [];
-      for (let i = 0; i < mine; i++) for (const u of cands) {
-        const t = { mine: ms.map((x, l) => (l === i ? u : x)), allies: as };
-        if (!ms.includes(u) && btFits(f, t.mine)) next.push(t);
-      }
-      for (let j = 0; j < two; j++) for (const a of ranked) if (!as.includes(a)) next.push({ mine: ms, allies: as.map((x, l) => (l === j ? a : x)) });
+      const { mine, lent } = best.team;
+      const next = [...swaps(mine, C.MINE, cands).map((us) => ({ mine: us, lent })), ...[...swaps(lent, C.LENT, loan), ...lent.map((u) => lent.filter((x) => x !== u))].map((us) => ({ mine, lent: us }))].filter(fits);
       job.total = job.runs + round(next.length) * (r + 1 < BT_ROUNDS ? 2 : 1) + finals(null);
       const won = await btTop(next, score, better, BT_SCREEN, BT_CONFIRM);
       if (!won || !better(won, best)) break;
@@ -211,14 +216,14 @@
     // Played on runs not used to pick: the runs won, how close the others come, and the turns the boss held
     const final = async (t) => {
       const rs = await play(t, 1000, BT_FINAL), won = rs.filter((r) => r.win);
-      return { uids: t.mine, allies: t.allies, wins: won.length, won: rs.map((r) => +r.win), n: BT_FINAL, prog: rs.reduce((s, r) => s + r.prog, 0) / BT_FINAL, turns: won.length ? won.reduce((s, r) => s + r.turns, 0) / won.length : 0 };
+      // Beside yours, as the game lists them: each friend's, then the trainers' in the places left
+      const allies = G.sandbox(saveOf(t), () => NS.Raids.lentGroups(f.reg).map((g) => ({ name: g.name, friend: !!g.friend, mons: g.mons.map((m) => ({ ...m })) })));
+      return { uids: [...t.mine, ...t.lent], allies, wins: won.length, won: rs.map((r) => +r.win), n: BT_FINAL, prog: rs.reduce((s, r) => s + r.prog, 0) / BT_FINAL, turns: won.length ? won.reduce((s, r) => s + r.turns, 0) / won.length : 0 };
     };
     const now = cur ? await final(cur) : null;
     let top = await final(best.team);
     if (now && !(top.wins > now.wins || (top.wins && top.wins === now.wins && top.turns < now.turns * BT_FASTER) || (!top.wins && !now.wins && top.prog > now.prog))) top = now;
-    // The allies shown as offered when worked out
-    const who = new Map(offers.map((o) => [o.key, o]));
-    return { now, best: top, pool: pool.length, at: Date.now(), sky: f.sky || null, allies: Object.fromEntries([...new Set([...(now?.allies || []), ...top.allies])].map((x) => [x, who.get(x)])) };
+    return { now, best: top, pool: pool.length, at: Date.now(), sky: f.sky || null };
   }
   // Arceus, the World Boss, as the game's World Boss module tells it (its state: the phase, the day of the shield and its
   // boost), with today's attacks left and the Pokémon that attacked today read from the save as it stands, as the
@@ -410,25 +415,24 @@
     return true;
   }
   // Puts the best team in as the game's own team pickers do: the fight's team in place (for a gym or a roaming legend,
-  // the main team the game sends there, btMainTeam), saved; for a raid its allies picked too, and for Arceus today's
-  // pick marked made, so the game keeps it rather than putting its own in when its page opens. For a gym planned, its
-  // trained team (which: 'trained') can go in instead, to be trained: the team in place then shows as that team plays at
-  // its levels now. With bans (Apply bans) the best team's moves set aside are set too (banApply); the queue puts teams
-  // in without. A borrowed one goes in only where it still is: once it has won, the game takes it out of every team for
-  // the day. which 'back': the main team as it was put back instead (btMainBack), with no key the one the page offers.
+  // the main team the game sends there, btMainTeam), saved; for Arceus today's pick is marked made too, so the game keeps
+  // it rather than putting its own in when its page opens. For a gym planned, its trained team (which: 'trained') can go
+  // in instead, to be trained: the team in place then shows as that team plays at its levels now. With bans (Apply bans)
+  // the best team's moves set aside are set too (banApply); the queue puts teams in without. A borrowed one goes in only
+  // where it can still fight (btLent): once it has won, or a raid with it has started, the game takes it out of every
+  // team for the day. which 'back': the main team as it was put back instead (btMainBack), with no key the one the page
+  // offers.
   function btApply(key, which = 'best', bans = false) {
     const G = NS.Game, f = btFights().find((x) => x.key === key), r = btRes[key], pick = which === 'trained' ? r?.trainedNow : r?.best;
     if (which === 'back') return btMainBack(f);
     if (!f || !pick || btJob || btBusy(f)) return false;
-    const uids = pick.uids, cuts = bans ? pick.ban?.bans : null;
+    const uids = pick.uids, cuts = bans ? pick.ban?.bans : null, lent = new Set(btLent(f).map((m) => m.uid));
     if (uids.some((u) => !G.getMon(u) && btAwaySlot(u))) return false;
-    if (!uids.every((u) => { const m = G.getMon(u); return m && btCan(f, m) && (!m.lent || G.S.eventTeams?.[f.team]?.includes(u)); }) || !btFits(f, uids)
-      || (f.kind === 'raid' && !r.best.allies.every((k) => f.offers.some((o) => o.key === k)))
+    if (!uids.every((u) => { const m = G.getMon(u); return m && btCan(f, m) && (!m.lent || lent.has(u)); }) || !btFits(f, uids)
       || (f.kind === 'wb' && uids.some((u) => f.used.includes(u))) || (cuts && !banFits(cuts))) { r.stale = true; return false; }
     const list = btOnRun(f) ? btMainTeam(f.reg) : G.eventTeam(f.team);
     if (btOnRun(f)) mainNote(f.reg, uids, key);
     list.splice(0, list.length, ...uids);
-    if (f.kind === 'raid') (G.S.raids.pick ||= {})[f.reg] = [...r.best.allies];
     if (f.kind === 'wb') (G.S.wb ||= {}).pick = `${f.st.n}:${f.st.day}`;
     const set = cuts ? banApply(cuts) : [];
     G.save();
