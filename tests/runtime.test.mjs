@@ -5995,13 +5995,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  // Turned off, the script touches nothing'));
-  const window = { BUILD: '3d4b31f6fd' };
+  const window = { BUILD: '75de28d93c' };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=3d4b31f6fd`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=3d4b31f6fd`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=75de28d93c`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=75de28d93c`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -7068,6 +7068,28 @@ test('underground exact runs: a bay is marked to send now only once each run bef
   // a1, of bay 0's three, is on a Candy Factory run: bay 1, though free, waits for bay 0 to leave first
   g.state.candy = { run: { mons: [{ src: 'a1' }] } };
   assert.deepEqual(now(), []);
+});
+test("underground exact runs: a bay with a friend's Pokémon in its three cannot send it once it was borrowed today, nor, since v0.6.312, once three others of that friend's were, as the game holds it back then", async () => {
+  // The game's own rule (FriendLend.lock)
+  const used = {}, lock = (m) => (used[m.uid] || Object.keys(used).filter((u) => u.startsWith(`f:${m.lent.from}:`)).length >= 3 ? 'used' : null);
+  const lea = lentMon(300), g = ugTab(ugExactGame([], { FriendLend: { lock } })), { getMon } = g.ns.Game;
+  g.state.fl = { used, copies: { [lea.uid]: lea } };
+  g.ns.Game.getMon = (uid) => getMon(uid) || g.state.fl.copies[uid] || null;
+  await ugTeamsOf(g);
+  // Hers goes in bay 0's three, in place of the last
+  g.run(`ugBest.plan.steps[0].mons[2] = NS.Game.getMon('${lea.uid}')`);
+  const free = [[0, 1], true, ''], held = [[], false, g.run('T().ugOutLent')];
+  const now = () => [Array.from(g.run('ugGoNow(ugState(), ugBays(ugState()), ugLive(ugState()))'), (x) => x.bay), g.run('ugApply(0)'), g.run(`ugOut(ugState(), NS.Game.getMon('${lea.uid}'), ugCandy())`)];
+  assert.deepEqual(now(), free);
+  assert.deepEqual(Array.from(g.state.eventTeams['under:0']), ['a3', 'a1', lea.uid]);
+  // Two others of hers gone today, and three of another friend's: it still can
+  for (const u of ['f:u9:m2', 'f:u9:m3', 'f:u8:m1', 'f:u8:m2', 'f:u8:m3']) used[u] = 1;
+  assert.deepEqual(now(), free);
+  used['f:u9:m4'] = 1;
+  assert.deepEqual(now(), held);
+  for (const u of Object.keys(used)) delete used[u];
+  used[lea.uid] = 1;
+  assert.deepEqual(now(), held);
 });
 test('mining record: an expedition counts once it is over, with the floors the game credits as it is collected and the rank each Pokémon went at; a team keeps its deepest run whatever order its Pokémon went in; a malformed record starts over', () => {
   const g = ugGame({ simulate: async () => ({ floors: 0 }), stored: { 'cc-ugLog': '{"teams":5}' } });

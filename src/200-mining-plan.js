@@ -199,9 +199,9 @@
   }
   // The plan's bays still to send, by bay
   const ugPlanOf = (st) => ugLive(st).by;
-  // Whether a friend's Pokémon was borrowed today already, as the game keeps it (its module, asked for the Pokémon
-  // first, starts each day's record)
-  const lentOut = (m) => !!m?.lent && !!NS.Game.S.fl?.used?.[m.uid];
+  // Whether a friend's Pokémon cannot be borrowed today any more, by the game's own rule: it was already, or three of
+  // that friend's were (since v0.6.312). Its module, asked for the Pokémon first, starts each day's record
+  const lentOut = (m) => !!m?.lent && !!NS.FriendLend.lock(m);
   // Whether a bay's three can still go together: in the PC or still lent, not gone today or on a Candy Factory run
   // (wait: once it ends), allowed in Sinnoh, kept apart by nothing (any three the plan leaves always can)
   function ugStepOk(st, x, wait = false) {
