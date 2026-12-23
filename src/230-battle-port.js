@@ -951,16 +951,17 @@
 
     // A fight under way (adv.battle, as the step meeting its foe left it) played on to its end, for max steps at most:
     // { ev (the events of its last step), steps, ties (the draws on a speed tie in turn orders, the first one's too) }.
-    // A zone's foe of an Elite tier is played as world's Elite fight. null for a fight the port does not play, the
-    // game's steps then playing it: a horde, an event's but a raid's, one handing something out once beaten, the ✦ and
-    // Mega capture steps, in the Battle Tower or the Candy Factory (tower). The attackers that missed, kept from fight to
+    // A zone's foe of an Elite tier or a ✦ is played as world's Elite fight. null for a fight the port does not play,
+    // the game's steps then playing it: a horde, an event's but a raid's, one handing something out once beaten, a ✦
+    // whose foe a Ball is thrown at once beaten (the trials let it go, nocatch) and the Mega capture step, in the Battle
+    // Tower or the Candy Factory (tower). The attackers that missed, kept from fight to
     // fight, are out of reach on the game's side, so a run's fights are all the port's or, from the first it does not
     // play, the game's; one met after the port played some leaves the run to the game's steps from its start
     function fight(adv, max) {
       const b0 = adv.battle;
       if (!b0) return null;
       const elite = !!(b0.zone && b0.elite), run = runOf(adv);
-      if ((adv.event && !adv.event.raid) || adv.pending || adv.tower || adv.zone?.mcap || b0.horde || b0.event || b0.reward || b0.chroma || (elite && (b0.megaRaid || b0.enemies?.length !== 1))) {
+      if ((adv.event && !adv.event.raid) || adv.pending || adv.tower || adv.zone?.mcap || b0.horde || b0.event || b0.reward || (b0.chroma && !b0.enemies?.[0]?.nocatch) || (elite && (b0.megaRaid || b0.enemies?.length !== 1))) {
         if (run.by === 'port') throw unported('fight');
         run.by = 'game';
         return null;

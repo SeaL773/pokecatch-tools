@@ -18,6 +18,7 @@
   // time away (late), until when it is to be entered (until), what came of it (out, null meanwhile; was, a minute ago) and
   // whether the tab was told of the catch (told).
   const CAST_LEAST = 15e3, CAST_SPARE = 2e3;   // a shorter time away is not played at all (Sa); what the start may take
+  const CAST_LONG = 6e5;   // a wait past which the line tells how to have it drawn anew
   const CAST_LOOSE = 12e4;
   let cast = null, castBeat = null;
   // How long a step of the time away takes: the game's at the speed set, or OFFLINE_STEP_MS when that is shorter
@@ -115,18 +116,22 @@
     // stands on a line of its own, with why: the game shuts it then, or that is the longest time away. Past that, it is
     // good for the moment only, whenever the game shuts it
     const end = c.from + o.steps * c.every, at = Math.max(end, c.last + CAST_LEAST) + CAST_SPARE, left = c.late ? 0 : at - now, hours = NS.CONFIG.OFFLINE_MAX_MS / 36e5;
-    const first = () => hourText(Math.ceil((Date.now() + left) / 6e4) * 6e4), togo = () => t.castLeft(t.castSpan(Math.ceil(left / 1000)));
+    const first = () => hourText(Math.ceil((Date.now() + left) / 6e4) * 6e4), togo = () => t.castLeft(t.castSpan(Math.ceil(left / 1000)), c.kind), redo = left > CAST_LONG ? [t.castRedo(c.kind)] : [];
     if (o.end === 'caught' && at < c.until) {
       const by = c.late || c.until === Infinity ? t.castSoon : (c.until === c.ends ? t.castCloses : t.castBy)(clock(c.until));
-      return left > 0 ? ['wait', t.castFrom(first(), c.kind), togo(), by] : ['now', t.castNow(c.kind), by];
+      return left > 0 ? ['wait', t.castFrom(first(), c.kind), togo(), by, ...redo] : ['now', t.castNow(c.kind), by];
     }
-    if (o.end === 'over') return at >= c.until ? null : left > 0 ? ['wait', t.castEnds(first(), o.floor), togo()] : ['', t.castEnded(o.floor), t.castGo];
+    if (o.end === 'over') return at >= c.until ? null : left > 0 ? ['wait', t.castEnds(first(), o.floor), togo(), ...redo] : ['', t.castEnded(o.floor), t.castGo];
     const why = castWhy(o, c.kind);
     if (why) return end - c.from < 6e5 ? ['', t.castNo(c.kind), why] : ['', t.castTill(clock(end), c.kind), t.castThen(why)];
     if (o.end === 'shut' && !o.steps) return ['', t.castOver(c.kind), t.castGo];
-    if (o.end === 'shut' || c.ends < end) return ['', t.castShut(clock(Math.min(end, c.ends)), c.kind), t.castGo];
+    // New dice may bring what these do not, while it is still open to come in and leave again
+    if (o.end === 'shut' || c.ends < end) {
+      const by = Math.min(end, c.ends);
+      return ['', t.castShut(clock(by), c.kind), now < by ? t.castAgain : t.castGo];
+    }
     if (o.end === 'turn') return ['', t.castLate(hours), t.castGo];
-    return ['', c.run ? t.castOn(hours, o.floor) : t.castNone(c.kind), t.castGo];
+    return ['', c.run ? t.castOn(hours, o.floor) : t.castNone(c.kind), t.castAgain];
   }
   // What it was left at, as the line names and shows it: the run's pictures are those of its card on Battles
   const castName = (c) => (c.run ? (c.run === 'candy' ? T().btCandy : T().btTower) : rawName(c.id) + (c.star ? ' ✦' : ''));

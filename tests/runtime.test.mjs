@@ -7318,6 +7318,7 @@ function battleGame({ mons, need, rule = null, pace = null, zoneTeam = null, eli
     sandbox: (state, fn) => { const real = G.S; G.S = state; try { return fn(); } finally { G.S = real; } },
     awayDice: (seed) => ({ seed: +String(seed).split('|').pop() }), setDice: (d) => { dice = d; }, now, setClock: (t) => { clock = t; },
     enterRegion: () => false, healTeam: () => {}, activeTeam: () => G.S.team, maxHp: () => 100, can: () => null, statsOf: (m) => ({ hp: m.power }),
+    teamMons: () => G.S.team.map(getMon).filter(Boolean), curHp: (m) => m.hp ?? 100,
     getMon, allMons: () => [...G.S.mons], underMons: () => (G.S.under?.slots || []).flatMap((s) => s.mons || []), isLegend, speciesOf: species, beingOf: being, oneSpecies, rankOf: (m) => m?.rank || 0,
     eliteTeam: (list) => { let n = 0; return oneSpecies(list).filter((u) => !isLegend(getMon(u)?.id) || n++ < 1); },
     holdsOne: (list, m) => list.some((u) => being(getMon(u)) === being(m) || apart(m, getMon(u))),
@@ -10628,6 +10629,39 @@ test("training: full level evolves a Pokémon only into one the box does not hol
   await searched(g);
 });
 
+test('battles: one of yours goes in before one a friend lends that does no better, even with the borrowed one in the team now', async () => {
+  const lent = lentMon(100), g = battleGame({ mons: [...fillers(), { uid: 'own', id: 381, level: 100, power: 100 }], need: () => 140, zoneTeam: [lent.uid, 'f1', 'f2', 'f3', 'f4', 'f5'], globals: { setInterval: () => 0, clearInterval: () => {} } });
+  g.state.fl = { used: {}, copies: { [lent.uid]: lent } };
+  const res = await battleOf(g, 'zone');
+  assert.deepEqual([res.now.wins, res.best.wins], [60, 60]);
+  assert.deepEqual([res.best.uids.includes('own'), res.best.uids.includes(lent.uid)], [true, false]);
+});
+test("training: what to train is the least that wins 80% of the runs: from the strongest team with all of it trained, those trained already come in for as long as it holds; short of that at most, the goal is just under the most there is; when nothing ever wins it says so, and the card shows the team that gets furthest", async () => {
+  // Six at rank V, six stronger ones at none: a team is as strong as its powers, a fifth more for each rank
+  const mons = [1, 2, 3, 4, 5, 6].map((id) => ({ uid: `ready${id}`, id, power: 100, rank: 5, level: 100 })).concat([11, 12, 13, 14, 15, 16].map((id) => ({ uid: `raw${id}`, id, power: 130, level: 100 })));
+  const planOf = async (need) => {
+    const strong = (m) => m.power * (1 + (m.rank || 0) / 5);
+    const g = battleGame({ need, mons, rule: (team, seed) => team.reduce((sum, u) => sum + strong(g.ns.Game.getMon(u)), 0) >= need(seed), globals: { setInterval: () => 0, clearInterval: () => {} }, mods: () => ({ Underground: { unlocked: () => true, rankKeys: () => ['water:1'] } }) });
+    g.ns.CONFIG.UNDERGROUND = { RANK_STAT: 1.15, RANK_MAX: 5, GEM_PRICE: [100, 170, 340, 1000, 5000] };
+    g.ns.Adventure.counterParts = (m) => ({ value: strong(m), dot: 0, para: 0 });
+    const save = JSON.stringify(g.state);
+    await computeOf(g, 'zone:145');
+    const row = rowOf(g, '(x) => x.key === "zone:145"');
+    g.run("tryTrain('zone:145')");
+    await searched(g);
+    assert.equal(JSON.stringify(g.state), save);
+    return { row, plan: JSON.parse(g.run('JSON.stringify({ ...btTry.find.plan, slots: btTry.find.plan.slots?.map((s) => [s.mon.uid.replace(/\\d+/, \'\'), s.ed.rank ?? null]).sort() })')) };
+  };
+  // Four at rank V already and two of the others trained: 1320 of the 1300 asked, one fewer 1260
+  const least = [...Array(2).fill(['raw', 5]), ...Array(4).fill(['ready', null])];
+  const { row, plan } = await planOf(() => 1300);
+  assert.match(row, /最接近[\s\S]*打到[\s\S]*data-try-train="zone:145"/);
+  assert.deepEqual([plan.slots, plan.r.wins, plan.goal, plan.most], [least, 60, 0.8, 1]);
+  const some = (await planOf((seed) => (seed % 5 < 3 ? 1300 : 1e9))).plan;
+  assert.deepEqual([some.slots, some.r.wins, Math.round(100 * some.most), Math.round(100 * some.goal)], [least, 36, 60, 55]);
+  assert.equal((await planOf(() => 1e9)).plan.never, true);
+});
+
 // ---------- The title screen: what the time away brings ----------
 // The title screen over a save left at a legend's ✦, its line (its look and what it says) read once the time away is
 // played. The port is the test's own: played in two goes, it ends as ends has it for the dice, those of the moment the
@@ -10688,8 +10722,8 @@ test("title: left at a ✦, the line under Continue says from when on the time a
   t.g.ns.Cloud.checking = false;
   // The thousandth step 18 min 40 s after, and 2 s for the start: the minute after that, 3 to 4 of them gone, up to 8
   // hours after it was left; asked for once
-  const [look, news, todo, by] = await t.shown();
-  assert.deepEqual([look, news, by], ['cc-cast cc-wait', `${m + 19} 后进，一定抓到`, `${m + 479} 后不保证`]);
+  const [look, news, todo, by, redo] = await t.shown();
+  assert.deepEqual([look, news, by, redo], ['cc-cast cc-wait', `${m + 19} 后进，一定抓到`, `${m + 479} 后不保证`, '嫌久就进一次游戏再退出：随机数换一组，时间重新算，可能更早，也可能更晚']);
   assert.match(todo, /^还有 1[45] 分 \d+ 秒，提前进就作废$/);
   await t.shown();
   assert.deepEqual(t.asked, [{ dice: left, from: left, every: 1120, steps: 25715, loose: 0 }]);
@@ -10700,7 +10734,7 @@ test("title: left at a ✦, the line under Continue says from when on the time a
   t.g.document.hidden = false;
   assert.deepEqual(await from(left + 2), ['cc-cast', '算不准什么时候抓到', '644、248、245速度一样，换掉一只才能算']);
   assert.deepEqual(await from(left + 3), ['cc-cast', `${m + 18} 前抓不到`, '之后算不准：248、245、145速度一样，换掉一只才能算']);
-  assert.deepEqual(await from(left + 4), ['cc-cast', '这次离线抓不到', '不用等，随时可以进']);
+  assert.deepEqual(await from(left + 4), ['cc-cast', '这次离线抓不到', '不用等：进一次游戏再退出，随机数换一组，结果可能不同']);
   // Away longer than the game plays: the last 8 hours, on the dice of the moment left, sure only up to the first turn of
   // the weather or the hour, as the start moves on
   assert.deepEqual(await from(long), ['cc-cast cc-now', '现在进，一定抓到', '再等就不一定了']);
@@ -10738,10 +10772,11 @@ test("title: left at a ✦, the line under Continue says from when on the time a
 });
 test("title: the line tells of a legend's zone, Arceus's capture, a raid and a chapter's Mega Raid, whose stone it goes by, each up to when the game shuts it; what the game does not play while away, or has no more to give, has none", async () => {
   const left = Math.floor(Date.now() / MIN) * MIN - 3 * MIN, m = left / MIN, long = left - 10 * HOUR, t = titleGame({ [left]: { end: 'caught', steps: 1000 }, [left + 1]: { end: 'caught', steps: 3 }, [left + 2]: { end: null, steps: 25715 }, [left + 3]: { end: 'shut', steps: 1000 }, [left + 4]: { end: 'shut', steps: 0 }, [long]: { end: 'caught', steps: 25000 } });
-  const { g } = t, at = (adv) => Object.assign(g.adv, { zone: null, event: null, league: null, ...adv }), from = async (last) => { g.state.lastTick = last; const say = await t.shown(); return say && [t.head().replace('离线预测 · ', ''), ...say.slice(1).filter((s) => !s.startsWith('还有'))]; };
+  const { g } = t, at = (adv) => Object.assign(g.adv, { zone: null, event: null, league: null, ...adv }), from = async (last) => { g.state.lastTick = last; const say = await t.shown(); return say && [t.head().replace('离线预测 · ', ''), ...say.slice(1).filter((s) => !/^(还有|嫌久)/.test(s))]; };
+  const again = '不用等：进一次游戏再退出，随机数换一组，结果可能不同';
   at({ zone: { id: 145, foe: 145 } });
   assert.deepEqual(await from(left), ['145', `${m + 19} 后进，一定抓到`, `${m + 479} 后不保证`]);
-  assert.deepEqual(await from(left + 3), ['145', `${m + 18} 关门前抓不到`, '不用等，随时可以进']);
+  assert.deepEqual(await from(left + 3), ['145', `${m + 18} 关门前抓不到`, again]);
   // A zone of forms, up to its week's turn, when the game draws another; the first form stays until it is caught
   g.ns.LegendZones.get = (id) => ({ id, wb: id === 493, ...(id === 386 ? { forms: [386, 38601] } : {}) });
   g.ns.Tower.weekEnds = () => left + 2 * HOUR;
@@ -10759,7 +10794,7 @@ test("title: the line tells of a legend's zone, Arceus's capture, a raid and a c
   const raid = { raid: true, reg: 'kalos', date: day, id: 666 };
   at({ event: raid });
   assert.deepEqual(await from(left), ['66604', `${m + 19} 后进，一定抓到`, `${m + 60} 关门，之后抓不到`]);
-  assert.deepEqual(await from(left + 2), ['66604', `${m + 60} 关门前抓不到`, '不用等，随时可以进']);
+  assert.deepEqual(await from(left + 2), ['66604', `${m + 60} 关门前抓不到`, again]);
   // Away longer than the game plays, it is good for the moment, not up to the day's end
   assert.deepEqual(await from(long), ['66604', '现在进，一定抓到', '再等就不一定了']);
   day = '2026-12-23';
@@ -10768,9 +10803,9 @@ test("title: the line tells of a legend's zone, Arceus's capture, a raid and a c
   at({ zone: { id: 9000001, foe: 71301, mch: 'gyaradosite' } });
   assert.deepEqual(await from(left), ['71301', `${m + 19} 后进，一定拿到石头`, `${m + 479} 后不保证`]);
   assert.deepEqual(await from(left + 1), ['71301', '现在进，一定拿到石头', `${m + 479} 后不保证`]);
-  assert.deepEqual(await from(left + 3), ['71301', `${m + 18} 关门前拿不到石头`, '不用等，随时可以进']);
+  assert.deepEqual(await from(left + 3), ['71301', `${m + 18} 关门前拿不到石头`, again]);
   g.state.mega = { g: { gyaradosite: [1, 0] }, s: {} };
-  assert.deepEqual(await from(left + 2), ['71301', '这次离线拿不到石头', '不用等，随时可以进']);
+  assert.deepEqual(await from(left + 2), ['71301', '这次离线拿不到石头', again]);
   g.state.mega.s.gyaradosite = [1, 0];
   assert.equal(await from(left), null);
   // A zone caught or still at its riddle, an event that is no raid of the day, a league, a chapter, a raid caught
@@ -10783,8 +10818,8 @@ test("title: the line tells of a legend's zone, Arceus's capture, a raid and a c
   assert.equal(t.asked.length, n);
 });
 test("title: a Legendary Mega Raid is played up to the end of its day whenever one comes in, so a catch before that stays sure once the day is over; one of a week gone by, or in a week known to be another boss's, is shut", async () => {
-  const left = Math.floor(Date.now() / MIN) * MIN - 3 * MIN, m = left / MIN, t = titleGame({ [left]: { end: 'caught', steps: 1000 }, [left + 1]: { end: 'caught', steps: 3 }, [left + 2]: { end: 'shut', steps: 1000 } });
-  const { g } = t, from = async (last) => { g.state.lastTick = last; const say = await t.shown(); return [t.head().replace('离线预测 · ', ''), ...say.slice(1).filter((s) => !s.startsWith('还有'))]; };
+  const left = Math.floor(Date.now() / MIN) * MIN - 3 * MIN, m = left / MIN, t = titleGame({ [left]: { end: 'caught', steps: 1000 }, [left + 1]: { end: 'caught', steps: 3 }, [left + 2]: { end: 'shut', steps: 1000 }, [left + 3]: { end: 'shut', steps: 60 } });
+  const { g } = t, from = async (last) => { g.state.lastTick = last; const say = await t.shown(); return [t.head().replace('离线预测 · ', ''), ...say.slice(1).filter((s) => !/^(还有|嫌久)/.test(s))]; };
   // Its day over a minute after it was left, so that the game names no boss of the week any more
   let boss = null, turn = Infinity;
   g.ns.LegendZones.get = (id) => ({ id, mega: true });
@@ -10794,7 +10829,9 @@ test("title: a Legendary Mega Raid is played up to the end of its day whenever o
     g.adv.zone = zone;
     assert.deepEqual(await from(left), [name, `${m + 19} 后进，一定抓到`, `${m + 479} 后不保证`]);
     assert.deepEqual(await from(left + 1), [name, '现在进，一定抓到', `${m + 479} 后不保证`]);
-    assert.deepEqual(await from(left + 2), [name, `${m + 18} 关门前抓不到`, '不用等，随时可以进']);
+    // Come in for new dice while its day lasts; with the day over there is nothing left to roll for
+    assert.deepEqual(await from(left + 2), [name, `${m + 18} 关门前抓不到`, '不用等：进一次游戏再退出，随机数换一组，结果可能不同']);
+    assert.deepEqual(await from(left + 3), [name, `${m + 1} 关门前抓不到`, '不用等，随时可以进']);
   }
   // Nothing is played for one that is shut
   const n = t.asked.length, over = ['384', '已经关门，抓不到了', '不用等，随时可以进'];
@@ -10815,15 +10852,15 @@ test("title: a run of the Battle Tower or the Candy Factory says when it is over
   Object.assign(g.state, { tower: { run: { week, floor: 5, mons: [] }, best: { week, floor: 60, ms: 1 } }, candy: { run: { floor: 7, mons: [] } } });
   // The Tower's own steps: none asked of the module on the save
   const save = JSON.stringify(g.state);
-  const [name, look, news, todo] = await from(left);
-  assert.deepEqual([name, look, news], ['对战塔', 'cc-cast cc-wait', `${m + 19} 打完，到第 57 层`]);
-  assert.match(todo, /^还有 1[45] 分 \d+ 秒，提前进就作废$/);
+  const [name, look, news, todo, redo] = await from(left);
+  assert.deepEqual([name, look, news, redo], ['对战塔', 'cc-cast cc-wait', `${m + 19} 打完，到第 57 层`, '嫌久就进一次游戏再退出：随机数换一组，时间和层数都重新算']);
+  assert.match(todo, /^还有 1[45] 分 \d+ 秒$/);
   assert.equal(t.asked[0].record, Number.MAX_SAFE_INTEGER);
   // Two goes, each between two, on the copy as it is played and never on the save, the run itself never ended
   assert.deepEqual(t.rests, Array(4).fill(['tower', null, false]));
   assert.equal(JSON.stringify({ ...g.state, lastTick: JSON.parse(save).lastTick }), save);
   assert.deepEqual(await from(left + 1), ['对战塔', 'cc-cast', '已经打完，到第 12 层', '不用等，随时可以进']);
-  assert.deepEqual(await from(left + 2), ['对战塔', 'cc-cast', '离线 8 小时还打不完，到第 63 层', '不用等，随时可以进']);
+  assert.deepEqual(await from(left + 2), ['对战塔', 'cc-cast', '离线 8 小时还打不完，到第 63 层', '不用等：进一次游戏再退出，随机数换一组，结果可能不同']);
   assert.deepEqual(await from(left + 3), ['对战塔', 'cc-cast', `${m + 18} 前打不完`, '之后算不准：644、248、234速度一样，谁先动是随机的']);
   g.adv.tower = { back: 3, kind: 'candy' };
   assert.deepEqual((await from(left)).slice(0, 3), ['糖果工厂', 'cc-cast cc-wait', `${m + 19} 打完，到第 57 层`]);

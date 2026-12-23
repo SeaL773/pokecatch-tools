@@ -44,12 +44,12 @@
     }
     return ms < 0 ? t.btAwayBack(names) : t.btAwayIn(names, ugHM(ms));
   }
-  // A team's result: its chance to win, with the time a win takes under it (for a raid, the turns the boss held): of
-  // teams winning as often the faster is picked, which a best with fewer Pokémon than the team in place shows. For the
-  // Pokéblock boss the step the boss is raised to, for the Candy Factory the floor reached on average, and for Arceus
-  // the damage. Hovering tells the rest: the runs won, the boss's last bar and the Pokéblocks it brings, the furthest
-  // floor, Arceus's spread; and any more given (what a catch adds). The runs a chance is of stand beside it, as a few
-  // runs leave it some way off.
+  // A team's result: its chance to win, with the time a win takes under it (for a raid, the turns the boss held; for a
+  // team that never wins, how far it gets): of teams winning as often the faster is picked, which a best with fewer
+  // Pokémon than the team in place shows. For the Pokéblock boss the step the boss is raised to, for the Candy Factory
+  // the floor reached on average, and for Arceus the damage. Hovering tells the rest: the runs won, the boss's last bar
+  // and the Pokéblocks it brings, the furthest floor, Arceus's spread; and any more given (what a catch adds). The runs a
+  // chance is of stand beside it, as a few runs leave it some way off.
   function btScoreHTML(f, x, more = '') {
     const t = T();
     if (f.kind === 'bloc') {
@@ -63,7 +63,7 @@
     const secs = x.wins && Number.isFinite(x.steps) ? Math.round(btRunSecs(x.steps)) : NaN;
     const turns = f.kind === 'raid' && x.wins ? Math.round(10 * x.turns) / 10 : NaN;
     const won = turns > 0 ? t.btRaidWon(x.wins, x.n, turns) : secs > 0 ? t.btWonSecs(x.wins, x.n, secs) : t.btWon(x.wins, x.n);
-    const tip = esc([won, more].filter(Boolean).join(' · ')), time = turns > 0 ? t.btTurns(turns) : secs > 0 ? t.btSecs(secs) : '';
+    const tip = esc([won, more].filter(Boolean).join(' · ')), time = turns > 0 ? t.btTurns(turns) : secs > 0 ? t.btSecs(secs) : !x.wins && x.prog > 0 ? t.tryFarTo(Math.round(100 * x.prog)) : '';
     return `<b class="cc-btp cc-btpct ${p >= 90 ? 'cc-okc' : p >= 60 ? 'cc-ugy' : 'cc-btlo'}" title="${tip}">${p}%<small>${x.wins}/${x.n}</small></b>${time ? `<span class="cc-btt" title="${tip}">${esc(time)}</span>` : ''}`;
   }
   // A row of a fight's card: its label over its result, its Pokémon, then what can be done with it. Wide, those two
@@ -231,10 +231,10 @@
     else if (r?.shut) body = `<div class="cc-btc">${t.btShut}</div>`;
     else if (r) {
       // The team in place with its chance; then, when another team does better, the best with Apply. With no team
-      // winning there is no best to put in: the team in place says so. Which rows there are is settled by the team in
-      // place when worked out (r.was, kept by Apply), so Apply changes what they hold and not the card's shape. The team
-      // in place shows as the game holds it, those its rules leave out faded, who and why on hover; a fight shut now was
-      // played as when it opens.
+      // winning there is no best to put in: the one that gets furthest shows in its place, with the way to what to train
+      // for a win (tryTrain). Which rows there are is settled by the team in place when worked out (r.was, kept by
+      // Apply), so Apply changes what they hold and not the card's shape. The team in place shows as the game holds it,
+      // those its rules leave out faded, why below and who on hover; a fight shut now was played as when it opens.
       // A best winning none of the runs but with moves set aside is offered as one winning some
       const sent = r.now?.uids || [], lost = !btDaily(f) && !r.best.wins && !r.best.ban, raid = f.kind === 'raid';
       const cut = new Map((r.now?.held || []).filter((u) => !sent.includes(u) && btMon(u)).map((u) => [u, btCutWhy(f, sent, u)]));
@@ -248,18 +248,20 @@
       let moved = false;
       const told = (uids) => (raid && busy ? yours(uids) : uids).join();
       try { moved = !!r.now && told(btTeamNow(f)) !== told(r.now.uids); } catch {}
-      const base = 'was' in r ? r.was : r.now, split = !lost && !same(r.best, base), put = !moved && same(r.now, r.best);
+      const base = 'was' in r ? r.was : r.now, split = !same(r.best, base), put = !moved && same(r.now, r.best);
+      const trains = TRY_KINDS.includes(f.kind) && !off, none = quiet(t.btNoWin), goes = trains ? `<button type="button" class="cc-radd" data-try-train="${esc(f.key)}">${t.btTrainGo}</button>` : none;
       // A best not clearly better than the team in place says so under its chance (btNearHTML)
-      const near = split && !put ? btNearHTML(r.best, r.now) : '';
+      const near = split && !put && !lost ? btNearHTML(r.best, r.now) : '';
       if (r.trained) rows += btHeadHTML(t.btLvNow);
-      if (r.now) rows += line(t.btNow, r.now, split ? '' : lost ? quiet(t.btNoWin) : put ? back || (r.applied ? doneHTML(t.btApplied) : quiet(t.btSame)) : '');
-      if (split || !r.now) rows += line(t.btBest, r.best, lost ? quiet(t.btNoWin) : put ? back || doneHTML(t.btApplied) : btApplyHTML(f, r.best.uids), near);
+      if (r.now) rows += line(t.btNow, r.now, lost ? (split ? none : goes) : split ? '' : put ? back || (r.applied ? doneHTML(t.btApplied) : quiet(t.btSame)) : '');
+      if (split || !r.now) rows += line(lost ? t.btClose : t.btBest, r.best, lost ? goes : put ? back || doneHTML(t.btApplied) : btApplyHTML(f, r.best.uids), near);
       if (r.trained) rows += btTrainedRowHTML(f, r, split, back);
       const warn = r.stale ? t.btStale : moved ? t.btMoved : btChanged(r, [r.now, (split || !r.now) && r.best, r.trained]) ? t.btChanged : '';
-      const notes = (r.when > NS.Game.now() ? `<div class="cc-btc">${t.btAtOpen}</div>` : '') + (r.sky ? btSkyNote(f, r) : '') + (warn ? `<div class="cc-btc cc-btlo">${warn}</div>` : '');
+      const notes = (cut.size ? `<div class="cc-btc">${esc(t.btCutLine([...new Set(cut.values())].join(t.btCutSep)))}</div>` : '')
+        + (r.when > NS.Game.now() ? `<div class="cc-btc">${t.btAtOpen}</div>` : '') + (r.sky ? btSkyNote(f, r) : '') + (warn ? `<div class="cc-btc cc-btlo">${warn}</div>` : '');
       rows += btBanHTML(f, r);
       body = notes + (r.plan ? btPlanHTML(f, r) : '');
-      if (TRY_KINDS.includes(f.kind) && !off) folds = tryHTML(f);
+      if (trains) folds = tryHTML(f);
     }
     // Not worked out (results go with the page): the bans Apply bans set on the team held, with Put back; for the Battle
     // Tower, those set for it

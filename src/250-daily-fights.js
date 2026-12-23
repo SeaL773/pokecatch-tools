@@ -121,7 +121,7 @@
           const b = adv.battle;
           let res = null;
           if (b && use?.E) try { res = use.E.fight(adv, 5000 - i); } catch (e) { use.failed = true; throw e; }
-          if (res) { use.ties += res.ties; i += res.steps - 1; }
+          if (res) { use.played = true; use.ties += res.ties; i += res.steps - 1; }
           const ev = res ? res.ev : A.step() || [], has = (t) => ev.some((e) => e?.type === t);
           steps += res ? res.steps : 1;
           if (has('victory') || ev.some((e) => e?.type === 'fled' && e.calm)) { r = { win: true, prog: 1, turns: +b?.turn || 0 }; return; }

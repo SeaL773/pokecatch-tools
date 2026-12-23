@@ -361,6 +361,8 @@
       if (e.target.closest('[data-cast-see]')) { setOpen(false); location.reload(); return; }
       const tryo = e.target.closest('[data-try-open]');
       if (tryo) { tryToggle(tryo.dataset.tryOpen); render(true); return; }
+      const trg = e.target.closest('[data-try-train]');
+      if (trg) { tryTrain(trg.dataset.tryTrain); render(true); return; }
       const trb = e.target.closest('[data-try]');
       if (trb) {
         tryDo(trb.dataset.try, trb.dataset.tv);

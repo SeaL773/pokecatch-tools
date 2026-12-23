@@ -37,12 +37,12 @@
     }
     return out.sort((a, b) => b.value - a.value || !!b.mon.shiny - !!a.mon.shiny);
   }
-  // Those a search picks from: of each kind its rules count once, the strongest in the box and the strongest out, so one
-  // out never hides one that can fight now. With cost (the gym planner's training each needs), of a kind's Pokémon as
-  // strong, the one needing least.
+  // Those a search picks from: of each kind its rules count once, the strongest in the box, the strongest out and the one
+  // a friend lent, so neither one out nor a borrowed one ever hides yours that can fight now. With cost (the training
+  // each needs, for a planner), of a kind's Pokémon as strong, the one needing least.
   async function btPool(f, foes, job, box = null, cost = null) {
     const G = NS.Game, kind = btElite(f) || f.kind === 'league' ? G.speciesOf : G.beingOf, out = await btRated(f, foes, job, box);
-    const keyOf = (p) => { const k = kind(p.mon); return k && k + (p.out ? '|out' : ''); }, keep = new Map();
+    const keyOf = (p) => { const k = kind(p.mon); return k && k + (p.out ? '|out' : '') + (p.mon.lent ? '|lent' : ''); }, keep = new Map();
     for (const p of out) {
       const key = keyOf(p), top = key && keep.get(key);
       if (key && (!top || (cost && p.value === top.value && (cost.get(p.mon.uid) || 0) < (cost.get(top.mon.uid) || 0)))) keep.set(key, p);
@@ -101,22 +101,24 @@
   // Optimiser pick, the strongest by matchup and the strongest in the box alone are played on a few runs, the best of
   // them on more (btTop); then each place of the best takes each candidate (btCands), the swaps doing better on the
   // first runs at different places are made together too, and the best of those takes over when it does better on more
-  // runs. Of two doing as well, the one with fewer Pokémon out on an expedition, so it can go in now, then the faster
-  // (its won runs taking fewer of the game's steps, BT_FASTER). Last, the team in place and the best are played on 60
-  // runs not used to pick, the chances shown; the best must win more of them to be shown, or as many faster, or, when
-  // neither wins any, come closer. Rounds of swaps start within a cap on the time from the starts played, or with sure,
-  // while the best loses some runs, until none does better (BT_ROUNDS at most): so the best found does not hang on how
-  // fast the device is. A fight the queue plays again and again (btFarmed) goes on to them past a best winning every
-  // run, for a faster one, each round trying the best a Pokémon short too (each one, the weakest first), without its
-  // weakest two, three and on, and short of a full team a Pokémon more: where a team fights all at once against a foe
-  // whose health is the same however many come (a legend zone's), one far weaker than the rest can cost more steps than
-  // it brings. A best winning every run, where no swap can win more, is
-  // played on more runs and swapped on those it loses (below). The gym planner gives a box of its own (trained, box) to
-  // search with its own player (play, holding those and more), with no team in place weighed, and a cap of its own;
-  // with the training each Pokémon needs (cost, uid to amount), of two doing as well the one stronger by its stats in
-  // this fight wins (btStats: at the cap, so a raised Pokémon beats a fresh catch of a higher level but weaker kind,
-  // which falls behind past this gym), then the one needing less training; swaps go on while a team winning every run
-  // needs any, and its own starts and candidates (yours at their levels) are tried too.
+  // runs. Of two doing as well, the one without a friend's Pokémon, then with fewer out on an expedition, so it can go in
+  // now, then the faster (its won runs taking fewer of the game's steps, BT_FASTER). Last, the team in place and the best
+  // are played on 60 runs not used to pick, the chances shown; the best must win more of them to be shown, or as many
+  // faster, or, when neither wins any, come closer. Rounds of swaps start within a cap on the time from the starts
+  // played, or with sure, while the best loses some runs, until none does better (BT_ROUNDS at most): so the best found
+  // does not hang on how fast the device is. A fight the queue plays again and again (btFarmed) goes on to them past a
+  // best winning every run, for a faster one, each round trying the best a Pokémon short too (each one, the weakest
+  // first), without its weakest two, three and on, and short of a full team a Pokémon more: where a team fights all at
+  // once against a foe whose health is the same however many come (a legend zone's), one far weaker than the rest can
+  // cost more steps than it brings. A best winning every run, where no swap can win more, is played on more runs and
+  // swapped on those it loses (below). The gym planner gives a box of its own (trained, box) to search with its own
+  // player (play, holding those and more), with no team in place weighed, and a cap of its own; with the training each
+  // Pokémon needs (cost, uid to amount), of two doing as well the one stronger by its stats in this fight wins (btStats:
+  // at the cap, so a raised Pokémon beats a fresh catch of a higher level but weaker kind, which falls behind past this
+  // gym), then the one needing less training; swaps go on while a team winning every run needs any, and its own starts
+  // and candidates (yours at their levels) are tried too. The editor's planner (tryPlan) gives all of these with thrift:
+  // the first team winning every run played is enough for it, as it cuts the training down itself, and of two doing as
+  // well the one needing less training wins, whatever its stats.
   async function btSearch(f, job, use = {}) {
     const G = NS.Game, A = NS.Adventure, base = use.play ? null : JSON.parse(JSON.stringify(G.S)), box = use.box || null;
     const when = btWhen(f);
@@ -146,8 +148,14 @@
     const candy = f.kind === 'candy', screen = candy ? BT_CANDY_SCREEN : BT_SCREEN, confirm = candy ? BT_CANDY_CONFIRM : BT_CONFIRM, inPool = new Set(pool.map((p) => p.mon.uid));
     const stat = btStats(pool, f), statOf = (team) => team.reduce((s, u) => s + (stat.get(u) || 0), 0);
     const cands = [...new Set([...btCands(pool, candy ? BT_CANDY_CANDS : BT_CANDS, stat), ...(use.cands || []).filter((u) => inPool.has(u))])];
-    const tie = (x, y) => (cost ? statOf(x.team) - statOf(y.team) || costOf(y.team) - costOf(x.team) : 0);
-    const before = (x, y) => x.s > y.s || (x.s === y.s && (outN(x.team) < outN(y.team) || (outN(x.team) === outN(y.team) && (tie(x, y) > 0 || (!tie(x, y) && x.steps < y.steps * BT_FASTER)))));
+    const tie = (x, y) => (cost ? (use.thrift ? 0 : statOf(x.team) - statOf(y.team)) || costOf(y.team) - costOf(x.team) : 0);
+    const lentN = (team) => team.filter((u) => mons.get(u)?.lent).length;
+    const before = (x, y) => {
+      if (x.s !== y.s) return x.s > y.s;
+      const less = lentN(y.team) - lentN(x.team) || outN(y.team) - outN(x.team) || tie(x, y);
+      return less ? less > 0 : x.steps < y.steps * BT_FASTER;
+    };
+    const enough = (x) => x.s === 1 && (use.thrift || (!outN(x.team) && !costOf(x.team) && !btFarmed(f)));
     // The runs this takes, about, for the progress shown: the starts, two rounds of swaps (one taking over, one finding
     // none better) and the final runs, each team's once; each round reckons again from its own swaps, as if one more
     // followed, and once none follows only the final runs are left
@@ -156,7 +164,7 @@
     job.total = job.runs + round(starts.length) + 2 * round(size * Math.max(1, cands.length - size) + (btFarmed(f) ? 2 * size : 0)) + finals(null);
     let best = await btTop(starts, score, before, screen, confirm);
     const t0 = btClock();
-    for (let r = 0; r < BT_ROUNDS && !(best.s === 1 && !outN(best.team) && !costOf(best.team) && !btFarmed(f)) && ((use.sure && best.s < 1) || btClock() - t0 < (use.cap ?? BT_CAP)); r++) {
+    for (let r = 0; r < BT_ROUNDS && !enough(best) && ((use.sure && best.s < 1) || btClock() - t0 < (use.cap ?? BT_CAP)); r++) {
       const next = [], moves = [];
       for (let i = 0; i < best.team.length; i++) for (const u of cands) {
         const team = best.team.map((x, j) => (j === i ? u : x));
@@ -235,7 +243,8 @@
     // runs: of two teams doing as well, the one with the shiny Pokémon. Its copy: the same Pokémon shiny, one that can
     // fight here, the strongest as this fight reckons it (btParts), in the box unless the plain one is out (with home,
     // in the box only). For any plain one in the team: the one in place too, which the pool leaves out once a shiny one
-    // of its kind is as strong (btPool), and one the game tells apart from its shiny ones (beingOf: a kind each)
+    // of its kind is as strong (btPool), and one the game tells apart from its shiny ones (beingOf: a kind each). Not one
+    // that takes more training (cost)
     const foes = btFoes(f), outs = new Set(btAwayMons().map((m) => m?.uid)), worth = new Map();
     const shinies = (box || [...G.allMons(), ...btAwayMons()]).filter((m) => m?.shiny && mons.has(m.uid) && btCan(f, m));
     const copyOf = (u, team) => {
@@ -250,10 +259,18 @@
     };
     for (let i = 0; i < top.uids.length; i++) {
       const s = copyOf(top.uids[i], top.uids), team = s && top.uids.map((u, j) => (j === i ? s : u));
-      if (!team || !btFits(f, team, box)) continue;
+      if (!team || !btFits(f, team, box) || costOf(team) > costOf(top.uids)) continue;
       job.total += nf;
       const alt = await final(team);
       if (!beats(top, alt)) top = alt;
+    }
+    // A friend's Pokémon makes way for yours that does as well on these runs: the one of its kind, or the strongest
+    for (const [i, u] of top.uids.entries()) {
+      if (!mons.get(u)?.lent) continue;
+      const kin = G.speciesOf(mons.get(u)), mine = pool.filter((p) => !p.mon.lent && !p.out && !top.uids.includes(p.mon.uid)).sort((a, b) => (G.speciesOf(b.mon) === kin) - (G.speciesOf(a.mon) === kin));
+      const teams = mine.map((p) => top.uids.map((x, j) => (j === i ? p.mon.uid : x))).filter((team) => btFits(f, team, box)).slice(0, BT_KEEP);
+      job.total += teams.length * nf;
+      for (const team of teams) { const alt = await final(team); if (!beats(top, alt)) { top = alt; break; } }
     }
     // Moves set aside for the best (btBanTry): a fight with one foe, played with your box as it is; not for the queue,
     // which puts teams in without them. Offered, the team shows its chance without them on the same fresh runs as the

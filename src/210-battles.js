@@ -428,7 +428,8 @@
   // held to the game's steps as it goes, by kind of fight: the first BT_ENG_FIRST runs of a kind on a page, and one in
   // BT_ENG_EVERY after, are played both ways on copies of the same save, and the game's run is taken. A run the two end
   // apart on, or one the port fails on, turns it off for that kind for the page; one meeting a branch the port does not
-  // play is the game's alone. One with a speed tie drawn on in a turn order tells nothing: V8 orders a tie as the code
+  // play is the game's alone, as is one of whose battles the port played none (played), with nothing to hold it to. One
+  // with a speed tie drawn on in a turn order tells nothing: V8 orders a tie as the code
   // calling its sort happens to be compiled (the game's comparator draws on a tie), so the game's own runs of such a
   // fight can differ from one another; nor does one meeting a horde on either side, the game drawing those on
   // Math.random and not on the run's dice.
@@ -437,10 +438,10 @@
   function btTrial(kind, play, state) {
     const k = (btTrialEng[kind] ||= { on: true, runs: 0 }), E = k.on ? btEngine() : null;
     if (!E) return play(state(), null);
-    const n = k.runs++, use = { E, ties: 0, noisy: false, failed: false };
+    const n = k.runs++, use = { E, played: false, ties: 0, noisy: false, failed: false };
     let r = null;
     try { r = play(state(), use); } catch (e) { if (!use.failed) throw e; if (!e.unported) { k.on = false; fault(`port ${kind}`, e); } }
-    if (!use.failed && n >= BT_ENG_FIRST && n % BT_ENG_EVERY) return r;
+    if (!use.failed && (!use.played || (n >= BT_ENG_FIRST && n % BT_ENG_EVERY))) return r;
     const ref = { E: null, ties: 0, noisy: false, failed: false }, game = play(state(), ref);
     if (!use.failed && !use.ties && !use.noisy && !ref.noisy && JSON.stringify(r) !== JSON.stringify(game)) { k.on = false; fault(`port ${kind}`, 'ended apart from the game'); }
     return game;
@@ -516,10 +517,14 @@
             let res = null;
             if (b?.horde && use) use.noisy = true;
             if (b && use?.E) try { res = use.E.fight(adv, 20000 - i); } catch (e) { use.failed = true; throw e; }
-            if (res) { use.ties += res.ties; i += res.steps - 1; }
+            if (res) { use.played = true; use.ties += res.ties; i += res.steps - 1; }
             const ev = res ? res.ev : A.step() || [], has = (t) => ev.some((e) => e?.type === t);
             steps += res ? res.steps : 1;
-            if (last && at === span.to && (has('victory') || ev.some((e) => e?.type === 'fled' && (e.calm || e.spirit)))) { r = { win: true, prog: 1 }; return; }
+            if (last && at === span.to && (has('victory') || ev.some((e) => e?.type === 'fled' && (e.calm || e.spirit)))) {
+              const mons = G.teamMons();
+              r = { win: true, prog: 1, left: mons.reduce((s, m) => s + Math.max(0, +G.curHp(m) || 0), 0) / mons.reduce((s, m) => s + (+G.maxHp(m) || 0), 0) };
+              return;
+            }
             if (has('defeat') || (last && at === span.to && has('fled')) || adv.nodes !== nodes || adv.node > span.to + (last ? 0 : 1)) { lose(at, b); return; }
           }
         }

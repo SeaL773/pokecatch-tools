@@ -5,11 +5,12 @@
   // the one changed play the same BT_FINAL runs at the time the fight was worked out for, those its card's chance comes
   // from, so what differs is the change; a first answer comes after TRY_PARTS of them. A rank up counts as levelled back
   // to full, which the game asks of it anyway to count for anything.
-  // Find what to train plays every single change of the team as it stands (a rank up, a taste, full level for one
-  // Pokémon) on TRY_FEW runs, the TRY_KEEP best of them on the runs shown, and lists those that clearly do better
-  // (tryClear), with what each takes.
+  // Find what to train: with the team as it stands short of TRY_GOAL of its runs, the whole box is looked through for
+  // the team that gets there with the least training (tryPlan). Once it wins as many, every single change of it (a rank
+  // up, a taste, full level for one Pokémon) is played on TRY_FEW runs, the TRY_KEEP best of them on the runs shown, and
+  // those that clearly do better (tryClear) are listed, with what each takes.
   const TRY_KINDS = ['zone', 'elite', 'mraid', 'mch', 'league', 'roam', 'wbz'];
-  const TRY_PARTS = [10, 30, BT_FINAL], TRY_FEW = 12, TRY_KEEP = 6, TRY_ROOM = 0.03;
+  const TRY_PARTS = [10, 30, BT_FINAL], TRY_FEW = 12, TRY_KEEP = 6, TRY_ROOM = 0.03, TRY_GOAL = 0.8;
   // The box a place is filled from, a page of it at a time: the strongest in the fight first (here), or one of the orders
   // the game's boxes have; the order chosen is kept in the browser
   const TRY_PAGE = 25, TRY_SORTS = ['here', 'rank', 'stats', 'level', 'dex', 'recent'];
@@ -18,8 +19,8 @@
   // plays on (base), its job, the team it started from and the one changed (from, slots: each the Pokémon as it was, mon,
   // and what is changed on it, ed), the place picked (sel) and whether its Pokémon is being chosen (pick), out of the box
   // rated for the fight (pool: yours, own, and those you have yet to get, neu, the strongest first) as it is asked for
-  // (box: a search, q, the shiny, favourite or missing ones only, a type, and the page), the results by team (res), and
-  // what Find what to train found (find)
+  // (box: a search, q, the shiny, favourite or missing ones only, a type, and the page), the results by team (res), what
+  // Find what to train found (find) and the least training found for the fight (plan, kept as it takes a while)
   let btTry = null;
   // Fights won again and again until a Ball holds: a win counts for as much as the time it takes
   const tryAgain = (f) => btFarmed(f) || f.tier === BT_CHROMA || f.tier === BT_MCAP;
@@ -43,13 +44,13 @@
     return now.dn === dn && now.up.length === up.length && up.every((k) => (now.up.find(([z]) => z === k)?.[1] || 0) >= share - 1e-6);
   }
   // A place's Pokémon as changed. Levelled to full it evolves on the way as the game has it (btTrain: not into one you
-  // have), before its rank goes up, as a ranked one no longer does.
+  // have), before its rank goes up, as a ranked one no longer does; grown: it at full level, where made with others
   function tryMon(s) {
     const e = s.ed, k = JSON.stringify(e);
     if (s.out?.k === k) return s.out.m;
     let m = { ...s.mon };
     if (e.shiny) m.shiny = true;
-    if (e.full || e.rank > (s.mon.rank || 0)) m = btTrain([m], NS.CONFIG.MAX_LEVEL, btTry.base.mons.filter((o) => o.uid !== m.uid), btTry.base)[0];
+    if (e.full || e.rank > (s.mon.rank || 0)) m = s.grown ? { ...s.grown } : btTrain([m], NS.CONFIG.MAX_LEVEL, btTry.base.mons.filter((o) => o.uid !== m.uid), btTry.base)[0];
     if (e.rank != null) m.rank = e.rank;
     if ('taste' in e) { if (e.taste) m.taste = tryTaste(e.taste); else delete m.taste; }
     s.out = { k, m };
@@ -74,7 +75,7 @@
     return {
       key, of, clock: of.clock, base: JSON.parse(JSON.stringify(NS.Game.S)), job: { key: `try ${key}`, runs: 0, stop: false },
       from, slots: tryCopy(from), sel: 0, pick: false, box: { q: '', shiny: false, fav: false, neu: false, type: '', page: 0 }, pool: null,
-      res: new Map(), plays: new Map(), find: null,
+      res: new Map(), plays: new Map(), find: null, plan: null,
     };
   }
   // Opens a fight's editor, or closes it when open
@@ -83,6 +84,11 @@
     if (was) was.job.stop = true;
     btTry = was?.key !== key && of?.best?.uids?.some(btMon) ? tryStart(key, of) : null;
     tryRun();
+  }
+  // Opened to find what to train, straight from a card none of whose teams wins
+  function tryTrain(key) {
+    if (btTry?.key !== key) tryToggle(key);
+    if (btTry && !btTry.find?.on) tryDo('find');
   }
   // The one open once its fight is worked out again: it starts from the new best team, and what was changed stays, on the
   // Pokémon as they are by then, but for what they have since
@@ -105,8 +111,9 @@
   }
 
   // A team of the editor on n runs from one on: the runs won and which, the steps each took, won or lost (btTrialRun),
-  // those of a won one on average, how far they got (far: the share of the foes' health and the steps to them), and how
-  // a search weighs each run (as: a loss counts half of how far it got)
+  // those of a won one on average, how far they got (far: the share of the foes' health and the steps to them), how
+  // a search weighs each run (as: a loss counts half of how far it got), and by how much they end, on average (edge: the
+  // share of its health the team has left, or, lost, of the way it had left to go, below none) and spread about that (off)
   async function tryPlay(f, x, slots, from, n) {
     const sig = trySig(slots);
     let p = x.plays.get(sig);
@@ -115,7 +122,8 @@
       x.plays.set(sig, (p = { team: mons.map((m) => m.uid), play: btPlayer(f, x.job, x.base, new Map(mons.map((m) => [m.uid, m])), x.clock).play }));
     }
     const rs = await p.play(p.team, from, n), mean = (list) => list.reduce((s, v) => s + v, 0) / n, won = rs.map((r) => +r.win), took = rs.map((r) => r.steps), as = rs.map((r) => (r.win ? 1 : r.prog / 2));
-    return { n, won, took, as, wins: won.filter(Boolean).length, steps: btWonSteps(rs), all: mean(took), far: mean(rs.map((r) => r.prog)), s: mean(as) };
+    const by = rs.map((r) => (r.win ? r.left : r.prog - 1)), edge = mean(by);
+    return { n, won, took, as, wins: won.filter(Boolean).length, steps: btWonSteps(rs), all: mean(took), far: mean(rs.map((r) => r.prog)), s: mean(as), edge, off: Math.sqrt(mean(by.map((v) => (v - edge) ** 2))) };
   }
   // The steps a win takes, those of the lost runs before it with them
   const tryPer = (r) => (r.wins ? (r.all * r.n) / r.wins : Infinity);
@@ -170,13 +178,18 @@
   // Whether a rank up and tastes can be had: the Underground for the gems, and Unova, where Pokéblocks work
   const tryRanks = () => { try { return !!NS.Underground.unlocked(); } catch { return false; } };
   const tryTastes = () => !!NS.TASTES && regionOpen('unova');
+  // The most training a fight counts: the level (a zone counts none above its own) and the rank, up to the Elite tier
+  // fought (each one above counts a tenth)
+  function tryTops(f) {
+    const C = NS.CONFIG, zone = btZone(f) && !btElite(f) ? NS.LegendZones.get(f.id)?.level : 0, tier = btElite(f) ? btFightTier(f) : f.kind === 'league' ? f.tier : 0;
+    return { top: Math.min(C.MAX_LEVEL, zone || C.MAX_LEVEL), ranks: tryRanks() ? Math.min(C.UNDERGROUND.RANK_MAX, tier || C.UNDERGROUND.RANK_MAX) : 0 };
+  }
   // The single changes to try on the team as it stands, and those of the whole team at once: full level where the fight
-  // counts it (a zone counts none above its own), a rank up to the Elite tier fought (each one above counts a tenth), and
-  // a taste for the better attack stat, Speed or a defence with the other attack stat disliked; none for a Pokémon a
-  // friend lends, which only they can train. Each with the places it changes (on), the team's with the rank it goes to
+  // counts it, a rank up to the most it counts (tryTops), and a taste for the better attack stat, Speed or a defence with
+  // the other attack stat disliked; none for a Pokémon a friend lends, which only they can train. Each with the places it
+  // changes (on), the team's with the rank it goes to
   function tryIdeas(f, slots) {
-    const C = NS.CONFIG, zone = btZone(f) && !btElite(f) ? NS.LegendZones.get(f.id)?.level : 0, top = Math.min(C.MAX_LEVEL, zone || C.MAX_LEVEL);
-    const tier = btElite(f) ? btFightTier(f) : f.kind === 'league' ? f.tier : 0, ranks = tryRanks() ? Math.min(C.UNDERGROUND.RANK_MAX, tier || C.UNDERGROUND.RANK_MAX) : 0;
+    const { top, ranks } = tryTops(f);
     const one = [], all = [], withEd = (of) => tryCopy(slots).map((s, i) => { const ed = of(s, i); return ed ? { mon: s.mon, ed: { ...s.ed, ...ed } } : s; });
     const add = (i, k, ed) => one.push({ i, k, ed, on: [i], slots: withEd((s, j) => (j === i ? ed : null)) });
     const best = slots.map((s) => { const rec = !s.mon.lent && tryTastes() && tasteRecOf(tryMon(s).id); return rec ? { up: [rec.up], dn: rec.dn } : null; });
@@ -196,6 +209,13 @@
     const F = x.find, now = tryCopy(x.slots), ref = F.ref = x.res.get(F.sig);
     // A fight fought once, won every time as it is, asks for no training
     if (!tryAgain(f) && ref.wins === ref.n) { Object.assign(F, { list: [], sure: true, on: false }); return; }
+    // Short of the goal, the box is looked through; the team it came to, changed no more, goes on to what else helps it
+    if (ref.wins < TRY_GOAL * ref.n && !(x.plan?.slots && trySig(x.plan.slots) === F.sig)) {
+      const plan = x.plan ||= await tryPlan(f, x);
+      if (plan.slots) x.res.set(trySig(plan.slots), plan.r);
+      Object.assign(F, { plan, list: [], on: false });
+      return;
+    }
     const { one, all } = tryIdeas(f, now), best = new Map();
     F.total = one.length + Math.min(TRY_KEEP, one.length) + all.length;
     for (const it of one) {
@@ -228,6 +248,13 @@
     if (it.i >= 0) x.sel = Math.max(0, x.slots.findIndex((z) => z.mon.uid === it.slots[it.i].mon.uid));
     x.pick = false;
   }
+  // The team the box was looked through for put in the editor, or, pressed again, the one it took the place of back
+  function tryPut(x) {
+    const F = x.find, slots = F?.plan?.slots;
+    if (!slots) return;
+    if (trySig(x.slots) === trySig(slots)) x.slots = tryCopy(F.was || x.from); else { F.was = tryCopy(x.slots); x.slots = tryCopy(slots); }
+    Object.assign(x, { sel: 0, pick: false });
+  }
 
   // What a change of one of your Pokémon takes: the Rainbow Pokéblocks until it dislikes the stat wanted (its own draws,
   // set ahead: tasteDraws; null when not told), then the ones of the liked taste until it is full (the game's own
@@ -256,6 +283,127 @@
       out.taste = { rainbow, k: e.taste.up.length === 1 ? e.taste.up[0] : null, fed };
     }
     return out;
+  }
+
+  // What the training of a team comes to, as one number to weigh teams by: the gems at the game's own price by their
+  // rarity (a legend's ten times a common one's), those you hold at a third of it, the Pokéblocks at the Battle Tower's,
+  // and TRY_LEVEL for each climb to full level, which every rank up starts over (a part of it by how much of the
+  // experience is still to come, reckoned by the cube of the level)
+  const TRY_LEVEL = 1000;
+  function tryToll(slots) {
+    const C = NS.CONFIG, gems = { ...NS.Game.S.under?.gems }, shop = (id) => +(C.TOWER?.SHOP || []).find((e) => e.id === id)?.price || 100;
+    let sum = 0;
+    for (const s of slots) {
+      const { rank, taste, full } = (s.cost ||= tryCosts(s));
+      if (rank) {
+        const price = +C.UNDERGROUND.GEM_PRICE?.[+String(rank.keys[0]).split(':')[1]] || 100;
+        let lack = rank.need;
+        for (const k of rank.keys) { const n = Math.min(lack, gems[k] || 0); lack -= n; if (n) gems[k] -= n; }
+        sum += price * (lack + (rank.need - lack) / 3) + TRY_LEVEL * (s.ed.rank - (s.mon.rank || 0));
+      } else if (full) sum += TRY_LEVEL * (1 - (s.mon.level / C.MAX_LEVEL) ** 3);
+      if (taste) sum += (taste.rainbow ?? 5) * shop('mystery-candy') + taste.fed * shop(NS.TASTES.ITEM[taste.k]);
+    }
+    return sum;
+  }
+  // A team's chance by the runs played, steadier on few of them than the wins alone: half of it those, half what their
+  // edge and its spread make it, taken for a bell curve
+  const tryOdds = (r) => (r.wins / r.n + 1 / (1 + Math.exp((-1.7 * r.edge) / Math.max(0.02, r.off)))) / 2;
+
+  // The least training that wins a fight TRY_GOAL of the time, out of all of yours, those out on an expedition too: the
+  // team (slots) with its result on the runs shown (r), and what everything trained wins at most (most). First the
+  // strongest team with every one trained to the full: level, rank and taste (btSearch). One that wins less than the
+  // goal lowers it to just below what it wins (TRY_NEAR), up again with any on the way that wins more, as a search cut
+  // short can miss the strongest; never winning, no training helps (never, with how far it gets).
+  // Then its training is cut a step at a time while the chance holds: a place goes to one that takes less, trained to
+  // the full (the TRY_STAND best of those lacking a taste at most, of the others, and the team as it is), or keeps its
+  // own a rank lower, without its taste or as it is now. The step saving the most training (tryToll) for the edge it
+  // costs goes first; the first that holds on TRY_HOLD runs is made, one that does not is not tried again. What a swap
+  // costs is measured on the first team, each on TRY_SWAP runs, luck evened out by what its place costs whoever takes
+  // it and its Pokémon wherever it goes; what training less costs, on TRY_STEP runs of the team as it is by then. No
+  // step is tried past TRY_PLAN_MS. Last, on the runs shown, none of which it was picked by, the way is gone back up to
+  // the first team that holds the goal there, or else the one that wins the most of them.
+  const TRY_NEAR = 0.05, TRY_SPARE = 0.03, TRY_STAND = 8, TRY_SWAP = 4, TRY_STEP = 16, TRY_HOLD = 80, TRY_AT = 100, TRY_PLAN_CAP = 15000, TRY_PLAN_MS = 60000;
+  async function tryPlan(f, x) {
+    const F = x.find, job = x.job, { top, ranks } = tryTops(f), t0 = btClock();
+    const asIs = x.res.get(trySig(x.from));
+    if (asIs.wins >= TRY_GOAL * asIs.n) return { slots: tryCopy(x.from), r: asIs, goal: TRY_GOAL };
+    F.step = 'most';
+    // Each of yours trained to the full, by uid; and a Pokémon trained one way, made and reckoned once
+    const own = btOwn(x.base), grown = btTrain(own, NS.CONFIG.MAX_LEVEL, [], JSON.parse(JSON.stringify(x.base))), full = new Map(), forms = new Map();
+    const form = ({ mon }, ed) => { const k = mon.uid + JSON.stringify(ed); if (!forms.has(k)) forms.set(k, { mon, ed }); return forms.get(k); };
+    own.forEach((m, i) => {
+      const { mon } = trySlot(m), ed = (mon.rank || 0) < ranks ? { rank: ranks } : mon.level < top ? { full: true } : {};
+      const rec = tryTastes() && tasteRecOf((ed.rank || ed.full ? grown[i] : mon).id), taste = rec && { up: [rec.up], dn: rec.dn };
+      if (taste && !tryFed(mon, taste)) ed.taste = taste;
+      const s = { mon, ed, grown: grown[i] };
+      if (btCan(f, tryMon(s))) full.set(mon.uid, s);
+    });
+    const box = [...full.values()].map((s) => tryMon(s)), tolls = new Map(), toll = (u) => { if (!tolls.has(u)) tolls.set(u, tryToll([full.get(u)])); return tolls.get(u); };
+    Object.assign(job, { runs: 0, total: 0 });
+    const { best } = await btSearch(f, job, { box, play: btPlayer(f, job, x.base, new Map(box.map((m) => [m.uid, m])), x.clock), cost: { get: toll }, thrift: true, cap: TRY_PLAN_CAP, starts: [x.from.map((s) => s.mon.uid)] });
+    if (!best?.wins) return { never: true, far: best?.prog || 0 };
+    let most = 0, goal = 0;
+    const saw = (p) => { most = p; goal = p < TRY_GOAL ? Math.max(p * 0.9, p - TRY_NEAR) : TRY_GOAL; }, whole = (u) => form(full.get(u), full.get(u).ed);
+    const play = (slots, n, from = 0) => tryPlay(f, x, slots, from, n), put = (slots, i, s) => slots.map((z, j) => (j === i ? s : z));
+    const first = best.uids.map(whole), path = [{ slots: first, r: await play(first, TRY_HOLD, TRY_AT), toll: tryToll(first) }], now = () => path.at(-1);
+    saw((best.wins + now().r.wins) / (best.n + now().r.n));
+    F.step = 'less';
+    const told = () => Object.assign(F, { left: now().slots.filter((s) => Object.keys(s.ed).length).length, odds: tryOdds(now().r) });
+    told();
+    // Those that take less, and what each costs the first team in each place
+    const pool = (await btPool(f, btFoes(f), job, box, { get: toll })).map((p) => p.mon.uid), dear = Math.max(...best.uids.map(toll));
+    const ready = (u) => !full.get(u).ed.rank && !full.get(u).ed.full, some = (ok) => pool.filter((u) => !best.uids.includes(u) && ok(u)).slice(0, TRY_STAND);
+    const cands = [...new Set([...x.from.map((s) => s.mon.uid).filter((u) => full.has(u) && !best.uids.includes(u)), ...some(ready), ...some((u) => !ready(u) && toll(u) < dear)])];
+    const mean = (list) => list.reduce((s, v) => s + v, 0) / list.length, costs = first.map(() => new Map()), ref = await play(first, TRY_SWAP);
+    F.total = first.length * cands.length; F.done = 0;
+    for (const [i, by] of costs.entries()) for (const u of cands) { const slots = put(first, i, whole(u)); if (tryFits(f, slots)) by.set(u, ref.edge - (await play(slots, TRY_SWAP)).edge); F.done++; }
+    const everywhere = cands.filter((u) => costs.every((by) => by.has(u))), ofU = new Map(everywhere.map((u) => [u, mean(costs.map((by) => by.get(u)))])), ofAll = mean([...ofU.values()]);
+    for (const [i, by] of costs.entries()) {
+      const ofI = mean(everywhere.map((u) => by.get(u)));
+      for (const [u, one] of by) by.set(u, ofU.has(u) ? (3 * (ofI + ofU.get(u) - ofAll) + one) / 4 : (await play(first, TRY_STEP)).edge - (await play(put(first, i, whole(u)), TRY_STEP)).edge);
+    }
+    // The steps from a team, each with the place it changes, what goes there and the training it saves; a swap also
+    // with what it costs, over the one there now
+    const key = (s) => s.mon.uid + JSON.stringify(s.ed), costOf = (i, u) => (u === best.uids[i] ? 0 : costs[i].get(u));
+    const steps = () => now().slots.flatMap((s, i) => {
+      const { taste, ...grow } = s.ed, less = new Set([form(s, {})]);
+      if (taste) less.add(form(s, grow));
+      if (grow.rank != null) less.add(form(s, { ...(grow.rank - 1 > (s.mon.rank || 0) ? { rank: grow.rank - 1 } : s.mon.level < top ? { full: true } : {}), ...(taste ? { taste } : {}) }));
+      const swaps = cands.filter((u) => costs[i].has(u) && !now().slots.some((z) => z.mon.uid === u));
+      return [...swaps.map((u) => ({ i, s: whole(u), cost: costOf(i, u) - costOf(i, s.mon.uid) })), ...[...less].map((z) => ({ i, s: z }))];
+    }).map((m) => { const slots = put(now().slots, m.i, m.s); return { ...m, slots, key: `${key(now().slots[m.i])}>${key(m.s)}`, save: now().toll - tryToll(slots) }; }).filter((m) => m.save > 0 && tryFits(f, m.slots));
+    // Whether a team holds the goal: given up as soon as it plainly does not
+    const holds = async (slots) => {
+      for (let n = 10; ; n += 10) {
+        const r = await play(slots, n, TRY_AT), odds = tryOdds(r);
+        if (n - r.wins > (1 - goal) * TRY_HOLD || odds + 0.65 / Math.sqrt(n) < goal) return null;
+        if (n >= TRY_HOLD) return odds >= Math.min(1, goal + TRY_SPARE) ? r : null;
+      }
+    };
+    // The edge the goal takes, in spreads, less a little, as what a step costs is not known well
+    const dead = new Set(), seen = new Map(), least = () => Math.log(goal / (1 - goal)) / 1.7 - 0.3;
+    for (let on = true; on && btClock() - t0 < TRY_PLAN_MS;) {
+      const list = steps().filter((m) => !dead.has(m.key)), at = now().r, was = list.length ? (await play(now().slots, TRY_STEP)).edge : 0;
+      for (const m of list) {
+        if (m.cost == null && !seen.has(m.key)) seen.set(m.key, was - (await play(m.slots, TRY_STEP)).edge);
+        m.cost ??= seen.get(m.key);
+        m.worth = m.save / (Math.max(0, m.cost) + 0.02);
+      }
+      on = false;
+      for (const m of list.filter((z) => at.edge - z.cost > least() * Math.max(0.02, at.off)).sort((a, b) => b.worth - a.worth).slice(0, TRY_STAND)) {
+        const r = await holds(m.slots);
+        F.tries = (F.tries || 0) + 1;
+        if (r) { path.push({ slots: m.slots, r, toll: now().toll - m.save }); saw(Math.max(most, tryOdds(r))); told(); on = true; break; }
+        dead.add(m.key);
+      }
+    }
+    let end = null;
+    for (const { slots } of path.reverse()) {
+      const r = await play(slots, BT_FINAL, 1000);
+      if (!end || r.wins > end.r.wins) end = { slots, r };
+      if (r.wins >= goal * r.n) break;
+    }
+    return { slots: tryCopy(end.slots), r: end.r, goal, most: Math.max(most, end.r.wins / end.r.n) };
   }
 
   // The box rated for the fight, once a place is to be filled: yours, and each one you have yet to get, at full level.
@@ -332,6 +480,7 @@
     else if (what === 'up' || what === 'dn') tryFeed(s, what, v);
     else if (what === 'find' && x.slots.length) x.find = { sig: before, on: true, done: 0, total: 0, list: null };
     else if (what === 'stop') { x.find = null; x.job.stop = true; }
+    else if (what === 'use' && v === 'plan') tryPut(x);
     else if (what === 'use' && x.find?.list?.[+v]) tryUse(x, x.find.list[+v]);
     x.failed = false;
     if (trySig(x.slots) !== before) {
