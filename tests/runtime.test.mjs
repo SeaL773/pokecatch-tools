@@ -7177,6 +7177,27 @@ test('underground exact runs: a free bay whose team holds a friend\'s Pokémon s
   assert.equal(next(), null);
   assert.equal(g.run('ugNextBusy'), true);
 });
+// As the game's: a state played on in place of the save, which is back after
+const ugSandbox = (g) => (state, fn) => { const G = g.ns.Game, was = G.S; G.S = state; try { return fn(); } finally { G.S = was; } };
+// A friend's list, fixed for their day, changes as they first play that day: until then you are offered the day before's
+test('underground day plan: no more of one friend\'s go than that friend still lends today, three a day with those gone counted, though three others are offered since', async () => {
+  for (const gone of [0, 1, 2, 3]) {
+    const lent = [1, 2, 3].map((i) => ({ uid: `f:u1:m${i}`, id: 900 + i, level: 100, power: 900, lent: { from: 'u1', name: 'Léa#1', u: `m${i}` } }));
+    // The game's own rule (FriendLend.lock)
+    const lock = (m) => { const { used } = g.ns.Game.S.fl; return used[m.uid] || Object.keys(used).filter((u) => u.startsWith(`f:${m.lent.from}:`)).length >= 3 ? 'used' : null; };
+    const g = ugExactGame([], { FriendLend: { offers: () => lent, lock, hereLock: () => null, regionOk: () => true, lootBonus: () => 0.1 } }), { getMon } = g.ns.Game;
+    const used = Object.fromEntries(Array.from({ length: gone }, (_, i) => [`f:u1:old${i}`, 1]));
+    g.state.fl = { used: { ...used }, copies: {} };
+    Object.assign(g.ns.Game, { sandbox: ugSandbox(g), getMon: (u) => getMon(u) || lent.find((m) => m.uid === u) || null });
+    // Each of theirs brings nine rare geodes, so that all three runs left today would take one
+    g.run(`btEng = { ugSim: (team) => ({ floors: 9, loot: team.flatMap((m) => (m.lent ? Array.from({ length: 9 }, () => [{ k: 'geode', t: 2 }]) : [[{ k: 'money', n: 100 }]])) }) }`);
+    g.ns.Underground.simulate = async (team, theme) => g.run('btEng.ugSim')(team, theme);
+    const { plan } = await ugTeamsOf(g), runs = [...plan.steps, ...plan.later];
+    assert.deepEqual([runs.length, runs.flatMap((x) => Array.from(x.mons)).filter((m) => m.lent).length], [3, 3 - gone], `${gone} gone today`);
+    // Counted on a copy: nothing is marked in the save
+    assert.deepEqual(g.state.fl.used, used);
+  }
+});
 test('underground exact runs: with the port, a team takes one of those friends lend where it brings a geode more than yours, one a team, played by the port alone; with none in, the line over the teams says why', async () => {
   // geodes: the rare ones each of two lent brings on its one floor; more: how the game lends them; port: whether it plays
   const of = async (geodes, more = {}, port = true) => {
@@ -7185,7 +7206,7 @@ test('underground exact runs: with the port, a team takes one of those friends l
     const { getMon } = g.ns.Game;
     g.state.fl = { used, copies: {} };
     g.ns.Game.getMon = (u) => getMon(u) || lent.find((m) => m.uid === u) || null;
-    g.ns.Game.sandbox ||= (state, fn) => fn();
+    g.ns.Game.sandbox ||= ugSandbox(g);
     // The port, which the game's own simulate agrees with: yours get as many floors as elsewhere here (100 ₽ each), a
     // friend's one floor of rare geodes
     g.run(`btEng = { ugSim: (team, theme) => {

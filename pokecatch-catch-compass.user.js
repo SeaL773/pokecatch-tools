@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.14.6
-// @builds       6.14.6 75de28d93c
+// @version      6.14.7
+// @builds       6.14.7 75de28d93c
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -55,7 +55,7 @@
   // Keep Alive's copy of it (keptCopy) counts as it. BUILD, the one this version was made for, and URL are deployment
   // identifiers, not a digest of the response bytes.
   const BUILD = '75de28d93c';
-  const VERSION = '6.14.6';
+  const VERSION = '6.14.7';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -7842,7 +7842,16 @@
       if (!searches.has(id)) searches.set(id, ugTunnel(r.odds, pool, starts, [r.n], job, false));
       return searches.get(id);
     };
-    const taken = (r) => new Set(runs.flatMap((x) => (x !== r && x.team ? x.team.mons.map((m) => m.uid) : [])));
+    // The Pokémon the other runs take, and those of friends the game lends no more once theirs have gone: one friend
+    // lends three a day (since v0.6.312), but offers three more when their list changes after some went
+    const taken = (r) => {
+      const mons = runs.flatMap((x) => (x !== r && x.team ? x.team.mons : [])), gone = mons.filter((m) => m.lent), out = new Set(mons.map((m) => m.uid));
+      if (gone.length) {
+        const free = new Set(lendable('sinnoh', gone).map((m) => m.uid));
+        for (const { mon } of pool) if (mon.lent && !free.has(mon.uid)) out.add(mon.uid);
+      }
+      return out;
+    };
     const find = async (r) => { const s = await search(r), got = await s.pick(taken(r)); return got && s.team(got); };
     const settle = async (r, mons) => (await search(r)).team({ ps: mons.map((m) => byUid.get(m.uid)) });
     const on = async (r, odds, t) => (await ugOn(t.mons, odds, t.start, r.n, job)).value;
@@ -8963,19 +8972,21 @@
   // Those your friends can lend you in a region now (list), as the game's team pickers there offer them (FriendLend):
   // with the League of that region and of each one's own won, and none that has won you a point of friendship, started a
   // raid or left on an expedition today, nor past what one friend lends in a day. When all they offer is shut, why: that
-  // region's League ('league'), none left for today ('used') or their own regions' Leagues ('region'). Asked on a copy of
-  // its records, which the module sets up in the save
-  function lending(reg) {
+  // region's League ('league'), none left for today ('used') or their own regions' Leagues ('region'). gone: friends' to
+  // count as gone today as well. Asked on a copy of its records, which the module sets up in the save
+  function lending(reg, gone = []) {
     const G = NS.Game, FL = NS.FriendLend, S = G.S, none = { list: [], shut: null };
     if (!FL?.offers || !FL.hereLock) return none;
     try {
       return G.sandbox({ ...S, fl: JSON.parse(JSON.stringify(S.fl || {})) }, () => {
-        const all = FL.offers(), away = !!FL.hereLock(reg), list = away ? [] : all.filter((m) => !FL.lock(m)).map((m) => ({ ...m }));
+        const all = FL.offers(), away = !!FL.hereLock(reg);
+        for (const m of gone) G.S.fl.used[m.uid] = 1;
+        const list = away ? [] : all.filter((m) => !FL.lock(m)).map((m) => ({ ...m }));
         return { list, shut: list.length || !all.length ? null : away ? 'league' : all.some((m) => FL.regionOk?.(m.id)) ? 'used' : 'region' };
       }) || none;
     } catch { return none; }
   }
-  const lendable = (reg) => lending(reg).list;
+  const lendable = (reg, gone) => lending(reg, gone).list;
   // Those a fight can take now, not in its team yet: the game lends one to a legend's zone, an Elite tier and its ✦, a
   // Mega Raid and an Elite League
   const BT_LENDS = new Set(['zone', 'elite', 'mraid', 'mch', 'league']);

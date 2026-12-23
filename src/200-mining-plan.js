@@ -89,7 +89,16 @@
       if (!searches.has(id)) searches.set(id, ugTunnel(r.odds, pool, starts, [r.n], job, false));
       return searches.get(id);
     };
-    const taken = (r) => new Set(runs.flatMap((x) => (x !== r && x.team ? x.team.mons.map((m) => m.uid) : [])));
+    // The Pokémon the other runs take, and those of friends the game lends no more once theirs have gone: one friend
+    // lends three a day (since v0.6.312), but offers three more when their list changes after some went
+    const taken = (r) => {
+      const mons = runs.flatMap((x) => (x !== r && x.team ? x.team.mons : [])), gone = mons.filter((m) => m.lent), out = new Set(mons.map((m) => m.uid));
+      if (gone.length) {
+        const free = new Set(lendable('sinnoh', gone).map((m) => m.uid));
+        for (const { mon } of pool) if (mon.lent && !free.has(mon.uid)) out.add(mon.uid);
+      }
+      return out;
+    };
     const find = async (r) => { const s = await search(r), got = await s.pick(taken(r)); return got && s.team(got); };
     const settle = async (r, mons) => (await search(r)).team({ ps: mons.map((m) => byUid.get(m.uid)) });
     const on = async (r, odds, t) => (await ugOn(t.mons, odds, t.start, r.n, job)).value;
