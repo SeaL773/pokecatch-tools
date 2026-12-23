@@ -755,8 +755,9 @@
         if (boss.status === 'sleep' || boss.status === 'freeze') return [];
         if (boss.status === 'paralysis' && rnd() < C.BOSS_STATUS.PARA_BLOCK) return [{ type: 'status', uid: boss.uid, side: 'enemy', status: 'paralysis', what: 'block' }];
         const LEG = C.LEGEND_ZONE, ev = [], z = LZ.get(b.zone) || {};
-        boss.rage = Math.min(boss.rageMax, boss.rage + 1);
-        const full = boss.rage >= boss.rageMax;
+        // The fewer were brought, the more each blow fills it (since v0.6.311): the burst comes as often as at six
+        boss.rage = Math.min(boss.rageMax, boss.rage + C.TEAM_SIZE / (LEG.RAGE_TEAM && b.brought ? b.brought : C.TEAM_SIZE));
+        const full = boss.rage >= boss.rageMax - 1e-9;
         ev.push({ type: 'rage', uid: boss.uid, rage: boss.rage, full });
         const mons = alliesIn(b);
         if (!mons.length) return ev;
@@ -801,20 +802,23 @@
         enemyHp(c);
         adv.battle = c;
         onFight();
-        sendIn(c); queue(c);
+        sendIn(c);
+        c.brought = Math.min(C.TEAM_SIZE, activeTeam().length);
+        queue(c);
         S.stats.battles++;
       }
       // How much stronger your team makes a legend (bt): by its levels and ranks, on average; a shiny counts as plain
-      function aura(list) {
-        const v = C.LEGEND_ZONE.AURA || 0;
-        return !v || !list.length ? 1 : (list.reduce((s, m) => s + (m.shiny ? 1 : Math.max(1, Math.min(m.level, C.MAX_LEVEL) / C.MAX_LEVEL * C.UNDERGROUND.RANK_STAT ** G.rankOf(m))), 0) / list.length) ** v;
+      function aura(list, v = C.LEGEND_ZONE.AURA || 0) {
+        return !v || !list.length ? 1 : (list.reduce((s, m) => s + (!m || m.shiny ? 1 : Math.max(1, Math.min(m.level, C.MAX_LEVEL) / C.MAX_LEVEL * C.UNDERGROUND.RANK_STAT ** G.rankOf(m))), 0) / list.length) ** v;
       }
+      // A raid's boss, its health alone (since v0.6.311): by your own of the six, an ally counting as plain
+      const raidAura = () => aura(NS.Raids.team().map((u) => (NS.Raids.allyMon(u) ? null : getMon(u))), C.RAID.AURA || 0);
       // The foe of a step met (ps, at its step n) in the time away: a zone's legend, its damage and health those of its
       // Elite tier or its ✦ (eliteKnobs), else the zone's own, raised by your team (aura), as a chapter's Mega Raid's; a
-      // raid's with those of its step; on a zone's way a wild one (wayFoe). A legend and a boss have their rage from
-      // nothing
+      // raid's with those of its step, its health raised by your two (raidAura); on a zone's way a wild one (wayFoe). A
+      // legend and a boss have their rage from nothing
       function meet(n) {
-        const LEG = C.LEGEND_ZONE, MC = NS.MegaChapters, x = n.megaRaid ? MC.foe(n.megaRaid) : n, up = n.elite || n.raid ? 1 : aura(teamMons());
+        const LEG = C.LEGEND_ZONE, MC = NS.MegaChapters, x = n.megaRaid ? MC.foe(n.megaRaid) : n, up = n.elite ? 1 : n.raid ? raidAura() : aura(teamMons());
         ended = null;
         if (n.type === 'wild' && !n.megaRaid) return startFight({ kind: 'wild', enemies: [wayFoe(n)] });
         if (n.type !== 'static' && !n.megaRaid) throw new Error(`meet ${n.type}`);
@@ -827,7 +831,7 @@
           return startFight({ kind: 'wild', enemies: [m], megaRaid: n.megaRaid, boss: true, power: k.power * up ** 2, hpPower: k.hp * up });
         }
         const k = n.raid ? null : n.elite ? LZ.eliteKnobs(n.zone, n.id, n.elite, !!n.chroma) : LZ.knobs(n.zone, n.id);
-        startFight({ kind: 'static', enemies: [m], rate: n.rate, zone: n.zone, ...(n.elite ? { elite: n.elite } : {}), ...(n.raid ? { raid: true, boss: true, power: n.power, hpPower: n.hpPower }
+        startFight({ kind: 'static', enemies: [m], rate: n.rate, zone: n.zone, ...(n.elite ? { elite: n.elite } : {}), ...(n.raid ? { raid: true, boss: true, power: n.power, hpPower: n.hpPower * up }
           : { power: (k.power ?? LEG.POWER) * up ** 2, hpPower: (k.hp ?? LEG.HP) * up }) });
         Object.assign(m, { rage: 0, rageMax: LEG.RAGE });
       }
@@ -981,21 +985,22 @@
     // won and lost, and end: 'caught' (a stone got: gem), 'over' (that run: floor, the last one cleared), 'shut' (the
     // place closed or done with, which the game then leaves), 'tie' (too many as fast as each other for the turn's order
     // to be set, see unset: tied, their species, yours first, foes, how many are not yours), 'turn', or null, all the
-    // steps played (floor: the one that run is on). The weather, the hour and a Mega Raid's stay turn on a whole minute,
-    // so they are looked at once in each. With loose, from may come up to that much later: which step a turn of theirs, or
-    // a berry's end, comes at is not set then, so it ends before one ('turn'). Whether a Mega zone is shut, which day's
-    // raid is on and which week's Tower depend on the day the time away is played, not on the clock set, and asking the
-    // game of the first may have it ask its server: left to the caller. So are the modules' caches of a run (btFloorRest)
+    // steps played (floor: the one that run is on). The weather, the hour, a Mega Raid's stay and a Legendary Mega Raid's
+    // day (that of each step since v0.6.311) turn on a whole minute, so they are looked at once in each. With loose, from
+    // may come up to that much later: which step a turn of theirs, or a berry's end, comes at is not set then, so it ends
+    // before one ('turn'). Whose week a Legendary Mega Raid is in, which day's raid is on and which week's Tower depend on
+    // the day the time away is played, not on the clock set, and asking the game of the first may have it ask its server:
+    // left to the caller. So are the modules' caches of a run (btFloorRest)
     function away(adv, from, every, steps, loose = 0) {
       const z = adv.zone, v = adv.event, climb = adv.tower, elite = !!z?.elite, w = world(adv, elite, !climb, true), RD = NS.Raids, zone = z && LZ.get(z.id), hold = Math.pow(C.ELITE.CHROMA.CATCH, 0.25);
       const out = { steps: 0, won: 0, lost: 0, end: null, tied: null, foes: 0, gem: null, floor: null };
-      let minute = -1, sky = null, up = true;
+      let minute = -1, sky = null, up = true, past = false;
       const again = () => { adv.node = 0; G.healTeam(); w.fresh(); };
-      const isUp = () => !z?.mch || NS.MegaChapters.active(z.mch);
-      const skyAt = (at) => { G.setClock(at); return [WX?.current(adv.nodes[0]), NS.DAYTIME?.phase().key, isUp(), ...(elite || climb ? [] : [G.buffMult('capture'), G.buffMult('xp')])].join('|'); };
+      const isUp = () => !z?.mch || NS.MegaChapters.active(z.mch), isPast = () => !!zone?.mega && NS.MegaRaid.closed();
+      const skyAt = (at) => { G.setClock(at); return [WX?.current(adv.nodes[0]), NS.DAYTIME?.phase().key, isUp(), isPast(), ...(elite || climb ? [] : [G.buffMult('capture'), G.buffMult('xp')])].join('|'); };
       // Closed before a foe is met (ps); a run over is not begun again (ys): the legend held by now, a zone of forms at
       // another one, a raid caught or whose day is past
-      const closed = () => (v ? RD.stale(v.date) || !!RD.stray?.() : elite && zone?.mega ? megaShut(z) : LZ.over(z.id) || LZ.shut(z.id));
+      const closed = () => (v ? RD.stale(v.date) || !!RD.stray?.() : elite && zone?.mega ? past || megaShut(z) : LZ.over(z.id) || LZ.shut(z.id));
       const done = () => (v ? RD.done(v.reg, v.date, v.id) || v.date !== RD.dateKey() : !elite && !z.mch && (['done', 'wait'].includes(LZ.state(zone)) || (!!zone.forms && z.foe != null && LZ.foe(zone) !== z.foe)));
       function over(ev) {
         const last = ev.at(-1);
@@ -1023,7 +1028,7 @@
           if (now !== sky || Math.floor(min / 60) !== Math.floor(minute / 60)) { sky = now; w.newHour(); }
           minute = min;
           G.setClock(at);
-          up = isUp();
+          up = isUp(); past = isPast();
         }
         G.setClock(at);
         if (!up) { out.end = 'shut'; return; }

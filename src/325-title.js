@@ -25,9 +25,9 @@
   // What the save was left at, null when the time away is not played there or goes by more than its dice: the Elite tiers
   // and the leagues wait or are left, and the wild ones of a chapter are met on draws of the moment. kind: 'catch', the
   // legend or the boss (id, shiny, star: at its ✦); 'gem', a chapter's Mega Raid while it has a stone left to give; 'run',
-  // of the Battle Tower or the Candy Factory (run). ends: when the game shuts it (castEnds); shut: it has by now. Read only:
-  // the Tower's module drops a run of a week gone by from the save when asked for it, which the game still tells of as it
-  // plays the time away
+  // of the Battle Tower or the Candy Factory (run). ends: when the game shuts it to one coming in (castEnds); shut: it has
+  // by now. Read only: the Tower's module drops a run of a week gone by from the save when asked for it, which the game
+  // still tells of as it plays the time away
   function castAt() {
     const { LegendZones: LZ, MegaRaid: MR, Raids: RD, Tower: TW } = NS, S = NS.Game.S, { zone: z, event: v, tower } = S.adv;
     const at = (x) => ({ kind: 'catch', id: null, shiny: false, star: false, run: null, ends: Infinity, shut: false, ...x });
@@ -45,13 +45,15 @@
     }
     const star = z.chroma >= 1, id = z.foe ?? z.id;
     if (z.elite && !star && !z.mcap) return null;
-    if (zone.mega) return at({ id, shiny: star, star, ends: castEnds('mraid'), shut: MR.closed() || (!!MR.week() && !MR.isBoss(z.id)) });
+    // A Legendary Mega Raid is played up to the end of its day whenever one comes in (since v0.6.311), which the port looks
+    // at; shut once another week is on, or when the week's boss is known to be another
+    if (zone.mega) return at({ id, shiny: star, star, shut: MR.weekKey() !== MR.weekKey(S.lastTick) || (!!MR.week() && !MR.isBoss(z.id)) });
     return at({ id, shiny: star, star, ends: castEnds(z.elite ? 'elite' : zone.wb ? 'wbz' : 'zone', null, z.id, id) });
   }
-  // When the game shuts a fight by itself, by the kind its card has, going by the day it is entered and not by that of the
-  // steps played (Infinity: never): a raid with its day, one of a day gone by staying as it is; a Legendary Mega Raid with
-  // its week; Arceus with its capture; a zone of forms (Deoxys's) with its week, as the game then draws another of those
-  // yet to be caught, the first one alone staying until it is
+  // When the game shuts a fight by itself, by the kind its card has (Infinity: never): a raid with its day, one of a day
+  // gone by staying as it is; a Legendary Mega Raid with its own day; Arceus with its capture; a zone of forms (Deoxys's)
+  // with its week, as the game then draws another of those yet to be caught, the first one alone staying until it is. The
+  // game goes by the moment one comes in, not by that of the steps played, but for a Legendary Mega Raid (castAt)
   function castEnds(kind, date, id, foe) {
     const { LegendZones: LZ, MegaRaid: MR, Raids: RD, Tower: TW, WorldBoss: WB } = NS, wb = kind === 'wbz' ? WB.state() : null, forms = kind === 'zone' && LZ.get(id)?.forms;
     if (kind === 'raid') return date === RD.dateKey() ? RD.nextDay() : Infinity;

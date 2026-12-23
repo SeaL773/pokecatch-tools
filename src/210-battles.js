@@ -461,10 +461,11 @@
   // the tiers before the one fought are beaten (all of them for its ✦, its shiny not caught) and every tier's reward is
   // held as got, so a win hands nothing out there either. Each battle is marked as reported (meterDone): at a zone
   // fight's end the game files its damage report in a history it keeps in the browser (LegendZones.histAdd, since
-  // v0.6.30), which its sandbox does not hold back. One ahead of its day meets its boss with the zone left out:
-  // the game's check of the zone at that step (LegendZones.shut, MegaRaid.gone) reckons on the game's own clock
-  // (Game.time), not the one the run is played at, so it holds the raid shut until its day; the battle that step starts
-  // is drawn from the step alone, and the zone goes back in for the battle, as the game holds it there. The capture
+  // v0.6.30), which its sandbox does not hold back. One ahead of its day meets its boss with the zone left out: the
+  // game's check of the zone at that step (LegendZones.shut, MegaRaid.gone) takes the day from the run's clock (since
+  // v0.6.311) but the week's boss from its own (MegaRaid.week, by Game.time): another one, so it would shut the raid, or
+  // one it has yet to learn, so it would ask its server. The battle that step starts is drawn from the step alone, and
+  // the zone goes back in for the battle, as the game holds it there. The capture
   // rate is put to 0 at the last step of every zone fight and in every wild or fixed encounter on a gym's way, so no
   // Ball the game throws holds (a catch of a legend or a shiny records it and has the game's cloud save sent at once);
   // Arceus, whose Ball that rate does not hold, is fought as a spirit (btStage), and the Legendary Mega Raid's capture

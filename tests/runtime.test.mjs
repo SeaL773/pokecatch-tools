@@ -5995,13 +5995,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  // Turned off, the script touches nothing'));
-  const window = { BUILD: '3414d6b575' };
+  const window = { BUILD: '3d4b31f6fd' };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=3414d6b575`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=3414d6b575`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=3d4b31f6fd`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=3d4b31f6fd`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -8794,6 +8794,7 @@ function megaGame({ mons, need, shinyBoss = false, zoneTeams = {}, trainer = fal
   const lucario = { key: 'lucarionite', mega: 74481, reg: 'kalos', chapter: 'Badge Végétal', at: ['Tour Maîtrise'], trainer: 'Cornélia', shiny: true, gem: 1 };
   let G = null;
   const records = () => ((G.S.mega ||= { g: {}, s: {} }).r ||= {});
+  const onDay = () => live.week || (live.opens != null && G.now() >= live.opens);
   const g = battleGame({ need, mons, globals, mods: () => ({
     MegaChapters: {
       RAIDS: [{ key: 'slowbronite', mega: 70801, reg: 'kanto', at: ['Route 12-13'], when: 'rain' }, ...(trainer ? [lucario] : [])],
@@ -8806,9 +8807,9 @@ function megaGame({ mons, need, shinyBoss = false, zoneTeams = {}, trainer = fal
     MegaRaid: {
       PLACE: 'Raid Méga légendaire', weekKey: () => '2026-12-01', loadWeek: () => { live.banned.push('loadWeek'); },
       open: (id) => { G.S.megaRaid ||= {}; return id === weekZone.id && live.week; },
-      // A day without the raid, on the game's own clock (Game.time, which a run's clock leaves as it is); this week's
-      // boss, while the game holds the week
-      closed: () => !live.week, isBoss: (id) => id === weekZone.id && live.week && live.held,
+      // A day without the raid, by the clock a run is played at (Game.now, since v0.6.311); this week's boss, while the
+      // game holds the week
+      closed: () => !onDay(), isBoss: (id) => id === weekZone.id && live.week && live.held,
       // The next raid as the game names it on the days between, and when it opens; Kalos's League won, the boss's base
       // Pokémon owned
       next: () => live.next, weekEnds: () => live.opens, unlocked: () => true, ready: (id) => id === weekZone.id, capDone: () => live.cap,
@@ -8828,7 +8829,7 @@ function megaGame({ mons, need, shinyBoss = false, zoneTeams = {}, trainer = fal
     eliteReward: (tier, id) => (id === weekZone.id ? { 1: 'gem', 2: 'gem', 3: 'frame', 4: 'gem', 5: 'gem' }[tier] : undefined),
     // The week's zone as the game shuts it since v0.6.247 (MegaRaid.gone): on a day without the raid; on its day, a week
     // the game does not hold is asked of the server (loadWeek) and the zone left open meanwhile
-    shut: (id) => (id === weekZone.id ? !live.week || (!live.held && (live.banned.push('loadWeek'), false)) : shut(id)),
+    shut: (id) => (id === weekZone.id ? !onDay() || (!live.held && (live.banned.push('loadWeek'), false)) : shut(id)),
     record: ban('record'), flush: ban('flush'), loadBoard: ban('loadBoard'), board: ban('board'),
   });
   const step = g.ns.Adventure.step, MC = g.ns.MegaChapters;
@@ -9422,7 +9423,7 @@ test('battles: a Legendary Mega Raid row worked out once the game no longer hold
   assert.equal(res.shut, true);
   assert.deepEqual([live.seen, live.banned], [[], []]);
 });
-test('battles: on the days between, the next Legendary Mega Raid is listed once the game names it, at the step picked on its card (else the game\'s), and worked out as when it opens, its boss met with the zone left out, which the game holds shut until its day; Apply puts the team in ahead', async () => {
+test('battles: on the days between, the next Legendary Mega Raid is listed once the game names it, at the step picked on its card (else the game\'s), and worked out as when it opens, its boss met with the zone left out, so that the game never asks its server whose week it is; Apply puts the team in ahead', async () => {
   // Every run asks 230 power: Mewtwo, Mega A and four others get there
   const mons = [{ uid: 'mewtwo', id: 150, power: 100 }, { uid: 'megaA', id: 70031, power: 90 }, ...fillers()];
   const { g, live } = megaGame({ need: () => 230, mons });
@@ -9437,8 +9438,8 @@ test('battles: on the days between, the next Legendary Mega Raid is listed once 
   assert.deepEqual([...row.matchAll(/data-bt-mstep="71501:(\d)"( class="cc-sel")?/g)].map((m) => [+m[1], !!m[2]]), [[7, false], [1, true], [2, false], [3, false], [4, false], [5, false], [6, false]]);
   const res = await battleOf(g, 'mraid');
   assert.deepEqual([res.best.wins, res.when], [60, opens]);
-  // The step meeting the boss played with the zone out (the game's check would send the team out of the raid, shut on its
-  // own clock), the battle with it back in, the run's clock at the opening
+  // The step meeting the boss played with the zone out (the game's check, on the raid's day by the run's clock, would ask
+  // its server whose week it is), the battle with it back in, that clock at the opening
   assert.equal(live.seen[0].zone, null);
   assert.deepEqual([live.fought.zone.id, live.fought.zone.elite, live.fought.at], [71501, 1, opens]);
   assert.deepEqual(live.banned, []);
@@ -10779,6 +10780,30 @@ test("title: the line tells of a legend's zone, Arceus's capture, a raid and a c
     at(adv);
     assert.equal(await from(left), null);
   }
+  assert.equal(t.asked.length, n);
+});
+test("title: a Legendary Mega Raid is played up to the end of its day whenever one comes in, so a catch before that stays sure once the day is over; one of a week gone by, or in a week known to be another boss's, is shut", async () => {
+  const left = Math.floor(Date.now() / MIN) * MIN - 3 * MIN, m = left / MIN, t = titleGame({ [left]: { end: 'caught', steps: 1000 }, [left + 1]: { end: 'caught', steps: 3 }, [left + 2]: { end: 'shut', steps: 1000 } });
+  const { g } = t, from = async (last) => { g.state.lastTick = last; const say = await t.shown(); return [t.head().replace('离线预测 · ', ''), ...say.slice(1).filter((s) => !s.startsWith('还有'))]; };
+  // Its day over a minute after it was left, so that the game names no boss of the week any more
+  let boss = null, turn = Infinity;
+  g.ns.LegendZones.get = (id) => ({ id, mega: true });
+  Object.assign(g.ns.MegaRaid, { closed: () => true, weekEnds: () => left + MIN, week: () => boss && { boss }, isBoss: (id) => id === boss, weekKey: (at = Date.now()) => (at < turn ? 'w1' : 'w2') });
+  const cap = { id: 10079, foe: 384, elite: 1, mcap: true };
+  for (const [zone, name] of [[cap, '384'], [{ id: 10079, foe: 384, elite: 5, chroma: 2 }, '384 ✦']]) {
+    g.adv.zone = zone;
+    assert.deepEqual(await from(left), [name, `${m + 19} 后进，一定抓到`, `${m + 479} 后不保证`]);
+    assert.deepEqual(await from(left + 1), [name, '现在进，一定抓到', `${m + 479} 后不保证`]);
+    assert.deepEqual(await from(left + 2), [name, `${m + 18} 关门前抓不到`, '不用等，随时可以进']);
+  }
+  // Nothing is played for one that is shut
+  const n = t.asked.length, over = ['384', '已经关门，抓不到了', '不用等，随时可以进'];
+  g.adv.zone = cap;
+  boss = 10080;
+  assert.deepEqual(await from(left), over);
+  Object.assign(g.ns.MegaRaid, { week: () => null });
+  turn = left + 2 * MIN;
+  assert.deepEqual(await from(left), over);
   assert.equal(t.asked.length, n);
 });
 test("title: a run of the Battle Tower or the Candy Factory says when it is over and on which floor, played on a copy whose week's record is out of reach and with the modules' cache emptied around each go; a run of a week gone by has none and stays in the save", async () => {

@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.14.1
-// @builds       6.14.1 3414d6b575
+// @version      6.14.2
+// @builds       6.14.2 3d4b31f6fd
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -54,8 +54,8 @@
   // Start only when the game's main script is inserted under a verified build (checked), before it executes; Poke'Catch
   // Keep Alive's copy of it (keptCopy) counts as it. BUILD, the one this version was made for, and URL are deployment
   // identifiers, not a digest of the response bytes.
-  const BUILD = '3414d6b575';
-  const VERSION = '6.14.1';
+  const BUILD = '3d4b31f6fd';
+  const VERSION = '6.14.2';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -8641,10 +8641,11 @@
   // the tiers before the one fought are beaten (all of them for its ✦, its shiny not caught) and every tier's reward is
   // held as got, so a win hands nothing out there either. Each battle is marked as reported (meterDone): at a zone
   // fight's end the game files its damage report in a history it keeps in the browser (LegendZones.histAdd, since
-  // v0.6.30), which its sandbox does not hold back. One ahead of its day meets its boss with the zone left out:
-  // the game's check of the zone at that step (LegendZones.shut, MegaRaid.gone) reckons on the game's own clock
-  // (Game.time), not the one the run is played at, so it holds the raid shut until its day; the battle that step starts
-  // is drawn from the step alone, and the zone goes back in for the battle, as the game holds it there. The capture
+  // v0.6.30), which its sandbox does not hold back. One ahead of its day meets its boss with the zone left out: the
+  // game's check of the zone at that step (LegendZones.shut, MegaRaid.gone) takes the day from the run's clock (since
+  // v0.6.311) but the week's boss from its own (MegaRaid.week, by Game.time): another one, so it would shut the raid, or
+  // one it has yet to learn, so it would ask its server. The battle that step starts is drawn from the step alone, and
+  // the zone goes back in for the battle, as the game holds it there. The capture
   // rate is put to 0 at the last step of every zone fight and in every wild or fixed encounter on a gym's way, so no
   // Ball the game throws holds (a catch of a legend or a shiny records it and has the game's cloud save sent at once);
   // Arceus, whose Ball that rate does not hold, is fought as a spirit (btStage), and the Legendary Mega Raid's capture
@@ -9973,8 +9974,9 @@
         if (boss.status === 'sleep' || boss.status === 'freeze') return [];
         if (boss.status === 'paralysis' && rnd() < C.BOSS_STATUS.PARA_BLOCK) return [{ type: 'status', uid: boss.uid, side: 'enemy', status: 'paralysis', what: 'block' }];
         const LEG = C.LEGEND_ZONE, ev = [], z = LZ.get(b.zone) || {};
-        boss.rage = Math.min(boss.rageMax, boss.rage + 1);
-        const full = boss.rage >= boss.rageMax;
+        // The fewer were brought, the more each blow fills it (since v0.6.311): the burst comes as often as at six
+        boss.rage = Math.min(boss.rageMax, boss.rage + C.TEAM_SIZE / (LEG.RAGE_TEAM && b.brought ? b.brought : C.TEAM_SIZE));
+        const full = boss.rage >= boss.rageMax - 1e-9;
         ev.push({ type: 'rage', uid: boss.uid, rage: boss.rage, full });
         const mons = alliesIn(b);
         if (!mons.length) return ev;
@@ -10019,20 +10021,23 @@
         enemyHp(c);
         adv.battle = c;
         onFight();
-        sendIn(c); queue(c);
+        sendIn(c);
+        c.brought = Math.min(C.TEAM_SIZE, activeTeam().length);
+        queue(c);
         S.stats.battles++;
       }
       // How much stronger your team makes a legend (bt): by its levels and ranks, on average; a shiny counts as plain
-      function aura(list) {
-        const v = C.LEGEND_ZONE.AURA || 0;
-        return !v || !list.length ? 1 : (list.reduce((s, m) => s + (m.shiny ? 1 : Math.max(1, Math.min(m.level, C.MAX_LEVEL) / C.MAX_LEVEL * C.UNDERGROUND.RANK_STAT ** G.rankOf(m))), 0) / list.length) ** v;
+      function aura(list, v = C.LEGEND_ZONE.AURA || 0) {
+        return !v || !list.length ? 1 : (list.reduce((s, m) => s + (!m || m.shiny ? 1 : Math.max(1, Math.min(m.level, C.MAX_LEVEL) / C.MAX_LEVEL * C.UNDERGROUND.RANK_STAT ** G.rankOf(m))), 0) / list.length) ** v;
       }
+      // A raid's boss, its health alone (since v0.6.311): by your own of the six, an ally counting as plain
+      const raidAura = () => aura(NS.Raids.team().map((u) => (NS.Raids.allyMon(u) ? null : getMon(u))), C.RAID.AURA || 0);
       // The foe of a step met (ps, at its step n) in the time away: a zone's legend, its damage and health those of its
       // Elite tier or its ✦ (eliteKnobs), else the zone's own, raised by your team (aura), as a chapter's Mega Raid's; a
-      // raid's with those of its step; on a zone's way a wild one (wayFoe). A legend and a boss have their rage from
-      // nothing
+      // raid's with those of its step, its health raised by your two (raidAura); on a zone's way a wild one (wayFoe). A
+      // legend and a boss have their rage from nothing
       function meet(n) {
-        const LEG = C.LEGEND_ZONE, MC = NS.MegaChapters, x = n.megaRaid ? MC.foe(n.megaRaid) : n, up = n.elite || n.raid ? 1 : aura(teamMons());
+        const LEG = C.LEGEND_ZONE, MC = NS.MegaChapters, x = n.megaRaid ? MC.foe(n.megaRaid) : n, up = n.elite ? 1 : n.raid ? raidAura() : aura(teamMons());
         ended = null;
         if (n.type === 'wild' && !n.megaRaid) return startFight({ kind: 'wild', enemies: [wayFoe(n)] });
         if (n.type !== 'static' && !n.megaRaid) throw new Error(`meet ${n.type}`);
@@ -10045,7 +10050,7 @@
           return startFight({ kind: 'wild', enemies: [m], megaRaid: n.megaRaid, boss: true, power: k.power * up ** 2, hpPower: k.hp * up });
         }
         const k = n.raid ? null : n.elite ? LZ.eliteKnobs(n.zone, n.id, n.elite, !!n.chroma) : LZ.knobs(n.zone, n.id);
-        startFight({ kind: 'static', enemies: [m], rate: n.rate, zone: n.zone, ...(n.elite ? { elite: n.elite } : {}), ...(n.raid ? { raid: true, boss: true, power: n.power, hpPower: n.hpPower }
+        startFight({ kind: 'static', enemies: [m], rate: n.rate, zone: n.zone, ...(n.elite ? { elite: n.elite } : {}), ...(n.raid ? { raid: true, boss: true, power: n.power, hpPower: n.hpPower * up }
           : { power: (k.power ?? LEG.POWER) * up ** 2, hpPower: (k.hp ?? LEG.HP) * up }) });
         Object.assign(m, { rage: 0, rageMax: LEG.RAGE });
       }
@@ -10199,21 +10204,22 @@
     // won and lost, and end: 'caught' (a stone got: gem), 'over' (that run: floor, the last one cleared), 'shut' (the
     // place closed or done with, which the game then leaves), 'tie' (too many as fast as each other for the turn's order
     // to be set, see unset: tied, their species, yours first, foes, how many are not yours), 'turn', or null, all the
-    // steps played (floor: the one that run is on). The weather, the hour and a Mega Raid's stay turn on a whole minute,
-    // so they are looked at once in each. With loose, from may come up to that much later: which step a turn of theirs, or
-    // a berry's end, comes at is not set then, so it ends before one ('turn'). Whether a Mega zone is shut, which day's
-    // raid is on and which week's Tower depend on the day the time away is played, not on the clock set, and asking the
-    // game of the first may have it ask its server: left to the caller. So are the modules' caches of a run (btFloorRest)
+    // steps played (floor: the one that run is on). The weather, the hour, a Mega Raid's stay and a Legendary Mega Raid's
+    // day (that of each step since v0.6.311) turn on a whole minute, so they are looked at once in each. With loose, from
+    // may come up to that much later: which step a turn of theirs, or a berry's end, comes at is not set then, so it ends
+    // before one ('turn'). Whose week a Legendary Mega Raid is in, which day's raid is on and which week's Tower depend on
+    // the day the time away is played, not on the clock set, and asking the game of the first may have it ask its server:
+    // left to the caller. So are the modules' caches of a run (btFloorRest)
     function away(adv, from, every, steps, loose = 0) {
       const z = adv.zone, v = adv.event, climb = adv.tower, elite = !!z?.elite, w = world(adv, elite, !climb, true), RD = NS.Raids, zone = z && LZ.get(z.id), hold = Math.pow(C.ELITE.CHROMA.CATCH, 0.25);
       const out = { steps: 0, won: 0, lost: 0, end: null, tied: null, foes: 0, gem: null, floor: null };
-      let minute = -1, sky = null, up = true;
+      let minute = -1, sky = null, up = true, past = false;
       const again = () => { adv.node = 0; G.healTeam(); w.fresh(); };
-      const isUp = () => !z?.mch || NS.MegaChapters.active(z.mch);
-      const skyAt = (at) => { G.setClock(at); return [WX?.current(adv.nodes[0]), NS.DAYTIME?.phase().key, isUp(), ...(elite || climb ? [] : [G.buffMult('capture'), G.buffMult('xp')])].join('|'); };
+      const isUp = () => !z?.mch || NS.MegaChapters.active(z.mch), isPast = () => !!zone?.mega && NS.MegaRaid.closed();
+      const skyAt = (at) => { G.setClock(at); return [WX?.current(adv.nodes[0]), NS.DAYTIME?.phase().key, isUp(), isPast(), ...(elite || climb ? [] : [G.buffMult('capture'), G.buffMult('xp')])].join('|'); };
       // Closed before a foe is met (ps); a run over is not begun again (ys): the legend held by now, a zone of forms at
       // another one, a raid caught or whose day is past
-      const closed = () => (v ? RD.stale(v.date) || !!RD.stray?.() : elite && zone?.mega ? megaShut(z) : LZ.over(z.id) || LZ.shut(z.id));
+      const closed = () => (v ? RD.stale(v.date) || !!RD.stray?.() : elite && zone?.mega ? past || megaShut(z) : LZ.over(z.id) || LZ.shut(z.id));
       const done = () => (v ? RD.done(v.reg, v.date, v.id) || v.date !== RD.dateKey() : !elite && !z.mch && (['done', 'wait'].includes(LZ.state(zone)) || (!!zone.forms && z.foe != null && LZ.foe(zone) !== z.foe)));
       function over(ev) {
         const last = ev.at(-1);
@@ -10241,7 +10247,7 @@
           if (now !== sky || Math.floor(min / 60) !== Math.floor(minute / 60)) { sky = now; w.newHour(); }
           minute = min;
           G.setClock(at);
-          up = isUp();
+          up = isUp(); past = isPast();
         }
         G.setClock(at);
         if (!up) { out.end = 'shut'; return; }
@@ -14132,9 +14138,9 @@
   // What the save was left at, null when the time away is not played there or goes by more than its dice: the Elite tiers
   // and the leagues wait or are left, and the wild ones of a chapter are met on draws of the moment. kind: 'catch', the
   // legend or the boss (id, shiny, star: at its ✦); 'gem', a chapter's Mega Raid while it has a stone left to give; 'run',
-  // of the Battle Tower or the Candy Factory (run). ends: when the game shuts it (castEnds); shut: it has by now. Read only:
-  // the Tower's module drops a run of a week gone by from the save when asked for it, which the game still tells of as it
-  // plays the time away
+  // of the Battle Tower or the Candy Factory (run). ends: when the game shuts it to one coming in (castEnds); shut: it has
+  // by now. Read only: the Tower's module drops a run of a week gone by from the save when asked for it, which the game
+  // still tells of as it plays the time away
   function castAt() {
     const { LegendZones: LZ, MegaRaid: MR, Raids: RD, Tower: TW } = NS, S = NS.Game.S, { zone: z, event: v, tower } = S.adv;
     const at = (x) => ({ kind: 'catch', id: null, shiny: false, star: false, run: null, ends: Infinity, shut: false, ...x });
@@ -14152,13 +14158,15 @@
     }
     const star = z.chroma >= 1, id = z.foe ?? z.id;
     if (z.elite && !star && !z.mcap) return null;
-    if (zone.mega) return at({ id, shiny: star, star, ends: castEnds('mraid'), shut: MR.closed() || (!!MR.week() && !MR.isBoss(z.id)) });
+    // A Legendary Mega Raid is played up to the end of its day whenever one comes in (since v0.6.311), which the port looks
+    // at; shut once another week is on, or when the week's boss is known to be another
+    if (zone.mega) return at({ id, shiny: star, star, shut: MR.weekKey() !== MR.weekKey(S.lastTick) || (!!MR.week() && !MR.isBoss(z.id)) });
     return at({ id, shiny: star, star, ends: castEnds(z.elite ? 'elite' : zone.wb ? 'wbz' : 'zone', null, z.id, id) });
   }
-  // When the game shuts a fight by itself, by the kind its card has, going by the day it is entered and not by that of the
-  // steps played (Infinity: never): a raid with its day, one of a day gone by staying as it is; a Legendary Mega Raid with
-  // its week; Arceus with its capture; a zone of forms (Deoxys's) with its week, as the game then draws another of those
-  // yet to be caught, the first one alone staying until it is
+  // When the game shuts a fight by itself, by the kind its card has (Infinity: never): a raid with its day, one of a day
+  // gone by staying as it is; a Legendary Mega Raid with its own day; Arceus with its capture; a zone of forms (Deoxys's)
+  // with its week, as the game then draws another of those yet to be caught, the first one alone staying until it is. The
+  // game goes by the moment one comes in, not by that of the steps played, but for a Legendary Mega Raid (castAt)
   function castEnds(kind, date, id, foe) {
     const { LegendZones: LZ, MegaRaid: MR, Raids: RD, Tower: TW, WorldBoss: WB } = NS, wb = kind === 'wbz' ? WB.state() : null, forms = kind === 'zone' && LZ.get(id)?.forms;
     if (kind === 'raid') return date === RD.dateKey() ? RD.nextDay() : Infinity;

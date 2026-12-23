@@ -72,7 +72,8 @@ async function parityPage({ secs, seed, only }) {
   const before = (ch) => ch < Math.min(...ST.chaptersOf(regionOfCh(ch)).filter((x) => ST.CHAPTERS[x].league));
   const roamers = (C.ROAMING?.GROUPS || []).flatMap((g) => g.ids.map((id) => ({ id, chs: chapters.filter((x) => g.regions.includes(regionOfCh(x.ch)) && before(x.ch) && x.c.steps?.some((s) => s.kind === 'route' && s.wild > 0)).map((x) => x.ch) })));
   const raids = NS.MegaChapters?.RAIDS || [], first = C.ELITE.TIERS[0], tiers = [first, first, first, ...C.ELITE.TIERS];   // the first Elite tier more often, as its fights last
-  const legend = (kind, z, tier) => trial({ kind, key: `${kind}:${z.id}:${tier || ''}`, id: z.id, reg: z.region, foe: (tier ? LZ.eliteFoe(z) : zoneFoe(z)) ?? z.id, ...(tier ? { tier, chroma: tier === BT_CHROMA ? 2 : 0 } : {}) }, tier ? 100 : z.level, kind === 'mraid' ? null : openAt(z.id, () => !LZ.shut(z.id)));
+  // A Legendary Mega Raid is played on its day, which the game takes from the run's clock (since v0.6.311)
+  const legend = (kind, z, tier) => trial({ kind, key: `${kind}:${z.id}:${tier || ''}`, id: z.id, reg: z.region, foe: (tier ? LZ.eliteFoe(z) : zoneFoe(z)) ?? z.id, ...(tier ? { tier, chroma: tier === BT_CHROMA ? 2 : 0 } : {}) }, tier ? 100 : z.level, kind === 'mraid' ? openAt(kind, () => !NS.MegaRaid.closed()) : openAt(z.id, () => !LZ.shut(z.id)));
   const KINDS = {
     zone: () => legend('zone', pick(zones)),
     elite: () => legend('elite', pick(zones), pick([...tiers, BT_CHROMA])),
@@ -92,10 +93,12 @@ async function parityPage({ secs, seed, only }) {
       } };
     },
     // The time away (away) against the game's own (Adventure.offline): at a ✦, in a zone, at Arceus's capture, in a
-    // chapter's Mega Raid (the clock put on to one, now and then to its last minutes), at a raid, its allies and its
-    // misses so far drawn, or in a run of the Battle Tower or the Candy Factory (its day's type drawn here). The team is
+    // chapter's Mega Raid (the clock put on to one, now and then to its last minutes), at a Legendary Mega Raid's capture
+    // or its ✦ (on its day, as often as not so late that it ends in the time away), at a raid, its allies and its misses
+    // so far drawn, or in a run of the Battle Tower or the Candy Factory (its day's type drawn here). The team is
     // the one the game's matchup reckoning puts first of every species, at its best or still growing, no three as fast as
-    // each other and, half the time, no two; a run's is drawn at random. Now and then left a few steps in. Left at the
+    // each other and, half the time, no two, now and then only three to five of them, as the foe's rage goes by how many
+    // come (since v0.6.311); a run's is drawn at random. Now and then left a few steps in. Left at the
     // first moment of a few whose catch comes in it, if any's does, else at one whose turns' order is set: as many steps
     // before the catch (or before the place shuts, and the game leaves it, or the run is over), the same fights won and
     // lost, all left as they were. The roaming legends are caught, as the game draws where one goes with its weather each
@@ -105,11 +108,11 @@ async function parityPage({ secs, seed, only }) {
     // Put right by the server's after that, the clock stands still until it is past where it was: put on to there first
     away: () => {
       const A = NS.Adventure, MC = NS.MegaChapters, RD = NS.Raids, WB = NS.WorldBoss, every = C.ACTION_MS / Math.max(A.speed(), C.ACTION_MS / C.OFFLINE_STEP_MS);
-      const what = pick(['elite', 'zone', 'zone', 'raid', 'mch', 'wbz', 'tower', 'candy']), r = pick(raids), reg = pick(RD.REGIONS()).key;
-      const climb = what === 'tower' || what === 'candy', steps = climb ? 1500 : 600;
-      const z = what === 'mch' ? LZ.get(MC.zoneId(r.key)) : what === 'wbz' ? LZ.get(493) : pick(G.sandbox(save([]), () => zones.filter((x) => !LZ.shut(x.id))));
+      const what = pick(['elite', 'zone', 'zone', 'raid', 'mch', 'mraid', 'wbz', 'tower', 'candy']), r = pick(raids), reg = pick(RD.REGIONS()).key;
+      const climb = what === 'tower' || what === 'candy', steps = climb ? 1500 : 600, tier = what === 'elite' ? BT_CHROMA : what === 'mraid' ? pick([BT_MCAP, BT_CHROMA]) : 0;
+      const z = what === 'mch' ? LZ.get(MC.zoneId(r.key)) : what === 'wbz' ? LZ.get(493) : what === 'mraid' ? pick(LZ.MEGA_ZONES) : pick(G.sandbox(save([]), () => zones.filter((x) => !LZ.shut(x.id))));
       const f = climb ? { kind: what, reg: 'kanto', foe: '' } : what === 'raid' ? { kind: what, reg, foe: pick(RD.pool(reg)) }
-        : { kind: what, id: z.id, reg: z.region, foe: what === 'mch' ? r.mega : (what === 'elite' ? LZ.eliteFoe(z) : zoneFoe(z)) ?? z.id, ...(what === 'elite' ? { tier: BT_CHROMA, chroma: 2 } : {}), mch: r.key };
+        : { kind: what, id: z.id, reg: z.region, foe: what === 'mch' ? r.mega : (tier ? LZ.eliteFoe(z) : zoneFoe(z)) ?? z.id, ...(tier ? { tier, chroma: tier === BT_CHROMA ? 2 : 0 } : {}), mch: r.key };
       f.key = `away:${what}:${f.reg}:${f.foe}`;
       // The Pokémon sent, a raid's allies with them, and what else the time away goes by; a catch joins them only in the game
       const sent = (s) => (climb ? s[what].run?.mons || [] : [...s.mons.filter((m) => team.includes(m.uid)), ...Object.values(s.fl?.copies || {}), ...(s.adv.event ? s.raids.allies : [])]).map((m) => [m.uid, m.hp ?? null, m.level, m.xp]);
@@ -118,7 +121,7 @@ async function parityPage({ secs, seed, only }) {
       const box1 = (s) => climb && btFloorRest(what, s);   // the modules' cache of the run's Pokémon, no other copy's
       const on = (s, dice, run) => G.sandbox(s, () => { G.setDice(G.awayDice(dice)); box1(s); try { return run(s.adv); } finally { G.setDice(null); G.setClock(null); box1(s); } });
       function stage(S) {
-        const adv = A.ensure(), fast = {}, most = pick([1, 2]), grown = what === 'elite' || rnd() < 0.5, level = grown ? C.MAX_LEVEL : int(75, 99);
+        const adv = A.ensure(), fast = {}, most = pick([1, 2]), grown = !!tier || rnd() < 0.5, level = grown ? C.MAX_LEVEL : int(75, 99);
         if (climb) {
           // A run just begun, the Tower's with the whole box, no floor of it a record, which the page would tell of
           S.mons = box(what === 'tower' ? int(6, 24) : C.CANDY_RUN.TEAM, int(30, 90), rnd() < 0.5);
@@ -130,8 +133,10 @@ async function parityPage({ secs, seed, only }) {
         S.mons = ids.filter((id) => id !== f.foe && id !== f.id).map((id) => ({ ...G.makeMon(id, level), uid: `a${id}`, rank: grown ? 5 : 3 }));
         const worth = new Map(S.mons.map((m) => [m.uid, +A.counterParts(m, { id: f.foe, level: C.MAX_LEVEL, boss: true }).value || 0]));
         const apart = (u) => { const v = G.statsOf(G.getMon(u)).spe; return (fast[v] = (fast[v] || 0) + 1) <= most; };
-        team = G.eliteTeam([...worth.keys()].sort((x, y) => worth.get(y) - worth.get(x)).filter((u) => btCan(f, G.getMon(u)) && apart(u))).slice(0, C.TEAM_SIZE || 6);
+        team = G.eliteTeam([...worth.keys()].sort((x, y) => worth.get(y) - worth.get(x)).filter((u) => btCan(f, G.getMon(u)) && apart(u))).slice(0, what !== 'raid' && rnd() < 0.3 ? int(3, 5) : C.TEAM_SIZE || 6);
         S.mons = S.mons.filter((m) => team.includes(m.uid));
+        // Hardly any team wins at a Legendary Mega Raid: half of them made twice as strong there, for its Ball to be thrown
+        if (what === 'mraid' && rnd() < 0.5) for (const m of S.mons) m.statMult = 2;
         // Now and then one of a zone's is lent by a friend: the save keeps it apart from the box, and it never grows
         if (what !== 'raid' && rnd() < 0.3) {
           const i = int(0, team.length - 1), m = G.getMon(team[i]), uid = `f:pal:${m.uid}`;
@@ -148,6 +153,9 @@ async function parityPage({ secs, seed, only }) {
           if (what === 'mch') (S.mega ||= { g: {}, s: {} }).r = { [r.key]: int(0, 400) };
           btStage(f, adv);
           for (const x of adv.nodes) { delete x.nocatch; delete x.spirit; }
+          // A Legendary Mega Raid at its capture, or at its ✦ with every step before it behind
+          if (what === 'mraid') S.elite = { [f.id]: tier === BT_CHROMA ? { r: { t: C.ELITE.TIERS.at(-1), ats: {} }, mc: { caught: 1 } } : { r: { t: 0, ats: {} } } };
+          if (tier === BT_MCAP) adv.zone.mcap = true;
         } else {
           // Your two and the allies' four, the rest of the six the raid takes, some of them a friend's, made stronger for it
           const own = team.slice(0, C.RAID.MINE), date = RD.dateKey();
@@ -167,10 +175,10 @@ async function parityPage({ secs, seed, only }) {
         Date.now = () => at;
         try {
           put();
-          if (what === 'mch') {
+          if (what === 'mch' || what === 'mraid') {
             const open = G.sandbox(JSON.parse(JSON.stringify(state)), () => {
-              const from = G.time(), isUp = (t) => { G.setClock(t); return MC.active(r.key); };
-              try { for (let h = 0; h < 24 * 32; h++) if (isUp(from + h * 36e5)) { G.setClock(from + h * 36e5); return rnd() < 0.3 ? NS.WEATHER.endsAt() - int(2, 9) * 6e4 : from + h * 36e5; } } finally { G.setClock(null); }
+              const mch = what === 'mch', from = G.time(), isUp = (t) => { G.setClock(t); return mch ? MC.active(r.key) : !NS.MegaRaid.closed(); }, ends = (t) => (mch ? NS.WEATHER.endsAt() : NS.MegaRaid.weekEnds(t));
+              try { for (let h = 0; h < 24 * 32; h++) if (isUp(from + h * 36e5)) { G.setClock(from + h * 36e5); return rnd() < (mch ? 0.3 : 0.5) ? ends(from + h * 36e5) - int(2, 9) * 6e4 : from + h * 36e5; } } finally { G.setClock(null); }
               return null;
             });
             if (open == null) return null;
