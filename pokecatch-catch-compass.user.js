@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.14.8
-// @builds       6.14.8 75de28d93c
+// @version      6.14.9
+// @builds       6.14.9 75de28d93c
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -55,7 +55,7 @@
   // Keep Alive's copy of it (keptCopy) counts as it. BUILD, the one this version was made for, and URL are deployment
   // identifiers, not a digest of the response bytes.
   const BUILD = '75de28d93c';
-  const VERSION = '6.14.8';
+  const VERSION = '6.14.9';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -8663,11 +8663,10 @@
   // BT_ENG_EVERY after, are played both ways on copies of the same save, and the game's run is taken. A run the two end
   // apart on, or one the port fails on, turns it off for that kind for the page; one meeting a branch the port does not
   // play is the game's alone, as is one of whose battles the port played none (played), with nothing to hold it to. One
-  // with a speed tie drawn on in a turn order tells nothing: V8 orders a tie as the code
-  // calling its sort happens to be compiled (the game's comparator draws on a tie), so the game's own runs of such a
-  // fight can differ from one another; nor does one meeting a horde on either side, the game drawing those on
-  // Math.random and not on the run's dice. share: a map the port keeps figures in from one run to the next, for runs on
-  // one save at one time (matchup).
+  // with a speed tie that leaves a turn order unset tells nothing: V8 orders one as the code calling its sort happens to
+  // be compiled (the game's comparator draws on a tie), so the game's own runs of such a fight can differ from one
+  // another; nor does one meeting a horde on either side, the game drawing those on Math.random and not on the run's
+  // dice. share: a map the port keeps figures in from one run to the next, for runs on one save at one time (matchup).
   const BT_ENG_FIRST = 8, BT_ENG_EVERY = 50;
   const btTrialEng = {};
   function btTrial(kind, play, state, share = null) {
@@ -9353,7 +9352,7 @@
   // formulas (statsOf, maxHp, movePower, moveAcc, learnOf, STATUS, WEATHER) reading the copy. fight plays a battle of a
   // zone's, a chapter's, a league's or an Elite fight on to its end, the game's steps playing the stops between; tower
   // a Battle Tower or Candy Factory run, some steps at a time; ugSim an Underground run whole, about four times as fast
-  // as the game's simulate. None when the game lacks a part they read, or when this browser does not sort as V8 does.
+  // as the game's simulate. None when the game lacks a part they read.
   function btMakeEngine() {
     const G = NS.Game, C = NS.CONFIG, STORY = NS.STORY, MOVES = NS.MOVES, CHART = NS.TYPE_CHART, ST = NS.STATUS, LZ = NS.LegendZones, WX = NS.WEATHER, DITTO = 132;
     const reads = ['random', 'statsOf', 'maxHp', 'lvl', 'learnOf', 'movePower', 'moveAcc', 'minPower', 'hitPowers', 'bestMoveAgainst', 'activeTeam', 'teamMons', 'getMon'];
@@ -9379,15 +9378,17 @@
       if (run.capsAt !== at) { run.capsAt = at; run.caps = new Map(); }
       return run.caps;
     }
-    // A turn's order: V8's Array.prototype.sort, comparison for comparison. The game breaks a speed tie with a draw in
-    // its comparator, so the pairs the sort compares decide the draws and the order. The builtin cannot be called here:
-    // once V8 optimizes the calling code it may put an insertion sort of its own in place of the call (since Chrome 149),
-    // comparing other pairs, which the game's own call may be by then too (unset). Under 64 entries the builtin is a
-    // binary insertion sort, from some length on after taking a natural run (16 entries in Chrome 153, 8 in Chrome 147).
-    function v8sort(a, cmp, run) {
+    // A turn's order: this browser's Array.prototype.sort, comparison for comparison. The game breaks a speed tie with a
+    // draw in its comparator, so the pairs the sort compares, and which of the two comes first, decide the draws and the
+    // order. The builtin cannot be called here: once V8 optimizes the calling code it may put an insertion sort of its own
+    // in place of the call (since Chrome 149), comparing other pairs, which the game's own call may be by then too
+    // (unset). Under 64 entries Chrome's is a binary insertion sort ('binary'), from some length on after taking a natural
+    // run ('run': 16 entries in Chrome 153, 8 in Chrome 147); Safari 26's is one too, up to 7 entries; Firefox 148's
+    // looks for an entry's place from the end, up to 8 entries ('linear'). A team of six and its foe are 7
+    function sortAs(way, a, cmp) {
       const n = a.length;
       let i = 1;
-      if (run && n > 1) {
+      if (way === 'run' && n > 1) {
         const desc = cmp(a[1], a[0]) < 0;
         let prev = a[1];
         for (i = 2; i < n; i++) { const o = cmp(a[i], prev); if (desc ? o >= 0 : o < 0) break; prev = a[i]; }
@@ -9396,31 +9397,29 @@
       for (; i < n; i++) {
         const x = a[i];
         let lo = 0, hi = i;
-        while (lo < hi) { const mid = lo + ((hi - lo) >> 1); if (cmp(x, a[mid]) < 0) hi = mid; else lo = mid + 1; }
+        if (way === 'linear') for (lo = i; lo > 0 && cmp(a[lo - 1], x) > 0;) lo--;
+        else while (lo < hi) { const mid = lo + ((hi - lo) >> 1); if (cmp(x, a[mid]) < 0) hi = mid; else lo = mid + 1; }
         for (let j = i; j > lo; j--) a[j] = a[j - 1];
         a[lo] = x;
       }
     }
-    // Whether this browser's builtin takes a run first, by length (2 to 24, the last for longer ones), found once on
-    // arrays full of ties; no port when it compares as neither way does (not V8)
-    const takesRun = (() => {
+    // The way this browser's builtin goes, by length (2 to 24, the last for longer ones), found once on arrays full of
+    // ties; none where it is another one, whose ties are then all left unset
+    const sortWay = (() => {
       let s = 7;
       const r = () => (s = (s * 16807) % 2147483647) / 2147483647, out = [];
       for (let n = 2; n <= 24; n++) {
-        let pure = true, run = true;
-        for (let t = 0; t < 6 && (pure || run); t++) {
+        let ways = ['binary', 'linear', 'run'];
+        for (let t = 0; t < 6 && ways.length; t++) {
           const items = Array.from({ length: n }, (_, i) => ({ i, v: Math.floor(r() * 3) })), draws = Array.from({ length: 4 * n * n }, r);
           const log = (sort) => { const q = items.slice(), got = []; let k = 0; sort(q, (x, y) => { const d = y.v - x.v || draws[k++] - 0.5; got.push(x.i, y.i, d); return d; }); return got.join(); };
           const real = log((q, c) => q.sort(c));
-          pure &&= real === log((q, c) => v8sort(q, c, false));
-          run &&= real === log((q, c) => v8sort(q, c, true));
+          ways = ways.filter((way) => real === log((q, c) => sortAs(way, q, c)));
         }
-        if (!pure && !run) return null;
-        out[n] = !pure;
+        out[n] = ways[0];
       }
       return out;
     })();
-    if (!takesRun) return null;
     // A Mega zone shut to the step it is at (tn): its capture made, its ✦ step past, an Elite tier no longer open
     function megaShut(z) {
       if (!z || !LZ.get(z.id)?.mega) return false;
@@ -9721,23 +9720,24 @@
       function queue(b) {
         const q = alliesIn(b).map((m) => ({ side: 'ally', uid: m.uid, spe: speOf(m) }));
         for (const m of foesIn(b)) q.push({ side: 'enemy', uid: m.uid, spe: speOf(m) });
-        const run = runAt(q.length);
+        const way = wayOf(q.length);
         let drawn = false;
-        v8sort(q, (x, y) => y.spe - x.spe || ((drawn = true), rnd() - 0.5), run);
-        const open = drawn && unset(q, run);
+        sortAs(way, q, (x, y) => y.spe - x.spe || ((drawn = true), rnd() - 0.5));
+        const open = drawn && unset(q, way);
         if (open) { ties++; tied ||= open; }
         b.queue = q.map((x) => ({ side: x.side, uid: x.uid }));
       }
       // Those as fast as each other that leave the turn's order unset, if any: three or more, as which of them are
-      // compared goes by how the sort is done (v8sort). Two are compared once whichever way it is, so their draw and
-      // their order are set, unless the sort takes a run first, which may compare them again
-      const runAt = (n) => takesRun[Math.min(n, takesRun.length - 1)];
-      const unset = (q, run) => q.map((x) => q.filter((y) => y.spe === x.spe)).find((g) => g.length > (run ? 1 : 2))?.map((x) => x.uid);
+      // compared goes by how the sort is done (sortAs). Two are compared once whichever way it is, so their draw and
+      // their order are set, unless the sort takes a run first, which may compare them again, or goes a way unknown here.
+      // Firefox has the one way, optimized or not, which sets them all
+      const wayOf = (n) => sortWay[Math.min(n, sortWay.length - 1)];
+      const unset = (q, way) => (way === 'linear' ? undefined : q.map((x) => q.filter((y) => y.spe === x.spe)).find((g) => g.length > (way === 'binary' ? 2 : 1))?.map((x) => x.uid));
       // Such a tie in the order the game drew as the fight began, before the port took it on (fight)
       function opened(b) {
         const q = (b.queue || []).map((x) => ({ ...x, m: x.side === 'ally' ? getMon(x.uid) : b.enemies.find((e) => e.uid === x.uid) })).filter((x) => x.m);
         for (const x of q) x.spe = speOf(x.m);
-        return unset(q, runAt(q.length)) ? 1 : 0;
+        return unset(q, wayOf(q.length)) ? 1 : 0;
       }
       function target(att, foes) {
         let best = foes[0], top = -1;

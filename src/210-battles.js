@@ -442,11 +442,10 @@
   // BT_ENG_EVERY after, are played both ways on copies of the same save, and the game's run is taken. A run the two end
   // apart on, or one the port fails on, turns it off for that kind for the page; one meeting a branch the port does not
   // play is the game's alone, as is one of whose battles the port played none (played), with nothing to hold it to. One
-  // with a speed tie drawn on in a turn order tells nothing: V8 orders a tie as the code
-  // calling its sort happens to be compiled (the game's comparator draws on a tie), so the game's own runs of such a
-  // fight can differ from one another; nor does one meeting a horde on either side, the game drawing those on
-  // Math.random and not on the run's dice. share: a map the port keeps figures in from one run to the next, for runs on
-  // one save at one time (matchup).
+  // with a speed tie that leaves a turn order unset tells nothing: V8 orders one as the code calling its sort happens to
+  // be compiled (the game's comparator draws on a tie), so the game's own runs of such a fight can differ from one
+  // another; nor does one meeting a horde on either side, the game drawing those on Math.random and not on the run's
+  // dice. share: a map the port keeps figures in from one run to the next, for runs on one save at one time (matchup).
   const BT_ENG_FIRST = 8, BT_ENG_EVERY = 50;
   const btTrialEng = {};
   function btTrial(kind, play, state, share = null) {
