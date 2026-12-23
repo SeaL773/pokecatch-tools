@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.14.9
-// @builds       6.14.9 75de28d93c
+// @version      6.14.10
+// @builds       6.14.10 75de28d93c
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -55,7 +55,7 @@
   // Keep Alive's copy of it (keptCopy) counts as it. BUILD, the one this version was made for, and URL are deployment
   // identifiers, not a digest of the response bytes.
   const BUILD = '75de28d93c';
-  const VERSION = '6.14.9';
+  const VERSION = '6.14.10';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -688,6 +688,15 @@
       gtHateDone: '讨厌的口味已经对了：再喂彩虹方块会先把它换掉',
       gtWhich: '有几只一模一样，分不出是哪一只，所以不预测',
       gtOff: '游戏抽口味的方式和预期对不上，先不预测',
+      // Rare Candies in the game's candy window (candyPlan)
+      cmTitle: '从哪一级起用神奇糖果',
+      cmTip: '神奇糖果每颗固定升 1 级，所以留给最费经验的等级。棕色段用经验糖果，蓝色段用神奇糖果，斜纹段随你选：靠左省经验糖果，靠右省神奇糖果。黄线是默认位置，两种用得最均衡。拖动后会记住，别的宝可梦也按同样的标准。',
+      cmFrom: (l) => `Lv.${l} 起用神奇糖果`, cmNone: '只用经验糖果',
+      cmWorth: (big, n) => `这一级起，升 1 级要 ${big}×${n} 以上`, cmNever: (big, n) => `没有一级要 ${big}×${n} 以上`, cmAll: '剩下每一级都用神奇糖果',
+      cmFew: (n, l) => `神奇糖果只够升 ${n} 级，改从 Lv.${l} 起用`,
+      cmShort: (l) => `经验糖果只够喂到 Lv.${l}，神奇糖果先留着；往左拖就用`,
+      cmBest: (l) => (l ? `默认 Lv.${l}` : '默认只用经验糖果'),
+      cmWhich: '有几只一模一样，分不出是哪一只，所以按游戏原来的喂法',
       otDone: (at) => `${at} 会被接受`,
       otCap: (at) => `${at} 次数用完，会退回`,
       otBack: (at) => `${at} 没人接，到期退回`,
@@ -1090,6 +1099,15 @@
       gtHateDone: 'Its dislike is already right: another Rainbow Pokéblock changes it first',
       gtWhich: 'Several are exactly alike and it cannot tell which this is: no forecast',
       gtOff: 'The game draws tastes differently than expected: no forecast',
+      // Rare Candies in the game's candy window (candyPlan)
+      cmTitle: 'Rare Candies: from which level',
+      cmTip: 'A Rare Candy always gives exactly one level, so it is worth the most on the levels that take the most experience. Brown takes EXP candies, blue takes Rare Candies, and the striped part is your call: further left saves EXP candies, further right saves Rare Candies. The yellow line is the default, the best balance of the two. Where you drag it is kept, and other Pokémon go by the same measure.',
+      cmFrom: (l) => `Rare Candies from Lv. ${l}`, cmNone: 'EXP candies only',
+      cmWorth: (big, n) => `From there a level takes ${big}×${n} or more`, cmNever: (big, n) => `No level takes ${big}×${n}`, cmAll: 'Every level left takes a Rare Candy',
+      cmFew: (n, l) => `Only enough for ${n} level${n === 1 ? '' : 's'}: used from Lv. ${l}`,
+      cmShort: (l) => `EXP candies only reach Lv. ${l}: Rare Candies are kept. Drag left to use them`,
+      cmBest: (l) => (l ? `default Lv. ${l}` : 'default EXP candies only'),
+      cmWhich: 'Several are exactly alike and it cannot tell which this is: fed the game’s own way',
       otDone: (at) => `Accepted at ${at}`,
       otCap: (at) => `Back at ${at}: trades used up`,
       otBack: (at) => `Back at ${at}: no taker`,
@@ -13233,6 +13251,26 @@
 .gt-modal .cc-gt-sum span{white-space:nowrap}
 .gt-modal .cc-gt-sum i{display:inline-block;width:10px;height:10px;margin-right:4px;border:2px solid var(--green,#4cc96a);border-radius:3px;vertical-align:-1px}
 .gt-modal .cc-gt-sum i.cc-best{border-color:var(--yellow,#ffcb05)}
+.cmax-modal .cc-cm{margin-top:var(--s3,12px);padding:var(--s2,8px) var(--s3,12px) var(--s3,12px);border:2px solid var(--line,#333b55);border-radius:var(--r-sm,10px);background:var(--panel-2,#252a3d);color:var(--text,#eef1f8);font-size:var(--fs-sm,18px);line-height:1.35}
+.cmax-modal .cc-cm-h{display:flex;align-items:center;gap:var(--s2,8px)}
+.cmax-modal .cc-cm-h b{font-weight:600}
+.cmax-modal .cc-cm .cc-def{margin-left:auto;font-size:var(--fs-caption,16px);color:var(--yellow,#ffcb05);white-space:nowrap}
+.cmax-modal .cc-cm small{display:block;min-height:2.7em;font-size:var(--fs-caption,16px);color:var(--muted,#9aa3bb)}
+.cmax-modal .cc-cm img{flex:none;width:24px;height:24px;image-rendering:pixelated}
+.cmax-modal .cc-cm small img{width:20px;height:20px;vertical-align:-4px}
+.cmax-modal .cc-cm-r{display:flex;align-items:center;gap:var(--s2,8px);margin:10px 0}
+.cmax-modal .cc-cm-r[hidden]{display:none}
+.cmax-modal .cc-cm-t{position:relative;flex:1;height:20px}
+.cmax-modal .cc-cm-t>span{position:absolute;inset:0;border-radius:4px;background:#5a3c17;overflow:hidden}
+.cmax-modal .cc-cm-t i{position:absolute;top:0;bottom:0}
+.cmax-modal .cc-cm-t .cc-rare{left:var(--cc-lo);right:0;background:#2f55d4}
+.cmax-modal .cc-cm-t .cc-pick{left:var(--cc-lo);right:calc(100% - var(--cc-hi));background:repeating-linear-gradient(-45deg,#2f55d4 0 6px,#5a3c17 6px 12px)}
+.cmax-modal .cc-cm-t .cc-best{left:var(--cc-best);width:3px;margin-left:-1.5px;background:var(--yellow,#ffcb05)}
+.cmax-modal .cc-cm-t .cc-at{top:-5px;bottom:-5px;left:var(--cc-at);width:10px;margin-left:-5px;border-radius:4px;background:#fff;box-shadow:0 0 0 2px #0008;pointer-events:none}
+.cmax-modal .cc-cm-t input{position:absolute;inset:-10px -5px;width:calc(100% + 10px);height:40px;margin:0;opacity:0;cursor:pointer;-webkit-appearance:none;appearance:none}
+.cmax-modal .cc-cm-t input::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:40px}
+.cmax-modal .cc-cm-t input::-moz-range-thumb{width:10px;height:40px;border:0}
+.cmax-modal .cc-cm-t input:focus-visible+.cc-at{box-shadow:0 0 0 2px #0008,0 0 0 4px var(--yellow,#ffcb05)}
 .ot-link:has(>.cc-ot){flex-wrap:wrap}
 .ot-link>.cc-ot{flex:0 0 100%;text-align:center;font-size:var(--fs-caption,16px);line-height:1.35;color:var(--muted,#9aa3bb)}
 .ot-link .cc-ot-done{color:var(--green,#4cc96a)}
@@ -14083,7 +14121,7 @@
     b.classList.toggle('cc-in', inQ);
   }
   function decorateDex() {
-    document.querySelectorAll('.dexcard-modal:not(.pl-modal):not(.mon-modal) .dexcard').forEach((card) => {
+    document.querySelectorAll('.dexcard-modal:not(.pl-modal):not(.mon-modal):not(.cmax-modal) .dexcard').forEach((card) => {
       const sum = card.querySelector('.dc-head .dc-sum');
       const id = dexIdOf(card);
       if (!sum || !id) return;
@@ -14150,8 +14188,8 @@
     if (key !== tasteCheck.key) tasteCheck = { key, ok: mons.every((m) => tasteDraws({ uid: m.uid }, Math.floor(+m.td)).at(-1).dn === m.taste.h) };
     return tasteCheck.ok;
   }
-  // The Pokémon a game card shows: its species and shininess by its sprite, then its level, its HP and its wins;
-  // none when several are alike in all of them
+  // The Pokémon a game card shows: its species and shininess by its sprite, then its level, its HP, its wins and its
+  // experience; none when several are alike in all of them
   function monOfCard(card) {
     const id = dexIdOf(card);
     if (!id) return null;
@@ -14163,6 +14201,9 @@
     let fit = ownMons().filter((m) => m.id === id && !!m.shiny === shiny && (!lv || m.level === lv));
     if (fit.length > 1 && hp) fit = fit.filter((m) => { const h = NS.Game.cardHp?.(m); return !h || `${h.cur}/${h.max}` === hp; });
     if (fit.length > 1 && wins) fit = fit.filter((m) => String(m.wins ?? '') === wins);
+    // Its bar says XP 1,234 / 5,678, or its cap once it is there
+    const xp = text(card.querySelector('.xpbar > span')).replace(/\D/g, '');
+    if (fit.length > 1 && xp) fit = fit.filter((m) => NS.Game.capped(m) || xp === `${Math.floor(m.xp)}${NS.Game.xpForNext(m.level, m)}`);
     return fit.length === 1 ? fit[0] : null;
   }
   // The block under the window's Rainbow Pokéblock: the guide's pick, the next draws (edged green where the dislike
@@ -14189,15 +14230,20 @@
     return `${head}<div class="cc-gt-ds">${cells}</div>`
       + (rec ? `<p class="cc-gt-sum"><span><i></i>${t.gtHateAt(hateAt, TASTE_LOOK)}</span> · <span><i class="cc-best"></i>${t.gtBothAt(bothAt, TASTE_LOOK)}</span></p>` : '');
   }
-  // The game opens a Pokémon's tastes window from its card, which it closes first: that card's Pokémon
-  let tasteCard = null;
+  // The game opens a Pokémon's tastes and candy windows from its card, which it closes first: that card's Pokémon, told
+  // as the card comes up, before a fight moves its level on from the one it shows
+  let cardMon = null;
+  function noteCard() {
+    const card = document.querySelector('.mon-card:not([data-cc-seen])'), id = card && dexIdOf(card);
+    if (!id) return;
+    card.dataset.ccSeen = '1';
+    cardMon = { id, uid: monOfCard(card)?.uid ?? null };
+  }
   function decorateTastes() {
-    const card = document.querySelector('.mon-card'), id = card && dexIdOf(card);
-    if (id) tasteCard = { id, uid: monOfCard(card)?.uid ?? null };
     const body = document.querySelector('.gt-modal .modal-body');
-    if (!body || !tasteCard || !NS?.TASTES?.draw) return;
-    const m = (tasteCard.uid && ownMons().find((x) => x.uid === tasteCard.uid)) || null;
-    const state = [lang, tasteCard.id, m?.uid, m?.td, m?.taste?.h, Object.keys(m?.taste?.up || {})].join('|');
+    if (!body || !cardMon || !NS?.TASTES?.draw) return;
+    const m = (cardMon.uid && ownMons().find((x) => x.uid === cardMon.uid)) || null;
+    const state = [lang, cardMon.id, m?.uid, m?.td, m?.taste?.h, Object.keys(m?.taste?.up || {})].join('|');
     let el = body.querySelector('.cc-gt');
     if (!el) {
       el = document.createElement('div');
@@ -14206,7 +14252,7 @@
     }
     if (el.dataset.state === state) return;   // identical writes would retrigger the page observer
     el.dataset.state = state;
-    el.innerHTML = tasteHTML(tasteCard.id, m);
+    el.innerHTML = tasteHTML(cardMon.id, m);
   }
 
   // ---------- Trades: how each world offer ends, set by the game as it goes up ----------
@@ -14406,7 +14452,9 @@
   function decoratePage() {
     pageRaf = 0;
     decorateDex();
+    noteCard();
     decorateTastes();
+    part('candies', decorateCandies);
     decorateMarket();
     decorateTrade();
     part('title', decorateTitle);
@@ -14414,6 +14462,151 @@
   function watchPage() {
     const observer = new MutationObserver(() => { if (!pageRaf) pageRaf = requestAnimationFrame(decoratePage); });
     observer.observe(document.body, { childList: true, subtree: true });
+    // A card's button can open its window before the frame that would note the card
+    document.addEventListener('click', (e) => { if (e.target.closest?.('.mon-card')) noteCard(); }, true);
+  }
+
+  // ---------- Candies: Rare Candies for the levels that take the most experience ----------
+  // The window a card's Max opens (v0.6.30) feeds every EXP candy first and, with its Rare Candy switch on, Rare Candies
+  // only once those are gone. A Rare Candy gives one level whatever that level takes, so with the switch on ours feeds
+  // EXP candies up to the first level that takes candyAt of the biggest EXP candy (Big) or more, and Rare Candies from
+  // there on: the chart of issue 19, CANDY_AT its best balance and CANDY_ZONE its choice zone, by the game's own
+  // xpForNext. A row under the switch says from which level and lets you drag it, the window's own counts say what goes,
+  // and its own button feeds it.
+  const CANDY_AT = 5, CANDY_ZONE = [3, 8], RARE_CANDY = 'rare-candy';
+  let candyAt = +store.get('candyAt', CANDY_AT);
+  if (!(candyAt > 0 && candyAt < Infinity)) candyAt = CANDY_AT;
+  // The EXP candies, the biggest first
+  const candySizes = () => Object.keys(NS.CONFIG.EXP_CANDIES).sort((a, b) => NS.Game.expCandyXp(b) - NS.Game.expCandyXp(a));
+  // The first level on from the Pokémon's own that takes n Big or more; its cap (top) when none does
+  function candyLevel(m, top, n) {
+    const big = NS.Game.expCandyXp(candySizes()[0]);
+    let l = m.level;
+    while (l < top && NS.Game.xpForNext(l, m) / big < n) l++;
+    return l;
+  }
+  // The threshold that starts at a level: the default or the one held where it does, else what that level takes; for the
+  // cap, more than the last level takes
+  function candyDrag(m, top, l) {
+    return [CANDY_AT, candyAt].find((n) => candyLevel(m, top, n) === l)
+      ?? NS.Game.xpForNext(Math.min(l, top - 1), m) / NS.Game.expCandyXp(candySizes()[0]) * (l < top ? 1 : 1.01);
+  }
+  // What goes to a Pokémon with Rare Candies from level at on (use), the level its EXP candies take it to (start) and the
+  // one it ends on (to). Too few Rare Candies for every level from at on go to the last ones, the dearest (from on); with
+  // too few EXP candies to get to at they stay. A Rare Candy drops the experience its level has, so EXP candies end on a
+  // whole level, in the order the window is set to: the biggest first as many as fit, the smallest first as few big ones
+  // as the smaller ones leave.
+  function candyPlan(m, top, at) {
+    const G = NS.Game, ids = candySizes(), rare = G.itemCount(RARE_CANDY), from = Math.max(at, top - rare), use = {};
+    let need = -m.xp, less = ids.reduce((s, id) => s + G.itemCount(id) * G.expCandyXp(id), 0), start = m.level, xp = m.xp;
+    for (let l = m.level; l < from; l++) need += G.xpForNext(l, m);
+    for (const id of ids) {
+      const one = G.expCandyXp(id), have = G.itemCount(id);
+      less -= have * one;   // what the smaller ones come to
+      const few = Math.ceil((need - less) / one), n = Math.min(have, G.S.candyBig ? Math.max(few, Math.floor(need / one)) : few);
+      if (n > 0) { use[id] = n; need -= n * one; xp += n * one; }
+    }
+    while (start < top && xp >= G.xpForNext(start, m)) xp -= G.xpForNext(start++, m);
+    const last = start < at ? 0 : Math.min(rare, top - start);
+    if (last) use[RARE_CANDY] = last;
+    return { use, from, start, to: start + last };
+  }
+  // The open window's Pokémon, its cap, the level Rare Candies start at and what goes; null when its card was one of
+  // several alike
+  function candyNow(w) {
+    const m = (cardMon?.uid && cardMon.id === dexIdOf(w) && ownMons().find((x) => x.uid === cardMon.uid)) || null;
+    if (!m) return null;
+    const top = NS.Game.capFor(m), at = candyLevel(m, top, candyAt);
+    return { m, top, at, ...candyPlan(m, top, at) };
+  }
+  function candyNote({ m, top, at, use, from, start }) {
+    const t = T(), id = candySizes()[0], big = `<img src="${esc(itemSrc(id))}" alt="${esc(itemName(id))}">`, n = +candyAt.toPrecision(2);
+    const rare = use[RARE_CANDY];
+    return start < at ? t.cmShort(start) : rare && from > at ? t.cmFew(rare, start) : at === top ? t.cmNever(big, n) : at === m.level ? t.cmAll : t.cmWorth(big, n);
+  }
+  // The row, and the window's own counts and level as the plan has them: identical writes would retrigger the page observer
+  function paintCandies(w, row) {
+    const t = T(), p = candyNow(w), put = (el, s) => { if (el && el.textContent !== s) el.textContent = s; };
+    row.querySelector('.cc-cm-r').hidden = !p;
+    put(row.querySelector('b'), !p ? t.cmTitle : p.at < p.top ? t.cmFrom(p.at) : t.cmNone);
+    const note = row.querySelector('small'), html = p ? candyNote(p) : t.cmWhich;
+    if (note.dataset.state !== html) { note.dataset.state = html; note.innerHTML = html; }
+    if (!p) return;
+    const { m, top, at, to, use } = p, pos = (l) => `${100 * (l - m.level) / Math.max(1, top - m.level)}%`;
+    const bar = row.querySelector('.cc-cm-t'), input = row.querySelector('input'), best = candyLevel(m, top, CANDY_AT);
+    put(row.querySelector('.cc-def'), at === best ? '' : t.cmBest(best < top ? best : 0));
+    for (const [k, l] of [['at', at], ['best', best], ['lo', candyLevel(m, top, CANDY_ZONE[0])], ['hi', candyLevel(m, top, CANDY_ZONE[1])]]) bar.style.setProperty(`--cc-${k}`, pos(l));
+    Object.assign(input, { min: m.level, max: top, value: at });
+    input.setAttribute('aria-valuetext', row.querySelector('b').textContent);
+    for (const cell of w.querySelectorAll('.cmax-list .dc-candy')) {
+      const src = cell.querySelector('img').getAttribute('src'), n = use[[...candySizes(), RARE_CANDY].find((id) => itemSrc(id) === src)] || 0;
+      cell.classList.toggle('on', n > 0);
+      put(cell.querySelector('span'), n ? `−${n < 1e3 ? n : `${+(n / 1e3).toFixed(1)}k`}` : '—');
+    }
+    put(w.querySelector('.cmax-to'), String(to));
+    const up = w.querySelector('.lvlup-banner');
+    if (up) put(up, up.textContent.replace(/\d+/, to));
+    w.classList.toggle('up', to > m.level);
+    w.querySelector('.modal-actions .gold').disabled = to <= m.level;
+  }
+  // Feeds it as the window's own button does, one useItem a candy and one save at the end. Rare Candies go only from the
+  // level planned: a game that takes its candies otherwise keeps them.
+  function feedCandies({ m, use, start }) {
+    const G = NS.Game, was = m.level;
+    let evolve = null;
+    G.holdSave(true);
+    try {
+      for (const id of [...candySizes(), RARE_CANDY]) {
+        if (id === RARE_CANDY && m.level !== start) break;
+        for (let i = 0; i < (use[id] || 0); i++) {
+          const got = G.useItem(m.uid, id);
+          if (!got) break;
+          evolve = got.evolve || evolve;
+        }
+      }
+    } finally { G.holdSave(false); }
+    G.save();
+    NS.App.refresh();
+    NS.Screens?.adventure?.refreshTeam?.();
+    if (m.level > was) NS.UI.toast(NS._t('{name} passe du Nv. {from} au Nv. {to} !', { name: NS.UI.monName(m), from: was, to: m.level }), NS.UI.monSrc(m.id, m.shiny), 'reward');
+    // It evolves at once and the game plays it after the window, so the card brought back is the evolved one's. A shiny,
+    // or one with several ways to evolve, has the button for it on that card.
+    if (evolve && !m.shiny && G.levelEvolutions(m).length < 2 && !G.evoBlocked(m, evolve.to)) {
+      const shell = G.evolveMon(m.uid, evolve.to);
+      NS.UI.playEvolution({ uid: m.uid, from: shell.from, to: shell.to, done: true, shell });
+    }
+  }
+  function candyRow(w, sw) {
+    const t = T(), icon = (id) => `<img src="${esc(itemSrc(id))}" alt="">`, row = document.createElement('div');
+    row.className = 'cc-cm';
+    row.innerHTML = `<div class="cc-cm-h"><b></b>${NS.UI.helpTip(esc(t.cmTitle), esc(t.cmTip))}<span class="cc-def"></span></div><div class="cc-cm-r">${icon(candySizes()[0])}`
+      + `<div class="cc-cm-t"><span><i class="cc-rare"></i><i class="cc-pick"></i><i class="cc-best"></i></span><input type="range" aria-label="${esc(t.cmTitle)}"><i class="cc-at"></i></div>${icon(RARE_CANDY)}</div><small></small>`;
+    const input = row.querySelector('input');
+    input.oninput = () => {
+      const p = candyNow(w);
+      if (!p) return;
+      candyAt = candyDrag(p.m, p.top, +input.value);
+      paintCandies(w, row);
+    };
+    input.onchange = () => store.set('candyAt', candyAt);
+    sw.after(row);
+    // Ahead of the window's own button: ours feeds, then its Cancel closes the window and brings the card back
+    w.addEventListener('click', (e) => {
+      const p = !row.hidden && e.target.closest('.modal-actions .gold') && candyNow(w);
+      if (!p) return;
+      e.stopPropagation();
+      feedCandies(p);
+      w.querySelector('.modal-actions .ghost').click();
+    }, true);
+    return row;
+  }
+  function decorateCandies() {
+    const w = document.querySelector('.cmax-modal'), sw = w?.querySelector('.cmax-rare');
+    if (!sw) return;
+    const on = sw.getAttribute('aria-checked') === 'true', row = w.querySelector('.cc-cm') || (on ? candyRow(w, sw) : null);
+    if (!row) return;
+    row.hidden = !on;   // off, the window draws its own counts again
+    if (on) paintCandies(w, row);
   }
 
 

@@ -53,6 +53,7 @@ A few features are easy to miss:
 | **Offline forecast** | Battles and the title screen | Says when to press **Continue** for a sure catch; pressing it earlier loses it |
 | **Trades** | The game's Trade screen | Says how and when each offer ends, and a shiny's chance before you post it |
 | **Rainbow Pokéblocks** | The game's Tastes window | Says which one draws the tastes the [PokeCatch Online guide](https://eeeeeeeedison.github.io/pokecatch-online-guide/) recommends |
+| **Rare Candies** | The game's Candy window, with Rare Candies on | Keeps them for the levels that take the most experience; drag the bar to set from which level |
 
 Each section's **?** explains it in full.
 
@@ -86,7 +87,7 @@ Every move waits a random 1.5–4 seconds and uses the game's own controls.
 - **Automation leaves a trail.** The save the game syncs records every run, item and catch.
 - **So do withdrawals.** The save keeps your last trades, withdrawals among them: withdrawing just the offers nobody will take shows there.
 - **It can stand out.** Replaying much faster than by hand shows, and random waits do not hide it; steering restarts chapters many times.
-- **It can be seen.** The script's hook, its panel, what it adds to the game's windows (the button on Pokédex cards, the forecast in the Tastes window, the market's next 24 hours and the lines under your offers in Trade, the forecast on the title screen) and its storage keys are visible to any code on the page.
+- **It can be seen.** The script's hook, its panel, what it adds to the game's windows (the button on Pokédex cards, the forecast in the Tastes window, the bar in the Candy window, the market's next 24 hours and the lines under your offers in Trade, the forecast on the title screen) and its storage keys are visible to any code on the page.
 - **No guarantees.** What the server checks is not visible from the client; nothing here guarantees against detection or penalties.
 - **Server warnings.** When the game shows a red banner counting down to a ban, the script does not stop on its own; whether to go on is your call.
 

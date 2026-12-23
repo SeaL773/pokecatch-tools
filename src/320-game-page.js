@@ -16,7 +16,7 @@
     b.classList.toggle('cc-in', inQ);
   }
   function decorateDex() {
-    document.querySelectorAll('.dexcard-modal:not(.pl-modal):not(.mon-modal) .dexcard').forEach((card) => {
+    document.querySelectorAll('.dexcard-modal:not(.pl-modal):not(.mon-modal):not(.cmax-modal) .dexcard').forEach((card) => {
       const sum = card.querySelector('.dc-head .dc-sum');
       const id = dexIdOf(card);
       if (!sum || !id) return;
@@ -83,8 +83,8 @@
     if (key !== tasteCheck.key) tasteCheck = { key, ok: mons.every((m) => tasteDraws({ uid: m.uid }, Math.floor(+m.td)).at(-1).dn === m.taste.h) };
     return tasteCheck.ok;
   }
-  // The Pokémon a game card shows: its species and shininess by its sprite, then its level, its HP and its wins;
-  // none when several are alike in all of them
+  // The Pokémon a game card shows: its species and shininess by its sprite, then its level, its HP, its wins and its
+  // experience; none when several are alike in all of them
   function monOfCard(card) {
     const id = dexIdOf(card);
     if (!id) return null;
@@ -96,6 +96,9 @@
     let fit = ownMons().filter((m) => m.id === id && !!m.shiny === shiny && (!lv || m.level === lv));
     if (fit.length > 1 && hp) fit = fit.filter((m) => { const h = NS.Game.cardHp?.(m); return !h || `${h.cur}/${h.max}` === hp; });
     if (fit.length > 1 && wins) fit = fit.filter((m) => String(m.wins ?? '') === wins);
+    // Its bar says XP 1,234 / 5,678, or its cap once it is there
+    const xp = text(card.querySelector('.xpbar > span')).replace(/\D/g, '');
+    if (fit.length > 1 && xp) fit = fit.filter((m) => NS.Game.capped(m) || xp === `${Math.floor(m.xp)}${NS.Game.xpForNext(m.level, m)}`);
     return fit.length === 1 ? fit[0] : null;
   }
   // The block under the window's Rainbow Pokéblock: the guide's pick, the next draws (edged green where the dislike
@@ -122,15 +125,20 @@
     return `${head}<div class="cc-gt-ds">${cells}</div>`
       + (rec ? `<p class="cc-gt-sum"><span><i></i>${t.gtHateAt(hateAt, TASTE_LOOK)}</span> · <span><i class="cc-best"></i>${t.gtBothAt(bothAt, TASTE_LOOK)}</span></p>` : '');
   }
-  // The game opens a Pokémon's tastes window from its card, which it closes first: that card's Pokémon
-  let tasteCard = null;
+  // The game opens a Pokémon's tastes and candy windows from its card, which it closes first: that card's Pokémon, told
+  // as the card comes up, before a fight moves its level on from the one it shows
+  let cardMon = null;
+  function noteCard() {
+    const card = document.querySelector('.mon-card:not([data-cc-seen])'), id = card && dexIdOf(card);
+    if (!id) return;
+    card.dataset.ccSeen = '1';
+    cardMon = { id, uid: monOfCard(card)?.uid ?? null };
+  }
   function decorateTastes() {
-    const card = document.querySelector('.mon-card'), id = card && dexIdOf(card);
-    if (id) tasteCard = { id, uid: monOfCard(card)?.uid ?? null };
     const body = document.querySelector('.gt-modal .modal-body');
-    if (!body || !tasteCard || !NS?.TASTES?.draw) return;
-    const m = (tasteCard.uid && ownMons().find((x) => x.uid === tasteCard.uid)) || null;
-    const state = [lang, tasteCard.id, m?.uid, m?.td, m?.taste?.h, Object.keys(m?.taste?.up || {})].join('|');
+    if (!body || !cardMon || !NS?.TASTES?.draw) return;
+    const m = (cardMon.uid && ownMons().find((x) => x.uid === cardMon.uid)) || null;
+    const state = [lang, cardMon.id, m?.uid, m?.td, m?.taste?.h, Object.keys(m?.taste?.up || {})].join('|');
     let el = body.querySelector('.cc-gt');
     if (!el) {
       el = document.createElement('div');
@@ -139,7 +147,7 @@
     }
     if (el.dataset.state === state) return;   // identical writes would retrigger the page observer
     el.dataset.state = state;
-    el.innerHTML = tasteHTML(tasteCard.id, m);
+    el.innerHTML = tasteHTML(cardMon.id, m);
   }
 
   // ---------- Trades: how each world offer ends, set by the game as it goes up ----------
@@ -339,7 +347,9 @@
   function decoratePage() {
     pageRaf = 0;
     decorateDex();
+    noteCard();
     decorateTastes();
+    part('candies', decorateCandies);
     decorateMarket();
     decorateTrade();
     part('title', decorateTitle);
@@ -347,5 +357,7 @@
   function watchPage() {
     const observer = new MutationObserver(() => { if (!pageRaf) pageRaf = requestAnimationFrame(decoratePage); });
     observer.observe(document.body, { childList: true, subtree: true });
+    // A card's button can open its window before the frame that would note the card
+    document.addEventListener('click', (e) => { if (e.target.closest?.('.mon-card')) noteCard(); }, true);
   }
 

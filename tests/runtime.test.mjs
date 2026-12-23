@@ -10495,7 +10495,7 @@ test('tastes: one at the pick is warned off another Rainbow Pokéblock; one not 
   assert.match(off, /游戏抽口味的方式和预期对不上，先不预测/);
   assert.doesNotMatch(off, /cc-gt-ds/);
 });
-test("tastes: the card's Pokémon is told by its sprite, level, HP and wins; two alike in all of them are not guessed", () => {
+test("tastes: the card's Pokémon is told by its sprite, level, HP, wins and experience; two alike in all of them are not guessed", () => {
   const g = tasteGame([
     { uid: 'a', id: 103, level: 100, hp: 300, maxHp: 300, wins: 1234 },
     { uid: 'b', id: 103, level: 100, hp: 250, maxHp: 300, wins: 9 },
@@ -10503,12 +10503,15 @@ test("tastes: the card's Pokémon is told by its sprite, level, HP and wins; two
     { uid: 'd', id: 103, level: 100, hp: 300, maxHp: 300, wins: 9 },
     { uid: 's', id: 103, level: 100, hp: 300, maxHp: 300, wins: 9, shiny: true },
     { uid: 'l', id: 103, level: 60, hp: 300, maxHp: 300, wins: 9 },
+    { uid: 'x', id: 103, level: 5, hp: 20, maxHp: 20, wins: 9, xp: 0 },
+    { uid: 'y', id: 103, level: 5, hp: 20, maxHp: 20, wins: 9, xp: 1200 },
   ]);
+  Object.assign(g.ns.Game, { capped: (m) => m.level === 100, xpForNext: (l) => l * 1000 });
   // The card as the game draws it: the art sprite (a shiny's under shiny/), Lv., HP, and its history with the wins fifth
   g.run(`var cardOf = (o) => ({
     querySelectorAll: (sel) => (sel === '.dc-hero img' ? [{ getAttribute: () => 'assets/pokemon/art/' + (o.shiny ? 'shiny/' : '') + '103.gif' }]
       : sel === '.dc-history .dc-fact b' ? ['3 Dec', 'Route 1', 'Kanto', 'Red', o.wins].map((textContent) => ({ textContent })) : []),
-    querySelector: (sel) => ({ '.dc-fact .lvl': { textContent: 'Lv. ' + (o.lv || 100) }, '.dc-fact .hp-now': { textContent: o.hp } })[sel] || null,
+    querySelector: (sel) => ({ '.dc-fact .lvl': { textContent: 'Lv. ' + (o.lv || 100) }, '.dc-fact .hp-now': { textContent: o.hp }, '.xpbar > span': { textContent: o.xp || 'Max level' } })[sel] || null,
   })`);
   const uid = (o) => g.run(`monOfCard(cardOf(${JSON.stringify(o)}))?.uid ?? null`);
   assert.equal(uid({ hp: '250/300', wins: '9' }), 'b');
@@ -10516,6 +10519,70 @@ test("tastes: the card's Pokémon is told by its sprite, level, HP and wins; two
   assert.equal(uid({ hp: '300/300', wins: '9' }), null);
   assert.equal(uid({ hp: '300/300', wins: '9', shiny: true }), 's');
   assert.equal(uid({ lv: 60, hp: '300/300', wins: '9' }), 'l');
+  assert.equal(uid({ lv: 5, hp: '20/20', wins: '9', xp: 'XP 1,200 / 5,000' }), 'y');
+  assert.equal(uid({ lv: 5, hp: '20/20', wins: '9', xp: 'XP 0 / 5,000' }), 'x');
+});
+
+// The game's candies with levels easy to reckon: EXP candies of 10, 50 and 100 (Big), a level taking 50 from Lv. 5 to 6
+// and 50 more each level on, twice that at rank I; the cap Lv. 15. at is the threshold held, in Big; bag, what is held
+function candyGame(bag, { at = 3, big = false, gives = 1 } = {}) {
+  const xp = { s: 10, m: 50, big: 100 }, need = (l, m) => (l - 4) * 50 * (m.rank ? 2 : 1), fed = { saves: 0, held: false, toasts: 0 };
+  const g = game({ stored: { 'cc-candyAt': String(at) }, more: () => ({ _t: (s) => s, UI: { toast: () => fed.toasts++, monName: () => '', monSrc: () => '' } }) });
+  g.fed = fed;
+  g.ns.App.refresh = () => {};
+  g.ns.CONFIG.EXP_CANDIES = { s: {}, m: {}, big: {} };
+  Object.assign(g.state, { candyBig: big, items: { ...bag } });
+  Object.assign(g.ns.Game, {
+    expCandyXp: (id) => xp[id], xpForNext: need, itemCount: (id) => g.state.items[id] || 0, capFor: () => 15,
+    holdSave: (on) => { g.fed.held = on; }, save: () => { assert.equal(g.fed.held, false); g.fed.saves++; },
+    useItem: (uid, id) => {
+      const m = g.state.mons.find((x) => x.uid === uid);
+      if (!g.state.items[id] || m.level >= 15) return null;
+      g.state.items[id]--;
+      if (id === 'rare-candy') Object.assign(m, { level: m.level + 1, xp: 0 });
+      else for (m.xp += xp[id] * gives; m.level < 15 && m.xp >= need(m.level, m);) m.xp -= need(m.level++, m);
+      return { levels: 1, evolve: null };
+    },
+  });
+  panelLoad(g, { esc: escLine(), itemSrc: 'const itemSrc = (id) => id;' }, source.slice(source.indexOf('  // ---------- Candies:'), source.indexOf('  // ---------- The title screen:')));
+  g.plan = (m) => JSON.parse(g.run(`JSON.stringify((() => { const m = ${JSON.stringify(m)}; return candyPlan(m, 15, candyLevel(m, 15, candyAt)); })())`));
+  return g;
+}
+test('candies: EXP candies up to the first level worth a Rare Candy, Rare Candies on from it, in either order; short of one or the other, the Rare Candies go to the last levels or stay', () => {
+  const young = { level: 5, xp: 0 }, plan = (bag, m = young, o) => { const { use, start, to } = candyGame(bag, o).plan(m); return [use, start, to]; };
+  // Lv. 5 to 10 takes 750; a level takes 3 Big from Lv. 10 on
+  const all = { s: 20, m: 4, big: 9, 'rare-candy': 9 };
+  assert.deepEqual(plan(all), [{ big: 4, m: 3, s: 20, 'rare-candy': 5 }, 10, 15]);
+  assert.deepEqual(plan(all, young, { big: true }), [{ big: 7, m: 1, 'rare-candy': 5 }, 10, 15]);
+  assert.deepEqual(plan({ big: 9, 'rare-candy': 9 }, young, { big: true }), [{ big: 8, 'rare-candy': 5 }, 10, 15]);   // whole Big only: up to the level, no further
+  assert.deepEqual(plan({ s: 99, 'rare-candy': 9 }, { level: 5, xp: 40 }), [{ s: 71, 'rare-candy': 5 }, 10, 15]);       // what the level has counts
+  assert.deepEqual(plan({ big: 40, 'rare-candy': 2 }), [{ big: 18, 'rare-candy': 2 }, 13, 15]);                        // two Rare Candies: the last two levels
+  assert.deepEqual(plan({ big: 4, 'rare-candy': 9 }), [{ big: 4 }, 8, 8]);                                             // short of Lv. 10: none goes
+  assert.deepEqual(plan({ big: 12, 'rare-candy': 2 }), [{ big: 12, 'rare-candy': 2 }, 11, 13]);                        // past it, short of the last two
+  assert.deepEqual(plan({ big: 40, 'rare-candy': 9 }, { level: 12, xp: 20 }), [{ 'rare-candy': 3 }, 12, 15]);
+  assert.deepEqual(plan({ big: 40, 'rare-candy': 9 }, { level: 12, xp: 20 }, { at: 9 }), [{ big: 14 }, 15, 15]);       // no level takes 9 Big: EXP candies alone
+});
+test('candies: dragged to a level, the threshold is what that level takes, for other Pokémon too; where the default or the one held starts, it is that one', () => {
+  const g = candyGame({}), at = (l, m) => +g.run(`candyDrag(${JSON.stringify(m)}, 15, ${l})`).toFixed(4), from = (n, m) => g.run(`candyLevel(${JSON.stringify(m)}, 15, ${n})`);
+  const young = { level: 5, xp: 0 }, ranked = { level: 5, xp: 0, rank: 1 };
+  assert.deepEqual([at(7, young), at(10, young), at(14, young)], [1.5, 3, 5]);
+  assert.deepEqual([from(1.5, young), from(1.5, ranked)], [7, 6]);
+  assert.equal(from(at(15, young), young), 15);
+  assert.equal(at(12, { level: 12, xp: 0 }), 3);   // past where the one held starts, the left end is still it
+  for (const bad of ['-1', '0', '"x"', 'null']) assert.equal(candyGame({}, { at: bad }).run('candyDrag({ level: 5, xp: 0 }, 15, 14)'), 5);
+});
+test('candies: fed as shown, in one save; a game that takes its candies otherwise keeps its Rare Candies', () => {
+  const bag = { s: 20, m: 4, big: 9, 'rare-candy': 9 };
+  const feed = (o) => {
+    const g = candyGame(bag, o);
+    g.state.mons.push({ uid: 'a', level: 5, xp: 0 });
+    g.run('(() => { const m = NS.Game.S.mons[0]; feedCandies({ m, ...candyPlan(m, 15, candyLevel(m, 15, candyAt)) }); })()');
+    return [g.state.mons[0].level, g.state.items, g.fed.saves, g.fed.toasts];
+  };
+  assert.deepEqual(feed(), [15, { s: 0, m: 1, big: 5, 'rare-candy': 4 }, 1, 1]);
+  const [level, items] = feed({ gives: 1.5 });
+  assert.ok(level > 10);
+  assert.equal(items['rare-candy'], 9);
 });
 test("tastes: the guide's pick by role, the other attack disliked; a form it lacks takes its species' pick, a species it lacks its better attack", () => {
   const g = tasteGame([]);
