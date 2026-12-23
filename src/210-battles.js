@@ -445,13 +445,14 @@
   // with a speed tie drawn on in a turn order tells nothing: V8 orders a tie as the code
   // calling its sort happens to be compiled (the game's comparator draws on a tie), so the game's own runs of such a
   // fight can differ from one another; nor does one meeting a horde on either side, the game drawing those on
-  // Math.random and not on the run's dice.
+  // Math.random and not on the run's dice. share: a map the port keeps figures in from one run to the next, for runs on
+  // one save at one time (matchup).
   const BT_ENG_FIRST = 8, BT_ENG_EVERY = 50;
   const btTrialEng = {};
-  function btTrial(kind, play, state) {
+  function btTrial(kind, play, state, share = null) {
     const k = (btTrialEng[kind] ||= { on: true, runs: 0 }), E = k.on ? btEngine() : null;
     if (!E) return play(state(), null);
-    const n = k.runs++, use = { E, played: false, ties: 0, noisy: false, failed: false };
+    const n = k.runs++, use = { E, share, played: false, ties: 0, noisy: false, failed: false };
     let r = null;
     try { r = play(state(), use); } catch (e) { if (!use.failed) throw e; if (!e.unported) { k.on = false; fault(`port ${kind}`, e); } }
     if (!use.failed && (!use.played || (n >= BT_ENG_FIRST && n % BT_ENG_EVERY))) return r;
@@ -529,7 +530,7 @@
             // A battle, its foe met, played on in the port to its end (none for one it does not play)
             let res = null;
             if (b?.horde && use) use.noisy = true;
-            if (b && use?.E) try { res = use.E.fight(adv, 20000 - i); } catch (e) { use.failed = true; throw e; }
+            if (b && use?.E) try { res = use.E.fight(adv, 20000 - i, use.share); } catch (e) { use.failed = true; throw e; }
             if (res) { use.played = true; use.ties += res.ties; i += res.steps - 1; }
             const ev = res ? res.ev : A.step() || [], has = (t) => ev.some((e) => e?.type === t);
             steps += res ? res.steps : 1;

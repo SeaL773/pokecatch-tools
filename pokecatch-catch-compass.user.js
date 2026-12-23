@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.14.7
-// @builds       6.14.7 75de28d93c
+// @version      6.14.8
+// @builds       6.14.8 75de28d93c
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -55,7 +55,7 @@
   // Keep Alive's copy of it (keptCopy) counts as it. BUILD, the one this version was made for, and URL are deployment
   // identifiers, not a digest of the response bytes.
   const BUILD = '75de28d93c';
-  const VERSION = '6.14.7';
+  const VERSION = '6.14.8';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -8666,13 +8666,14 @@
   // with a speed tie drawn on in a turn order tells nothing: V8 orders a tie as the code
   // calling its sort happens to be compiled (the game's comparator draws on a tie), so the game's own runs of such a
   // fight can differ from one another; nor does one meeting a horde on either side, the game drawing those on
-  // Math.random and not on the run's dice.
+  // Math.random and not on the run's dice. share: a map the port keeps figures in from one run to the next, for runs on
+  // one save at one time (matchup).
   const BT_ENG_FIRST = 8, BT_ENG_EVERY = 50;
   const btTrialEng = {};
-  function btTrial(kind, play, state) {
+  function btTrial(kind, play, state, share = null) {
     const k = (btTrialEng[kind] ||= { on: true, runs: 0 }), E = k.on ? btEngine() : null;
     if (!E) return play(state(), null);
-    const n = k.runs++, use = { E, played: false, ties: 0, noisy: false, failed: false };
+    const n = k.runs++, use = { E, share, played: false, ties: 0, noisy: false, failed: false };
     let r = null;
     try { r = play(state(), use); } catch (e) { if (!use.failed) throw e; if (!e.unported) { k.on = false; fault(`port ${kind}`, e); } }
     if (!use.failed && (!use.played || (n >= BT_ENG_FIRST && n % BT_ENG_EVERY))) return r;
@@ -8750,7 +8751,7 @@
             // A battle, its foe met, played on in the port to its end (none for one it does not play)
             let res = null;
             if (b?.horde && use) use.noisy = true;
-            if (b && use?.E) try { res = use.E.fight(adv, 20000 - i); } catch (e) { use.failed = true; throw e; }
+            if (b && use?.E) try { res = use.E.fight(adv, 20000 - i, use.share); } catch (e) { use.failed = true; throw e; }
             if (res) { use.played = true; use.ties += res.ties; i += res.steps - 1; }
             const ev = res ? res.ev : A.step() || [], has = (t) => ev.some((e) => e?.type === t);
             steps += res ? res.steps : 1;
@@ -9109,14 +9110,15 @@
   // and candidates (yours at their levels) are tried too. The editor's planner (tryPlan) gives all of these with thrift:
   // the first team winning every run played is enough for it, as it cuts the training down itself, and of two doing as
   // well the one needing less training wins, whatever its stats. after: a search of yours already done (btFindTeam), at
-  // whose time this one plays, with the team in place and moves set aside left to it.
+  // whose time this one plays, with the team in place and moves set aside left to it; kept: the copy of the save and the
+  // runs the two share, so that a team of yours alone is not played again.
   async function btSearch(f, job, use = {}) {
-    const G = NS.Game, A = NS.Adventure, base = use.play ? null : JSON.parse(JSON.stringify(G.S)), box = use.box || null;
+    const G = NS.Game, A = NS.Adventure, kept = use.kept || {}, base = use.play ? null : (kept.base ||= JSON.parse(JSON.stringify(G.S))), box = use.box || null;
     const when = btWhen(f);
     if (Number.isNaN(when)) return { shut: true, at: Date.now() };
     // Played at the time the search starts, or the fight opens, all through: an hour ending meanwhile would change the
     // weather between two teams' runs
-    const clock = use.after?.clock ?? when ?? G.now(), { mons, play, score } = use.play || btPlayer(f, job, base, null, clock);
+    const clock = use.after?.clock ?? when ?? G.now(), { mons, play, score } = use.play || btPlayer(f, job, base, null, clock, kept);
     const cost = use.cost || null, costOf = (team) => (cost ? team.reduce((s, u) => s + (cost.get(u) || 0), 0) : 0);
     // With home, only those in the box now: a team to put in at once (the queue's for a legend zone, zoneTeamTick)
     const pool = (await btPool(f, btFoes(f), job, box, cost)).filter((p) => !(use.home && p.out)), size = Math.min(btSize(f), pool.length);
@@ -9283,12 +9285,12 @@
   // what the best of yours does then, to say beside it
   const BT_LEND_CAP = 10000, BT_LEND_FAR = 0.05;
   async function btFindTeam(f, job, use = {}) {
-    const lend = use.lend || [], part = (k) => { if (lend.length) Object.assign(job, { part: [k, 2], runs: 0, total: 0 }); };
+    const lend = use.lend || [], kept = {}, part = (k) => { if (lend.length) Object.assign(job, { part: [k, 2], runs: 0, total: 0 }); };
     part(0);
-    const r = await btSearch(f, job, use), own = r.best;
+    const r = await btSearch(f, job, { ...use, kept }), own = r.best;
     if (!lend.length || !own || own.wins === own.n) return r;
     part(1);
-    const { best, ...x } = await btSearch({ ...f, lend: [...btLent(f), ...lend] }, job, { ...use, after: r, starts: [own.uids], cap: BT_LEND_CAP });
+    const { best, ...x } = await btSearch({ ...f, lend: [...btLent(f), ...lend] }, job, { ...use, kept, after: r, starts: [own.uids], cap: BT_LEND_CAP });
     const won = (y) => y.won.filter(Boolean).length, lent = new Set(lend.map((m) => m.uid));
     const better = btClear(best, own) || (!won(own) && (won(best) > 0 || best.prog > own.prog + BT_LEND_FAR));
     if (!better || !best.uids.some((u) => lent.has(u)) || best.wins / best.n < (own.ban ? own.ban.wins / own.ban.n : 0)) return r;
@@ -9304,15 +9306,15 @@
     return [...team.map((u) => { const m = { ...mons.get(u) }; delete m.hp; delete m.status; return m; }),
       ...(base.mons || []).filter((m) => m && megas[m.id] && !team.includes(m.uid))];
   }
-  // A fight played on runs: each team's runs at their seeds, kept, so a team played again on the same runs is not played
-  // again. Each team plays on a copy of the save (base) holding only it (btTeamMons), its Pokémon as the box given holds
-  // them (mons: uids to Pokémon, the gym planner's trained ones), else as yours do. play plays n runs from one on, and
-  // play.at the runs given; score weighs runs for a search (a loss counting half of how far it got); final plays the
-  // runs the chances are shown on: the runs won, which of them (won, btClear) and how close the others come, for the
-  // Candy Factory the floor reached on average and at best.
-  function btPlayer(f, job, base, mons = null, when = null) {
+  // A fight played on runs: each team's runs at their seeds, kept (kept.runs), so a team played again on the same runs is
+  // not played again. Each team plays on a copy of the save (base) holding only it (btTeamMons), its Pokémon as the box
+  // given holds them (mons: uids to Pokémon, the gym planner's trained ones), else as yours do. play plays n runs from
+  // one on, and play.at the runs given; score weighs runs for a search (a loss counting half of how far it got); final
+  // plays the runs the chances are shown on: the runs won, which of them (won, btClear) and how close the others come,
+  // for the Candy Factory the floor reached on average and at best.
+  function btPlayer(f, job, base, mons = null, when = null, kept = {}) {
     mons ||= new Map([...btOwn(base), ...btLent(f)].map((m) => [m.uid, m]));
-    const runs = new Map();
+    const runs = (kept.runs ||= new Map()), share = (kept.share ||= new Map());
     let slice = Date.now();
     const at = async (team, seeds) => {
       const key = team.join(), rs = runs.get(key) || runs.set(key, []).get(key);
@@ -9326,7 +9328,7 @@
             ...(f.kind === 'candy' ? { eventTeams: { [f.team]: team }, candy: { ...base.candy, run: null, played: null } } : { eventTeams: {} }) });
         }
         rs[i] = f.kind === 'candy' ? await btFloorTrial(f, job, state, i)
-          : btTrial(f.kind, (s, use) => btTrialRun(f, s, i, when, use), () => JSON.parse(state));
+          : btTrial(f.kind, (s, use) => btTrialRun(f, s, i, when, use), () => JSON.parse(state), share);
         job.runs++;
         if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); }
       }
@@ -9366,9 +9368,17 @@
     // By run (its adv, on a copy of the save): who has played its fights so far ('game', the game's steps, or 'port',
     // fight), and the attackers that missed, as one that missed does not miss its next attack (the game's Dt): kept from
     // one fight to the next as the game keeps them, and gone with the run (a Pokémon of each copy of the save is its
-    // own), so that no table held for the page fills with them
+    // own), so that no table held for the page fills with them. The level caps are the run's too (capsOf)
     const runs = new WeakMap();
-    const runOf = (adv) => { let r = runs.get(adv); if (!r) runs.set(adv, (r = { by: null, noMiss: new WeakSet() })); return r; };
+    const runOf = (adv) => { let r = runs.get(adv); if (!r) runs.set(adv, (r = { by: null, noMiss: new WeakSet(), caps: null, capsAt: null })); return r; };
+    // The level caps of a run by Pokémon, from one fight to the next until a chapter opens or a badge is won, all they
+    // turn on (STORY.nextGymOf): with the whole story beaten the game goes through every chapter for each, a quarter of
+    // the time a League took
+    function capsOf(adv) {
+      const run = runOf(adv), at = `${adv.unlocked}|${adv.badges?.length}`;
+      if (run.capsAt !== at) { run.capsAt = at; run.caps = new Map(); }
+      return run.caps;
+    }
     // A turn's order: V8's Array.prototype.sort, comparison for comparison. The game breaks a speed tie with a draw in
     // its comparator, so the pairs the sort compares decide the draws and the order. The builtin cannot be called here:
     // once V8 optimizes the calling code it may put an insertion sort of its own in place of the call (since Chrome 149),
@@ -9425,7 +9435,7 @@
     // fight starting), Yn (sending in), So (a foe down), Gn (a Pokémon down), yr (a defeat), mt and Ut (a floor cleared,
     // the run over). A branch not ported throws, the run then left to the game's steps from its start. gone: the time
     // away (away), whose foes are met here too (meet), whose berries run out on the way, and which a Ball that holds ends
-    function world(adv, elite, fix = elite, gone = false) {
+    function world(adv, elite, fix = elite, gone = false, share = null) {
       const S = G.S, noMiss = runOf(adv).noMiss;
       let ended = null, ties = 0, tied = null;
       // Stats, max HP and level by Pokémon, worked out again when its species, level, rank or multipliers change
@@ -9436,6 +9446,7 @@
         return x;
       };
       const statsOf = (m) => fig(m).s, maxHp = (m) => fig(m).hp, lvl = (m) => fig(m).l;
+      const sig = (m) => { const x = fig(m), s = x.s; return (x.sig ??= `${m.id}|${m.level}|${x.l}|${x.hp}|${s.atk}|${s.def}|${s.spa}|${s.spd}`); };
       const curHp = (m) => (m.hp == null ? maxHp(m) : Math.min(m.hp, maxHp(m)));
       // The team: in one fight it does not change (the game's activeTeam filters the same road the same way at each
       // call); a run's changes its order at camps and on the road, so it is read from the game each time as the game's
@@ -9481,7 +9492,9 @@
       let pools = new WeakMap();
       const poolOf = (n) => { let v = pools.get(n); if (!v) pools.set(n, (v = previewPool(n, adv.chapter))); return v; };
       // What the weather and the night weigh on, worked out again once they change (the matchups stay the fight's)
-      const newSky = () => { picks.clear(); picksN.clear(); sure[0].clear(); sure[1].clear(); weathers.clear(); };
+      let sky = null;
+      const skyKey = () => (sky ??= String(WX?.current?.(node()) ?? ''));
+      const newSky = () => { picks.clear(); picksN.clear(); sure[0].clear(); sure[1].clear(); weathers.clear(); sky = null; };
       const newHour = () => { pools = new WeakMap(); newSky(); };
       const onFight = () => { if (fightOf !== adv.battle) { fightOf = adv.battle; memo.clear(); newSky(); } };
       const node = () => adv.nodes?.[adv.node];
@@ -9628,10 +9641,15 @@
       const foesIn = (b) => b.foes.map((u) => b.enemies.find((m) => m.uid === u)).filter((m) => m && m.hp > 0);
       const foeSlots = (b) => b.foeSlots || Math.min(b.slots, 3);
 
-      // Sending in: the team ordered by matchup (how many hits each side needs), the Pokémon picked first
+      // Sending in: the team ordered by matchup (how many hits each side needs), the Pokémon picked first. The same two
+      // meet again run after run (a trainer's team, a route's wild ones), so with share a matchup is worked out once for
+      // all of them, under all it turns on: which of yours it is (its moves set aside), both's figures and the weather
       function matchup(mon, foe) {
         const key = `${mon.uid}|${mon.id}|${mon.level}|${mon.rank || 0}|${foe.uid}|${foe.id}`;
         let v = memo.get(key);
+        if (v != null) return v;
+        const same = share && !foe.ban && !foe.src ? `${mon.uid}|${sig(mon)}|${sig(foe)}|${skyKey()}` : null;
+        if (same) v = share.get(same);
         if (v == null) {
           const calm = (m) => (m.status ? { ...m, status: null } : m);
           const hits = (a, d, hp) => {
@@ -9642,8 +9660,9 @@
             return per > 0 ? Math.max(1, hp / per) : 1e3;
           };
           v = Math.log2(hits(foe, mon, maxHp(mon)) / hits(mon, foe, maxHp(foe)));
-          memo.set(key, v);
+          if (same) share.set(same, v);
         }
+        memo.set(key, v);
         return v;
       }
       function order(mons, foes, cur = []) {
@@ -9768,7 +9787,7 @@
 
       // The run's figures that do not change in it: each Pokémon's level cap, the experience a level takes, the
       // multipliers of the moment, whether a casino is open here
-      const caps = new Map(), xpNext = new Map(), xpLevel = new Map(), once = {};
+      const caps = gone ? new Map() : capsOf(adv), xpNext = new Map(), xpLevel = new Map(), once = {};
       const capOf = (m) => { let v = caps.get(m.uid); if (v === undefined) caps.set(m.uid, (v = gone ? Math.min(G.capFor(m), m.level + C.OFFLINE_MAX_LEVELS) : G.capFor(m))); return v; };
       const xpFor = (level, m) => { const k = `${level}|${G.rankOf(m)}`; let v = xpNext.get(k); if (v === undefined) xpNext.set(k, (v = G.xpForNext(level, m))); return v; };
       const levelXp = (level) => { let v = xpLevel.get(level); if (v === undefined) xpLevel.set(level, (v = G.levelXp(level))); return v; };
@@ -9814,13 +9833,18 @@
       }
       // A wild or fixed foe down (So): its money, then a spirit or one that cannot be caught leaving calm, a legend
       // fleeing, a Mega Raid won, else the catch (none on a zone's way or in the Battle Tower) and the win, and on a
-      // route what a wild one drops. Not played (they throw): hordes, a roamer, a raid's (but in the time away) or an
-      // event's foe but one that cannot be caught, a foe handing something out once beaten, a Mega zone the win shuts,
-      // the ✦ and Mega capture steps, an Elite foe out of an Elite fight
+      // route what a wild one drops. One of a horde with others still up is caught or not, and the fight goes on. Not
+      // played (they throw): a roamer, a raid's (but in the time away) or an event's foe but one that cannot be caught, a
+      // foe handing something out once beaten, a Mega zone the win shuts, the ✦ and Mega capture steps, an Elite foe out
+      // of an Elite fight
       function wildDown(b, w, flee, away) {
-        if (b.horde) throw unported(`down ${b.kind}`);
         const money = away ? 0 : Math.round(C.WILD_MONEY(w.level) * C.MONEY_GAIN * buff('money'));
         G.earn(money);
+        const left = b.horde ? enemiesUp(b).length : 0;
+        if (left) {
+          const got = catchOf(w);
+          return [...(got ? [got] : []), { type: 'hordeKo', uid: w.uid, money, left }];
+        }
         if (w.spirit || w.nocatch) {
           if (b.reward) throw unported('reward');
           if (b.once) adv.gifts[b.once] = true;
@@ -10125,6 +10149,17 @@
         return ev;
       }
 
+      // A horde's foe that hurt one of yours is struck back by it, at RIPOSTE of its damage, unless yours is asleep or
+      // frozen (ur)
+      function riposte(b, foe, done) {
+        const hit = done.find((x) => x.type === 'attack' && x.side === 'enemy' && x.uid === foe.uid && x.damage > 0), mon = hit && alliesIn(b).find((m) => m.uid === hit.target);
+        if (!mon || curHp(foe) <= 0 || mon.status === 'sleep' || mon.status === 'freeze') return [];
+        const r = roll(mon, foe);
+        if (r.damage) { scale(r, C.HORDE.RIPOSTE); b.calm = 0; }
+        trimHits(r, foe); hurt(foe, r.damage);
+        return [{ type: 'attack', side: 'ally', uid: mon.uid, target: foe.uid, counter: true, ...r, hp: curHp(foe) }, ...(adv.battle === b ? ko(b, foe, false) : [])];
+      }
+
       // A fight starting (Ea): its field, its foes' health, the team sent in, the first turn's order
       function fieldSize(kind, n, double, reg) {
         if (kind === 'static') return C.TEAM_SIZE;
@@ -10261,7 +10296,6 @@
           return stop();
         }
         if (!teamMons().length) return adv.tower ? towerEnd() : [{ type: 'noTeam' }];
-        if (b.horde) throw new Error('horde');
         if (b.megaRaid && !NS.MegaChapters?.active(b.megaRaid)) {
           if (adv.zone) throw unported('gone');
           adv.battle = null; adv.node++;
@@ -10287,6 +10321,7 @@
         if (!pre.skip) ev.push(...(!mine && !b.zone && !b.boss && C.BOSS_ZONE_TOTAL && b.slots >= C.TEAM_SIZE && foes.length > 1 ? aoe(b, mon, foes) : attack(b, mon, mine ? target(mon, foes) : pick(foes), mine)));
         if (adv.battle === b && curHp(mon) > 0) ev.push(...after(b, mon, mine));
         if (mine && (b.zone || b.boss) && adv.battle === b && !pre.skip) ev.push(...rage(b, ev));
+        if (!mine && b.horde && adv.battle === b && !pre.skip) ev.push(...riposte(b, mon, ev));
         return ev;
       }
       return { step, curHp, maxHp, opened, meet, fresh, newSky, newHour, get ended() { return ended; }, get ties() { return ties; }, get tied() { return tied; } };
@@ -10295,23 +10330,23 @@
     // A fight under way (adv.battle, as the step meeting its foe left it) played on to its end, for max steps at most:
     // { ev (the events of its last step), steps, ties (the draws on a speed tie in turn orders, the first one's too) }.
     // A zone's foe of an Elite tier or a ✦ is played as world's Elite fight. null for a fight the port does not play,
-    // the game's steps then playing it: a horde, an event's but a raid's, one handing something out once beaten, a ✦
-    // whose foe a Ball is thrown at once beaten (the trials let it go, nocatch) and the Mega capture step, in the Battle
-    // Tower or the Candy Factory (tower). The attackers that missed, kept from fight to
-    // fight, are out of reach on the game's side, so a run's fights are all the port's or, from the first it does not
-    // play, the game's; one met after the port played some leaves the run to the game's steps from its start
-    function fight(adv, max) {
+    // the game's steps then playing it: an event's but a raid's, one handing something out once beaten, a ✦ whose foe a
+    // Ball is thrown at once beaten (the trials let it go, nocatch) and the Mega capture step, in the Battle Tower or the
+    // Candy Factory (tower). The attackers that missed, kept from fight to fight, are out of reach on the game's side, so
+    // a run's fights are all the port's or, from the first it does not play, the game's; one met after the port played
+    // some leaves the run to the game's steps from its start
+    function fight(adv, max, share = null) {
       const b0 = adv.battle;
       if (!b0) return null;
       const elite = !!(b0.zone && b0.elite), run = runOf(adv);
-      if ((adv.event && !adv.event.raid) || adv.pending || adv.tower || adv.zone?.mcap || b0.horde || b0.event || b0.reward || (b0.chroma && !b0.enemies?.[0]?.nocatch) || (elite && (b0.megaRaid || b0.enemies?.length !== 1))) {
+      if ((adv.event && !adv.event.raid) || adv.pending || adv.tower || adv.zone?.mcap || b0.event || b0.reward || (b0.chroma && !b0.enemies?.[0]?.nocatch) || (elite && (b0.megaRaid || b0.enemies?.length !== 1))) {
         if (run.by === 'port') throw unported('fight');
         run.by = 'game';
         return null;
       }
       if (run.by === 'game') return null;
       run.by = 'port';
-      const w = world(adv, elite, true), open = w.opened(b0);
+      const w = world(adv, elite, true, false, share), open = w.opened(b0);
       let steps = 0, ev = [];
       // A raid's run counts its steps, each step of the game's (As)
       while (adv.battle === b0 && !w.ended && steps < max) { if (adv.event?.loopSteps != null) adv.event.loopSteps++; ev = w.step(); steps++; }

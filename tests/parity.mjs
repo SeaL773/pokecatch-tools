@@ -28,8 +28,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function parityPage({ secs, seed, only }) {
   const G = NS.Game, C = NS.CONFIG, ST = NS.STORY, LZ = NS.LegendZones, E = btMakeEngine();
   if (!E) return { error: 'no battle port on this page (btMakeEngine)' };
-  let a = seed >>> 0;
-  const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const dice = (a) => () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const rnd = dice(seed >>> 0), five = C.HORDE?.SIZE;
   const pick = (list) => list[Math.floor(rnd() * list.length)], int = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1));
   const ids = Object.keys(G.DEX).map(Number).filter((id) => G.DEX[id]?.stats && !NS.FORMS?.isMega?.(id));
   let uid = 0;
@@ -67,10 +67,13 @@ async function parityPage({ secs, seed, only }) {
     }
     return opens.get(id);
   };
-  const trial = (f, level, when = null) => ({ f, level, play: (state, n, use) => btTrialRun(f, state, n, when, use) });
+  const trial = (f, level, when = null) => ({ f, level, again: true, play: (state, n, use) => btTrialRun(f, state, n, when, use) });
   // The chapters a roaming legend goes to: those of its regions before their League, with a route that has wild ones
   const before = (ch) => ch < Math.min(...ST.chaptersOf(regionOfCh(ch)).filter((x) => ST.CHAPTERS[x].league));
-  const roamers = (C.ROAMING?.GROUPS || []).flatMap((g) => g.ids.map((id) => ({ id, chs: chapters.filter((x) => g.regions.includes(regionOfCh(x.ch)) && before(x.ch) && x.c.steps?.some((s) => s.kind === 'route' && s.wild > 0)).map((x) => x.ch) })));
+  const wilds = (x) => x.c.steps?.some((s) => s.kind === 'route' && s.wild > 0);
+  const roamers = (C.ROAMING?.GROUPS || []).flatMap((g) => g.ids.map((id) => ({ id, chs: chapters.filter((x) => g.regions.includes(regionOfCh(x.ch)) && before(x.ch) && wilds(x)).map((x) => x.ch) })));
+  const cleared = chapters.filter((x) => gymOf(x.c) || btBossOf(x.ch));
+  const chapter = ({ c, ch }) => { const gym = gymOf(c); return trial({ kind: 'gym', key: `gym:${ch}`, ch, from: ch, reg: regionOfCh(ch), gym, boss: gym ? null : btBossOf(ch) }, Math.min(100, btGymCap(ch))); };
   const raids = NS.MegaChapters?.RAIDS || [], first = C.ELITE.TIERS[0], tiers = [first, first, first, ...C.ELITE.TIERS];   // the first Elite tier more often, as its fights last
   // A Legendary Mega Raid is played on its day, which the game takes from the run's clock (since v0.6.311)
   const legend = (kind, z, tier) => trial({ kind, key: `${kind}:${z.id}:${tier || ''}`, id: z.id, reg: z.region, foe: (tier ? LZ.eliteFoe(z) : zoneFoe(z)) ?? z.id, ...(tier ? { tier, chroma: tier === BT_CHROMA ? 2 : 0 } : {}) }, tier ? 100 : z.level, kind === 'mraid' ? openAt(kind, () => !NS.MegaRaid.closed()) : openAt(z.id, () => !LZ.shut(z.id)));
@@ -80,7 +83,10 @@ async function parityPage({ secs, seed, only }) {
     mraid: () => (LZ.MEGA_ZONES?.length ? legend('mraid', pick(LZ.MEGA_ZONES), pick([BT_MCAP, ...tiers, BT_CHROMA])) : null),
     mch: () => { const r = pick(raids), id = r && NS.MegaChapters.zoneId(r.key), z = id && LZ.get(id); return z ? trial({ kind: 'mch', key: `mch:${r.key}`, id, reg: z.region, foe: r.mega ?? z.id, mch: r.key }, z.level, openAt(r.key, () => NS.MegaChapters.active(r.key))) : null; },
     league: () => { const reg = pick(ST.REGIONS.filter((r) => ST.chaptersOf(r.key).some((ch) => ST.CHAPTERS[ch]?.league))).key, tier = pick(tiers); return trial({ kind: 'league', key: `league:${reg}:${tier}`, reg, tier }, 100); },
-    gym: () => { const { c, ch } = pick(chapters.filter((x) => gymOf(x.c) || btBossOf(x.ch))), gym = gymOf(c); return trial({ kind: 'gym', key: `gym:${ch}`, ch, from: ch, reg: regionOfCh(ch), gym, boss: gym ? null : btBossOf(ch) }, Math.min(100, btGymCap(ch))); },
+    gym: () => chapter(pick(cleared)),
+    // Chapters where near half the wild ones come as a horde, as often of two as of five: the five are as fast as each
+    // other, which leaves the turns' order unset, the two leave it set and hold everything else
+    horde: () => (five ? { ...chapter(pick(cleared.filter(wilds))), horde: pick([2, five]) } : null),
     roam: () => { const r = pick(roamers), ch = r && pick(r.chs); return r ? trial({ kind: 'roam', key: `roam:${r.id}:${ch}`, id: r.id, reg: regionOfCh(ch), foe: r.id, ch, at: { ch } }, 100) : null; },
     // As far as the first speed tie the port meets, past which a run tells nothing (btFloorCheck), or else to its end
     tower: () => {
@@ -227,18 +233,29 @@ async function parityPage({ secs, seed, only }) {
     const last = performance.now() - t0 > secs * 1000 * 5 / 6, turn = names.filter((k) => (k === 'away') === last), kind = turn.length ? turn[n % turn.length] : names[n % names.length], k = out[kind], x = KINDS[kind]();
     if (!x) { k.skipped++; continue; }
     const mons = box(x.size || 6, x.level, rnd() < 0.5), state = JSON.stringify(save(mons)), at = `${x.f.key} seed ${n}`, t1 = performance.now();
-    const use = { E, ties: 0, noisy: false, failed: false }, ref = { E: null, ties: 0, noisy: false, failed: false };
+    const share = new Map(), use = { E, share, ties: 0, noisy: false, failed: false }, ref = { E: null, ties: 0, noisy: false, failed: false };
     let port, game, failed = null;
-    const play = async (u) => {
-      if (!x.sim) return x.play(JSON.parse(state), n, u);
+    const play = async (u, seed = n) => {
+      if (x.again) {
+        // Whether a wild one is a horde, the game draws on Math.random (in reach here, see source): the same numbers
+        // for every run on a seed, and low ones among them for the hordes wanted
+        const next = dice(seed);
+        window.__ccRandom = () => { const v = next(); return x.horde && v < 0.4 ? 0 : v; };
+        if (five) C.HORDE.SIZE = x.horde || five;
+        try { return x.play(JSON.parse(state), seed, u); } finally { window.__ccRandom = null; if (five) C.HORDE.SIZE = five; }
+      }
+      if (!x.sim) return x.play(JSON.parse(state), seed, u);
       if (!u.E) return NS.Underground.simulate(mons, NS.Underground.themeOf(x.th.key), x.start, n);
       const job = {}, r = E.ugSim(mons, NS.Underground.themeOf(x.th.key), x.start, n, job);
       u.ties = job.ties || 0;
       return r;
     };
-    // A fight the game does not start on this save, or in which nothing was done to a foe, is none to hold the port to
+    // A fight the game does not start on this save, or in which nothing was done to a foe, is none to hold the port to;
+    // nor is a run for the hordes that met none
     try { game = await play(ref); } catch (e) { note(k, `${at}: the game: ${String(e?.message || e).slice(0, 160)}`); }
-    if (!(game?.win || game?.prog > 0 || game?.floor > 0 || game?.floors > 0)) { k.skipped++; continue; }
+    if (!(game?.win || game?.prog > 0 || game?.floor > 0 || game?.floors > 0) || (x.horde && !ref.noisy)) { k.skipped++; continue; }
+    // On other dice first, so that what the port keeps from one run of a save to the next (share) is held to the game too
+    if (x.again) try { await play({ E, share, ties: 0 }, n + 1e6); } catch {}
     try { port = await play(use); } catch (e) { failed = e; }
     const said = JSON.stringify(game);
     k.runs++;
@@ -246,7 +263,7 @@ async function parityPage({ secs, seed, only }) {
     if (failed?.unported) k.unported++;
     else if (failed) { k.apart++; note(k, `${at}: the port failed: ${String(failed?.stack || failed).slice(0, 300)}`); }
     else if (JSON.stringify(port) === said) { k.same++; if (game.win || game.floor > 5 || game.floors > 5) k.won++; }
-    else if (use.ties || use.noisy || ref.noisy) k.tied++;
+    else if (use.ties) k.tied++;
     else { k.apart++; note(k, `${at}: the game ${said.slice(0, 200)}, the port ${JSON.stringify(port)?.slice(0, 200)}`); }
     await pause();
   }
@@ -306,8 +323,10 @@ async function open(source) {
 }
 
 const script = readFileSync(file, 'utf8'), end = script.lastIndexOf('});');
-// The userscript with a way into its scope, for the fights alone
+// The userscript with a way into its scope, for the fights alone. The game locks Math and its own settings as it loads:
+// before that Math.random is put within reach, and the settings of its hordes are left open
 const source = `if (location.origin === ${JSON.stringify(GAME.slice(0, -1))}) { try { localStorage.setItem('cc-debug', '1'); localStorage.setItem('cc-open', 'false'); } catch {} }\n`
+  + `{ const real = Math.random, freeze = Object.freeze; Math.random = () => (window.__ccRandom ?? real)(); Object.freeze = (o) => (typeof o?.RIPOSTE === 'number' ? o : freeze(o)); }\n`
   + `${script.slice(0, end)}window.__ccIn = (code) => eval(code);\n${script.slice(end)}\n//# sourceURL=${NAME}\n`;
 let page = null, res;
 const t0 = Date.now();
@@ -326,7 +345,7 @@ res.problems = [...(res.error ? [res.error] : []), ...kinds.flatMap(([kind, k]) 
 res.ok = !res.problems.length;
 res.secs = Math.round((Date.now() - t0) / 1000);
 if (outPath) writeFileSync(outPath, JSON.stringify(res, null, 1));
-// A run that met a speed tie or a horde may differ between two runs of the game itself and tells nothing
-for (const [kind, k] of kinds) console.log(`${kind.padEnd(11)}${k.same} of ${k.runs} alike (${k.won} won), ${k.apart} apart; left out: ${k.tied} with a speed tie or a horde, ${k.unported} the port leaves to the game, ${k.skipped} the game did not play`);
+// A run that met a speed tie may differ between two runs of the game itself and tells nothing
+for (const [kind, k] of kinds) console.log(`${kind.padEnd(11)}${k.same} of ${k.runs} alike (${k.won} won), ${k.apart} apart; left out: ${k.tied} with a speed tie, ${k.unported} the port leaves to the game, ${k.skipped} the game did not play`);
 if (!res.ok) console.error(res.problems.join('\n'));
 process.exit(res.ok ? 0 : 1);

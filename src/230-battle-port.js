@@ -23,9 +23,17 @@
     // By run (its adv, on a copy of the save): who has played its fights so far ('game', the game's steps, or 'port',
     // fight), and the attackers that missed, as one that missed does not miss its next attack (the game's Dt): kept from
     // one fight to the next as the game keeps them, and gone with the run (a Pokémon of each copy of the save is its
-    // own), so that no table held for the page fills with them
+    // own), so that no table held for the page fills with them. The level caps are the run's too (capsOf)
     const runs = new WeakMap();
-    const runOf = (adv) => { let r = runs.get(adv); if (!r) runs.set(adv, (r = { by: null, noMiss: new WeakSet() })); return r; };
+    const runOf = (adv) => { let r = runs.get(adv); if (!r) runs.set(adv, (r = { by: null, noMiss: new WeakSet(), caps: null, capsAt: null })); return r; };
+    // The level caps of a run by Pokémon, from one fight to the next until a chapter opens or a badge is won, all they
+    // turn on (STORY.nextGymOf): with the whole story beaten the game goes through every chapter for each, a quarter of
+    // the time a League took
+    function capsOf(adv) {
+      const run = runOf(adv), at = `${adv.unlocked}|${adv.badges?.length}`;
+      if (run.capsAt !== at) { run.capsAt = at; run.caps = new Map(); }
+      return run.caps;
+    }
     // A turn's order: V8's Array.prototype.sort, comparison for comparison. The game breaks a speed tie with a draw in
     // its comparator, so the pairs the sort compares decide the draws and the order. The builtin cannot be called here:
     // once V8 optimizes the calling code it may put an insertion sort of its own in place of the call (since Chrome 149),
@@ -82,7 +90,7 @@
     // fight starting), Yn (sending in), So (a foe down), Gn (a Pokémon down), yr (a defeat), mt and Ut (a floor cleared,
     // the run over). A branch not ported throws, the run then left to the game's steps from its start. gone: the time
     // away (away), whose foes are met here too (meet), whose berries run out on the way, and which a Ball that holds ends
-    function world(adv, elite, fix = elite, gone = false) {
+    function world(adv, elite, fix = elite, gone = false, share = null) {
       const S = G.S, noMiss = runOf(adv).noMiss;
       let ended = null, ties = 0, tied = null;
       // Stats, max HP and level by Pokémon, worked out again when its species, level, rank or multipliers change
@@ -93,6 +101,7 @@
         return x;
       };
       const statsOf = (m) => fig(m).s, maxHp = (m) => fig(m).hp, lvl = (m) => fig(m).l;
+      const sig = (m) => { const x = fig(m), s = x.s; return (x.sig ??= `${m.id}|${m.level}|${x.l}|${x.hp}|${s.atk}|${s.def}|${s.spa}|${s.spd}`); };
       const curHp = (m) => (m.hp == null ? maxHp(m) : Math.min(m.hp, maxHp(m)));
       // The team: in one fight it does not change (the game's activeTeam filters the same road the same way at each
       // call); a run's changes its order at camps and on the road, so it is read from the game each time as the game's
@@ -138,7 +147,9 @@
       let pools = new WeakMap();
       const poolOf = (n) => { let v = pools.get(n); if (!v) pools.set(n, (v = previewPool(n, adv.chapter))); return v; };
       // What the weather and the night weigh on, worked out again once they change (the matchups stay the fight's)
-      const newSky = () => { picks.clear(); picksN.clear(); sure[0].clear(); sure[1].clear(); weathers.clear(); };
+      let sky = null;
+      const skyKey = () => (sky ??= String(WX?.current?.(node()) ?? ''));
+      const newSky = () => { picks.clear(); picksN.clear(); sure[0].clear(); sure[1].clear(); weathers.clear(); sky = null; };
       const newHour = () => { pools = new WeakMap(); newSky(); };
       const onFight = () => { if (fightOf !== adv.battle) { fightOf = adv.battle; memo.clear(); newSky(); } };
       const node = () => adv.nodes?.[adv.node];
@@ -285,10 +296,15 @@
       const foesIn = (b) => b.foes.map((u) => b.enemies.find((m) => m.uid === u)).filter((m) => m && m.hp > 0);
       const foeSlots = (b) => b.foeSlots || Math.min(b.slots, 3);
 
-      // Sending in: the team ordered by matchup (how many hits each side needs), the Pokémon picked first
+      // Sending in: the team ordered by matchup (how many hits each side needs), the Pokémon picked first. The same two
+      // meet again run after run (a trainer's team, a route's wild ones), so with share a matchup is worked out once for
+      // all of them, under all it turns on: which of yours it is (its moves set aside), both's figures and the weather
       function matchup(mon, foe) {
         const key = `${mon.uid}|${mon.id}|${mon.level}|${mon.rank || 0}|${foe.uid}|${foe.id}`;
         let v = memo.get(key);
+        if (v != null) return v;
+        const same = share && !foe.ban && !foe.src ? `${mon.uid}|${sig(mon)}|${sig(foe)}|${skyKey()}` : null;
+        if (same) v = share.get(same);
         if (v == null) {
           const calm = (m) => (m.status ? { ...m, status: null } : m);
           const hits = (a, d, hp) => {
@@ -299,8 +315,9 @@
             return per > 0 ? Math.max(1, hp / per) : 1e3;
           };
           v = Math.log2(hits(foe, mon, maxHp(mon)) / hits(mon, foe, maxHp(foe)));
-          memo.set(key, v);
+          if (same) share.set(same, v);
         }
+        memo.set(key, v);
         return v;
       }
       function order(mons, foes, cur = []) {
@@ -425,7 +442,7 @@
 
       // The run's figures that do not change in it: each Pokémon's level cap, the experience a level takes, the
       // multipliers of the moment, whether a casino is open here
-      const caps = new Map(), xpNext = new Map(), xpLevel = new Map(), once = {};
+      const caps = gone ? new Map() : capsOf(adv), xpNext = new Map(), xpLevel = new Map(), once = {};
       const capOf = (m) => { let v = caps.get(m.uid); if (v === undefined) caps.set(m.uid, (v = gone ? Math.min(G.capFor(m), m.level + C.OFFLINE_MAX_LEVELS) : G.capFor(m))); return v; };
       const xpFor = (level, m) => { const k = `${level}|${G.rankOf(m)}`; let v = xpNext.get(k); if (v === undefined) xpNext.set(k, (v = G.xpForNext(level, m))); return v; };
       const levelXp = (level) => { let v = xpLevel.get(level); if (v === undefined) xpLevel.set(level, (v = G.levelXp(level))); return v; };
@@ -471,13 +488,18 @@
       }
       // A wild or fixed foe down (So): its money, then a spirit or one that cannot be caught leaving calm, a legend
       // fleeing, a Mega Raid won, else the catch (none on a zone's way or in the Battle Tower) and the win, and on a
-      // route what a wild one drops. Not played (they throw): hordes, a roamer, a raid's (but in the time away) or an
-      // event's foe but one that cannot be caught, a foe handing something out once beaten, a Mega zone the win shuts,
-      // the ✦ and Mega capture steps, an Elite foe out of an Elite fight
+      // route what a wild one drops. One of a horde with others still up is caught or not, and the fight goes on. Not
+      // played (they throw): a roamer, a raid's (but in the time away) or an event's foe but one that cannot be caught, a
+      // foe handing something out once beaten, a Mega zone the win shuts, the ✦ and Mega capture steps, an Elite foe out
+      // of an Elite fight
       function wildDown(b, w, flee, away) {
-        if (b.horde) throw unported(`down ${b.kind}`);
         const money = away ? 0 : Math.round(C.WILD_MONEY(w.level) * C.MONEY_GAIN * buff('money'));
         G.earn(money);
+        const left = b.horde ? enemiesUp(b).length : 0;
+        if (left) {
+          const got = catchOf(w);
+          return [...(got ? [got] : []), { type: 'hordeKo', uid: w.uid, money, left }];
+        }
         if (w.spirit || w.nocatch) {
           if (b.reward) throw unported('reward');
           if (b.once) adv.gifts[b.once] = true;
@@ -782,6 +804,17 @@
         return ev;
       }
 
+      // A horde's foe that hurt one of yours is struck back by it, at RIPOSTE of its damage, unless yours is asleep or
+      // frozen (ur)
+      function riposte(b, foe, done) {
+        const hit = done.find((x) => x.type === 'attack' && x.side === 'enemy' && x.uid === foe.uid && x.damage > 0), mon = hit && alliesIn(b).find((m) => m.uid === hit.target);
+        if (!mon || curHp(foe) <= 0 || mon.status === 'sleep' || mon.status === 'freeze') return [];
+        const r = roll(mon, foe);
+        if (r.damage) { scale(r, C.HORDE.RIPOSTE); b.calm = 0; }
+        trimHits(r, foe); hurt(foe, r.damage);
+        return [{ type: 'attack', side: 'ally', uid: mon.uid, target: foe.uid, counter: true, ...r, hp: curHp(foe) }, ...(adv.battle === b ? ko(b, foe, false) : [])];
+      }
+
       // A fight starting (Ea): its field, its foes' health, the team sent in, the first turn's order
       function fieldSize(kind, n, double, reg) {
         if (kind === 'static') return C.TEAM_SIZE;
@@ -918,7 +951,6 @@
           return stop();
         }
         if (!teamMons().length) return adv.tower ? towerEnd() : [{ type: 'noTeam' }];
-        if (b.horde) throw new Error('horde');
         if (b.megaRaid && !NS.MegaChapters?.active(b.megaRaid)) {
           if (adv.zone) throw unported('gone');
           adv.battle = null; adv.node++;
@@ -944,6 +976,7 @@
         if (!pre.skip) ev.push(...(!mine && !b.zone && !b.boss && C.BOSS_ZONE_TOTAL && b.slots >= C.TEAM_SIZE && foes.length > 1 ? aoe(b, mon, foes) : attack(b, mon, mine ? target(mon, foes) : pick(foes), mine)));
         if (adv.battle === b && curHp(mon) > 0) ev.push(...after(b, mon, mine));
         if (mine && (b.zone || b.boss) && adv.battle === b && !pre.skip) ev.push(...rage(b, ev));
+        if (!mine && b.horde && adv.battle === b && !pre.skip) ev.push(...riposte(b, mon, ev));
         return ev;
       }
       return { step, curHp, maxHp, opened, meet, fresh, newSky, newHour, get ended() { return ended; }, get ties() { return ties; }, get tied() { return tied; } };
@@ -952,23 +985,23 @@
     // A fight under way (adv.battle, as the step meeting its foe left it) played on to its end, for max steps at most:
     // { ev (the events of its last step), steps, ties (the draws on a speed tie in turn orders, the first one's too) }.
     // A zone's foe of an Elite tier or a ✦ is played as world's Elite fight. null for a fight the port does not play,
-    // the game's steps then playing it: a horde, an event's but a raid's, one handing something out once beaten, a ✦
-    // whose foe a Ball is thrown at once beaten (the trials let it go, nocatch) and the Mega capture step, in the Battle
-    // Tower or the Candy Factory (tower). The attackers that missed, kept from fight to
-    // fight, are out of reach on the game's side, so a run's fights are all the port's or, from the first it does not
-    // play, the game's; one met after the port played some leaves the run to the game's steps from its start
-    function fight(adv, max) {
+    // the game's steps then playing it: an event's but a raid's, one handing something out once beaten, a ✦ whose foe a
+    // Ball is thrown at once beaten (the trials let it go, nocatch) and the Mega capture step, in the Battle Tower or the
+    // Candy Factory (tower). The attackers that missed, kept from fight to fight, are out of reach on the game's side, so
+    // a run's fights are all the port's or, from the first it does not play, the game's; one met after the port played
+    // some leaves the run to the game's steps from its start
+    function fight(adv, max, share = null) {
       const b0 = adv.battle;
       if (!b0) return null;
       const elite = !!(b0.zone && b0.elite), run = runOf(adv);
-      if ((adv.event && !adv.event.raid) || adv.pending || adv.tower || adv.zone?.mcap || b0.horde || b0.event || b0.reward || (b0.chroma && !b0.enemies?.[0]?.nocatch) || (elite && (b0.megaRaid || b0.enemies?.length !== 1))) {
+      if ((adv.event && !adv.event.raid) || adv.pending || adv.tower || adv.zone?.mcap || b0.event || b0.reward || (b0.chroma && !b0.enemies?.[0]?.nocatch) || (elite && (b0.megaRaid || b0.enemies?.length !== 1))) {
         if (run.by === 'port') throw unported('fight');
         run.by = 'game';
         return null;
       }
       if (run.by === 'game') return null;
       run.by = 'port';
-      const w = world(adv, elite, true), open = w.opened(b0);
+      const w = world(adv, elite, true, false, share), open = w.opened(b0);
       let steps = 0, ev = [];
       // A raid's run counts its steps, each step of the game's (As)
       while (adv.battle === b0 && !w.ended && steps < max) { if (adv.event?.loopSteps != null) adv.event.loopSteps++; ev = w.step(); steps++; }

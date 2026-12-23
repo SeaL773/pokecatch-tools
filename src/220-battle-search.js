@@ -147,14 +147,15 @@
   // and candidates (yours at their levels) are tried too. The editor's planner (tryPlan) gives all of these with thrift:
   // the first team winning every run played is enough for it, as it cuts the training down itself, and of two doing as
   // well the one needing less training wins, whatever its stats. after: a search of yours already done (btFindTeam), at
-  // whose time this one plays, with the team in place and moves set aside left to it.
+  // whose time this one plays, with the team in place and moves set aside left to it; kept: the copy of the save and the
+  // runs the two share, so that a team of yours alone is not played again.
   async function btSearch(f, job, use = {}) {
-    const G = NS.Game, A = NS.Adventure, base = use.play ? null : JSON.parse(JSON.stringify(G.S)), box = use.box || null;
+    const G = NS.Game, A = NS.Adventure, kept = use.kept || {}, base = use.play ? null : (kept.base ||= JSON.parse(JSON.stringify(G.S))), box = use.box || null;
     const when = btWhen(f);
     if (Number.isNaN(when)) return { shut: true, at: Date.now() };
     // Played at the time the search starts, or the fight opens, all through: an hour ending meanwhile would change the
     // weather between two teams' runs
-    const clock = use.after?.clock ?? when ?? G.now(), { mons, play, score } = use.play || btPlayer(f, job, base, null, clock);
+    const clock = use.after?.clock ?? when ?? G.now(), { mons, play, score } = use.play || btPlayer(f, job, base, null, clock, kept);
     const cost = use.cost || null, costOf = (team) => (cost ? team.reduce((s, u) => s + (cost.get(u) || 0), 0) : 0);
     // With home, only those in the box now: a team to put in at once (the queue's for a legend zone, zoneTeamTick)
     const pool = (await btPool(f, btFoes(f), job, box, cost)).filter((p) => !(use.home && p.out)), size = Math.min(btSize(f), pool.length);
@@ -321,12 +322,12 @@
   // what the best of yours does then, to say beside it
   const BT_LEND_CAP = 10000, BT_LEND_FAR = 0.05;
   async function btFindTeam(f, job, use = {}) {
-    const lend = use.lend || [], part = (k) => { if (lend.length) Object.assign(job, { part: [k, 2], runs: 0, total: 0 }); };
+    const lend = use.lend || [], kept = {}, part = (k) => { if (lend.length) Object.assign(job, { part: [k, 2], runs: 0, total: 0 }); };
     part(0);
-    const r = await btSearch(f, job, use), own = r.best;
+    const r = await btSearch(f, job, { ...use, kept }), own = r.best;
     if (!lend.length || !own || own.wins === own.n) return r;
     part(1);
-    const { best, ...x } = await btSearch({ ...f, lend: [...btLent(f), ...lend] }, job, { ...use, after: r, starts: [own.uids], cap: BT_LEND_CAP });
+    const { best, ...x } = await btSearch({ ...f, lend: [...btLent(f), ...lend] }, job, { ...use, kept, after: r, starts: [own.uids], cap: BT_LEND_CAP });
     const won = (y) => y.won.filter(Boolean).length, lent = new Set(lend.map((m) => m.uid));
     const better = btClear(best, own) || (!won(own) && (won(best) > 0 || best.prog > own.prog + BT_LEND_FAR));
     if (!better || !best.uids.some((u) => lent.has(u)) || best.wins / best.n < (own.ban ? own.ban.wins / own.ban.n : 0)) return r;
@@ -342,15 +343,15 @@
     return [...team.map((u) => { const m = { ...mons.get(u) }; delete m.hp; delete m.status; return m; }),
       ...(base.mons || []).filter((m) => m && megas[m.id] && !team.includes(m.uid))];
   }
-  // A fight played on runs: each team's runs at their seeds, kept, so a team played again on the same runs is not played
-  // again. Each team plays on a copy of the save (base) holding only it (btTeamMons), its Pokémon as the box given holds
-  // them (mons: uids to Pokémon, the gym planner's trained ones), else as yours do. play plays n runs from one on, and
-  // play.at the runs given; score weighs runs for a search (a loss counting half of how far it got); final plays the
-  // runs the chances are shown on: the runs won, which of them (won, btClear) and how close the others come, for the
-  // Candy Factory the floor reached on average and at best.
-  function btPlayer(f, job, base, mons = null, when = null) {
+  // A fight played on runs: each team's runs at their seeds, kept (kept.runs), so a team played again on the same runs is
+  // not played again. Each team plays on a copy of the save (base) holding only it (btTeamMons), its Pokémon as the box
+  // given holds them (mons: uids to Pokémon, the gym planner's trained ones), else as yours do. play plays n runs from
+  // one on, and play.at the runs given; score weighs runs for a search (a loss counting half of how far it got); final
+  // plays the runs the chances are shown on: the runs won, which of them (won, btClear) and how close the others come,
+  // for the Candy Factory the floor reached on average and at best.
+  function btPlayer(f, job, base, mons = null, when = null, kept = {}) {
     mons ||= new Map([...btOwn(base), ...btLent(f)].map((m) => [m.uid, m]));
-    const runs = new Map();
+    const runs = (kept.runs ||= new Map()), share = (kept.share ||= new Map());
     let slice = Date.now();
     const at = async (team, seeds) => {
       const key = team.join(), rs = runs.get(key) || runs.set(key, []).get(key);
@@ -364,7 +365,7 @@
             ...(f.kind === 'candy' ? { eventTeams: { [f.team]: team }, candy: { ...base.candy, run: null, played: null } } : { eventTeams: {} }) });
         }
         rs[i] = f.kind === 'candy' ? await btFloorTrial(f, job, state, i)
-          : btTrial(f.kind, (s, use) => btTrialRun(f, s, i, when, use), () => JSON.parse(state));
+          : btTrial(f.kind, (s, use) => btTrialRun(f, s, i, when, use), () => JSON.parse(state), share);
         job.runs++;
         if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); }
       }
