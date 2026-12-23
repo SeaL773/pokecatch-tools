@@ -56,7 +56,7 @@ If PokeCatch Tools helps you, please [give it a star on GitHub](https://github.c
 </tr>
 <tr>
 <td valign="top"><img src="docs/try-en.png" width="100%" alt="Custom simulation on a fight's card: with one Pokémon's tastes changed, the chance, the time a win takes and the average time to a catch, each over what it was, then the team and that Pokémon's rank and tastes"><p align="center"><b>Custom simulation</b><br>Your own team, and what it changes</p></td>
-<td valign="top"><img src="docs/train-en.png" width="100%" alt="Find what to train, in the custom simulation: the Pokémon and tastes that clearly help, the Pokéblocks each takes and how much sooner the catch comes, with a Try button"><p align="center"><b>What to train</b><br>Which training helps most</p></td>
+<td valign="top"><img src="docs/train-en.png" width="100%" alt="Find what to train, in the custom simulation: the Pokémon of the box whose training helps most, the one each goes in for, what the training takes and how much sooner the catch comes, with a Try button"><p align="center"><b>What to train</b><br>Which training helps most</p></td>
 <td valign="top"><img src="docs/forecast-en.png" width="100%" alt="The game's title screen: under Continue, the offline forecast says from when on entering is a sure catch of the shiny Moltres, how long that is to go, and after when it is no longer sure"><p align="center"><b>Offline forecast</b><br>From when on a catch is sure</p></td>
 </tr>
 <tr>

@@ -390,7 +390,6 @@
         else if (act.dataset.act === 'shhold') holdShiny(+act.dataset.shn);
         else if (act.dataset.act === 'qberry') setHuntBerry(!huntBerry);
         else if (act.dataset.act === 'pushauto') { setPushAuto(!pushAuto); render(true); }
-        else if (act.dataset.act === 'uglend') { ugLend = !ugLend; store.set('ugLend', ugLend); render(true); }
         return;
       }
       const del = e.target.closest('[data-qdel]');

@@ -7,14 +7,22 @@
   // The search takes it as one of yours while the team holds it, and those you can still borrow are weighed after yours
   // (btFindTeam); a raid takes several, and its search weighs all your friends can lend it now (f.lend, btRaidDays)
   const btLent = (f) => f.lend || btHeld(f).map((u) => NS.Game.getMon(u)).filter((m) => m?.lent);
-  // Those your friends can lend you in a region now, as the game's team pickers there offer them (FriendLend): with the
-  // League of that region and of each one's own won, and none that has won you a point of friendship, started a raid or
-  // left on an expedition today. Asked on a copy of its records, which the module sets up in the save
-  function lendable(reg) {
-    const G = NS.Game, FL = NS.FriendLend, S = G.S;
-    if (!FL?.offers || !FL.hereLock) return [];
-    try { return G.sandbox({ ...S, fl: JSON.parse(JSON.stringify(S.fl || {})) }, () => (FL.hereLock(reg) ? [] : FL.offers().filter((m) => !FL.lock(m)).map((m) => ({ ...m })))) || []; } catch { return []; }
+  // Those your friends can lend you in a region now (list), as the game's team pickers there offer them (FriendLend):
+  // with the League of that region and of each one's own won, and none that has won you a point of friendship, started a
+  // raid or left on an expedition today, nor past what one friend lends in a day. When all they offer is shut, why: that
+  // region's League ('league'), none left for today ('used') or their own regions' Leagues ('region'). Asked on a copy of
+  // its records, which the module sets up in the save
+  function lending(reg) {
+    const G = NS.Game, FL = NS.FriendLend, S = G.S, none = { list: [], shut: null };
+    if (!FL?.offers || !FL.hereLock) return none;
+    try {
+      return G.sandbox({ ...S, fl: JSON.parse(JSON.stringify(S.fl || {})) }, () => {
+        const all = FL.offers(), away = !!FL.hereLock(reg), list = away ? [] : all.filter((m) => !FL.lock(m)).map((m) => ({ ...m }));
+        return { list, shut: list.length || !all.length ? null : away ? 'league' : all.some((m) => FL.regionOk?.(m.id)) ? 'used' : 'region' };
+      }) || none;
+    } catch { return none; }
   }
+  const lendable = (reg) => lending(reg).list;
   // Those a fight can take now, not in its team yet: the game lends one to a legend's zone, an Elite tier and its ✦, a
   // Mega Raid and an Elite League
   const BT_LENDS = new Set(['zone', 'elite', 'mraid', 'mch', 'league']);

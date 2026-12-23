@@ -110,6 +110,7 @@
       try {
         const S = G.S, adv = A.ensure();
         Object.assign(adv, { event: null, tower: null, league: null, zone: null, battle: null, pending: null });
+        S.roam = btRoam(f, S.roam);
         if (S.raids?.pity) delete S.raids.pity[f.reg];
         if (!A.startRaid(f.reg)) return;
         const nodes = adv.nodes;
@@ -461,9 +462,9 @@
     banTold(set);
     return true;
   }
-  // The search for a fight's kind
+  // The search for a fight's kind; a chapter beaten already has nothing to get ready for, so no plan
   const btSearches = { tower: btFloorSearch(btTowerSearch), candy: btFloorSearch(btSearch), bloc: btBlocSearch, raid: btRaidSearch, wb: btWbSearch, gym: btGymPlan };
-  const btSearchOf = (f) => btSearches[f.kind] || btFindTeam;
+  const btSearchOf = (f) => (f.kind === 'gym' && !f.next ? null : btSearches[f.kind]) || btFindTeam;
   // What sets how a Pokémon fights: its species, level and rank, its stats at both as the game works them out (whatever
   // zone you are in: a zone caps them) and, apart, the moves set aside
   const btMonKey = (m) => ({ k: [m.id, m.level, m.rank || 0, ...Object.values(NS.Game.statsOf(m, true))].join('/'), ban: strList(m.ban) });

@@ -312,7 +312,7 @@
 #cc-panel .cc-dexbar .cc-seg{flex:none;padding:2px}
 #cc-panel .cc-dexbar .cc-seg button{height:28px;padding:0 10px}
 #cc-panel .cc-seg button .cc-spark{width:12px;height:12px}
-#cc-panel .cc-tog+.cc-poprow,#cc-panel .cc-tog+.cc-ugs,#cc-panel .cc-tog+.cc-empty,#cc-panel .cc-tog+.cc-ugredo{margin-top:8px}
+#cc-panel .cc-tog+.cc-poprow{margin-top:8px}
 #cc-panel .cc-num.cc-pct{width:52px}
 #cc-panel .cc-mode button{flex:1 1 0;min-width:max-content;padding:0 4px}
 #cc-panel .cc-mode button[data-mode="off"].cc-sel{background:var(--card2);color:var(--text)}
@@ -569,6 +569,7 @@
 #cc-panel .cc-tryfinds{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
 #cc-panel .cc-tryfinds li{display:grid;grid-template-columns:34px minmax(0,1fr) max-content 60px;align-items:center;gap:8px;font-size:12px}
 #cc-panel .cc-tryfinds .cc-btname{word-break:keep-all}
+#cc-panel .cc-tryfinds .cc-trytake{grid-area:2/2/auto/-1;margin-top:-4px;color:var(--dim)}
 #cc-panel .cc-tryfinds .cc-btk{align-items:flex-end;font-size:11.5px;font-weight:600}
 #cc-panel .cc-tryfinds>li>:last-child{justify-content:center;padding:0}
 #cc-panel .cc-tryfinds.cc-tryplan li{grid-template-columns:34px minmax(0,1fr) max-content}

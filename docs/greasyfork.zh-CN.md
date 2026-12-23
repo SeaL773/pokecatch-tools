@@ -34,7 +34,7 @@
 </tr>
 <tr>
 <td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/try-zh.png" width="100%" alt="对战卡片上的自定义模拟：改过一只的口味后，胜率、赢一场的时间和平均抓到的时间各是多少、原来是多少，下面是出战的队伍和这一只的等阶、口味"><br><b>自定义模拟</b><br>自己配队，看胜率变多少</td>
-<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/train-zh.png" width="100%" alt="自定义模拟里的找最值得练的：练哪几只、喂什么口味提高明显，各要多少方块，平均抓到能快多少，带试试按钮"><br><b>最值得练的</b><br>练哪只提高最多</td>
+<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/train-zh.png" width="100%" alt="自定义模拟里的找最值得练的：整个盒子里练哪几只提高最多，各换下谁、要多少材料，平均抓到能快多少，带试试按钮"><br><b>最值得练的</b><br>练哪只提高最多</td>
 <td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/forecast-zh.png" width="100%" alt="游戏的标题画面：「继续」下面写着离线预测，几点后进去一定抓到火焰鸟的异色，还要等多久，几点以后不保证"><br><b>离线预测</b><br>几点后进去一定抓到</td>
 </tr>
 <tr>

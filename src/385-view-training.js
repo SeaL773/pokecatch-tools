@@ -82,15 +82,23 @@
       + (list.length ? `<div class="cc-trygrid${pages > 1 ? ' cc-tryfull' : ''}">${list.slice(b.page * TRY_PAGE, (b.page + 1) * TRY_PAGE).map(tile).join('')}</div>${pagerHTML(b.page, pages, 'data-try="page" data-tv', t.tryCount(num(list.length)))}`
         : `<div class="cc-btc">${x.pool ? t.tryNoHit : t.tryWait}</div>`) + '</div>';
   }
-  // What Find what to train found, the best first: each change with what it takes, what it brings in this fight (the
-  // time to a catch it saves, or the wins an hour, the chance, or how far it gets that it adds, or the time of a win it
-  // saves) over what that comes to, and Try, which makes it on the team above, or takes it off again
+  // A Pokémon to train as found: its name, what it evolves into with it; and its training in words: the rank or level now
+  // and to be, and the stat its taste raises
+  const tryName = (s) => { const m = tryMon(s); return m.id === s.mon.id ? nameOf(m.id) : esc(T().btEvolved(rawName(s.mon.id), rawName(m.id))); };
+  function tryGrows({ mon, ed, ...s }) {
+    const t = T(), up = ed.taste?.up[0], roman = (n) => RANKS[n] || n || 0;
+    return [ed.rank != null ? t.tryPlanRank(roman(mon.rank), roman(ed.rank)) : ed.full ? t.tryPlanLevel(mon.level, tryMon({ mon, ed, ...s }).level) : '', up ? t.tryUp(t.gtStats[up], Math.round(100 * NS.CONFIG.TASTES.CAP)) : ''].filter(Boolean);
+  }
+  // What Find what to train found, the best first: each Pokémon of the box with whom it takes the place of, its training
+  // and what that takes, what it brings in this fight (the time to a catch it saves, or the wins an hour, the chance, or
+  // how far it gets that it adds, or the time of a win it saves) over what that comes to, and Try, which puts it in the
+  // team above, or takes it out again
   function tryFindsHTML(f, x) {
     const t = T(), F = x.find;
     if (!F?.list) return '';
     if (F.plan) return tryPlanHTML(f, x);
     if (!F.list.length) return `<div class="cc-btc">${F.sure ? t.trySure : t.tryNone}</div>`;
-    const roman = (r) => RANKS[r] || r, chance = (r) => Math.round((100 * r.wins) / r.n), hour = (r) => (r.wins ? tryHourly(r) : 0), secs = (r) => Math.round(btRunSecs(r.steps));
+    const sig = trySig(x.slots), chance = (r) => Math.round((100 * r.wins) / r.n), hour = (r) => (r.wins ? tryHourly(r) : 0), secs = (r) => Math.round(btRunSecs(r.steps));
     // What it brings, then what that makes; a team that never won before has no time to save
     const far = (r, b) => [`+${+(tryFarPct(r) - tryFarPct(b)).toFixed(1)}%`, t.tryFarTo(tryFarPct(r))], less = (r, b) => tryPer(r) < tryPer(b);
     const gain = (r, b) => (!r.wins ? far(r, b)
@@ -100,17 +108,14 @@
       : chance(r) > chance(b) ? [`+${chance(r) - chance(b)}%`, `${t.tryWin} ${chance(r)}%`]
       : r.wins < r.n ? far(r, b) : [`−${t.trySecs(secs(b) - secs(r))}`, t.trySecs(secs(r))]);
     const row = (it, n) => {
-      const s = it.slots[it.i], m = s && tryMon(s), r = it.r, up = it.ed?.taste?.up[0], on = tryHas(x, it), [more, makes] = gain(r, F.ref);
-      const here = tryChange(it).some(([u]) => x.slots.some((z) => z.mon.uid === u));   // none left to change once swapped out
-      const what = m ? (it.k === 'rank' ? t.tryToRank(roman(m.rank)) : it.k === 'full' ? t.btTrained(m.level) : t.tryUp(t.gtStats[up], Math.round(100 * NS.CONFIG.TASTES.CAP))) : it.k === 'rank' ? t.tryAllRank(roman(it.rank)) : t.tryAllTaste;
-      const all = m ? null : it.on.map((i) => tryCosts({ mon: it.slots[i].mon, ed: { [it.k]: it.slots[i].ed[it.k] } })).reduce((sum, c) => sum + (c.rank?.need || 0) + (c.taste ? (c.taste.rainbow || 0) + c.taste.fed : 0), 0);
-      const cost = m ? (it.k === 'full' ? esc(t.tryLvNow(s.mon.level)) : tryCostHTML({ mon: s.mon, ed: it.ed })) : esc(t.tryTeamOf(it.on.length, it.k === 'rank' ? t.tryGemsN(all) : t.tryBlocksN(all)));
-      const pic = m ? tryPic(m) : `<img src="${esc(itemSrc(it.k === 'rank' ? `gem-${NS.Game.DEX[tryMon(it.slots[it.on[0]]).id].types[0]}` : 'mystery-candy'))}" width="26" height="26" alt="">`;
-      return `<li><span class="cc-sp">${pic}</span><span class="cc-btname"><b>${m ? `${nameOf(m.id)} · ` : ''}${esc(what)}</b>${cost ? `<small>${cost}</small>` : ''}</span>`
+      const s = it.slots[it.i], was = F.team[it.i], r = it.r, on = trySig(it.slots) === sig, [more, makes] = gain(r, F.ref);
+      const place = !was ? t.tryJoins : was.mon.uid === s.mon.uid ? t.tryIn : t.tryFor(tryMon(was).id === tryMon(s).id ? null : rawName(tryMon(was).id));
+      return `<li><span class="cc-sp">${tryPic(tryMon(s))}</span><span class="cc-btname"><b>${tryName(s)}</b><small>${esc(place)}</small></span>`
         + `<span class="cc-btk" title="${esc(t.btWon(r.wins, r.n))}"><b class="cc-okc">${tryNum(more)}</b><span class="cc-btt">${esc(makes)}</span></span>`
-        + `<button type="button" class="cc-radd${on ? ' cc-in' : ''}" data-try="use" data-tv="${n}" aria-pressed="${on}"${here ? '' : ' disabled'}>${on ? ico('check') : ''}${on ? t.tryUsed : t.tryUse}</button></li>`;
+        + `<small class="cc-trytake">${tryGrows(s).map((g) => `<span class="cc-tryc">${esc(g)}</span>`).join('')}${tryCostHTML(s)}</small>`
+        + `<button type="button" class="cc-radd${on ? ' cc-in' : ''}" data-try="use" data-tv="${n}" aria-pressed="${on}">${on ? ico('check') : ''}${on ? t.tryUsed : t.tryUse}</button></li>`;
     };
-    return `<ol class="cc-tryfinds">${F.list.map(row).join('')}</ol>${F.sig === trySig(x.slots) ? '' : `<div class="cc-btc">${t.tryOld}</div>`}`;
+    return `<ol class="cc-tryfinds">${F.list.map(row).join('')}</ol>${F.sig === sig ? '' : `<div class="cc-btc">${t.tryOld}</div>`}`;
   }
   // The least training found for the fight (tryPlan): what the team comes to and takes in all, with Try, which puts it in
   // the editor, or the one before it back; then each of it, the most to train first: its rank or level now and to be, the
@@ -118,13 +123,12 @@
   function tryPlanHTML(f, x) {
     const t = T(), { never, far, slots, r, most } = x.find.plan, pct = (v) => Math.round(100 * v);
     if (never) return `<div class="cc-btc">${t.tryPlanNever(pct(far))}</div>`;
-    const on = trySig(x.slots) === trySig(slots), roman = (n) => RANKS[n] || n || 0, train = slots.filter((s) => Object.keys(s.ed).length);
+    const on = trySig(x.slots) === trySig(slots), train = slots.filter((s) => Object.keys(s.ed).length);
     const costs = train.map(tryCosts), sum = (of) => costs.reduce((n, c) => n + of(c), 0), gems = sum((c) => c.rank?.need || 0), blocks = sum((c) => (c.taste ? (c.taste.rainbow || 0) + c.taste.fed : 0));
     const when = tryCatches(f) ? `${t.tryCatch} ${ugHM(tryCatchMs(r))}` : tryAgain(f) ? t.tryPerHour(tryHourly(r)) : '';
     const row = (s) => {
-      const m = tryMon(s), e = s.ed, up = e.taste?.up[0], grows = [e.rank != null ? t.tryPlanRank(roman(s.mon.rank), roman(e.rank)) : e.full ? t.tryPlanLevel(s.mon.level, m.level) : '', up ? t.tryUp(t.gtStats[up], Math.round(100 * NS.CONFIG.TASTES.CAP)) : ''].filter(Boolean);
-      const cost = tryCostHTML(s), name = m.id === s.mon.id ? nameOf(m.id) : esc(t.btEvolved(rawName(s.mon.id), rawName(m.id)));
-      return `<li><span class="cc-sp">${tryPic(m)}</span><span class="cc-btname"><b>${name}</b>${cost ? `<small>${cost}</small>` : ''}</span>`
+      const grows = tryGrows(s), cost = tryCostHTML(s);
+      return `<li><span class="cc-sp">${tryPic(tryMon(s))}</span><span class="cc-btname"><b>${tryName(s)}</b>${cost ? `<small>${cost}</small>` : ''}</span>`
         + `<span class="cc-btk">${grows.length ? `<b>${esc(grows[0])}</b>${grows[1] ? `<span class="cc-btt">${esc(grows[1])}</span>` : ''}` : `<span class="cc-okc">${t.tryPlanReady}</span>`}</span></li>`;
     };
     return `<ol class="cc-tryfinds cc-tryplan"><li class="cc-tryall"><span class="cc-btname"><b>${tryNum([t.tryPlanWin(Math.round((100 * r.wins) / r.n)), when].filter(Boolean).join(' · '))}</b>`

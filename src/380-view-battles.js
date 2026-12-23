@@ -159,15 +159,17 @@
       sub = [t.btWbDay(st.day + 1, C.SHIELD_DAYS), st.boost > 1 ? t.btWbBoost(st.boost) : '', t.btWbLeft(f.left)].filter(Boolean).join(' · ');
     } else {
       // A gym or a chapter with no gym: the chapter's name (a gym's named after its badge; with its region when another),
-      // the chapter its way starts from when it is another, and whether you are at it; the leader or boss as the game
-      // draws them (named on hover), else the boss's last Pokémon, as the opponent row shows the team
+      // the chapter its way starts from when it is another (a League beaten goes by its own name), what it is best to
+      // play again for, and whether you are at it; the leader or boss as the game draws them (named on hover), else the
+      // boss's last Pokémon, as the opponent row shows the team
       const st = f.boss || f.gym;
       img = btTrainerSrc(st); imgTip = img ? tr(st.leader || st.trainer || st.name || '') : '';
       // A gym's badge as the game draws it, beside the name it gives the chapter
       if (st?.badge) try { const b = NS.STORY.badgeHtml(st.badge, 1, 'cc-si'); if (b) badge = `<span class="cc-btbadge" title="${esc(placeName(f.ch))}">${b}</span>`; } catch {}
       icon = btGymTeam(f).at(-1)?.[0];
-      name = esc(placeName(f.ch));
-      sub = [f.from < f.ch ? esc(t.btWayFrom(placeName(f.from))) : '', f.here ? t.btHere : ''].filter(Boolean).join(' · ');
+      const whole = !f.next && f.from < f.ch;
+      name = esc(whole ? t.btLeagueName(regionName(f.reg)) : placeName(f.ch));
+      sub = [f.best ? t.btLoopFor[f.best] : '', f.from < f.ch && !whole ? esc(t.btWayFrom(placeName(f.from))) : '', f.here ? t.btHere : ''].filter(Boolean).join(' · ');
     }
     // A daily fight the game has yet to load says what loads it, and has nothing to work out until then
     const idle = btUnloaded(f);
@@ -274,8 +276,8 @@
     if (back && !job && !rows.includes(back)) rows += btBackRow(was.team, back);
     // What the time away brings there, where the game is at it before the fight is worked out too
     folds = castRowHTML(f, job ? null : r) + folds;
-    // A gym's leader's team, its levels on the sprites, under the level cap there, heading the rows
-    if (f.kind === 'gym') rows = btLineHTML(t.btFoeTeam, `<span class="cc-btl">${esc(t.btCap(f.cap))}</span>`, `<span class="cc-ugsp">${btGymTeam(f).map(([id, lv]) => `<span class="cc-pic" title="${esc(`${rawName(id)} Lv.${lv}`)}">${spr(id, 30, 26)}<i class="cc-lvb">${lv}</i></span>`).join('')}</span>`) + rows;
+    // A gym's leader's team, its levels on the sprites, under the level cap there while it is ahead, heading the rows
+    if (f.kind === 'gym') rows = btLineHTML(t.btFoeTeam, f.next ? `<span class="cc-btl">${esc(t.btCap(f.cap))}</span>` : '', `<span class="cc-ugsp">${btGymTeam(f).map(([id, lv]) => `<span class="cc-pic" title="${esc(`${rawName(id)} Lv.${lv}`)}">${spr(id, 30, 26)}<i class="cc-lvb">${lv}</i></span>`).join('')}</span>`) + rows;
     return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${img ? `<img src="${esc(img)}" width="28" height="28" alt=""${imgTip ? ` title="${esc(imgTip)}"` : ''}>` : icon != null ? spr(icon, 32, 28, shiny) : ''}</span>${badge}<span class="cc-btname"><b>${name}</b><small>${sub}</small></span>${qBtn}${btn}</div>${steps}${rows ? `<div class="cc-btg">${rows}</div>` : ''}${body}${folds}</div>`;
   }
   // Apply for a team (which: the best, or a gym planner's trained one; with bans, Apply bans), waiting for the fight, run
@@ -420,7 +422,9 @@
     // The kind of fight is the one gold choice, "?" beside it; the regions under it are quieter. Work out all shares the
     // card's first row: the regions', else the least share of wins', else the title's
     const tabs = views.length > 1 ? `<div class="cc-btviews">${seg(' cc-views', 'data-bt-view', views.map((v) => [v, t.btTabs[v], job && kindOf(job) === v]), view)}${helpBtn('battle')}</div>` : '';
-    const title = { raid: t.btRaids, zone: t.btLegends, elite: t.btElite, mega: t.btMega, league: t.btLeague, gym: t.btGyms }[view];
+    // With no gym ahead, the maps to play again and again, and how to have any other worked out
+    const loops = view === 'gym' && !list.some((f) => f.next);
+    const title = { raid: t.btRaids, zone: t.btLegends, elite: t.btElite, mega: t.btMega, league: t.btLeague, gym: loops ? t.btLoops : t.btGyms }[view];
     // Work out all: the fights of this tab that can be worked out, in the list's order; while it runs, the one at and Stop
     const keys = list.filter((f) => !btOff(f)).map((f) => f.key);
     const all = btAll ? `<span class="cc-meta">${Math.min(btAll.at + 1, btAll.keys.length)}/${btAll.keys.length}</span><button type="button" class="cc-radd" data-bt-stop>${t.btStop}</button>`
@@ -436,6 +440,6 @@
     const card = (f) => (!idle.includes(f) ? btRowHTML(f, fights) : f === idle[0] ? btRaidsIdleHTML(idle.length) : '');
     // Arceus keeps its place after the draw when it has no fight to work out
     const wbIdle = view === 'raid' && !list.some((f) => f.kind === 'wb' || f.kind === 'wbz') ? btWbIdleHTML() : '';
-    return `${tabs}<div class="cc-sec">${head}${was}${view === 'raid' ? btDrawHTML(draw) : ''}${wbIdle}${list.map(card).join('')}</div>`;
+    return `${tabs}<div class="cc-sec">${head}${loops ? `<div class="cc-btc">${t.btLoopAny}</div>` : ''}${was}${view === 'raid' ? btDrawHTML(draw) : ''}${wbIdle}${list.map(card).join('')}</div>`;
   }
 

@@ -21,9 +21,9 @@
   // each loop of a raid throws one ball, and a fight the queue plays again and again gives more wins an hour with it
   const BT_FASTER = 0.97;
   // Fights played again and again: a chapter's Mega Raid, for its stone's wins, a legend zone, replayed by the queue
-  // until the catch, and Arceus's capture fight, each win a Ball at the game's rate. Their search goes on past a team
-  // winning every run, within its cap, for one as sure and faster.
-  const btFarmed = (f) => f.kind === 'mch' || f.kind === 'zone' || f.kind === 'wbz';
+  // until the catch, Arceus's capture fight, each win a Ball at the game's rate, and a chapter beaten already (btGymList).
+  // Their search goes on past a team winning every run, within its cap, for one as sure and faster.
+  const btFarmed = (f) => f.kind === 'mch' || f.kind === 'zone' || f.kind === 'wbz' || (f.kind === 'gym' && !f.next);
   // The steps a team's won runs took on average (btTrial); Infinity with none won
   const btWonSteps = (rs) => { const won = rs.filter((r) => r.win && r.steps > 0); return won.length ? won.reduce((s, r) => s + r.steps, 0) / won.length : Infinity; };
   // A run of these steps in seconds of the game's time at the speed set: each step one action, ACTION_MS at the pace of
@@ -189,18 +189,20 @@
     const runs = day && rec?.played === day.day ? +(rec.runs ?? 1) || 0 : 0;
     return { runs, per, played: !!day && runs >= per };
   }
-  // The fights ahead in the story: the chapter played when you replay it (beaten already), then the next BT_GYMS from
-  // the furthest chapter reached, in story order and on into the next regions while they are open: each gym not beaten
-  // yet (a League's members as well) and each chapter with no gym, ended by its boss (the step the game marks so, else
-  // its last battle). Once the furthest chapter reached is a League's, until the League is beaten (Game.regionDone),
+  // The fights ahead in the story (next): BT_GYMS of them from the furthest chapter reached, in story order and on into
+  // the next regions while they are open: each gym not beaten yet (a League's members as well) and each chapter with no
+  // gym, ended by its boss (the step the game marks so, else its last battle).
+  // Once the furthest chapter reached is a League's, until the League is beaten (Game.regionDone),
   // the League's fights all instead, as a defeat at any of them sends the team back to its first. A chapter is played
   // alone from its start (from), as a defeat sends the team back there; a League's member from its first member's,
   // where a defeat in a League sends it. Each with the level cap the game holds while the chapter is the one to clear,
   // as STORY.levelCap has it: the cap (STORY.capOf: an ace's level and margin) of the next chapter its region caps
   // (STORY.nextGymOf: one with a gym, or any where the region caps every chapter), at most the top level. The story's
-  // last chapter stays the furthest once beaten, its leader told by the game's own records (gymBeaten); with nothing
-  // left ahead in the regions open, there is nothing to get ready for, and the chapter replayed is not listed either.
-  const BT_GYMS = 3;
+  // last chapter stays the furthest once beaten, its leader told by the game's own records (gymBeaten).
+  // Before them the chapter you are in when it is beaten already, to play again: a League whole, as the game goes on
+  // from each member to the next. With nothing left ahead in the regions open, it is there wherever you are, before the
+  // maps best to play again and again: the last of these regions, Kanto's being its League, and what for (best).
+  const BT_GYMS = 3, BT_LOOPS = { kanto: 'xp', unova: 'both', kalos: 'money' };
   function btGymCap(ch) {
     const ST = NS.STORY, top = NS.CONFIG.MAX_LEVEL || 100;
     try {
@@ -215,10 +217,10 @@
     const CH = NS.STORY.CHAPTERS || [], here = adv.chapter | 0, top = adv.unlocked | 0, out = [];
     const gymsOf = (ch) => (CH[ch]?.steps || []).filter((s) => s.kind === 'gym'), gymOf = (ch) => gymsOf(ch)[0] || null;
     const league = (ch) => { try { return NS.STORY.leagueOf(ch) || null; } catch { return null; } };
-    const add = (ch, next) => {
-      const gym = gymNow(gymOf(ch)), boss = gym ? null : btBossOf(ch);
+    const add = (ch, next, best = null) => {
+      const gym = gymNow(gymOf(ch)), boss = gym ? null : btBossOf(ch), way = league(ch) || [ch];
       if (!gym && !boss) return false;
-      out.push({ kind: 'gym', key: `gym:${ch}`, ch, from: league(ch)?.[0] ?? ch, reg: regionOfCh(ch), gym, boss, here: ch === here, next, cap: btGymCap(ch) });
+      out.push({ kind: 'gym', key: `gym:${ch}${next ? '' : ':again'}`, ch, from: way[0], reg: regionOfCh(ch), gym, boss, here: next ? ch === here : way.includes(here), next, best, cap: next ? btGymCap(ch) : null });
       return true;
     };
     const reg = regionOfCh(top);
@@ -233,7 +235,12 @@
         if (add(ch, true)) n++;
       }
     }
-    if (out.length && here < top && regionOpen(regionOfCh(here)) && !lg?.includes(here) && add(here, false)) out.unshift(out.pop());
+    const done = !out.length, at = league(here)?.at(-1) ?? here;
+    if (done) for (const [reg, best] of Object.entries(BT_LOOPS)) {
+      const ch = NS.STORY.chaptersOf(reg).at(-1);
+      if (ch <= top && regionOpen(reg)) add(ch, false, best);
+    }
+    if ((done || here < top) && regionOpen(regionOfCh(here)) && !lg?.includes(here) && !out.some((f) => f.ch === at) && add(at, false)) out.unshift(out.pop());
     return out;
   }
   // The team met at the end: the leader's as the game fields it at its gym, levels and all, or the boss's as the game
@@ -410,16 +417,20 @@
   // one), and whether it is night: what the game's battle reads of the clock, as each scales the damage of some types
   // (WEATHER.damageMult), night indoors too. With the chapter played in (ch), by which the game tells both
   const btSkyAt = (node) => ({ node, ch: NS.Game.S.adv.chapter, w: NS.WEATHER.current(node) || null, can: !!NS.WEATHER.hours(node, 1), night: NS.DAYTIME.phase().key === 'night' });
+  // The roaming legends of the save (roam) as a fight is played on a copy: each stays where it is, as the game moves on
+  // those whose time is up, by chance, and one gives the chapter it is in its weather. None for a chapter's Mega Raid: one
+  // in its chapter keeps it shut with that weather, and is gone by the hour it is up
+  const btRoam = (f, roam) => (f.kind === 'mch' ? { at: {}, caught: (NS.CONFIG.ROAMING?.GROUPS || []).flatMap((g) => g.ids) }
+    : { caught: [], ...roam, at: Object.fromEntries(Object.entries(roam?.at || {}).map(([id, x]) => [id, { ...x, until: Infinity }])) });
   // The same for a fight worked out (r.sky, as its runs were played), now, or, for one shut now, as it next opens (at),
   // as it would be played then (btWhen): of the step they were played on. A gym is played in its way's chapter, a roaming
-  // legend in the one it is in, any other in the one you go in from, a chapter's Mega Raid too. Asked on a copy where the
-  // roaming legends stay put, as the game's weather moves on those whose time is up, and kept a minute
+  // legend in the one it is in, any other in the one you go in from, a chapter's Mega Raid too. Asked on a copy with the
+  // roaming legends as its runs have them (btRoam), and kept a minute
   function btSkyNow(f, r) {
     const G = NS.Game, S = G.S, ch = f.kind === 'gym' ? r.sky.ch : f.kind === 'roam' ? f.ch : S.adv.chapter, stamp = [Math.floor(gameNow() / 60000), ch, f.up, NS.WEATHER.forced].join();
     if (r.skyNow?.stamp === stamp) return r.skyNow;
     const at = btWhen(f) || null, node = f.kind === 'roam' || (btZone(f) && f.kind !== 'mch') ? { ...r.sky.node, ch } : r.sky.node;
-    const stay = Object.fromEntries(Object.entries(S.roam?.at || {}).map(([id, x]) => [id, { ...x, until: Infinity }]));
-    const copy = { ...S, adv: { ...S.adv, chapter: ch }, roam: { ...S.roam, at: stay }, mega: JSON.parse(JSON.stringify(S.mega || {})) };
+    const copy = { ...S, adv: { ...S.adv, chapter: ch }, roam: btRoam(f, S.roam), mega: JSON.parse(JSON.stringify(S.mega || {})) };
     return (r.skyNow = { stamp, at, ...G.sandbox(copy, () => {
       G.setClock(at);
       try { return btSkyAt(node); } finally { G.setClock(null); }
@@ -485,7 +496,7 @@
         Object.assign(adv, { event: null, tower: null, league: null, zone: null, battle: null, pending: null });
         // Going to the fight's region over a link swaps in the team kept on that side: the team tried goes back in
         G.enterRegion(f.reg);
-        Object.assign(S, { team, road: null, eventTeams: {} });
+        Object.assign(S, { team, road: null, eventTeams: {}, roam: btRoam(f, S.roam) });
         if (btElite(f)) {
           const LZ = NS.LegendZones, rec = S.elite?.[f.id], tiers = NS.CONFIG.ELITE?.TIERS || [];
           const top = Math.max(5, ...tiers);

@@ -217,16 +217,12 @@
   const ugCandy = () => new Set((Array.isArray(NS.Game.S.candy?.run?.mons) ? NS.Game.S.candy.run.mons : []).map((m) => m?.src));
   // Who can go, as Underground.why has it: in your PC, party and buddy included, allowed in Sinnoh while the regions are
   // apart, and not gone yet today; those on a Candy Factory run too, which the game keeps from going till it ends, as
-  // they will go then (the teams show them faded: ugOut). With ugLend, those your friends can lend for it as well. With
-  // their stats now and the sum of them, and how their types fare in each tunnel (ugFit), which pick who goes alone
-  // first there.
-  let ugLend = store.get('ugLend', true) !== false;
-  // What your friends can lend an expedition now, one a team (lendable). Only the port plays them (ugPlay), and only on
-  // known seeds are they weighed
-  const ugLends = () => (ugSeeded() && ugPort() ? lendable('sinnoh') : []);
-  function ugPool(st) {
+  // they will go then (the teams show them faded: ugOut). And those your friends can lend for it (lent), one a team. With
+  // their stats now and the sum of them, and how their types fare in each tunnel (ugFit), which pick who goes alone first
+  // there.
+  function ugPool(st, lent) {
     const G = NS.Game, out = [], themes = st.C.THEMES.map((x) => x.key);
-    for (const mon of [...(G.S.mons || []), ...(ugLend ? ugLends() : [])]) {
+    for (const mon of [...(G.S.mons || []), ...lent]) {
       if (!mon?.uid || st.used[mon.uid]) continue;
       try { if (G.can(mon, 'region', 'sinnoh')) continue; } catch { continue; }
       let stats = {};
@@ -505,17 +501,20 @@
   }
   // The tunnels the plan's bays go to (ugPlanned), then what to send. A tunnel's search stands alone (its own threes,
   // its own floors in the memo), so the order changes nothing found. On known seeds the plan is the day's (ugDayPlan).
-  // keys: each planned Pokémon as it was when the search began, to tell when one has changed since, meanwhile too (ugLive)
+  // keys: each planned Pokémon as it was when the search began, to tell when one has changed since, meanwhile too (ugLive).
+  // Those your friends can lend (lending) are weighed on known seeds, as only the port plays them (ugPlay); noLend, when
+  // no team has one: how many were weighed, else why none was ('port' without the port, to the search's end)
   async function ugFindTeams(st, job) {
-    const pool = ugPool(st), starts = ugStarts(st), seeded = ugSeeded(), n0 = ugSeedNext(st);
+    const lend = lending('sinnoh'), plays = () => !!(ugSeeded() && ugPort());
+    const pool = ugPool(st, plays() ? lend.list : []), starts = ugStarts(st), seeded = ugSeeded(), n0 = ugSeedNext(st);
     const out = { day: st.day, ids: st.slots.map(ugSlotId).filter(Boolean), pool: pool.length, plan: null, n: seeded ? n0 : null };
     if (pool.length < 3) return out;
     job.exact = seeded;
     job.memo = seeded ? new Map() : ugMemoOf(st.day);
     const had = new Map(pool.map((p) => [p.mon.uid, ugMonKey(p.mon)]));
     const planned = (plan) => {
-      const keys = new Map([...(plan?.steps || []), ...(plan?.later || [])].flatMap((x) => x.mons || []).map((m) => [m.uid, had.get(m.uid)]));
-      return Object.assign(out, { plan, keys });
+      const mons = [...(plan?.steps || []), ...(plan?.later || [])].flatMap((x) => x.mons || []), keys = new Map(mons.map((m) => [m.uid, had.get(m.uid)]));
+      return Object.assign(out, { plan, keys, noLend: mons.some((m) => m.lent) ? null : !lend.list.length ? lend.shut : plays() ? lend.list.length : 'port' });
     };
     if (seeded) return planned(await ugDayPlan(st, pool, starts, n0, job));
     const bays = ugPlanned(st).map((b) => ({ bay: b.bay, th: b.next, seed: null, key: b.next }));

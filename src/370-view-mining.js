@@ -115,9 +115,7 @@
       body = (redo ? note(redo) : '')
         + (st.left ? ugPlanHTML(st, bays, live, go, twins, why) : `<div class="cc-empty">${t.ugNoneLeft}</div>`);
     }
-    // Whether the teams may take those friends lend, while any can be borrowed
-    const lends = ugLends().length, tl = lends ? tog('uglend', ugLend, t.ugLend(lends), t.ugLendTip) : '';
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugPlan}</span>${helpBtn('ugPlan')}${btn}</div>${tl}${bar}${body}</div>`;
+    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugPlan}</span>${helpBtn('ugPlan')}${btn}</div>${bar}${body}</div>`;
   }
   // What to send (ugLive): each planned bay with its tunnel and team, marked to send now or once back, numbered on known
   // seeds in the order to send them (gone once one leaves out of it), with its start floor and the floors it gets to and,
@@ -125,7 +123,7 @@
   // day's later runs (ugDayPlan), numbered as they leave from now, round after round once every bay is back, each with
   // the bay likely to send it, its tunnel's odds and the floors it gets to on them (estimates) and its team; still there
   // once the plan's bays have all left. Any runs left today beyond these go to tunnels the bays draw as they leave, so
-  // they are worked out then.
+  // they are worked out then. Above them, when none has a friend's Pokémon, why (noLend).
   function ugPlanHTML(st, bays, live, go, twins, why) {
     const t = T(), { steps } = live, exact = ugBest.n != null;
     const n = ugSeedNext(st), later = (ugBest.plan.later || []).filter((h) => h.seed >= n);
@@ -152,8 +150,8 @@
       const sure = h.odds.length === 1 ? h.odds[0][0] : null;
       html += row([t.ugNth(h.seed - n + 1), h.bay != null && t.ugBay(h.bay + 1), sure && ugThemeTag(sure)].filter(Boolean).join(' · '), '', `${sure ? '' : ugOddsHTML(h.odds)}${ugTeamHTML(h.mons, twins, why, true)}`, false, deep(h.start, h.floors, t.ugReachLaterTip, true));
     }
-    const more = live.more - later.length;
-    return `<div class="cc-ugs">${html}${more > 0 ? `<div class="cc-ugn">${t.ugMore(more)}</div>` : ''}</div>`;
+    const more = live.more - later.length, no = ugBest.noLend, line = (s) => `<div class="cc-ugn">${s}</div>`;
+    return `<div class="cc-ugs">${no ? line(t.ugLendShut[no] || t.ugLendNone(no)) : ''}${html}${more > 0 ? line(t.ugMore(more)) : ''}</div>`;
   }
   // The floors of an expedition's legendary and Supreme geodes ({ f, t } each), by the game's icon for each tier
   const ugLegendHTML = (list) => [4, 3].map((i) => list.filter((x) => x.t === i).map((x) => x.f)).map((fs, j) => (fs.length
