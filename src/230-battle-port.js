@@ -1183,6 +1183,9 @@
       const dice = G.awayDice(`under|${seed}|fight`), plan = ugPlan((job.pools ||= {})[theme.key] ||= ugPools(theme), start, G.awayDice(`under|${seed}|plan`));
       const real = G.S, fresh = G.freshState();
       fresh.mons = team.map((m) => { const c = JSON.parse(JSON.stringify(m)); delete c.hp; delete c.status; return c; });
+      // A friend's Pokémon fights as the game finds it by its uid: here a copy of its own, fresh as it leaves
+      const lent = team.filter((m) => m.lent).map((m) => { const c = JSON.parse(JSON.stringify(m)); delete c.hp; delete c.status; return [m.uid, c]; });
+      if (lent.length) fresh.fl = { copies: Object.fromEntries(lent) };
       fresh.team = fresh.mons.map((m) => m.uid); fresh.link = real.link ? JSON.parse(JSON.stringify(real.link)) : fresh.link; fresh.trainer = real.trainer; fresh.muted = true;
       const uids = fresh.team, from = real.adv, link = fresh.link && JSON.parse(JSON.stringify(fresh.link));
       const xp = Object.fromEntries(uids.map((u) => [u, []])), hp = Object.fromEntries(uids.map((u) => [u, []])), got = Object.fromEntries(uids.map((u) => [u, 0])), at = [];

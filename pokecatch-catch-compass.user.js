@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.14.3
-// @builds       6.14.3 3d4b31f6fd
+// @version      6.14.4
+// @builds       6.14.4 3d4b31f6fd
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -55,7 +55,7 @@
   // Keep Alive's copy of it (keptCopy) counts as it. BUILD, the one this version was made for, and URL are deployment
   // identifiers, not a digest of the response bytes.
   const BUILD = '3d4b31f6fd';
-  const VERSION = '6.14.3';
+  const VERSION = '6.14.4';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -602,7 +602,8 @@
       ugPlan: '推荐队伍', ugCalc: '计算', ugRecalc: '重新计算', ugStop: '停止', ugCalcing: (p) => `计算中 ${p}%`,
       ugTeamsNone: '为每个栏位找出要派的队伍',
       ugTeamsStale: '已经过了一天，重新计算一下。', ugPlanFail: '计算失败，请重试。',
-      ugOutCandy: '在糖果工厂里：这趟跑完才能派', ugOutUsed: '今天已经派过', ugOutGone: '已不在电脑里',
+      ugOutCandy: '在糖果工厂里：这趟跑完才能派', ugOutUsed: '今天已经派过', ugOutGone: '已不在电脑里', ugOutLent: '今天不能再借',
+      ugLend: (n) => `也用好友能借的（${n} 只）`, ugLendTip: '每队最多借 1 只，比只用自己的多带回一个晶洞以上才用。派出后它当天不能再借',
       ugNoneLeft: '今天的次数用完了。', ugNoTeam: '可派的宝可梦不足 3 只。', ugNoBay: '还没有栏位抽到下一条通道。',
       ugDeep: (f) => `${f} 层`,
       ugSendTo: (b) => `${b}现在派`, ugStart: (f) => `${f} 层出发`,
@@ -638,6 +639,7 @@
       btSecs: (s) => `约 ${s < 60 ? `${s} 秒` : s % 60 ? `${Math.floor(s / 60)} 分 ${s % 60} 秒` : `${s / 60} 分钟`}`, btTurns: (n) => `约 ${n} 回合`,
       btSame: '已是最佳', btApplied: '已应用', btNoWin: '一局没赢', btAll: '全部计算', btQueued: '排队中',
       btAwayIn: (s, d) => `${s} 在地下探险，${d}后回来，领取后才能应用`, btAwayBack: (s) => `${s} 已探险回来，领取后才能应用`, btAwayTag: '探险中', btLentTag: (n) => (n ? `向 ${n} 借的` : '向好友借的'),
+      btLoan: (who, mon, own) => `要借 ${who || '好友'} 的${mon}；只用自己的：${own}`,
       btNoMons: '没有能在这里出战的宝可梦', btFail: '计算失败，再试一次', btNone: '现在没有可以计算的对战',
       btUpdWait: '刷新游戏后才能计算',
       btBanHead: '禁用招式', btBanWith: '禁用后', btBanKeep: (m) => `只用 ${m}`, btBanKeepSt: (m) => `变化招式只用 ${m}`,
@@ -752,8 +754,8 @@
         ugAhead: '每次探险掉什么，出发时由它的编号定好，和派谁、去哪条通道都无关，队伍只决定能走多深。这里按顺序列出今天剩下每一次会出的晶洞，传说和至尊晶洞标出层数。有派遣建议的，按建议的出发层，算到那支队伍能到的层数（后面几轮按各条通道的机会平均）。其余的假定能走到你到过的最深层，取晶洞最值钱的出发层；队伍实际可能走不到那么深，带回的反而少。派遣以推荐队伍的出发层为准。',
         ugFossil: '复活的化石是不是异色，由存档里的化石计数事先定好，所以能算出往后第几只是异色。',
         ugGeode: '晶洞开出哪颗宝石，由存档里这一档已开的数量事先定好，所以能列出接下来每一颗。宝石从你拥有的宝可梦的属性里抽，抓到新属性后可能会变。金框比晶洞高一档，蓝框还会掉超级进化石，绿框是手上的晶洞现在开就会得到的。',
-        ugPlan: '用照搬游戏代码的模拟（不存档）为每个栏位的下一条通道找出要派的队伍，同一只宝可梦不会派两次。灰色的现在派不出去，鼠标移上去看原因。\n每一次掉什么由编号定好，所以派哪几个栏位、按什么顺序派也一起挑好了：按编号顺序派，并用「应用」设好队伍顺序和出发层，结果才准。\n还会把今天剩下的每一次都排上：一轮派完，等所有栏位都回来再派下一轮，那时每条通道都已知道，重新计算就能挑出最合适的搭配。后面几轮的通道出发时才抽，就按游戏的抽法算出每条通道的机会，按期望安排队伍（所有晶洞按碎片价值算，传说和至尊另加），强队留给能多拿的那一次。',
-        battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍；队伍里有向好友借的宝可梦，也算在内。团体战还会从好友能借给你的宝可梦里挑最多 4 只，空位由训练家补上；借来的一开打，当天就不能再借。「应用」像在游戏里选队一样换上它，道馆和游荡神兽换的是主队伍，点「还原原来的队伍」就换回来。胜率旁边是模拟的局数和赢的局数，下面是赢一场的用时（按现在的游戏速度；团体战是打倒首领的回合数），胜率一样时选赢得更快的；写着「差不多」的，不比现在的队伍明显更好。「当前」是游戏现在会派上场的队伍，变灰的按规则不能上。一局都赢不了时，还会写出打得最远的一队，点「怎么练」就找练哪几只能赢。天气和昼夜会影响伤害，卡片上写着胜率按哪种算，变了会提示重新计算。传说区域的天气跟着你进去时所在的章节走；没进去时，按点「计算」那一刻所在的章节算。传说超级团体战在游戏预告下一场后就会列出，按开放时计算；卡片上可以点选要算的阶（捕获、精英 I 到 V、✦），打过的带 ✓。还没抓到的游荡神兽也列在「传说」里：在它现在所在的章节、它带来的天气下，队伍满血时遇到它来算，路上的对战不算在内。传说区域、章节的超级团体战和阿尔宙斯的捕获战要反复打：首领的血量不随上场的数量变，每只宝可梦都要轮流出手，弱的那只只会拖慢，所以推荐的队伍可能不满 6 只。传说区域、游荡神兽、精英和超级团体战还会试禁用招式（只留能让对手中毒、灼伤或麻痹的招式），明显更好、另测 120 场仍然更好才列出，胜率按那 120 场算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。对战塔会试让等阶 II 及以下的宝可梦攻击招式只用能让对手中毒或灼伤的，同样的局数平均高 1 层以上才列出；对战塔每一局按开始时的禁用打到底，所以新的一局开始前「应用禁用」，开始后就可以「还原禁用」。追捕队列换队时不设禁用。',
+        ugPlan: '用照搬游戏代码的模拟（不存档）为每个栏位的下一条通道找出要派的队伍，同一只宝可梦不会派两次。灰色的现在派不出去，鼠标移上去看原因。\n每一次掉什么由编号定好，所以派哪几个栏位、按什么顺序派也一起挑好了：按编号顺序派，并用「应用」设好队伍顺序和出发层，结果才准。\n还会把今天剩下的每一次都排上：一轮派完，等所有栏位都回来再派下一轮，那时每条通道都已知道，重新计算就能挑出最合适的搭配。后面几轮的通道出发时才抽，就按游戏的抽法算出每条通道的机会，按期望安排队伍（所有晶洞按碎片价值算，传说和至尊另加），强队留给能多拿的那一次。\n打开「也用好友能借的」，每队最多借 1 只，还是优先用自己的；点「应用」才会借，派出后它当天不能再借。',
+        battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍；队伍里有向好友借的宝可梦，也算在内。传说区域、精英、超级团体战和精英联盟，自己的赢不满时还会看好友现在能借的 1 只：明显更好才用，点「应用」才会借。团体战还会从好友能借给你的宝可梦里挑最多 4 只，空位由训练家补上；借来的一开打，当天就不能再借。「应用」像在游戏里选队一样换上它，道馆和游荡神兽换的是主队伍，点「还原原来的队伍」就换回来。胜率旁边是模拟的局数和赢的局数，下面是赢一场的用时（按现在的游戏速度；团体战是打倒首领的回合数），胜率一样时选赢得更快的；写着「差不多」的，不比现在的队伍明显更好。「当前」是游戏现在会派上场的队伍，变灰的按规则不能上。一局都赢不了时，还会写出打得最远的一队，点「怎么练」就找练哪几只能赢。天气和昼夜会影响伤害，卡片上写着胜率按哪种算，变了会提示重新计算。传说区域的天气跟着你进去时所在的章节走；没进去时，按点「计算」那一刻所在的章节算。传说超级团体战在游戏预告下一场后就会列出，按开放时计算；卡片上可以点选要算的阶（捕获、精英 I 到 V、✦），打过的带 ✓。还没抓到的游荡神兽也列在「传说」里：在它现在所在的章节、它带来的天气下，队伍满血时遇到它来算，路上的对战不算在内。传说区域、章节的超级团体战和阿尔宙斯的捕获战要反复打：首领的血量不随上场的数量变，每只宝可梦都要轮流出手，弱的那只只会拖慢，所以推荐的队伍可能不满 6 只。传说区域、游荡神兽、精英和超级团体战还会试禁用招式（只留能让对手中毒、灼伤或麻痹的招式），明显更好、另测 120 场仍然更好才列出，胜率按那 120 场算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。对战塔会试让等阶 II 及以下的宝可梦攻击招式只用能让对手中毒或灼伤的，同样的局数平均高 1 层以上才列出；对战塔每一局按开始时的禁用打到底，所以新的一局开始前「应用禁用」，开始后就可以「还原禁用」。追捕队列换队时不设禁用。',
       },
     },
     en: {
@@ -1000,7 +1002,8 @@
       ugPlan: 'Teams', ugCalc: 'Work it out', ugRecalc: 'Again', ugStop: 'Stop', ugCalcing: (p) => `Working it out ${p}%`,
       ugTeamsNone: 'Finds the team each bay sends',
       ugTeamsStale: 'A new day began since: work it out again.', ugPlanFail: 'Could not work it out; try again.',
-      ugOutCandy: 'On a Candy Factory run: can go once it ends', ugOutUsed: 'Already went today', ugOutGone: 'No longer in your PC',
+      ugOutCandy: 'On a Candy Factory run: can go once it ends', ugOutUsed: 'Already went today', ugOutGone: 'No longer in your PC', ugOutLent: 'Cannot be borrowed again today',
+      ugLend: (n) => `Friends’ Pokémon too (${n})`, ugLendTip: 'One a team at most, and only where it brings a geode more than your own; once sent, it cannot be borrowed again that day',
       ugNoneLeft: 'No expeditions left today.', ugNoTeam: 'Fewer than 3 Pokémon can go.', ugNoBay: 'No bay has drawn its next tunnel yet.',
       ugDeep: (f) => `floor ${f}`,
       ugSendTo: (b) => `${b}: send now`, ugStart: (f) => `from floor ${f}`,
@@ -1036,6 +1039,7 @@
       btSecs: (s) => `~${s < 60 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`}`, btTurns: (n) => `~${n} turns`,
       btSame: 'Best', btApplied: 'Applied', btNoWin: 'No wins', btAll: 'Work out all', btQueued: 'Queued',
       btAwayIn: (s, d) => `${s} out on an expedition, back in ${d}; Apply once collected`, btAwayBack: (s) => `${s} back from the expedition; Apply once collected`, btAwayTag: 'On an expedition', btLentTag: (n) => (n ? `Borrowed from ${n}` : 'Borrowed from a friend'),
+      btLoan: (who, mon, own) => `Borrows ${mon} from ${who || 'a friend'}; your own alone: ${own}`,
       btNoMons: 'No Pokémon can fight here', btFail: 'Could not work it out; try again', btNone: 'No fight to work out right now',
       btUpdWait: 'Reload the game to work it out',
       btBanHead: 'Move bans', btBanWith: 'With', btBanKeep: (m) => `only ${m}`, btBanKeepSt: (m) => `status moves: only ${m}`,
@@ -1147,8 +1151,8 @@
         ugAhead: 'What an expedition brings is fixed by its number as it leaves, whoever goes and whichever tunnel; the team only decides how deep it gets. Listed in order: the geodes of each run left today, Legendary and Supreme ones by floor. A run with a team planned starts where the plan says and counts down to the floor that team gets (in a later round: on its tunnel’s odds). Any other counts as if down to your deepest floor yet, from the start whose geodes are worth the most; a team may not get that deep from there and bring less. Send from the plan’s start floor.',
         ugFossil: 'Whether a revived fossil is shiny is fixed in advance by the fossil count in your save, so the next shiny is known.',
         ugGeode: 'Which gem a geode gives is fixed in advance by how many of that kind you have opened, so each one to come is listed. Gems are drawn from the types of the Pokémon you own, so a new type caught can change them. Gold: a tier above its geode; blue: a Mega Stone too; green: what the geodes you hold give now.',
-        ugPlan: 'Uses a port of the game’s own simulation (nothing saved) to find the team each bay sends to its next tunnel, no Pokémon going twice. Faded ones cannot go now: hover for why.\nWhat a run brings is fixed by its number, so it also picks which bays send and in what order: send in the numbered order, with Apply setting the team order and start floor, for these results.\nIt also plans every run left today, round by round: once a round is sent, wait till every bay is back before sending the next, so every tunnel is known by then and working it out again finds the best match. The later rounds’ tunnels are drawn as the bays leave, so by how the game draws them each tunnel’s chance is worked out, and the teams are set to bring the most on those odds (every geode by its shards, legendary and Supreme ones counting extra), a strong team waiting for the run it brings the most on.',
-        battle: 'Work it out simulates the fight on a copy of your save and finds the best team in your PC, with a friend’s Pokémon the team has borrowed. For a raid it also picks up to 4 of those your friends can lend, trainers taking the places left; once the raid starts, the borrowed are used up for the day. Apply puts it in as the game’s team picker does; for a gym or a roaming legendary, as your main team, and Put team back undoes that. Beside each chance are the runs won and played; under it, the time a win takes (at the game speed set; for a raid, the turns to bring the boss down). Of teams winning as often the faster is picked; About the same marks one not clearly better than the team you have. Current is the team the game sends in now, those its rules leave out greyed. When no team wins a run, the one that gets furthest is shown as Closest, and Train looks for which of yours to train to win. Weather and night change some damage: a card says which its chance was worked out for, and when that has changed. A legend’s zone has the weather of the chapter you go in from; until you are in it, it is worked out for the chapter you are in as you press the button. The Legendary Mega Raid is listed once the game names the next one, worked out as when it opens; its card picks the step to work out (Capture, Elite I to V, ✦), those beaten ticked. The roaming legendaries still free are under Legends too: each met by a team at full health in the chapter it is in, in the weather it brings, the fights on the way there left out. Legend zones, the chapters’ Mega Raids and Arceus’s capture fight are played again and again: the boss has the same health however many come and each Pokémon takes its turn, so a much weaker one only slows the win, and the best team may be short of six. For legend zones, roaming legendaries, Elite and Mega Raids it also tries banning moves (keeping only those that can poison, burn or paralyse the foe) and lists the bans when they clearly help and still do on 120 other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). For the Battle Tower it tries cutting the damaging moves of Pokémon of rank II or below to those that can poison or burn, listed when the same runs go a floor higher on average; a Tower run keeps the bans its Pokémon held as it started, to its end, so Apply bans before a run starts, and once it has you can Put back. The hunt queue puts teams in without bans.',
+        ugPlan: 'Uses a port of the game’s own simulation (nothing saved) to find the team each bay sends to its next tunnel, no Pokémon going twice. Faded ones cannot go now: hover for why.\nWhat a run brings is fixed by its number, so it also picks which bays send and in what order: send in the numbered order, with Apply setting the team order and start floor, for these results.\nIt also plans every run left today, round by round: once a round is sent, wait till every bay is back before sending the next, so every tunnel is known by then and working it out again finds the best match. The later rounds’ tunnels are drawn as the bays leave, so by how the game draws them each tunnel’s chance is worked out, and the teams are set to bring the most on those odds (every geode by its shards, legendary and Supreme ones counting extra), a strong team waiting for the run it brings the most on.\nWith Friends’ Pokémon too, a team may take one your friends can lend, your own still coming first; it is borrowed only once you press Apply, and cannot be borrowed again that day once sent.',
+        battle: 'Work it out simulates the fight on a copy of your save and finds the best team in your PC, with a friend’s Pokémon the team has borrowed. In a legend zone, Elite, Mega Raid or Elite League your own do not win every time, it also weighs one your friends can lend now: used only where it clearly does better, and borrowed only once you press Apply. For a raid it also picks up to 4 of those your friends can lend, trainers taking the places left; once the raid starts, the borrowed are used up for the day. Apply puts it in as the game’s team picker does; for a gym or a roaming legendary, as your main team, and Put team back undoes that. Beside each chance are the runs won and played; under it, the time a win takes (at the game speed set; for a raid, the turns to bring the boss down). Of teams winning as often the faster is picked; About the same marks one not clearly better than the team you have. Current is the team the game sends in now, those its rules leave out greyed. When no team wins a run, the one that gets furthest is shown as Closest, and Train looks for which of yours to train to win. Weather and night change some damage: a card says which its chance was worked out for, and when that has changed. A legend’s zone has the weather of the chapter you go in from; until you are in it, it is worked out for the chapter you are in as you press the button. The Legendary Mega Raid is listed once the game names the next one, worked out as when it opens; its card picks the step to work out (Capture, Elite I to V, ✦), those beaten ticked. The roaming legendaries still free are under Legends too: each met by a team at full health in the chapter it is in, in the weather it brings, the fights on the way there left out. Legend zones, the chapters’ Mega Raids and Arceus’s capture fight are played again and again: the boss has the same health however many come and each Pokémon takes its turn, so a much weaker one only slows the win, and the best team may be short of six. For legend zones, roaming legendaries, Elite and Mega Raids it also tries banning moves (keeping only those that can poison, burn or paralyse the foe) and lists the bans when they clearly help and still do on 120 other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). For the Battle Tower it tries cutting the damaging moves of Pokémon of rank II or below to those that can poison or burn, listed when the same runs go a floor higher on average; a Tower run keeps the bans its Pokémon held as it started, to its end, so Apply bans before a run starts, and once it has you can Put back. The hunt queue puts teams in without bans.',
       },
     },
   };
@@ -7317,13 +7321,15 @@
   // What a run on its own seed brings, in ugValue's terms, from its own loot: the geodes of the floors it clears (a plate
   // counting as a geode of its tier, as on average; a Supreme one only while Mega Evolution is open) and those floors;
   // with its floors and the whole of that loot (ugTally), to show
-  function ugRun(r, floors, start) {
+  function ugRun(r, floors, start, lent = null) {
     const sum = ugTally(Array.isArray(r?.loot) ? r.loot : [], floors), W = ugGeodeW(), g = [...sum.geodes];
     for (const p of sum.plates) if (Number.isInteger(p?.t) && p.t >= 0 && p.t < g.length) g[p.t]++;
     if (!ugMegaOpen()) g[4] = 0;
     const gain = floors < start ? { legend: 0, geodes: 0, floors: 0 } : { legend: g[3] + g[4], geodes: g.reduce((s, k, t) => s + k * (W[t] || 0), 0), floors: floors - start + 1 };
-    return { floors, value: ugValue(gain), sum };
+    return { floors, value: ugValue(gain), sum: lent ? ugPaid({ fb: ugShare(lent) }, sum) : sum };
   }
+  // The share more a friend's Pokémon brings on an expedition, by how close you two are
+  const ugShare = (m) => { try { return +NS.FriendLend.lootBonus(m) || 0; } catch { return 0; } };
   // An expedition's loot (ugTally) as the game pays it: with a friend's Pokémon along, that friend's share more money,
   // shards and items (s.fb, up to a half as collecting checks it), each amount the likeliest, as the part of a piece left
   // over is drawn on collecting
@@ -7352,11 +7358,16 @@
   const ugCandy = () => new Set((Array.isArray(NS.Game.S.candy?.run?.mons) ? NS.Game.S.candy.run.mons : []).map((m) => m?.src));
   // Who can go, as Underground.why has it: in your PC, party and buddy included, allowed in Sinnoh while the regions are
   // apart, and not gone yet today; those on a Candy Factory run too, which the game keeps from going till it ends, as
-  // they will go then (the teams show them faded: ugOut). With their stats now and the sum of them, and how their types
-  // fare in each tunnel (ugFit), which pick who goes alone first there.
+  // they will go then (the teams show them faded: ugOut). With ugLend, those your friends can lend for it as well. With
+  // their stats now and the sum of them, and how their types fare in each tunnel (ugFit), which pick who goes alone
+  // first there.
+  let ugLend = store.get('ugLend', true) !== false;
+  // What your friends can lend an expedition now, one a team (lendable). Only the port plays them (ugPlay), and only on
+  // known seeds are they weighed
+  const ugLends = () => (ugSeeded() && ugPort() ? lendable('sinnoh') : []);
   function ugPool(st) {
     const G = NS.Game, out = [], themes = st.C.THEMES.map((x) => x.key);
-    for (const mon of G.S.mons || []) {
+    for (const mon of [...(G.S.mons || []), ...(ugLend ? ugLends() : [])]) {
       if (!mon?.uid || st.used[mon.uid]) continue;
       try { if (G.can(mon, 'region', 'sinnoh')) continue; } catch { continue; }
       let stats = {};
@@ -7369,9 +7380,9 @@
   // Of some Pokémon, those worth a try: none that another of its kind the game's team picker keeps it from going with
   // (Game.holdsOne, a shiny one and a plain one counting apart) beats or matches in level and in every stat, as it goes
   // no deeper in its place, and a copy the simulation cannot tell apart would only be played for nothing. Of two alike,
-  // the shiny one, else the one with more experience, else the first.
+  // the shiny one, else the one with more experience, else the first. A friend's never hides yours.
   const UG_STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
-  const ugCovers = (q, p) => q.mon.id === p.mon.id && (+q.mon.level || 0) >= (+p.mon.level || 0) && UG_STATS.every((k) => (+q.stats[k] || 0) >= (+p.stats[k] || 0)) && NS.Game.holdsOne([q.mon.uid], p.mon);
+  const ugCovers = (q, p) => q.mon.id === p.mon.id && !(q.mon.lent && !p.mon.lent) && (+q.mon.level || 0) >= (+p.mon.level || 0) && UG_STATS.every((k) => (+q.stats[k] || 0) >= (+p.stats[k] || 0)) && NS.Game.holdsOne([q.mon.uid], p.mon);
   const ugAhead = (q, p, j, i) => (!!q.mon.shiny !== !!p.mon.shiny ? !!q.mon.shiny : (+q.mon.xp || 0) > (+p.mon.xp || 0) || ((+q.mon.xp || 0) === (+p.mon.xp || 0) && j < i));
   const ugField = (list) => list.filter((p, i) => !list.some((q, j) => j !== i && ugCovers(q, p) && (!ugCovers(p, q) || ugAhead(q, p, j, i))));
   // How a Pokémon's types fare in a tunnel by the game's type chart: the wild Pokémon and guards there all share one of
@@ -7409,7 +7420,7 @@
   // each start floor you have opened, as do the UG_ALTS threes after it (how deep a team gets from a deeper start turns
   // on the team: the floors there and who it meets), and the best of those plays each order it can go in from its best
   // start (who leads each fight changes the run).
-  const UG_CANDS = 10, UG_FLOOR = 0.6, UG_SEEDS = 12, UG_KEEP = 3, UG_ROUNDS = 3, UG_STEP = 0.01, UG_XROUNDS = 4;
+  const UG_CANDS = 10, UG_LENT = 3, UG_FLOOR = 0.6, UG_SEEDS = 12, UG_KEEP = 3, UG_ROUNDS = 3, UG_STEP = 0.01, UG_XROUNDS = 4;
   const UG_NUMS = 3, UG_FINAL = 4, UG_TRY = 2, UG_SURE = 12, UG_ALTS = 3;
   // The simulations a search takes, about, and with a team's start floor, for the progress bar
   const UG_PICK = UG_SEEDS + 3 * UG_KEEP * (UG_NUMS - 1) + 2 * 3 * UG_CANDS + (UG_FINAL + UG_FINAL / 2) * UG_NUMS;
@@ -7441,11 +7452,17 @@
   // port is held to the game's as it goes: the first UG_ENG_FIRST runs of a page, and one in UG_ENG_EVERY after, are
   // played both ways and the game's run taken; a run the two tell apart on (any of its figures), or one the port fails
   // on, turns the port off for the Underground for the page. One with a speed tie drawn on in a turn order tells
-  // nothing, as in btTrial. eng: what the runs of one search share.
+  // nothing, as in btTrial. eng: what the runs of one search share. A team with a friend's Pokémon is the port's alone
+  // (null without it): the game's simulate finds that one outside the copy of the save a run is played on, so a run of
+  // it would leave it hurt.
   const UG_ENG_FIRST = 8, UG_ENG_EVERY = 50;
   let ugEngOn = true, ugEngRuns = 0;
+  const ugPort = () => (ugEngOn ? btEngine()?.ugSim || null : null);
   async function ugPlay(team, theme, start, n, eng = {}) {
-    const sim = ugEngOn ? btEngine()?.ugSim : null;
+    const sim = ugPort();
+    if (team.some((m) => m.lent)) {
+      try { return sim ? sim(team, theme, start, n, eng) : null; } catch (e) { ugEngOn = false; fault('port expedition', e); return null; }
+    }
     if (!sim) return NS.Underground.simulate(team, theme, start, n);
     const k = ugEngRuns++;
     let r = null, tied = 0;
@@ -7472,19 +7489,20 @@
     try { r = await ugPlay(team, NS.Underground.themeOf(themeKey), start, n, (job.eng ||= {})); } catch (e) { fault('expedition', e); }
     job.last = Date.now() - at;
     job.done++;
-    const floors = Math.max(0, Math.floor(+r?.floors || 0)), out = job.exact ? ugRun(r, floors, start) : floors;
+    const floors = Math.max(0, Math.floor(+r?.floors || 0)), out = job.exact ? ugRun(r, floors, start, team.find((m) => m.lent)) : floors;
     memo.set(key, out);
     return out;
   }
   const ugMean = (list) => list.reduce((sum, v) => sum + v, 0) / Math.max(1, list.length);
   // A three's run on a number from a start floor (known seeds), by the odds of the tunnels it may go to ([key, chance]
   // each): what it brings, its floors and its geodes by tier, each on those odds; its loot when the
-  // tunnel is known (sum), and the most floors it gets in any (top)
+  // tunnel is known (sum), and the most floors it gets in any (top). A three with a friend's Pokémon counts a common
+  // geode less, so it goes only where it brings that much more than yours
   async function ugOn(mons, odds, start, n, job) {
     const rs = [];
     for (const [th] of odds) rs.push(await ugSim(mons, th, start, n, job));
-    const w = (f) => odds.reduce((s, [, p], i) => s + p * f(rs[i]), 0);
-    return { value: w((r) => r.value), floors: w((r) => r.floors), geodes: [0, 1, 2, 3, 4].map((t) => w((r) => r.sum.geodes[t])), sum: rs.length === 1 ? rs[0].sum : null, top: Math.max(...rs.map((r) => r.floors)) };
+    const w = (f) => odds.reduce((s, [, p], i) => s + p * f(rs[i]), 0), toll = mons.some((m) => m.lent) ? UG_GEODE * (ugGeodeW()[0] || 1) : 0;
+    return { value: w((r) => r.value) - toll, floors: w((r) => r.floors), geodes: [0, 1, 2, 3, 4].map((t) => w((r) => r.sum.geodes[t])), sum: rs.length === 1 ? rs[0].sum : null, top: Math.max(...rs.map((r) => r.floors)) };
   }
   function ugThrees(list) {
     const out = [];
@@ -7495,8 +7513,8 @@
   const ugOrders = (list) => (list.length < 2 ? [list] : list.flatMap((m, i) => ugOrders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [m, ...rest])));
   // A three the game's team picker lets go together, as Game.holdsOne has it: no two of one Pokémon (a shiny one and a
   // plain one of a kind count apart) and no pair it keeps apart (Reshiram with Kyurem or White Kyurem, Zekrom with
-  // Kyurem or Black Kyurem)
-  const ugCanGo = (ps) => ps.every((p, i) => !NS.Game.holdsOne(ps.slice(0, i).map((q) => q.mon.uid), p.mon));
+  // Kyurem or Black Kyurem); and one a friend lends at most
+  const ugCanGo = (ps) => ps.filter((p) => p.mon.lent).length < 2 && ps.every((p, i) => !NS.Game.holdsOne(ps.slice(0, i).map((q) => q.mon.uid), p.mon));
   // th: a tunnel, or on known seeds the odds of those a run may go to ([key, chance] each), a three then counting by what
   // it brings on those odds (ugOn). find: its top searched for at once (the bays' plan), else only on request (the day's).
   async function ugTunnel(th, pool, starts, nums, job, find = true) {
@@ -7525,9 +7543,11 @@
     // The three going deepest on the sample runs among the Pokémon a set of uids leaves
     const look = nums.slice(0, UG_NUMS);
     const pick = async (taken, ns = look) => {
-      const free = pool.filter((p) => !taken.has(p.mon.uid)), top = (list, f) => [...list].sort((a, b) => f(b) - f(a) || !!b.mon.shiny - !!a.mon.shiny).slice(0, UG_CANDS);
+      // Besides your candidates, the UG_LENT strongest here of those friends lend
+      const left = pool.filter((p) => !taken.has(p.mon.uid)), free = left.filter((p) => !p.mon.lent);
+      const top = (list, f, k = UG_CANDS) => [...list].sort((a, b) => f(b) - f(a) || !!b.mon.shiny - !!a.mon.shiny).slice(0, k);
       const floor = UG_FLOOR * Math.max(0, ...free.map(power)), sum = (f) => (ps) => ps.reduce((s, p) => s + f(p), 0);
-      const cands = ugField([...new Set([...top(free, power), ...top(free.filter((p) => p.power >= floor), score)])]);
+      const cands = ugField([...new Set([...top(free, power), ...top(free.filter((p) => p.power >= floor), score), ...top(left.filter((p) => p.mon.lent), score, UG_LENT)])]);
       // It starts from the threes found before and those already played on the first sample run that these Pokémon
       // make, and the UG_SEEDS new threes of the candidates strongest by either measure
       const seeds = [...new Set([...found, ...played.values()])].filter((x) => x.ps.every((p) => !taken.has(p.mon.uid)) && (found.includes(x) || x.by.has(ns[0])));
@@ -7929,13 +7949,16 @@
   }
   // The plan's bays still to send, by bay
   const ugPlanOf = (st) => ugLive(st).by;
-  // Whether a bay's three can still go together: in the PC, not gone today or on a Candy Factory run (wait: once it
-  // ends), allowed in Sinnoh, kept apart by nothing (any three the plan leaves always can)
+  // Whether a friend's Pokémon was borrowed today already, as the game keeps it (its module, asked for the Pokémon
+  // first, starts each day's record)
+  const lentOut = (m) => !!m?.lent && !!NS.Game.S.fl?.used?.[m.uid];
+  // Whether a bay's three can still go together: in the PC or still lent, not gone today or on a Candy Factory run
+  // (wait: once it ends), allowed in Sinnoh, kept apart by nothing (any three the plan leaves always can)
   function ugStepOk(st, x, wait = false) {
     if (!x.mons) return true;
     const G = NS.Game, candy = wait ? new Set() : ugCandy(), mons = x.mons.map((m) => G.getMon(m.uid));
     const allowed = (m) => { try { return G.can(m, 'region', 'sinnoh') == null; } catch { return false; } };
-    return !mons.some((m) => !m || st.used[m.uid] || candy.has(m.uid) || !allowed(m)) && ugCanGo(mons.map((mon) => ({ mon })));
+    return !mons.some((m) => !m || st.used[m.uid] || lentOut(m) || candy.has(m.uid) || !allowed(m)) && ugCanGo(mons.map((mon) => ({ mon })));
   }
   // The plan's bays that send now: each free now (or back) whose three can still go, whatever the others do; on known
   // seeds, as each leaves on its number, only those first in the order to send them
@@ -8014,14 +8037,14 @@
   // other as the next to leave. Played in the background once for what sets it (the three in their order and stats,
   // the tunnel, the start floor, the number), one at a time, and drawn once known, with its number (n). null while it
   // is worked out or cannot go. EXP gained on the way to the next level moves a run too, as they level up on it: it is
-  // played again, the last one shown until then. A team with a friend's borrowed Pokémon is not played: the game finds
-  // that one outside the copy of the save a run is played on, so a run would leave it hurt for its expedition.
+  // played again, the last one shown until then. A team with a friend's Pokémon is played while there is the port
+  // (ugPlay).
   const ugNextRuns = new Map();
   let ugNextBusy = false;
   function ugNextRun(st, b) {
     if (!ugSeeded() || b.slot || !b.next) return null;
     const uids = ugTeamOf(b.bay), mons = uids.map((u) => NS.Game.getMon(u));
-    if (uids.length !== (+st.C.TEAM || 3) || mons.some((m) => !m || m.lent) || !ugStepOk(st, { mons })) return null;
+    if (uids.length !== (+st.C.TEAM || 3) || mons.some((m) => !m || (m.lent && !ugPort())) || !ugStepOk(st, { mons })) return null;
     const live = ugLive(st), x = live.moved ? null : live.by.get(b.bay);
     const from = ugFromOf(st, b.bay), n = x?.seed != null ? x.seed : ugSeedNext(st);
     const key = `${mons.map(ugMonKey).join(',')}|${b.next}|${from}|${n}|${st.day}`, xp = mons.map((m) => +m.xp || 0).join(), had = ugNextRuns.get(key);
@@ -8034,7 +8057,7 @@
         let run = null;
         try {
           const r = await ugPlay(mons, NS.Underground.themeOf(b.next), from, n);
-          run = { ...ugRun(r, Math.max(0, Math.floor(+r?.floors || 0)), from), start: from, n };
+          run = { ...ugRun(r, Math.max(0, Math.floor(+r?.floors || 0)), from, mons.find((m) => m.lent)), start: from, n };
         } catch (e) { fault('expedition', e); }
         if (ugNextRuns.size > 30) ugNextRuns.clear();
         ugNextRuns.set(key, { run, xp });
@@ -8439,11 +8462,13 @@
   // fights and Elite Leagues one legendary or mythical at most. Every team the game holds keeps to the first three: its
   // team pickers drop what breaks them, the daily modes' too, and a Pokémon made a Mega drops another Mega from each team
   // holding it. A raid's keeps yours and the borrowed to them together, and one legendary of yours at most (since
-  // v0.6.31). Asked of the box given (the gym planner's, trained), else of yours.
+  // v0.6.31); any other fight's holds one borrowed at most. Asked of the box given (the gym planner's, trained), else of
+  // yours.
   function btFits(f, uids, box = null) {
     const G = NS.Game, check = () => (btElite(f) || f.kind === 'league' ? G.eliteTeam(uids).length === uids.length
       : uids.every((u, i) => !G.holdsOne(uids.slice(0, i), G.getMon(u))) && (f.kind !== 'raid' || uids.filter((u) => !NS.FriendLend.isCopy(u) && G.isLegend(G.getMon(u).id)).length <= NS.CONFIG.RAID.LEGENDS));
     const S = G.S;
+    if (f.kind !== 'raid' && uids.filter((u) => G.getMon(u)?.lent).length > 1) return false;
     if (box) return G.sandbox({ ...S, mons: box }, check);
     if (uids.every((u) => G.getMon(u))) return check();
     // The rules look their Pokémon up in the box: with one out on an expedition they are asked in the game's sandbox, on
@@ -8918,9 +8943,27 @@
   const btMon = (uid) => NS.Game.getMon(uid) || btAwayMons().find((m) => m?.uid === uid) || null;
   // A friend's Pokémon borrowed for a fight (game v0.6.30), lent on it: in that fight's own team, one at most, until it
   // has won there. The box does not hold it: the game keeps it in S.fl.copies and finds it there by its uid (Game.getMon).
-  // The search takes it as one of yours while the team holds it, and never offers another; a raid takes several, and its
-  // search weighs all your friends can lend it now (f.lend, btRaidDays)
+  // The search takes it as one of yours while the team holds it, and those you can still borrow are weighed after yours
+  // (btFindTeam); a raid takes several, and its search weighs all your friends can lend it now (f.lend, btRaidDays)
   const btLent = (f) => f.lend || btHeld(f).map((u) => NS.Game.getMon(u)).filter((m) => m?.lent);
+  // Those your friends can lend you in a region now, as the game's team pickers there offer them (FriendLend): with the
+  // League of that region and of each one's own won, and none that has won you a point of friendship, started a raid or
+  // left on an expedition today. Asked on a copy of its records, which the module sets up in the save
+  function lendable(reg) {
+    const G = NS.Game, FL = NS.FriendLend, S = G.S;
+    if (!FL?.offers || !FL.hereLock) return [];
+    try { return G.sandbox({ ...S, fl: JSON.parse(JSON.stringify(S.fl || {})) }, () => (FL.hereLock(reg) ? [] : FL.offers().filter((m) => !FL.lock(m)).map((m) => ({ ...m })))) || []; } catch { return []; }
+  }
+  // Those a fight can take now, not in its team yet: the game lends one to a legend's zone, an Elite tier and its ✦, a
+  // Mega Raid and an Elite League
+  const BT_LENDS = new Set(['zone', 'elite', 'mraid', 'mch', 'league']);
+  function btOffers(f) {
+    if (!BT_LENDS.has(f.kind)) return [];
+    const held = btHeld(f);
+    return lendable(f.reg).filter((m) => !held.includes(m.uid) && btCan(f, m));
+  }
+  // Whose a borrowed one is: their name, without the number the game puts after it
+  const lentBy = (m) => String(m?.lent?.name || '').split('#')[0];
   // The box on a copy of the save (base), those out on an expedition included, a friend's borrowed for one not
   const btOwn = (base) => [...(base.mons || []), ...(base.under?.slots || []).flatMap((s) => (Array.isArray(s?.mons) ? s.mons : []))].filter((m) => m && !m.lent);
   // The game's matchup reckoning of a Pokémon against a fight's foes (the one its Optimiser sorts by; on average for gyms
@@ -9032,14 +9075,15 @@
   // gym), then the one needing less training; swaps go on while a team winning every run needs any, and its own starts
   // and candidates (yours at their levels) are tried too. The editor's planner (tryPlan) gives all of these with thrift:
   // the first team winning every run played is enough for it, as it cuts the training down itself, and of two doing as
-  // well the one needing less training wins, whatever its stats.
+  // well the one needing less training wins, whatever its stats. after: a search of yours already done (btFindTeam), at
+  // whose time this one plays, with the team in place and moves set aside left to it.
   async function btSearch(f, job, use = {}) {
     const G = NS.Game, A = NS.Adventure, base = use.play ? null : JSON.parse(JSON.stringify(G.S)), box = use.box || null;
     const when = btWhen(f);
     if (Number.isNaN(when)) return { shut: true, at: Date.now() };
     // Played at the time the search starts, or the fight opens, all through: an hour ending meanwhile would change the
     // weather between two teams' runs
-    const clock = when ?? G.now(), { mons, play, score } = use.play || btPlayer(f, job, base, null, clock);
+    const clock = use.after?.clock ?? when ?? G.now(), { mons, play, score } = use.play || btPlayer(f, job, base, null, clock);
     const cost = use.cost || null, costOf = (team) => (cost ? team.reduce((s, u) => s + (cost.get(u) || 0), 0) : 0);
     // With home, only those in the box now: a team to put in at once (the queue's for a legend zone, zoneTeamTick)
     const pool = (await btPool(f, btFoes(f), job, box, cost)).filter((p) => !(use.home && p.out)), size = Math.min(btSize(f), pool.length);
@@ -9142,7 +9186,7 @@
     // reached on average and at best
     const final = (team) => play.final(team, nf);
     // The team in place keeps the team held, as the game shows it, which its rules may cut down
-    let cur = now.length && !box ? { ...(await final(now)), held } : null;
+    let cur = now.length && !box && !use.after ? { ...(await final(now)), held } : null;
     let top = await final(best.team);
     // The best must win more of these runs than the team in place, or as many faster; when neither wins any, come
     // closer; for the Candy Factory, reach further on average. A team in place short of a full one is weighed filled up
@@ -9179,7 +9223,7 @@
       if (!beats(top, alt)) top = alt;
     }
     // A friend's Pokémon makes way for yours that does as well on these runs: the one of its kind, or the strongest
-    for (const [i, u] of top.uids.entries()) {
+    for (const [i, u] of use.after ? [] : top.uids.entries()) {
       if (!mons.get(u)?.lent) continue;
       const kin = G.speciesOf(mons.get(u)), mine = pool.filter((p) => !p.mon.lent && !p.out && !top.uids.includes(p.mon.uid)).sort((a, b) => (G.speciesOf(b.mon) === kin) - (G.speciesOf(a.mon) === kin));
       const teams = mine.map((p) => top.uids.map((x, j) => (j === i ? p.mon.uid : x))).filter((team) => btFits(f, team, box)).slice(0, BT_KEEP);
@@ -9189,7 +9233,7 @@
     // Moves set aside for the best (btBanTry): a fight with one foe, played with your box as it is; not for the queue,
     // which puts teams in without them. Offered, the team shows its chance without them on the same fresh runs as the
     // one with them, and so does the team in place; the runs shown to begin with stay to compare by (won)
-    if (base && !box && !cost && !use.home && btBanFight(f) && top.wins < nf) {
+    if (base && !box && !cost && !use.home && !use.after && btBanFight(f) && top.wins < nf) {
       const x = await btBanTry(f, job, base, mons, top.uids, nf, clock, top.wins);
       if (x) {
         if (cur) cur = { ...(cur.uids.join() === top.uids.join() ? x.plain : await play.final(cur.uids, x.plain.n, BT_BAN_FRESH)), won: cur.won, held };
@@ -9197,6 +9241,25 @@
       }
     }
     return { now: cur, best: top, pool: pool.length, at: Date.now(), when, clock, sky: f.sky || null };
+  }
+  // The best team for a fight worked out on request, those your friends can lend it (use.lend, btOffers) weighed after
+  // yours: only while the best of yours (one the team has borrowed counting as yours) loses some of the runs shown,
+  // searched from that team on, with no round begun past BT_LEND_CAP. A team with a friend's is the best only where it
+  // clearly does better on the same runs: winning clearly more of them (btClear), some where yours win none, or, when
+  // neither wins any, getting BT_LEND_FAR further; and no fewer than yours win with moves set aside (btBanTry). own:
+  // what the best of yours does then, to say beside it
+  const BT_LEND_CAP = 10000, BT_LEND_FAR = 0.05;
+  async function btFindTeam(f, job, use = {}) {
+    const lend = use.lend || [], part = (k) => { if (lend.length) Object.assign(job, { part: [k, 2], runs: 0, total: 0 }); };
+    part(0);
+    const r = await btSearch(f, job, use), own = r.best;
+    if (!lend.length || !own || own.wins === own.n) return r;
+    part(1);
+    const { best, ...x } = await btSearch({ ...f, lend: [...btLent(f), ...lend] }, job, { ...use, after: r, starts: [own.uids], cap: BT_LEND_CAP });
+    const won = (y) => y.won.filter(Boolean).length, lent = new Set(lend.map((m) => m.uid));
+    const better = btClear(best, own) || (!won(own) && (won(best) > 0 || best.prog > own.prog + BT_LEND_FAR));
+    if (!better || !best.uids.some((u) => lent.has(u)) || best.wins / best.n < (own.ban ? own.ban.wins / own.ban.n : 0)) return r;
+    return { ...x, now: r.now, best, own: { wins: own.wins, n: own.n, prog: own.prog } };
   }
   // The Pokémon of a copy of the save (base) holding only a team: the team's (mons: uids to Pokémon), fresh, and your
   // Megas besides. On each save it is handed the game counts the Mega Stones used against the Megas it finds there
@@ -10430,6 +10493,9 @@
       const dice = G.awayDice(`under|${seed}|fight`), plan = ugPlan((job.pools ||= {})[theme.key] ||= ugPools(theme), start, G.awayDice(`under|${seed}|plan`));
       const real = G.S, fresh = G.freshState();
       fresh.mons = team.map((m) => { const c = JSON.parse(JSON.stringify(m)); delete c.hp; delete c.status; return c; });
+      // A friend's Pokémon fights as the game finds it by its uid: here a copy of its own, fresh as it leaves
+      const lent = team.filter((m) => m.lent).map((m) => { const c = JSON.parse(JSON.stringify(m)); delete c.hp; delete c.status; return [m.uid, c]; });
+      if (lent.length) fresh.fl = { copies: Object.fromEntries(lent) };
       fresh.team = fresh.mons.map((m) => m.uid); fresh.link = real.link ? JSON.parse(JSON.stringify(real.link)) : fresh.link; fresh.trainer = real.trainer; fresh.muted = true;
       const uids = fresh.team, from = real.adv, link = fresh.link && JSON.parse(JSON.stringify(fresh.link));
       const xp = Object.fromEntries(uids.map((u) => [u, []])), hp = Object.fromEntries(uids.map((u) => [u, []])), got = Object.fromEntries(uids.map((u) => [u, 0])), at = [];
@@ -11189,14 +11255,15 @@
   // it rather than putting its own in when its page opens. For a gym planned, its trained team (which: 'trained') can go
   // in instead, to be trained: the team in place then shows as that team plays at its levels now. With bans (Apply bans)
   // the best team's moves set aside are set too (banApply); the queue puts teams in without. A borrowed one goes in only
-  // where it can still fight (btLent): once it has won, or a raid with it has started, the game takes it out of every
-  // team for the day. which 'back': the main team as it was put back instead (btMainBack), with no key the one the page
-  // offers.
+  // where it can still fight: the team holds it, or its friend can lend it now (btLent, btOffers), and it is borrowed as
+  // it goes in, as from the game's team picker; once it has won, or a raid with it has started, the game takes it out of
+  // every team for the day. which 'back': the main team as it was put back instead (btMainBack), with no key the one the
+  // page offers.
   function btApply(key, which = 'best', bans = false) {
     const G = NS.Game, f = btFights().find((x) => x.key === key), r = btRes[key], pick = which === 'trained' ? r?.trainedNow : r?.best;
     if (which === 'back') return btMainBack(f);
     if (!f || !pick || btJob || btBusy(f)) return false;
-    const uids = pick.uids, cuts = bans ? pick.ban?.bans : null, lent = new Set(btLent(f).map((m) => m.uid));
+    const uids = pick.uids, cuts = bans ? pick.ban?.bans : null, lent = new Set([...btLent(f), ...btOffers(f)].map((m) => m.uid));
     if (uids.some((u) => !G.getMon(u) && btAwaySlot(u))) return false;
     if (!uids.every((u) => { const m = G.getMon(u); return m && btCan(f, m) && (!m.lent || lent.has(u)); }) || !btFits(f, uids)
       || (f.kind === 'wb' && uids.some((u) => f.used.includes(u))) || (cuts && !banFits(cuts))) { r.stale = true; return false; }
@@ -11230,7 +11297,7 @@
   }
   // The search for a fight's kind
   const btSearches = { tower: btFloorSearch(btTowerSearch), candy: btFloorSearch(btSearch), bloc: btBlocSearch, raid: btRaidSearch, wb: btWbSearch, gym: btGymPlan };
-  const btSearchOf = (f) => btSearches[f.kind] || btSearch;
+  const btSearchOf = (f) => btSearches[f.kind] || btFindTeam;
   // What sets how a Pokémon fights: its species, level and rank, its stats at both as the game works them out (whatever
   // zone you are in: a zone caps them) and, apart, the moves set aside
   const btMonKey = (m) => ({ k: [m.id, m.level, m.rank || 0, ...Object.values(NS.Game.statsOf(m, true))].join('/'), ban: strList(m.ban) });
@@ -11283,9 +11350,11 @@
       // The fight as it is once its search can start: gone or shut in that wait, it has no result
       const f = find();
       if (!f) return job;
+      // Those your friends can lend it are for a team you ask for: the queue borrows none by itself
+      const lend = update || use.home ? [] : btOffers(f);
       // Read before the search, which plays them as they are now
-      const keys = update || f.kind === 'tower' ? null : new Map([...NS.Game.allMons(), ...btAwayMons(), ...btLent(f)].map((m) => [m.uid, btMonKey(m)]));
-      const r = update ? { update: true } : await btSearchOf(f)(f, job, use);
+      const keys = update || f.kind === 'tower' ? null : new Map([...NS.Game.allMons(), ...btAwayMons(), ...btLent(f), ...lend].map((m) => [m.uid, btMonKey(m)]));
+      const r = update ? { update: true } : await btSearchOf(f)(f, job, { ...use, lend });
       if (keys && r.best) { const uids = new Set([r.now, r.best, r.trained].flatMap((x) => x?.uids || [])); r.keys = new Map([...keys].filter(([u]) => uids.has(u))); }
       btRes[key] = r;
     } catch (e) { if (!job.stop) { fault(`fight ${key}`, e); btRes[key] = { failed: true }; } }
@@ -12359,9 +12428,11 @@
   }
   const rankBadge = (r) => (r > 0 ? `<i class="cc-rn">${RANKS[r] || r}</i>` : '');
   const shinyBadge = (m) => (m?.shiny ? `<img class="cc-shm" src="${GAME_PX.spark}" alt="">` : '');
+  // One a friend lends, by the ball the game marks it with
+  const lentBadge = (m) => (m?.lent ? `<img class="cc-lentb" src="${esc(itemSrc('friend-ball'))}" alt="">` : '');
   function sprRank(m, cls = '', more = '') {
     const r = rankOf(m), tip = [`${rawName(m.id)} Lv.${+m.level || 1}`, m.shiny && T().monShiny, r && T().rankTip(RANKS[r] || r), more].filter(Boolean).join(' · ');
-    return `<span class="cc-pic${cls ? ` ${cls}` : ''}" title="${esc(tip)}">${spr(m.id, 30, 26, !!m.shiny)}${shinyBadge(m)}${rankBadge(r)}</span>`;
+    return `<span class="cc-pic${cls ? ` ${cls}` : ''}" title="${esc(tip)}">${spr(m.id, 30, 26, !!m.shiny)}${shinyBadge(m)}${lentBadge(m)}${rankBadge(r)}</span>`;
   }
   // Something done, said with a check: a team applied
   const doneHTML = (text) => `<span class="cc-done">${ico('check')}${text}</span>`;
@@ -12772,7 +12843,7 @@
 #cc-panel .cc-dexbar .cc-seg{flex:none;padding:2px}
 #cc-panel .cc-dexbar .cc-seg button{height:28px;padding:0 10px}
 #cc-panel .cc-seg button .cc-spark{width:12px;height:12px}
-#cc-panel .cc-tog+.cc-poprow{margin-top:8px}
+#cc-panel .cc-tog+.cc-poprow,#cc-panel .cc-tog+.cc-ugs,#cc-panel .cc-tog+.cc-empty,#cc-panel .cc-tog+.cc-ugredo{margin-top:8px}
 #cc-panel .cc-num.cc-pct{width:52px}
 #cc-panel .cc-mode button{flex:1 1 0;min-width:max-content;padding:0 4px}
 #cc-panel .cc-mode button[data-mode="off"].cc-sel{background:var(--card2);color:var(--text)}
@@ -12864,6 +12935,7 @@
 #cc-panel .cc-pic{position:relative;display:inline-flex;flex:none}
 #cc-panel .cc-rn{position:absolute;right:-2px;bottom:-3px;min-width:13px;padding:0 2px;border-radius:4px;background:rgba(14,18,28,.9);box-shadow:inset 0 0 0 1px rgba(246,196,69,.5);color:var(--acc);font:700 9.5px/13px system-ui,sans-serif;font-style:normal;text-align:center;pointer-events:none}
 #cc-panel .cc-shm{position:absolute;left:-3px;top:-3px;width:11px;height:11px;pointer-events:none;filter:drop-shadow(0 0 1px rgba(14,18,28,.95))}
+#cc-panel .cc-lentb{position:absolute;left:-3px;bottom:-3px;width:12px;height:12px;pointer-events:none;image-rendering:pixelated;filter:drop-shadow(0 0 1px rgba(14,18,28,.95))}
 #cc-panel .cc-ugsp{display:flex;flex:none;gap:5px}
 #cc-panel .cc-ugmems{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 #cc-panel .cc-ugmem{display:flex;align-items:center;gap:4px;min-width:0}
@@ -13610,6 +13682,7 @@
         else if (act.dataset.act === 'shhold') holdShiny(+act.dataset.shn);
         else if (act.dataset.act === 'qberry') setHuntBerry(!huntBerry);
         else if (act.dataset.act === 'pushauto') { setPushAuto(!pushAuto); render(true); }
+        else if (act.dataset.act === 'uglend') { ugLend = !ugLend; store.set('ugLend', ugLend); render(true); }
         return;
       }
       const del = e.target.closest('[data-qdel]');
@@ -15682,11 +15755,11 @@ ${prizes}`;
     for (const set of by.values()) if (set.size > 1) for (const m of set.values()) out.set(m.uid, t.ugTwinTip(+m.level || 1, total(m)));
     return out;
   }
-  // Why one of the teams cannot go now, '' when it can: it left your PC, went today since, or is on a Candy Factory run
-  // (the teams take it as it will go once the run ends)
+  // Why one of the teams cannot go now, '' when it can: it left your PC or is lent no more, went today since or was
+  // borrowed elsewhere, or is on a Candy Factory run (the teams take it as it will go once the run ends)
   function ugOut(st, m, candy) {
-    const t = T();
-    return !NS.Game.getMon(m.uid) ? t.ugOutGone : st.used[m.uid] ? t.ugOutUsed : candy.has(m.uid) ? t.ugOutCandy : '';
+    const t = T(), mon = NS.Game.getMon(m.uid);
+    return !mon ? (m.lent ? t.ugOutLent : t.ugOutGone) : st.used[m.uid] ? t.ugOutUsed : lentOut(mon) ? t.ugOutLent : candy.has(m.uid) ? t.ugOutCandy : '';
   }
   // A team as tiles: each one's sprite with its rank, name and level (slim: the level on hover only), marking who leaves
   // the party or the buddy spot (the game takes them out when sent) or is on a Candy Factory run; faded, who cannot go
@@ -15694,11 +15767,11 @@ ${prizes}`;
   function ugTeamHTML(mons, twins, why = null, slim = false) {
     const t = T(), S = NS.Game.S, party = new Set(S.team || []), buddy = S.buddy?.uid, candy = ugCandy();
     return `<div class="cc-ugmems">${mons.map((m) => {
-      const tag = candy.has(m.uid) ? t.ugInCandy : party.has(m.uid) ? t.ugInParty : buddy && m.uid === buddy ? t.ugBuddy : '', tw = twins?.get(m.uid), r = rankOf(m);
+      const tag = m.lent ? lentBy(m) : candy.has(m.uid) ? t.ugInCandy : party.has(m.uid) ? t.ugInParty : buddy && m.uid === buddy ? t.ugBuddy : '', tw = twins?.get(m.uid), r = rankOf(m);
       const out = why ? why(m) : candy.has(m.uid) ? tag : '';
-      const tip = [rawName(m.id), tw || `Lv.${+m.level || 1}`, m.shiny && t.monShiny, r && t.rankTip(RANKS[r] || r), out || tag].filter(Boolean).join(' · ');
-      const sub = `${slim ? '' : `Lv.${+m.level || 1}`}${tag ? `<em>${tag}</em>` : ''}`;
-      return `<span class="cc-ugmem${out ? ' cc-ugout' : ''}" title="${esc(tip)}"><span class="cc-pic">${spr(m.id, 30, 26, !!m.shiny)}${shinyBadge(m)}${rankBadge(r)}</span><span><b>${nameOf(m.id)}</b>${sub ? `<small>${sub}</small>` : ''}</span></span>`;
+      const tip = [rawName(m.id), tw || `Lv.${+m.level || 1}`, m.shiny && t.monShiny, r && t.rankTip(RANKS[r] || r), out || (m.lent ? t.btLentTag(tag) : tag)].filter(Boolean).join(' · ');
+      const sub = `${slim ? '' : `Lv.${+m.level || 1}`}${tag ? `<em>${esc(tag)}</em>` : ''}`;
+      return `<span class="cc-ugmem${out ? ' cc-ugout' : ''}" title="${esc(tip)}"><span class="cc-pic">${spr(m.id, 30, 26, !!m.shiny)}${shinyBadge(m)}${lentBadge(m)}${rankBadge(r)}</span><span><b>${nameOf(m.id)}</b>${sub ? `<small>${sub}</small>` : ''}</span></span>`;
     }).join('')}</div>`;
   }
   // Each bay once: a free one as a line, with what its team as it stands gets on known seeds on the run it leaves on
@@ -15757,7 +15830,9 @@ ${prizes}`;
       body = (redo ? note(redo) : '')
         + (st.left ? ugPlanHTML(st, bays, live, go, twins, why) : `<div class="cc-empty">${t.ugNoneLeft}</div>`);
     }
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugPlan}</span>${helpBtn('ugPlan')}${btn}</div>${bar}${body}</div>`;
+    // Whether the teams may take those friends lend, while any can be borrowed
+    const lends = ugLends().length, tl = lends ? tog('uglend', ugLend, t.ugLend(lends), t.ugLendTip) : '';
+    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugPlan}</span>${helpBtn('ugPlan')}${btn}</div>${tl}${bar}${body}</div>`;
   }
   // What to send (ugLive): each planned bay with its tunnel and team, marked to send now or once back, numbered on known
   // seeds in the order to send them (gone once one leaves out of it), with its start floor and the floors it gets to and,
@@ -15968,7 +16043,7 @@ ${prizes}`;
     const t = T();
     return `<span class="cc-ugsp">${uids.map((u) => [u, btMon(u)]).filter(([, m]) => m).map(([u, m]) => {
       const out = !NS.Game.getMon(u), why = cut?.get(u);
-      return sprRank(m, why ? 'cc-btcut' : out ? 'cc-btout' : '', why ? t.btCutNote(rawName(m.id), why) : out ? t.btAwayTag : m.lent ? t.btLentTag(String(m.lent.name || '').split('#')[0]) : '');
+      return sprRank(m, why ? 'cc-btcut' : out ? 'cc-btout' : '', why ? t.btCutNote(rawName(m.id), why) : out ? t.btAwayTag : m.lent ? t.btLentTag(lentBy(m)) : '');
     }).join('')}${more}</span>`;
   }
   // A raid's allies, after your two: those each friend lends, then each trainer's, set apart, with whose they are on hover
@@ -16204,7 +16279,10 @@ ${prizes}`;
       if (split || !r.now) rows += line(lost ? t.btClose : t.btBest, r.best, lost ? goes : put ? back || doneHTML(t.btApplied) : btApplyHTML(f, r.best.uids), near);
       if (r.trained) rows += btTrainedRowHTML(f, r, split, back);
       const warn = r.stale ? t.btStale : moved ? t.btMoved : btChanged(r, [r.now, (split || !r.now) && r.best, r.trained]) ? t.btChanged : '';
-      const notes = (cut.size ? `<div class="cc-btc">${esc(t.btCutLine([...new Set(cut.values())].join(t.btCutSep)))}</div>` : '')
+      // A best team with a friend's Pokémon to borrow (btFindTeam): whose and which, and what the best of yours alone does
+      const loan = r.own && r.best.uids.map(btMon).find((m) => m?.lent), alone = r.own && (r.own.wins ? `${Math.round((100 * r.own.wins) / r.own.n)}%` : t.tryFarTo(Math.round(100 * r.own.prog)));
+      const notes = (loan ? `<div class="cc-btc">${esc(t.btLoan(lentBy(loan), rawName(loan.id), alone))}</div>` : '')
+        + (cut.size ? `<div class="cc-btc">${esc(t.btCutLine([...new Set(cut.values())].join(t.btCutSep)))}</div>` : '')
         + (r.when > NS.Game.now() ? `<div class="cc-btc">${t.btAtOpen}</div>` : '') + (r.sky ? btSkyNote(f, r) : '') + (warn ? `<div class="cc-btc cc-btlo">${warn}</div>` : '');
       rows += btBanHTML(f, r);
       body = notes + (r.plan ? btPlanHTML(f, r) : '');

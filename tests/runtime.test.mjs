@@ -6351,8 +6351,8 @@ test("greasy fork: every @name and @description fits Greasy Fork's limits, and t
 // The Underground on a fake game, the game's simulate faked; every wall roll draws money or a geode of the given tier
 // alike. Each simulation yields a turn to the page in between. The game is linked to an account and, as before the solo
 // game, the server seeds its expeditions; seeded: the solo game (CONFIG.SOLO), which seeds them itself.
-function ugGame({ simulate, geode = 0, mons = [], ug = {}, under = {}, dex = {}, stored = {}, holdsOne = () => false, mega = false, dayKey = () => 'd1', seeded = false }) {
-  const g = game({ stored: { 'pokecatch-cloud-user': 'test', ...stored }, more: () => ({ Underground: { dayKey, themeOf: (key) => ({ key }), arceusOut: () => false, progress: () => null, simulate, wallMs: (rank) => 45e3 * [1.8, 1.8, 1.2, 1][rank] }, ...(mega ? { Mega: { open: () => true } } : {}) }) });
+function ugGame({ simulate, geode = 0, mons = [], ug = {}, under = {}, dex = {}, stored = {}, holdsOne = () => false, mega = false, dayKey = () => 'd1', seeded = false, mods = {} }) {
+  const g = game({ stored: { 'pokecatch-cloud-user': 'test', ...stored }, more: () => ({ Underground: { dayKey, themeOf: (key) => ({ key }), arceusOut: () => false, progress: () => null, simulate, wallMs: (rank) => 45e3 * [1.8, 1.8, 1.2, 1][rank] }, ...(mega ? { Mega: { open: () => true } } : {}), ...mods }) });
   Object.assign(g.ns.Game, { statsOf: (mon) => ({ hp: mon.power }), can: () => null, holdsOne, DEX: dex, getMon: (uid) => g.state.mons.find((m) => m.uid === uid) || null });
   Object.assign(g.ns.CONFIG, { UNDERGROUND: {
     OPEN_BADGE: 'Forêt', PER_DAY: 2, PER_BOUGHT: [1, 1, 0], SLOTS: 1, SLOT_BUY: [150, 500, 1000], STEP_MS: 2800, GUARD_EVERY: 0, FLOORS: 1000, FLOOR_EXTRA: 0.83, WALL_SLOW: [1.8, 1.8, 1.2, 1],
@@ -6784,6 +6784,7 @@ function ugTab(g) {
       esc: escLine(), big: 'const big = String;', itemSrc: 'const itemSrc = (k) => k;', nameOf: 'const nameOf = (id) => String(id);',
       spr: "const spr = (id) => `<i data-sp=\"${id}\"></i>`;", helpBtn: "const helpBtn = () => '';", doneHTML: 'const doneHTML = (s) => s;',
       RANKS: "const RANKS = [''];", rankOf: 'const rankOf = () => 0;', rankBadge: "const rankBadge = () => '';", shinyBadge: "const shinyBadge = () => '';",
+      lentBadge: "const lentBadge = () => '';", tog: 'const tog = (act, on, label) => `<i data-act="${act}">${label}</i>`;',
     }, ugTabSource + ugApplySource);
   }
   return g;
@@ -6791,7 +6792,7 @@ function ugTab(g) {
 // The solo game's Underground, on number 7: bay 0 is free and goes to Volcanic next, then bay 1 to Flooded. In Volcanic
 // the a's get 10 floors each, the b's 3 and the c's 1, and 6 more on number 7 when a3 leads; in Flooded the a's 1, the
 // b's 7 and the c's 10, each b's floors bringing a rare geode apiece. Any other floor brings 100 ₽.
-function ugExactGame(plays = []) {
+function ugExactGame(plays = [], mods = {}) {
   const depth = { volcanic: { a: 10, b: 3, c: 1 }, flooded: { a: 1, b: 7, c: 10 } };
   const simulate = async (team, theme, _start, seed) => {
     plays.push(`${theme.key}:${seed}`);
@@ -6799,7 +6800,7 @@ function ugExactGame(plays = []) {
     if (theme.key === 'volcanic' && seed === 7 && team[0].uid === 'a3') loot.push(...Array.from({ length: 6 }, () => [{ k: 'money', n: 100 }]));
     return { floors: loot.length, loot };
   };
-  const g = ugGame({ seeded: true, simulate, ug: { THEMES: [...UG_TWO, { key: 'dark', name: 'Sombres', types: [] }] }, under: { n: 7, extra: 1, next: { 0: 'volcanic', 1: 'flooded' } },
+  const g = ugGame({ seeded: true, simulate, mods, ug: { THEMES: [...UG_TWO, { key: 'dark', name: 'Sombres', types: [] }] }, under: { n: 7, extra: 1, next: { 0: 'volcanic', 1: 'flooded' } },
     mons: [1, 2, 3].flatMap((i) => [ugMon(`a${i}`, 300), ugMon(`b${i}`, 200), ugMon(`c${i}`, 100)]) });
   g.state.eventTeams = {};
   g.ns.Game.eventTeam = (key) => (g.state.eventTeams[key] ||= []);
@@ -7153,6 +7154,45 @@ test('underground exact runs: a free bay whose team holds a friend\'s Pokémon s
   assert.equal(next(), null);
   assert.equal(g.run('ugNextBusy'), true);
 });
+test('underground exact runs: with the port, a team takes one of those friends lend where it brings a geode more than yours, one a team, played by the port alone; not where it brings no more, nor switched off', async () => {
+  // The port as the harness's own simulate, a friend's Pokémon as many rare geodes deep as its power
+  const of = async (geodes, setup = () => {}) => {
+    const lent = [1, 2].map((i) => ({ uid: `f:u${i}:m1`, id: 900 + i, level: 100, power: 900, lent: { from: `u${i}`, name: `Léa${i}#1`, u: 'm1' } }));
+    const plays = [], asked = [], used = {}, g = ugExactGame(plays, { FriendLend: { offers: () => lent, lock: (m) => (used[m.uid] ? 'used' : null), hereLock: () => null, lootBonus: () => 0.1 } });
+    const { getMon } = g.ns.Game;
+    g.state.fl = { used, copies: {} };
+    g.ns.Game.getMon = (u) => getMon(u) || lent.find((m) => m.uid === u) || null;
+    g.ns.Game.sandbox ||= (state, fn) => fn();
+    // The port, which the game's own simulate agrees with: yours get as many floors as elsewhere here (100 ₽ each), a
+    // friend's one floor of rare geodes
+    g.run(`btEng = { ugSim: (team, theme) => {
+      const deep = { volcanic: { a: 10, b: 3, c: 1 }, flooded: { a: 1, b: 7, c: 10 } }[theme.key] || {};
+      const loot = team.flatMap((m) => Array.from({ length: m.lent ? 1 : deep[m.uid[0]] || 1 }, () => (m.lent ? Array.from({ length: ${geodes} }, () => ({ k: 'geode', t: 2 })) : [{ k: 'money', n: 100 }])));
+      return { floors: loot.length, loot };
+    } }`);
+    const port = g.run('btEng.ugSim');
+    g.ns.Underground.simulate = async (team, theme) => { asked.push(...team.filter((m) => m.lent)); return port(team, theme); };
+    setup(g);
+    const out = await ugTeamsOf(g), teams = [...out.plan.steps, ...out.plan.later].map((x) => Array.from(x.mons || [], (m) => m.uid).filter((u) => u.startsWith('f:')));
+    return { g, out, teams, asked, lent };
+  };
+  const { g, out, teams, asked, lent } = await of(3);
+  assert.ok(teams.every((t) => t.length < 2) && new Set(teams.flat()).size === 2 && teams.flat().length === 2, JSON.stringify(teams));
+  assert.deepEqual(asked, []);
+  const step = out.plan.steps.find((x) => x.mons.some((m) => m.lent));
+  if (step) {
+    assert.equal(g.run(`ugApply(${step.bay})`), true);
+    assert.ok(g.state.eventTeams[`under:${step.bay}`].some((u) => u.startsWith('f:')));
+    // Borrowed elsewhere since: its bay asks to work it out again
+    const u = step.mons.find((m) => m.lent).uid;
+    g.state.fl.used[u] = 1;
+    assert.equal(g.run(`ugApply(${step.bay})`), false);
+  }
+  assert.match(ugTab(g).run('ugTeamsHTML(ugState())'), /也用好友能借的（\d 只）/);
+  assert.equal(lent.some((m) => 'hp' in m), false);
+  assert.deepEqual((await of(0)).teams.flat(), []);
+  assert.deepEqual((await of(3, (x) => x.run('ugLend = false'))).teams.flat(), []);
+});
 test('mining record: runs go under the game day they left on, the latest day first and each day deepest first; a record from before keeps its teams and starts the days from their deepest runs', () => {
   // Game days turn at 10000 on this clock, now 20000. An older record holds two teams' deepest runs, one with no time.
   const dayKey = (t = 20000) => (t < 10000 ? '2026-12-06' : '2026-12-07');
@@ -7358,9 +7398,9 @@ async function battleOf(g, kind = null) {
 }
 // Works a listed fight out as its Work it out button does (btCompute), yielding to the page in between, and gives its
 // result
-async function computeOf(g, key) {
+async function computeOf(g, key, use = {}) {
   let done = false;
-  g.run(`btCompute(${JSON.stringify(key)})`).then(() => { done = true; });
+  g.run(`btCompute(${JSON.stringify(key)}, ${JSON.stringify(use)})`).then(() => { done = true; });
   for (let i = 0; i < 2000 && !done; i++) {
     await new Promise((resolve) => setImmediate(resolve));
     for (const [id, t] of [...g.timers]) { g.timers.delete(id); t.fn(); }
@@ -9125,6 +9165,47 @@ test('battles: a friend\'s Pokémon borrowed for another fight is not put in a z
   const res = await battleOf(g);
   assert.ok(res.best.wins > 0 && res.best.wins < res.best.n);
   assert.ok(!res.best.uids.includes(lent.uid));
+});
+// The friends' side of a fight: what they offer to lend (FriendLend), those borrowed today locked, and the regions whose
+// League is not won lending none; found by their uid as the game finds them, borrowed or only offered
+function lendGame(need, offers, shut = []) {
+  const used = {}, g = battleGame({ mons: fillers(), need, zoneTeam: ['f1'], globals: { setInterval: () => 0, clearInterval: () => {} }, mods: () => ({ FriendLend: {
+    isCopy: (u) => String(u).startsWith('f:'), offers: () => offers, lock: (m) => (used[m.uid] ? 'used' : null), hereLock: (reg) => (shut.includes(reg) ? 'shut' : null) } }) });
+  const { getMon } = g.ns.Game, find = (u) => getMon(u) || offers.find((m) => m.uid === u) || null;
+  g.state.fl = { used, copies: {} };
+  g.ns.Game.getMon = find;
+  return Object.assign(g, { used });
+}
+const lentOne = (i, power, id = 380 + i) => ({ ...lentMon(power, id), uid: `f:u${i}:m1`, lent: { from: `u${i}`, name: `Léa${i}#1`, u: 'm1' } });
+test('battles: where yours lose, the best team takes one of those friends can lend, never two, said on the card with what yours do alone; Apply borrows it; the queue, a region not won and one used today take none', async () => {
+  // Every run asks 140: six of the box make 60, one lent (100) with five of them 150; two lent would make 240
+  const offers = [lentOne(1, 100), lentOne(2, 90)], make = (need, shut) => lendGame(need, offers, shut);
+  const g = make(() => 140), was = JSON.stringify([g.state.fl, g.state.mons, g.state.eventTeams]);
+  const lentIn = (r) => Array.from(r.best.uids).filter((u) => u.startsWith('f:')), res = await computeOf(g, 'zone:145');
+  assert.deepEqual([res.now.wins, res.best.wins, lentIn(res)], [0, res.best.n, [offers[0].uid]]);
+  assert.equal(res.own.wins, 0);
+  assert.equal(JSON.stringify([g.state.fl, g.state.mons, g.state.eventTeams]), was);
+  assert.match(rowOf(g, '(x) => x.key === "zone:145"'), /要借 Léa1 的.*；只用自己的：打到 \d+%/);
+  assert.equal(g.run('btApply("zone:145")'), true);
+  assert.ok(g.state.eventTeams['zone:145'].includes(offers[0].uid));
+  // Used today: gone from what can be lent, so the other goes in, and the first is not put in again
+  const g2 = make(() => 140);
+  g2.used[offers[0].uid] = 1;
+  assert.deepEqual(lentIn(await computeOf(g2, 'zone:145')), [offers[1].uid]);
+  g2.used[offers[1].uid] = 1;
+  assert.equal(g2.run('btApply("zone:145")'), false);
+  const g3 = make(() => 140, ['unova']);
+  assert.deepEqual(lentIn(await computeOf(g3, 'zone:145')), []);
+  const g4 = make(() => 140);
+  await computeOf(g4, 'zone:145', { home: true });
+  assert.deepEqual(lentIn(g4.run('btRes["zone:145"]')), []);
+});
+test('battles: a friend\'s Pokémon stays out where yours win every run, or lose no more than luck tells apart', async () => {
+  const offers = [lentOne(1, 100)], make = (need) => lendGame(need, offers);
+  for (const need of [() => 50, (seed) => (seed === 1003 ? 140 : 50)]) {
+    const r = await computeOf(make(need), 'zone:145');
+    assert.ok(r.best.wins >= r.best.n - 1 && !r.own && !r.best.uids.some((u) => u.startsWith('f:')));
+  }
 });
 // The queue at a legend zone on the Battles fake game (battleGame): zone 145 queued, open, its team as given, and the
 // Pokémon given out on an expedition; the map's fight call goes in

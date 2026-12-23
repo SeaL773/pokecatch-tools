@@ -180,13 +180,15 @@
   // What a run on its own seed brings, in ugValue's terms, from its own loot: the geodes of the floors it clears (a plate
   // counting as a geode of its tier, as on average; a Supreme one only while Mega Evolution is open) and those floors;
   // with its floors and the whole of that loot (ugTally), to show
-  function ugRun(r, floors, start) {
+  function ugRun(r, floors, start, lent = null) {
     const sum = ugTally(Array.isArray(r?.loot) ? r.loot : [], floors), W = ugGeodeW(), g = [...sum.geodes];
     for (const p of sum.plates) if (Number.isInteger(p?.t) && p.t >= 0 && p.t < g.length) g[p.t]++;
     if (!ugMegaOpen()) g[4] = 0;
     const gain = floors < start ? { legend: 0, geodes: 0, floors: 0 } : { legend: g[3] + g[4], geodes: g.reduce((s, k, t) => s + k * (W[t] || 0), 0), floors: floors - start + 1 };
-    return { floors, value: ugValue(gain), sum };
+    return { floors, value: ugValue(gain), sum: lent ? ugPaid({ fb: ugShare(lent) }, sum) : sum };
   }
+  // The share more a friend's Pokémon brings on an expedition, by how close you two are
+  const ugShare = (m) => { try { return +NS.FriendLend.lootBonus(m) || 0; } catch { return 0; } };
   // An expedition's loot (ugTally) as the game pays it: with a friend's Pokémon along, that friend's share more money,
   // shards and items (s.fb, up to a half as collecting checks it), each amount the likeliest, as the part of a piece left
   // over is drawn on collecting
@@ -215,11 +217,16 @@
   const ugCandy = () => new Set((Array.isArray(NS.Game.S.candy?.run?.mons) ? NS.Game.S.candy.run.mons : []).map((m) => m?.src));
   // Who can go, as Underground.why has it: in your PC, party and buddy included, allowed in Sinnoh while the regions are
   // apart, and not gone yet today; those on a Candy Factory run too, which the game keeps from going till it ends, as
-  // they will go then (the teams show them faded: ugOut). With their stats now and the sum of them, and how their types
-  // fare in each tunnel (ugFit), which pick who goes alone first there.
+  // they will go then (the teams show them faded: ugOut). With ugLend, those your friends can lend for it as well. With
+  // their stats now and the sum of them, and how their types fare in each tunnel (ugFit), which pick who goes alone
+  // first there.
+  let ugLend = store.get('ugLend', true) !== false;
+  // What your friends can lend an expedition now, one a team (lendable). Only the port plays them (ugPlay), and only on
+  // known seeds are they weighed
+  const ugLends = () => (ugSeeded() && ugPort() ? lendable('sinnoh') : []);
   function ugPool(st) {
     const G = NS.Game, out = [], themes = st.C.THEMES.map((x) => x.key);
-    for (const mon of G.S.mons || []) {
+    for (const mon of [...(G.S.mons || []), ...(ugLend ? ugLends() : [])]) {
       if (!mon?.uid || st.used[mon.uid]) continue;
       try { if (G.can(mon, 'region', 'sinnoh')) continue; } catch { continue; }
       let stats = {};
@@ -232,9 +239,9 @@
   // Of some Pokémon, those worth a try: none that another of its kind the game's team picker keeps it from going with
   // (Game.holdsOne, a shiny one and a plain one counting apart) beats or matches in level and in every stat, as it goes
   // no deeper in its place, and a copy the simulation cannot tell apart would only be played for nothing. Of two alike,
-  // the shiny one, else the one with more experience, else the first.
+  // the shiny one, else the one with more experience, else the first. A friend's never hides yours.
   const UG_STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
-  const ugCovers = (q, p) => q.mon.id === p.mon.id && (+q.mon.level || 0) >= (+p.mon.level || 0) && UG_STATS.every((k) => (+q.stats[k] || 0) >= (+p.stats[k] || 0)) && NS.Game.holdsOne([q.mon.uid], p.mon);
+  const ugCovers = (q, p) => q.mon.id === p.mon.id && !(q.mon.lent && !p.mon.lent) && (+q.mon.level || 0) >= (+p.mon.level || 0) && UG_STATS.every((k) => (+q.stats[k] || 0) >= (+p.stats[k] || 0)) && NS.Game.holdsOne([q.mon.uid], p.mon);
   const ugAhead = (q, p, j, i) => (!!q.mon.shiny !== !!p.mon.shiny ? !!q.mon.shiny : (+q.mon.xp || 0) > (+p.mon.xp || 0) || ((+q.mon.xp || 0) === (+p.mon.xp || 0) && j < i));
   const ugField = (list) => list.filter((p, i) => !list.some((q, j) => j !== i && ugCovers(q, p) && (!ugCovers(p, q) || ugAhead(q, p, j, i))));
   // How a Pokémon's types fare in a tunnel by the game's type chart: the wild Pokémon and guards there all share one of
@@ -272,7 +279,7 @@
   // each start floor you have opened, as do the UG_ALTS threes after it (how deep a team gets from a deeper start turns
   // on the team: the floors there and who it meets), and the best of those plays each order it can go in from its best
   // start (who leads each fight changes the run).
-  const UG_CANDS = 10, UG_FLOOR = 0.6, UG_SEEDS = 12, UG_KEEP = 3, UG_ROUNDS = 3, UG_STEP = 0.01, UG_XROUNDS = 4;
+  const UG_CANDS = 10, UG_LENT = 3, UG_FLOOR = 0.6, UG_SEEDS = 12, UG_KEEP = 3, UG_ROUNDS = 3, UG_STEP = 0.01, UG_XROUNDS = 4;
   const UG_NUMS = 3, UG_FINAL = 4, UG_TRY = 2, UG_SURE = 12, UG_ALTS = 3;
   // The simulations a search takes, about, and with a team's start floor, for the progress bar
   const UG_PICK = UG_SEEDS + 3 * UG_KEEP * (UG_NUMS - 1) + 2 * 3 * UG_CANDS + (UG_FINAL + UG_FINAL / 2) * UG_NUMS;
@@ -304,11 +311,17 @@
   // port is held to the game's as it goes: the first UG_ENG_FIRST runs of a page, and one in UG_ENG_EVERY after, are
   // played both ways and the game's run taken; a run the two tell apart on (any of its figures), or one the port fails
   // on, turns the port off for the Underground for the page. One with a speed tie drawn on in a turn order tells
-  // nothing, as in btTrial. eng: what the runs of one search share.
+  // nothing, as in btTrial. eng: what the runs of one search share. A team with a friend's Pokémon is the port's alone
+  // (null without it): the game's simulate finds that one outside the copy of the save a run is played on, so a run of
+  // it would leave it hurt.
   const UG_ENG_FIRST = 8, UG_ENG_EVERY = 50;
   let ugEngOn = true, ugEngRuns = 0;
+  const ugPort = () => (ugEngOn ? btEngine()?.ugSim || null : null);
   async function ugPlay(team, theme, start, n, eng = {}) {
-    const sim = ugEngOn ? btEngine()?.ugSim : null;
+    const sim = ugPort();
+    if (team.some((m) => m.lent)) {
+      try { return sim ? sim(team, theme, start, n, eng) : null; } catch (e) { ugEngOn = false; fault('port expedition', e); return null; }
+    }
     if (!sim) return NS.Underground.simulate(team, theme, start, n);
     const k = ugEngRuns++;
     let r = null, tied = 0;
@@ -335,19 +348,20 @@
     try { r = await ugPlay(team, NS.Underground.themeOf(themeKey), start, n, (job.eng ||= {})); } catch (e) { fault('expedition', e); }
     job.last = Date.now() - at;
     job.done++;
-    const floors = Math.max(0, Math.floor(+r?.floors || 0)), out = job.exact ? ugRun(r, floors, start) : floors;
+    const floors = Math.max(0, Math.floor(+r?.floors || 0)), out = job.exact ? ugRun(r, floors, start, team.find((m) => m.lent)) : floors;
     memo.set(key, out);
     return out;
   }
   const ugMean = (list) => list.reduce((sum, v) => sum + v, 0) / Math.max(1, list.length);
   // A three's run on a number from a start floor (known seeds), by the odds of the tunnels it may go to ([key, chance]
   // each): what it brings, its floors and its geodes by tier, each on those odds; its loot when the
-  // tunnel is known (sum), and the most floors it gets in any (top)
+  // tunnel is known (sum), and the most floors it gets in any (top). A three with a friend's Pokémon counts a common
+  // geode less, so it goes only where it brings that much more than yours
   async function ugOn(mons, odds, start, n, job) {
     const rs = [];
     for (const [th] of odds) rs.push(await ugSim(mons, th, start, n, job));
-    const w = (f) => odds.reduce((s, [, p], i) => s + p * f(rs[i]), 0);
-    return { value: w((r) => r.value), floors: w((r) => r.floors), geodes: [0, 1, 2, 3, 4].map((t) => w((r) => r.sum.geodes[t])), sum: rs.length === 1 ? rs[0].sum : null, top: Math.max(...rs.map((r) => r.floors)) };
+    const w = (f) => odds.reduce((s, [, p], i) => s + p * f(rs[i]), 0), toll = mons.some((m) => m.lent) ? UG_GEODE * (ugGeodeW()[0] || 1) : 0;
+    return { value: w((r) => r.value) - toll, floors: w((r) => r.floors), geodes: [0, 1, 2, 3, 4].map((t) => w((r) => r.sum.geodes[t])), sum: rs.length === 1 ? rs[0].sum : null, top: Math.max(...rs.map((r) => r.floors)) };
   }
   function ugThrees(list) {
     const out = [];
@@ -358,8 +372,8 @@
   const ugOrders = (list) => (list.length < 2 ? [list] : list.flatMap((m, i) => ugOrders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [m, ...rest])));
   // A three the game's team picker lets go together, as Game.holdsOne has it: no two of one Pokémon (a shiny one and a
   // plain one of a kind count apart) and no pair it keeps apart (Reshiram with Kyurem or White Kyurem, Zekrom with
-  // Kyurem or Black Kyurem)
-  const ugCanGo = (ps) => ps.every((p, i) => !NS.Game.holdsOne(ps.slice(0, i).map((q) => q.mon.uid), p.mon));
+  // Kyurem or Black Kyurem); and one a friend lends at most
+  const ugCanGo = (ps) => ps.filter((p) => p.mon.lent).length < 2 && ps.every((p, i) => !NS.Game.holdsOne(ps.slice(0, i).map((q) => q.mon.uid), p.mon));
   // th: a tunnel, or on known seeds the odds of those a run may go to ([key, chance] each), a three then counting by what
   // it brings on those odds (ugOn). find: its top searched for at once (the bays' plan), else only on request (the day's).
   async function ugTunnel(th, pool, starts, nums, job, find = true) {
@@ -388,9 +402,11 @@
     // The three going deepest on the sample runs among the Pokémon a set of uids leaves
     const look = nums.slice(0, UG_NUMS);
     const pick = async (taken, ns = look) => {
-      const free = pool.filter((p) => !taken.has(p.mon.uid)), top = (list, f) => [...list].sort((a, b) => f(b) - f(a) || !!b.mon.shiny - !!a.mon.shiny).slice(0, UG_CANDS);
+      // Besides your candidates, the UG_LENT strongest here of those friends lend
+      const left = pool.filter((p) => !taken.has(p.mon.uid)), free = left.filter((p) => !p.mon.lent);
+      const top = (list, f, k = UG_CANDS) => [...list].sort((a, b) => f(b) - f(a) || !!b.mon.shiny - !!a.mon.shiny).slice(0, k);
       const floor = UG_FLOOR * Math.max(0, ...free.map(power)), sum = (f) => (ps) => ps.reduce((s, p) => s + f(p), 0);
-      const cands = ugField([...new Set([...top(free, power), ...top(free.filter((p) => p.power >= floor), score)])]);
+      const cands = ugField([...new Set([...top(free, power), ...top(free.filter((p) => p.power >= floor), score), ...top(left.filter((p) => p.mon.lent), score, UG_LENT)])]);
       // It starts from the threes found before and those already played on the first sample run that these Pokémon
       // make, and the UG_SEEDS new threes of the candidates strongest by either measure
       const seeds = [...new Set([...found, ...played.values()])].filter((x) => x.ps.every((p) => !taken.has(p.mon.uid)) && (found.includes(x) || x.by.has(ns[0])));

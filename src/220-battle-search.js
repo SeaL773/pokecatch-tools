@@ -4,9 +4,27 @@
   const btMon = (uid) => NS.Game.getMon(uid) || btAwayMons().find((m) => m?.uid === uid) || null;
   // A friend's Pokémon borrowed for a fight (game v0.6.30), lent on it: in that fight's own team, one at most, until it
   // has won there. The box does not hold it: the game keeps it in S.fl.copies and finds it there by its uid (Game.getMon).
-  // The search takes it as one of yours while the team holds it, and never offers another; a raid takes several, and its
-  // search weighs all your friends can lend it now (f.lend, btRaidDays)
+  // The search takes it as one of yours while the team holds it, and those you can still borrow are weighed after yours
+  // (btFindTeam); a raid takes several, and its search weighs all your friends can lend it now (f.lend, btRaidDays)
   const btLent = (f) => f.lend || btHeld(f).map((u) => NS.Game.getMon(u)).filter((m) => m?.lent);
+  // Those your friends can lend you in a region now, as the game's team pickers there offer them (FriendLend): with the
+  // League of that region and of each one's own won, and none that has won you a point of friendship, started a raid or
+  // left on an expedition today. Asked on a copy of its records, which the module sets up in the save
+  function lendable(reg) {
+    const G = NS.Game, FL = NS.FriendLend, S = G.S;
+    if (!FL?.offers || !FL.hereLock) return [];
+    try { return G.sandbox({ ...S, fl: JSON.parse(JSON.stringify(S.fl || {})) }, () => (FL.hereLock(reg) ? [] : FL.offers().filter((m) => !FL.lock(m)).map((m) => ({ ...m })))) || []; } catch { return []; }
+  }
+  // Those a fight can take now, not in its team yet: the game lends one to a legend's zone, an Elite tier and its ✦, a
+  // Mega Raid and an Elite League
+  const BT_LENDS = new Set(['zone', 'elite', 'mraid', 'mch', 'league']);
+  function btOffers(f) {
+    if (!BT_LENDS.has(f.kind)) return [];
+    const held = btHeld(f);
+    return lendable(f.reg).filter((m) => !held.includes(m.uid) && btCan(f, m));
+  }
+  // Whose a borrowed one is: their name, without the number the game puts after it
+  const lentBy = (m) => String(m?.lent?.name || '').split('#')[0];
   // The box on a copy of the save (base), those out on an expedition included, a friend's borrowed for one not
   const btOwn = (base) => [...(base.mons || []), ...(base.under?.slots || []).flatMap((s) => (Array.isArray(s?.mons) ? s.mons : []))].filter((m) => m && !m.lent);
   // The game's matchup reckoning of a Pokémon against a fight's foes (the one its Optimiser sorts by; on average for gyms
@@ -118,14 +136,15 @@
   // gym), then the one needing less training; swaps go on while a team winning every run needs any, and its own starts
   // and candidates (yours at their levels) are tried too. The editor's planner (tryPlan) gives all of these with thrift:
   // the first team winning every run played is enough for it, as it cuts the training down itself, and of two doing as
-  // well the one needing less training wins, whatever its stats.
+  // well the one needing less training wins, whatever its stats. after: a search of yours already done (btFindTeam), at
+  // whose time this one plays, with the team in place and moves set aside left to it.
   async function btSearch(f, job, use = {}) {
     const G = NS.Game, A = NS.Adventure, base = use.play ? null : JSON.parse(JSON.stringify(G.S)), box = use.box || null;
     const when = btWhen(f);
     if (Number.isNaN(when)) return { shut: true, at: Date.now() };
     // Played at the time the search starts, or the fight opens, all through: an hour ending meanwhile would change the
     // weather between two teams' runs
-    const clock = when ?? G.now(), { mons, play, score } = use.play || btPlayer(f, job, base, null, clock);
+    const clock = use.after?.clock ?? when ?? G.now(), { mons, play, score } = use.play || btPlayer(f, job, base, null, clock);
     const cost = use.cost || null, costOf = (team) => (cost ? team.reduce((s, u) => s + (cost.get(u) || 0), 0) : 0);
     // With home, only those in the box now: a team to put in at once (the queue's for a legend zone, zoneTeamTick)
     const pool = (await btPool(f, btFoes(f), job, box, cost)).filter((p) => !(use.home && p.out)), size = Math.min(btSize(f), pool.length);
@@ -228,7 +247,7 @@
     // reached on average and at best
     const final = (team) => play.final(team, nf);
     // The team in place keeps the team held, as the game shows it, which its rules may cut down
-    let cur = now.length && !box ? { ...(await final(now)), held } : null;
+    let cur = now.length && !box && !use.after ? { ...(await final(now)), held } : null;
     let top = await final(best.team);
     // The best must win more of these runs than the team in place, or as many faster; when neither wins any, come
     // closer; for the Candy Factory, reach further on average. A team in place short of a full one is weighed filled up
@@ -265,7 +284,7 @@
       if (!beats(top, alt)) top = alt;
     }
     // A friend's Pokémon makes way for yours that does as well on these runs: the one of its kind, or the strongest
-    for (const [i, u] of top.uids.entries()) {
+    for (const [i, u] of use.after ? [] : top.uids.entries()) {
       if (!mons.get(u)?.lent) continue;
       const kin = G.speciesOf(mons.get(u)), mine = pool.filter((p) => !p.mon.lent && !p.out && !top.uids.includes(p.mon.uid)).sort((a, b) => (G.speciesOf(b.mon) === kin) - (G.speciesOf(a.mon) === kin));
       const teams = mine.map((p) => top.uids.map((x, j) => (j === i ? p.mon.uid : x))).filter((team) => btFits(f, team, box)).slice(0, BT_KEEP);
@@ -275,7 +294,7 @@
     // Moves set aside for the best (btBanTry): a fight with one foe, played with your box as it is; not for the queue,
     // which puts teams in without them. Offered, the team shows its chance without them on the same fresh runs as the
     // one with them, and so does the team in place; the runs shown to begin with stay to compare by (won)
-    if (base && !box && !cost && !use.home && btBanFight(f) && top.wins < nf) {
+    if (base && !box && !cost && !use.home && !use.after && btBanFight(f) && top.wins < nf) {
       const x = await btBanTry(f, job, base, mons, top.uids, nf, clock, top.wins);
       if (x) {
         if (cur) cur = { ...(cur.uids.join() === top.uids.join() ? x.plain : await play.final(cur.uids, x.plain.n, BT_BAN_FRESH)), won: cur.won, held };
@@ -283,6 +302,25 @@
       }
     }
     return { now: cur, best: top, pool: pool.length, at: Date.now(), when, clock, sky: f.sky || null };
+  }
+  // The best team for a fight worked out on request, those your friends can lend it (use.lend, btOffers) weighed after
+  // yours: only while the best of yours (one the team has borrowed counting as yours) loses some of the runs shown,
+  // searched from that team on, with no round begun past BT_LEND_CAP. A team with a friend's is the best only where it
+  // clearly does better on the same runs: winning clearly more of them (btClear), some where yours win none, or, when
+  // neither wins any, getting BT_LEND_FAR further; and no fewer than yours win with moves set aside (btBanTry). own:
+  // what the best of yours does then, to say beside it
+  const BT_LEND_CAP = 10000, BT_LEND_FAR = 0.05;
+  async function btFindTeam(f, job, use = {}) {
+    const lend = use.lend || [], part = (k) => { if (lend.length) Object.assign(job, { part: [k, 2], runs: 0, total: 0 }); };
+    part(0);
+    const r = await btSearch(f, job, use), own = r.best;
+    if (!lend.length || !own || own.wins === own.n) return r;
+    part(1);
+    const { best, ...x } = await btSearch({ ...f, lend: [...btLent(f), ...lend] }, job, { ...use, after: r, starts: [own.uids], cap: BT_LEND_CAP });
+    const won = (y) => y.won.filter(Boolean).length, lent = new Set(lend.map((m) => m.uid));
+    const better = btClear(best, own) || (!won(own) && (won(best) > 0 || best.prog > own.prog + BT_LEND_FAR));
+    if (!better || !best.uids.some((u) => lent.has(u)) || best.wins / best.n < (own.ban ? own.ban.wins / own.ban.n : 0)) return r;
+    return { ...x, now: r.now, best, own: { wins: own.wins, n: own.n, prog: own.prog } };
   }
   // The Pokémon of a copy of the save (base) holding only a team: the team's (mons: uids to Pokémon), fresh, and your
   // Megas besides. On each save it is handed the game counts the Mega Stones used against the Megas it finds there

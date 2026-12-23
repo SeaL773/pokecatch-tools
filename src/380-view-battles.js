@@ -21,7 +21,7 @@
     const t = T();
     return `<span class="cc-ugsp">${uids.map((u) => [u, btMon(u)]).filter(([, m]) => m).map(([u, m]) => {
       const out = !NS.Game.getMon(u), why = cut?.get(u);
-      return sprRank(m, why ? 'cc-btcut' : out ? 'cc-btout' : '', why ? t.btCutNote(rawName(m.id), why) : out ? t.btAwayTag : m.lent ? t.btLentTag(String(m.lent.name || '').split('#')[0]) : '');
+      return sprRank(m, why ? 'cc-btcut' : out ? 'cc-btout' : '', why ? t.btCutNote(rawName(m.id), why) : out ? t.btAwayTag : m.lent ? t.btLentTag(lentBy(m)) : '');
     }).join('')}${more}</span>`;
   }
   // A raid's allies, after your two: those each friend lends, then each trainer's, set apart, with whose they are on hover
@@ -257,7 +257,10 @@
       if (split || !r.now) rows += line(lost ? t.btClose : t.btBest, r.best, lost ? goes : put ? back || doneHTML(t.btApplied) : btApplyHTML(f, r.best.uids), near);
       if (r.trained) rows += btTrainedRowHTML(f, r, split, back);
       const warn = r.stale ? t.btStale : moved ? t.btMoved : btChanged(r, [r.now, (split || !r.now) && r.best, r.trained]) ? t.btChanged : '';
-      const notes = (cut.size ? `<div class="cc-btc">${esc(t.btCutLine([...new Set(cut.values())].join(t.btCutSep)))}</div>` : '')
+      // A best team with a friend's Pokémon to borrow (btFindTeam): whose and which, and what the best of yours alone does
+      const loan = r.own && r.best.uids.map(btMon).find((m) => m?.lent), alone = r.own && (r.own.wins ? `${Math.round((100 * r.own.wins) / r.own.n)}%` : t.tryFarTo(Math.round(100 * r.own.prog)));
+      const notes = (loan ? `<div class="cc-btc">${esc(t.btLoan(lentBy(loan), rawName(loan.id), alone))}</div>` : '')
+        + (cut.size ? `<div class="cc-btc">${esc(t.btCutLine([...new Set(cut.values())].join(t.btCutSep)))}</div>` : '')
         + (r.when > NS.Game.now() ? `<div class="cc-btc">${t.btAtOpen}</div>` : '') + (r.sky ? btSkyNote(f, r) : '') + (warn ? `<div class="cc-btc cc-btlo">${warn}</div>` : '');
       rows += btBanHTML(f, r);
       body = notes + (r.plan ? btPlanHTML(f, r) : '');

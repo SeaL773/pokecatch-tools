@@ -40,11 +40,11 @@
     for (const set of by.values()) if (set.size > 1) for (const m of set.values()) out.set(m.uid, t.ugTwinTip(+m.level || 1, total(m)));
     return out;
   }
-  // Why one of the teams cannot go now, '' when it can: it left your PC, went today since, or is on a Candy Factory run
-  // (the teams take it as it will go once the run ends)
+  // Why one of the teams cannot go now, '' when it can: it left your PC or is lent no more, went today since or was
+  // borrowed elsewhere, or is on a Candy Factory run (the teams take it as it will go once the run ends)
   function ugOut(st, m, candy) {
-    const t = T();
-    return !NS.Game.getMon(m.uid) ? t.ugOutGone : st.used[m.uid] ? t.ugOutUsed : candy.has(m.uid) ? t.ugOutCandy : '';
+    const t = T(), mon = NS.Game.getMon(m.uid);
+    return !mon ? (m.lent ? t.ugOutLent : t.ugOutGone) : st.used[m.uid] ? t.ugOutUsed : lentOut(mon) ? t.ugOutLent : candy.has(m.uid) ? t.ugOutCandy : '';
   }
   // A team as tiles: each one's sprite with its rank, name and level (slim: the level on hover only), marking who leaves
   // the party or the buddy spot (the game takes them out when sent) or is on a Candy Factory run; faded, who cannot go
@@ -52,11 +52,11 @@
   function ugTeamHTML(mons, twins, why = null, slim = false) {
     const t = T(), S = NS.Game.S, party = new Set(S.team || []), buddy = S.buddy?.uid, candy = ugCandy();
     return `<div class="cc-ugmems">${mons.map((m) => {
-      const tag = candy.has(m.uid) ? t.ugInCandy : party.has(m.uid) ? t.ugInParty : buddy && m.uid === buddy ? t.ugBuddy : '', tw = twins?.get(m.uid), r = rankOf(m);
+      const tag = m.lent ? lentBy(m) : candy.has(m.uid) ? t.ugInCandy : party.has(m.uid) ? t.ugInParty : buddy && m.uid === buddy ? t.ugBuddy : '', tw = twins?.get(m.uid), r = rankOf(m);
       const out = why ? why(m) : candy.has(m.uid) ? tag : '';
-      const tip = [rawName(m.id), tw || `Lv.${+m.level || 1}`, m.shiny && t.monShiny, r && t.rankTip(RANKS[r] || r), out || tag].filter(Boolean).join(' · ');
-      const sub = `${slim ? '' : `Lv.${+m.level || 1}`}${tag ? `<em>${tag}</em>` : ''}`;
-      return `<span class="cc-ugmem${out ? ' cc-ugout' : ''}" title="${esc(tip)}"><span class="cc-pic">${spr(m.id, 30, 26, !!m.shiny)}${shinyBadge(m)}${rankBadge(r)}</span><span><b>${nameOf(m.id)}</b>${sub ? `<small>${sub}</small>` : ''}</span></span>`;
+      const tip = [rawName(m.id), tw || `Lv.${+m.level || 1}`, m.shiny && t.monShiny, r && t.rankTip(RANKS[r] || r), out || (m.lent ? t.btLentTag(tag) : tag)].filter(Boolean).join(' · ');
+      const sub = `${slim ? '' : `Lv.${+m.level || 1}`}${tag ? `<em>${esc(tag)}</em>` : ''}`;
+      return `<span class="cc-ugmem${out ? ' cc-ugout' : ''}" title="${esc(tip)}"><span class="cc-pic">${spr(m.id, 30, 26, !!m.shiny)}${shinyBadge(m)}${lentBadge(m)}${rankBadge(r)}</span><span><b>${nameOf(m.id)}</b>${sub ? `<small>${sub}</small>` : ''}</span></span>`;
     }).join('')}</div>`;
   }
   // Each bay once: a free one as a line, with what its team as it stands gets on known seeds on the run it leaves on
@@ -115,7 +115,9 @@
       body = (redo ? note(redo) : '')
         + (st.left ? ugPlanHTML(st, bays, live, go, twins, why) : `<div class="cc-empty">${t.ugNoneLeft}</div>`);
     }
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugPlan}</span>${helpBtn('ugPlan')}${btn}</div>${bar}${body}</div>`;
+    // Whether the teams may take those friends lend, while any can be borrowed
+    const lends = ugLends().length, tl = lends ? tog('uglend', ugLend, t.ugLend(lends), t.ugLendTip) : '';
+    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugPlan}</span>${helpBtn('ugPlan')}${btn}</div>${tl}${bar}${body}</div>`;
   }
   // What to send (ugLive): each planned bay with its tunnel and team, marked to send now or once back, numbered on known
   // seeds in the order to send them (gone once one leaves out of it), with its start floor and the floors it gets to and,

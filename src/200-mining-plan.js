@@ -199,13 +199,16 @@
   }
   // The plan's bays still to send, by bay
   const ugPlanOf = (st) => ugLive(st).by;
-  // Whether a bay's three can still go together: in the PC, not gone today or on a Candy Factory run (wait: once it
-  // ends), allowed in Sinnoh, kept apart by nothing (any three the plan leaves always can)
+  // Whether a friend's Pokémon was borrowed today already, as the game keeps it (its module, asked for the Pokémon
+  // first, starts each day's record)
+  const lentOut = (m) => !!m?.lent && !!NS.Game.S.fl?.used?.[m.uid];
+  // Whether a bay's three can still go together: in the PC or still lent, not gone today or on a Candy Factory run
+  // (wait: once it ends), allowed in Sinnoh, kept apart by nothing (any three the plan leaves always can)
   function ugStepOk(st, x, wait = false) {
     if (!x.mons) return true;
     const G = NS.Game, candy = wait ? new Set() : ugCandy(), mons = x.mons.map((m) => G.getMon(m.uid));
     const allowed = (m) => { try { return G.can(m, 'region', 'sinnoh') == null; } catch { return false; } };
-    return !mons.some((m) => !m || st.used[m.uid] || candy.has(m.uid) || !allowed(m)) && ugCanGo(mons.map((mon) => ({ mon })));
+    return !mons.some((m) => !m || st.used[m.uid] || lentOut(m) || candy.has(m.uid) || !allowed(m)) && ugCanGo(mons.map((mon) => ({ mon })));
   }
   // The plan's bays that send now: each free now (or back) whose three can still go, whatever the others do; on known
   // seeds, as each leaves on its number, only those first in the order to send them
@@ -284,14 +287,14 @@
   // other as the next to leave. Played in the background once for what sets it (the three in their order and stats,
   // the tunnel, the start floor, the number), one at a time, and drawn once known, with its number (n). null while it
   // is worked out or cannot go. EXP gained on the way to the next level moves a run too, as they level up on it: it is
-  // played again, the last one shown until then. A team with a friend's borrowed Pokémon is not played: the game finds
-  // that one outside the copy of the save a run is played on, so a run would leave it hurt for its expedition.
+  // played again, the last one shown until then. A team with a friend's Pokémon is played while there is the port
+  // (ugPlay).
   const ugNextRuns = new Map();
   let ugNextBusy = false;
   function ugNextRun(st, b) {
     if (!ugSeeded() || b.slot || !b.next) return null;
     const uids = ugTeamOf(b.bay), mons = uids.map((u) => NS.Game.getMon(u));
-    if (uids.length !== (+st.C.TEAM || 3) || mons.some((m) => !m || m.lent) || !ugStepOk(st, { mons })) return null;
+    if (uids.length !== (+st.C.TEAM || 3) || mons.some((m) => !m || (m.lent && !ugPort())) || !ugStepOk(st, { mons })) return null;
     const live = ugLive(st), x = live.moved ? null : live.by.get(b.bay);
     const from = ugFromOf(st, b.bay), n = x?.seed != null ? x.seed : ugSeedNext(st);
     const key = `${mons.map(ugMonKey).join(',')}|${b.next}|${from}|${n}|${st.day}`, xp = mons.map((m) => +m.xp || 0).join(), had = ugNextRuns.get(key);
@@ -304,7 +307,7 @@
         let run = null;
         try {
           const r = await ugPlay(mons, NS.Underground.themeOf(b.next), from, n);
-          run = { ...ugRun(r, Math.max(0, Math.floor(+r?.floors || 0)), from), start: from, n };
+          run = { ...ugRun(r, Math.max(0, Math.floor(+r?.floors || 0)), from, mons.find((m) => m.lent)), start: from, n };
         } catch (e) { fault('expedition', e); }
         if (ugNextRuns.size > 30) ugNextRuns.clear();
         ugNextRuns.set(key, { run, xp });

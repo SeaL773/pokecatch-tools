@@ -421,14 +421,15 @@
   // it rather than putting its own in when its page opens. For a gym planned, its trained team (which: 'trained') can go
   // in instead, to be trained: the team in place then shows as that team plays at its levels now. With bans (Apply bans)
   // the best team's moves set aside are set too (banApply); the queue puts teams in without. A borrowed one goes in only
-  // where it can still fight (btLent): once it has won, or a raid with it has started, the game takes it out of every
-  // team for the day. which 'back': the main team as it was put back instead (btMainBack), with no key the one the page
-  // offers.
+  // where it can still fight: the team holds it, or its friend can lend it now (btLent, btOffers), and it is borrowed as
+  // it goes in, as from the game's team picker; once it has won, or a raid with it has started, the game takes it out of
+  // every team for the day. which 'back': the main team as it was put back instead (btMainBack), with no key the one the
+  // page offers.
   function btApply(key, which = 'best', bans = false) {
     const G = NS.Game, f = btFights().find((x) => x.key === key), r = btRes[key], pick = which === 'trained' ? r?.trainedNow : r?.best;
     if (which === 'back') return btMainBack(f);
     if (!f || !pick || btJob || btBusy(f)) return false;
-    const uids = pick.uids, cuts = bans ? pick.ban?.bans : null, lent = new Set(btLent(f).map((m) => m.uid));
+    const uids = pick.uids, cuts = bans ? pick.ban?.bans : null, lent = new Set([...btLent(f), ...btOffers(f)].map((m) => m.uid));
     if (uids.some((u) => !G.getMon(u) && btAwaySlot(u))) return false;
     if (!uids.every((u) => { const m = G.getMon(u); return m && btCan(f, m) && (!m.lent || lent.has(u)); }) || !btFits(f, uids)
       || (f.kind === 'wb' && uids.some((u) => f.used.includes(u))) || (cuts && !banFits(cuts))) { r.stale = true; return false; }
@@ -462,7 +463,7 @@
   }
   // The search for a fight's kind
   const btSearches = { tower: btFloorSearch(btTowerSearch), candy: btFloorSearch(btSearch), bloc: btBlocSearch, raid: btRaidSearch, wb: btWbSearch, gym: btGymPlan };
-  const btSearchOf = (f) => btSearches[f.kind] || btSearch;
+  const btSearchOf = (f) => btSearches[f.kind] || btFindTeam;
   // What sets how a Pokémon fights: its species, level and rank, its stats at both as the game works them out (whatever
   // zone you are in: a zone caps them) and, apart, the moves set aside
   const btMonKey = (m) => ({ k: [m.id, m.level, m.rank || 0, ...Object.values(NS.Game.statsOf(m, true))].join('/'), ban: strList(m.ban) });
@@ -515,9 +516,11 @@
       // The fight as it is once its search can start: gone or shut in that wait, it has no result
       const f = find();
       if (!f) return job;
+      // Those your friends can lend it are for a team you ask for: the queue borrows none by itself
+      const lend = update || use.home ? [] : btOffers(f);
       // Read before the search, which plays them as they are now
-      const keys = update || f.kind === 'tower' ? null : new Map([...NS.Game.allMons(), ...btAwayMons(), ...btLent(f)].map((m) => [m.uid, btMonKey(m)]));
-      const r = update ? { update: true } : await btSearchOf(f)(f, job, use);
+      const keys = update || f.kind === 'tower' ? null : new Map([...NS.Game.allMons(), ...btAwayMons(), ...btLent(f), ...lend].map((m) => [m.uid, btMonKey(m)]));
+      const r = update ? { update: true } : await btSearchOf(f)(f, job, { ...use, lend });
       if (keys && r.best) { const uids = new Set([r.now, r.best, r.trained].flatMap((x) => x?.uids || [])); r.keys = new Map([...keys].filter(([u]) => uids.has(u))); }
       btRes[key] = r;
     } catch (e) { if (!job.stop) { fault(`fight ${key}`, e); btRes[key] = { failed: true }; } }

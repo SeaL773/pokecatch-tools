@@ -253,11 +253,13 @@
   // fights and Elite Leagues one legendary or mythical at most. Every team the game holds keeps to the first three: its
   // team pickers drop what breaks them, the daily modes' too, and a Pokémon made a Mega drops another Mega from each team
   // holding it. A raid's keeps yours and the borrowed to them together, and one legendary of yours at most (since
-  // v0.6.31). Asked of the box given (the gym planner's, trained), else of yours.
+  // v0.6.31); any other fight's holds one borrowed at most. Asked of the box given (the gym planner's, trained), else of
+  // yours.
   function btFits(f, uids, box = null) {
     const G = NS.Game, check = () => (btElite(f) || f.kind === 'league' ? G.eliteTeam(uids).length === uids.length
       : uids.every((u, i) => !G.holdsOne(uids.slice(0, i), G.getMon(u))) && (f.kind !== 'raid' || uids.filter((u) => !NS.FriendLend.isCopy(u) && G.isLegend(G.getMon(u).id)).length <= NS.CONFIG.RAID.LEGENDS));
     const S = G.S;
+    if (f.kind !== 'raid' && uids.filter((u) => G.getMon(u)?.lent).length > 1) return false;
     if (box) return G.sandbox({ ...S, mons: box }, check);
     if (uids.every((u) => G.getMon(u))) return check();
     // The rules look their Pokémon up in the box: with one out on an expedition they are asked in the game's sandbox, on
