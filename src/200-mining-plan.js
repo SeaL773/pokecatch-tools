@@ -212,9 +212,9 @@
   // that friend's were (since v0.6.312). Its module, asked for the Pokémon first, starts each day's record
   const lentOut = (m) => !!m?.lent && !!NS.FriendLend.lock(m);
   // Whether a bay's three can still go together: in the PC or still lent, not gone today or on a Candy Factory run
-  // (wait: once it ends), allowed in Sinnoh, kept apart by nothing (any three the plan leaves always can)
+  // (wait: once it ends), allowed in Sinnoh, kept apart by nothing; never one the others left too few Pokémon for
   function ugStepOk(st, x, wait = false) {
-    if (!x.mons) return true;
+    if (!x.mons) return false;
     const G = NS.Game, candy = wait ? new Set() : ugCandy(), mons = x.mons.map((m) => G.getMon(m.uid));
     const allowed = (m) => { try { return G.can(m, 'region', 'sinnoh') == null; } catch { return false; } };
     return !mons.some((m) => !m || st.used[m.uid] || lentOut(m) || candy.has(m.uid) || !allowed(m)) && ugCanGo(mons.map((mon) => ({ mon })));

@@ -567,12 +567,19 @@
 #cc-panel .cc-tryc img{width:16px;height:16px;image-rendering:pixelated}
 #cc-panel .cc-tryact{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #cc-panel .cc-tryfinds{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
-#cc-panel .cc-tryfinds li{display:grid;grid-template-columns:34px minmax(0,1fr) max-content 60px;align-items:center;gap:8px;font-size:12px}
+#cc-panel .cc-tryskips{align-items:center}
+#cc-panel .cc-tryfinds li{display:grid;grid-template-columns:34px minmax(0,1fr) max-content 60px 20px;align-items:center;gap:8px;font-size:12px}
 #cc-panel .cc-tryfinds .cc-btname{word-break:keep-all}
 #cc-panel .cc-tryfinds .cc-trytake{grid-area:2/2/auto/-1;margin-top:-4px;color:var(--dim)}
 #cc-panel .cc-tryfinds .cc-btk{align-items:flex-end;font-size:11.5px;font-weight:600}
-#cc-panel .cc-tryfinds>li>:last-child{justify-content:center;padding:0}
-#cc-panel .cc-tryfinds.cc-tryplan li{grid-template-columns:34px minmax(0,1fr) max-content}
+#cc-panel .cc-tryfinds .cc-radd{padding:0}
+#cc-panel .cc-tryfinds .cc-qx{margin:0 -6px}
+#cc-panel .cc-tryfinds.cc-tryplan li{grid-template-columns:34px minmax(0,1fr) fit-content(58%) 20px;row-gap:2px}
+#cc-panel .cc-tryplan .cc-sp{grid-area:1/1/3/2}
+#cc-panel .cc-tryplan .cc-qx{grid-area:1/4/3/5}
+#cc-panel .cc-tryfinds.cc-tryplan .cc-trytake{grid-area:2/2/3/4;margin-top:0}
+#cc-panel .cc-tryfinds.cc-tryplan .cc-btk{flex-flow:row wrap;justify-content:flex-end;align-items:baseline;gap:0 6px;min-height:0}
+#cc-panel .cc-tryplan .cc-btk:last-child{grid-column:3/-1}
 #cc-panel .cc-tryfinds.cc-tryplan .cc-tryall{grid-template-columns:minmax(0,1fr) 60px;padding-bottom:6px;border-bottom:1px solid var(--line)}
 #cc-panel .cc-btsec{display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px solid var(--line)}
 #cc-panel .cc-btsh{font-size:12px;font-weight:600;color:var(--soft)}

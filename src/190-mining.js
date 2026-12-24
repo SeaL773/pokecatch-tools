@@ -218,8 +218,9 @@
   // Who can go, as Underground.why has it: in your PC, party and buddy included, allowed in Sinnoh while the regions are
   // apart, and not gone yet today; those on a Candy Factory run too, which the game keeps from going till it ends, as
   // they will go then (the teams show them faded: ugOut). And those your friends can lend for it (lent), one a team. With
-  // their stats now and the sum of them, and how their types fare in each tunnel (ugFit), which pick who goes alone first
-  // there.
+  // their stats now and the sum of them, how their types fare in each tunnel (ugFit), which pick who goes alone first
+  // there, and what a team holds one of (kind): a friend's, or as the game counts them (Game.beingOf: all Mega Pokémon
+  // are one kind, else each species, its shiny ones apart).
   function ugPool(st, lent) {
     const G = NS.Game, out = [], themes = st.C.THEMES.map((x) => x.key);
     for (const mon of [...(G.S.mons || []), ...lent]) {
@@ -228,7 +229,7 @@
       let stats = {};
       try { stats = G.statsOf(mon) || {}; } catch {}
       const power = Object.values(stats).reduce((s, v) => s + (+v || 0), 0);
-      out.push({ mon, stats, power, fit: Object.fromEntries(themes.map((th) => [th, ugFit(mon, th)])) });
+      out.push({ mon, stats, power, kind: mon.lent ? 'lent' : G.beingOf(mon), fit: Object.fromEntries(themes.map((th) => [th, ugFit(mon, th)])) });
     }
     return out;
   }
@@ -257,7 +258,8 @@
   // tunnel's foes and on each run's dice, so threes are played, never guessed. Each is played on the same UG_NUMS sample
   // runs (ugSeeds), so how deep a team gets is an estimate. The candidates are the UG_CANDS strongest by stats and the
   // UG_CANDS strongest by stats and types (ugFit) of those with UG_FLOOR of the strongest one's stats at least (a weaker
-  // one, however its types fare, goes down far sooner), less those not worth a try (ugField). A search starts from the
+  // one, however its types fare, goes down far sooner), of each kind a team holds one of UG_ONE at most (or many strong
+  // Mega Pokémon fill both, who make no team alone), less those not worth a try (ugField). A search starts from the
   // threes already played that those Pokémon can make and the UG_SEEDS threes of the candidates strongest by either
   // measure: the UG_KEEP deepest of them on the first sample go on the others too, and the deepest on average is where
   // it starts. Then, up to UG_ROUNDS times, each place of that three takes each other candidate the game lets go with
@@ -275,7 +277,7 @@
   // each start floor you have opened, as do the UG_ALTS threes after it (how deep a team gets from a deeper start turns
   // on the team: the floors there and who it meets), and the best of those plays each order it can go in from its best
   // start (who leads each fight changes the run).
-  const UG_CANDS = 10, UG_LENT = 3, UG_FLOOR = 0.6, UG_SEEDS = 12, UG_KEEP = 3, UG_ROUNDS = 3, UG_STEP = 0.01, UG_XROUNDS = 4;
+  const UG_CANDS = 10, UG_ONE = 3, UG_FLOOR = 0.6, UG_SEEDS = 12, UG_KEEP = 3, UG_ROUNDS = 3, UG_STEP = 0.01, UG_XROUNDS = 4;
   const UG_NUMS = 3, UG_FINAL = 4, UG_TRY = 2, UG_SURE = 12, UG_ALTS = 3;
   // The simulations a search takes, about, and with a team's start floor, for the progress bar
   const UG_PICK = UG_SEEDS + 3 * UG_KEEP * (UG_NUMS - 1) + 2 * 3 * UG_CANDS + (UG_FINAL + UG_FINAL / 2) * UG_NUMS;
@@ -406,11 +408,20 @@
     // The three going deepest on the sample runs among the Pokémon a set of uids leaves
     const look = nums.slice(0, UG_NUMS);
     const pick = async (taken, ns = look) => {
-      // Besides your candidates, the UG_LENT strongest here of those friends lend
       const left = pool.filter((p) => !taken.has(p.mon.uid)), free = left.filter((p) => !p.mon.lent);
-      const top = (list, f, k = UG_CANDS) => [...list].sort((a, b) => f(b) - f(a) || !!b.mon.shiny - !!a.mon.shiny).slice(0, k);
+      const top = (list, f) => {
+        const held = new Map(), out = [];
+        for (const p of [...list].sort((a, b) => f(b) - f(a) || !!b.mon.shiny - !!a.mon.shiny)) {
+          const n = (held.get(p.kind) || 0) + 1;
+          if (n > UG_ONE) continue;
+          held.set(p.kind, n);
+          if (out.push(p) === UG_CANDS) break;
+        }
+        return out;
+      };
       const floor = UG_FLOOR * Math.max(0, ...free.map(power)), sum = (f) => (ps) => ps.reduce((s, p) => s + f(p), 0);
-      const cands = ugField([...new Set([...top(free, power), ...top(free.filter((p) => p.power >= floor), score), ...top(left.filter((p) => p.mon.lent), score, UG_LENT)])]);
+      // Besides your candidates, the strongest here of those friends lend
+      const cands = ugField([...new Set([...top(free, power), ...top(free.filter((p) => p.power >= floor), score), ...top(left.filter((p) => p.mon.lent), score)])]);
       // It starts from the threes found before and those already played on the first sample run that these Pokémon
       // make, and the UG_SEEDS new threes of the candidates strongest by either measure
       const seeds = [...new Set([...found, ...played.values()])].filter((x) => x.ps.every((p) => !taken.has(p.mon.uid)) && (found.includes(x) || x.by.has(ns[0])));
@@ -511,12 +522,13 @@
   // its own floors in the memo), so the order changes nothing found. On known seeds the plan is the day's (ugDayPlan).
   // keys: each planned Pokémon as it was when the search began, to tell when one has changed since, meanwhile too (ugLive).
   // Those your friends can lend (lending) are weighed on known seeds, as only the port plays them (ugPlay); noLend, when
-  // no team has one: how many were weighed, else why none was ('port' without the port, to the search's end)
+  // no team has one: how many were weighed, else why none was ('port' without the port, to the search's end). pool: how
+  // many can go together, one of each kind.
   async function ugFindTeams(st, job) {
     const lend = lending('sinnoh'), plays = () => !!(ugSeeded() && ugPort());
     const pool = ugPool(st, plays() ? lend.list : []), starts = ugStarts(st), seeded = ugSeeded(), n0 = ugSeedNext(st);
-    const out = { day: st.day, ids: st.slots.map(ugSlotId).filter(Boolean), pool: pool.length, plan: null, n: seeded ? n0 : null };
-    if (pool.length < 3) return out;
+    const out = { day: st.day, ids: st.slots.map(ugSlotId).filter(Boolean), pool: new Set(pool.map((p) => p.kind)).size, plan: null, n: seeded ? n0 : null };
+    if (out.pool < 3) return out;
     job.exact = seeded;
     job.memo = seeded ? new Map() : ugMemoOf(st.day);
     const had = new Map(pool.map((p) => [p.mon.uid, ugMonKey(p.mon)]));

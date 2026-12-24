@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.14.12
-// @builds       6.14.12 9e78ef7b17
+// @version      6.14.13
+// @builds       6.14.13 9e78ef7b17
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -55,7 +55,7 @@
   // Keep Alive's copy of it (keptCopy) counts as it. BUILD, the one this version was made for, and URL are deployment
   // identifiers, not a digest of the response bytes.
   const BUILD = '9e78ef7b17';
-  const VERSION = '6.14.12';
+  const VERSION = '6.14.13';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -613,7 +613,7 @@
       ugReachAboutTip: '估计：这支队伍几次抽样派遣平均打到的层数；收获由服务器在出发时抽',
       ugReachLaterTip: '估计：按各通道的机会，这支队伍平均打到的层数',
       ugBackTo: (b) => `${b}回来后派`,
-      ugAny: '任选计划外的 3 只', ugTwinTip: (lv, sum) => `Lv.${lv} · 能力值总和 ${sum}`,
+      ugAny: '剩下的宝可梦凑不成一队', ugTwinTip: (lv, sum) => `Lv.${lv} · 能力值总和 ${sum}`,
       ugNowTag: '现在派', ugBackTag: '回来后派', rankTip: (r) => `等阶 ${r}`, monShiny: '异色',
       ugApplyTip: '把这三只放进这个栏位的队伍并选好出发层，不会派出', ugApplyAway: '栏位回来后才能应用',
       ugFromPick: (n) => `出发层要在地下页选第 ${n} 层`, ugFromSoon: (n) => `打开地下页时自动选第 ${n} 层出发`, ugApplyStale: '这支队伍有宝可梦已经派出或不在电脑里，请重新计算。',
@@ -661,7 +661,8 @@
       tryNeeds: '需要', tryOr: ' 或 ', tryGems: (tier, n, have) => `${tier} ×${n}（有 ${have}）`,
       tryFindBtn: '找最值得练的', tryFinding: (a, b) => `已试 ${a} / ${b}`, tryNone: '整个盒子里，单独练哪一只都没有明显提高', trySure: '现在的队伍每局都赢，这一场不用再练', tryFor: (n) => `换下${n || '队里那只'}`, tryJoins: '加进队里', tryIn: '已在队里', tryUse: '试试', tryUsed: '已试', tryStepMost: '先找全部练满后最强的队伍', tryStepLess: (n, p) => `再减少练级：还要练 ${n} 只，胜率 ${p}%`,
       tryPlanWin: (p) => `练好后胜率 ${p}%`, tryPlanSum: (n, what) => `练 ${n} 只${what.length ? `，共 ${what.join('、')}` : ''}`, tryPlanReady: '不用练', tryPlanRank: (a, b) => `${a} → ${b} 阶`, tryPlanLevel: (a, b) => `Lv.${a} → ${b}`,
-      tryPlanMost: (p) => `盒子里的全部练满，最高也只有 ${p}%；这一队差不多强，练得少`, tryPlanNever: (p) => `盒子里的全部练满也赢不了，平均打到 ${p}%`, tryOld: '每一只都是单独算的；再找一次，就在现在这队上接着找下一只',
+      tryPlanMost: (p, but) => `${but ? '除了不练的，' : ''}盒子里的全部练满，最高也只有 ${p}%；这一队差不多强，练得少`, tryPlanNever: (p, but) => `${but ? '除了不练的，' : ''}盒子里的全部练满也赢不了，平均打到 ${p}%`, tryOld: '每一只都是单独算的；再找一次，就在现在这队上接着找下一只',
+      trySkip: '不练它，重新找', trySkips: '不练', trySkipBack: '算进来，重新找',
       tryGemsN: (n) => `${n} 颗宝石`, tryBlocksN: (n) => `${n} 颗宝可方块`,
       btCapLv: (lv) => `等级上限 Lv.${lv}`, btCap: (lv) => `上限 Lv.${lv}`, btFoeTeam: '对手', btLvNow: '现在的等级', btTrained: (lv) => `练到 Lv.${lv}`, btEvolved: (a, b) => `${a}（练成${b}）`,
       btCatchHead: '推荐捕捉', btCatchNone: '路上能抓到的都没有明显提高胜率', btGain: (p) => `+${p}%`,
@@ -742,7 +743,7 @@
       btWbGame: '游戏自选', btWbNext: (k) => `第 ${k} 次`, btWbTotal: (k, total) => `今天 ${k} 次合计伤害 ${total}`, btWbGameTotal: (n) => `全按游戏自选是 ${n}`,
       help: {
         cast: '关掉页面后，游戏会在你回来时补打离开的时间，最多 8 小时，每一场的骰子在你离开那一刻就定好。所以要在那一场里离开，标题画面的「继续」下面才写着几点后进去一定抓到（或拿到石头）、最晚几点，塔和工厂写着这一局几点打完、到第几层；提前进，后面就换成新的骰子。嫌等太久也可以这样换：进一次游戏再退出，时间重新算，可能更早，也可能更晚。',
-        try: '自己配一支队打这一场：换人、改等阶和口味，看胜率和时间变多少。全在存档副本上算，存档不会改；升阶按练回 Lv.100 算，口味按喂满算。\n「找最值得练的」：胜率不到 80% 时，从整个 PC 里找练得最少、又能到 80% 的队伍：先把全部宝可梦当成练满（等阶、等级、推荐口味），找出最强的一队，再换上练好的、少升几阶、少喂口味，只要胜率还保得住。到了 80%，就找单独练哪一只提升最大：同样从整个 PC 里挑，练满后换进队里试，写明换下谁，只列提升明显的。需要的宝石和方块都写在下面。',
+        try: '自己配一支队打这一场：换人、改等阶和口味，看胜率和时间变多少。全在存档副本上算，存档不会改；升阶按练回 Lv.100 算，口味按喂满算。\n「找最值得练的」：胜率不到 80% 时，从整个 PC 里找练得最少、又能到 80% 的队伍：先把全部宝可梦当成练满（等阶、等级、推荐口味），找出最强的一队，再换上练好的、少升几阶、少喂口味，只要胜率还保得住。到了 80%，就找单独练哪一只提升最大：同样从整个 PC 里挑，练满后换进队里试，写明换下谁，只列提升明显的。需要的宝石和方块都写在下面。\n不想练哪只，就点它右边的 ×：它照现在的样子算，重新找别的，每一场都这样。名字列在按钮下面，点一下就算回来。',
         route: '每格是一步，下面是步数。金框是目标，绿线是重玩点，星星是野生异色那一场，白框是当前这一步。',
         mons: '点一下设为目标，再点取消；绿点是还没抓到，变淡是已经有了。自动按目标重玩时，走过最后一个目标就重玩本章。',
         drops: '从开始挂这一章（或清零）起拿到的，按游戏自己的计数。商店买的道具和喂糖得到的经验不算。',
@@ -1024,7 +1025,7 @@
       ugReachAboutTip: 'Estimate: the floor this team gets to on average over sample runs; the server draws the loot as it leaves',
       ugReachLaterTip: 'Estimate: the floor this team gets to on average, by each tunnel’s chance',
       ugBackTo: (b) => `${b}: once back`,
-      ugAny: 'any three the others leave', ugTwinTip: (lv, sum) => `Lv.${lv} · stat total ${sum}`,
+      ugAny: 'Too few Pokémon left for a team', ugTwinTip: (lv, sum) => `Lv.${lv} · stat total ${sum}`,
       ugNowTag: 'Now', ugBackTag: 'Once back', rankTip: (r) => `Rank ${r}`, monShiny: 'Shiny',
       ugApplyTip: "Puts these three in the bay's team with the start floor; it does not send them", ugApplyAway: 'Once the bay is back',
       ugFromPick: (n) => `Pick start floor ${n} on the Underground screen`, ugFromSoon: (n) => `Start floor ${n} is picked once you open the Underground screen`, ugApplyStale: 'One of this team has gone or left the PC: work it out again.',
@@ -1072,7 +1073,8 @@
       tryNeeds: 'Takes', tryOr: ' or ', tryGems: (tier, n, have) => `${tier} ×${n} (have ${have})`,
       tryFindBtn: 'Find what to train', tryFinding: (a, b) => `Tried ${a} of ${b}`, tryNone: 'None of your box makes a clear difference trained on its own', trySure: 'This team wins every run; the fight asks for no training', tryFor: (n) => `for ${n || 'the one in the team'}`, tryJoins: 'added to the team', tryIn: 'in the team', tryUse: 'Try', tryUsed: 'On', tryStepMost: 'Finding the strongest team, all fully trained', tryStepLess: (n, p) => `Cutting the training: ${n} to train, ${p}%`,
       tryPlanWin: (p) => `${p}% once trained`, tryPlanSum: (n, what) => `Train ${n}${what.length ? `: ${what.join(', ')}` : ''}`, tryPlanReady: 'Ready', tryPlanRank: (a, b) => `Rank ${a} → ${b}`, tryPlanLevel: (a, b) => `Lv.${a} → ${b}`,
-      tryPlanMost: (p) => `With every Pokémon fully trained the most is ${p}%; this team comes close for less`, tryPlanNever: (p) => `No team wins even with every Pokémon fully trained; they get to ${p}% on average`, tryOld: 'Each gain is for that one alone; find again for the next one, on top of the team as it is now',
+      tryPlanMost: (p, but) => `With every ${but ? 'other ' : ''}Pokémon fully trained the most is ${p}%; this team comes close for less`, tryPlanNever: (p, but) => `No team wins even with every ${but ? 'other ' : ''}Pokémon fully trained; they get to ${p}% on average`, tryOld: 'Each gain is for that one alone; find again for the next one, on top of the team as it is now',
+      trySkip: 'Leave it untrained and find again', trySkips: 'Not training', trySkipBack: 'Train it again and find again',
       tryGemsN: (n) => `${n} gems`, tryBlocksN: (n) => `${n} Pokéblocks`,
       btCapLv: (lv) => `Level cap ${lv}`, btCap: (lv) => `Cap Lv.${lv}`, btFoeTeam: 'Opponent', btLvNow: 'Levels now', btTrained: (lv) => `Trained to Lv.${lv}`, btEvolved: (a, b) => `${a} (as ${b})`,
       btCatchHead: 'Worth catching', btCatchNone: 'No catch on the way makes a clear difference', btGain: (p) => `+${p}%`,
@@ -1150,7 +1152,7 @@
       btWbGame: 'Game’s pick', btWbNext: (k) => `Attack ${k}`, btWbTotal: (k, total) => `Today’s ${k} attacks: ${total} damage`, btWbGameTotal: (n) => `The game’s own picks: ${n}`,
       help: {
         cast: 'With the page closed, the game plays the time away once you are back, up to 8 hours of it, on dice set the moment you left. So once you have left from the fight itself, the title screen says under Continue from when on entering is a sure catch (or a sure stone), and by when, and, for the Battle Tower and the Candy Factory, when the run ends and on which floor; enter before that and the rest rolls new dice. That is also what to do when the wait is too long: enter once and leave again, and the time is another, sooner or later.',
-        try: 'Put together your own team for this fight: swap Pokémon, change ranks and tastes, and see what the chance and the time come to. All on a copy of your save, which stays as it is; a rank up counts as levelled back to 100, a taste as fed to the full.\nFind what to train: under 80%, it looks through your whole PC for the team that gets there with the least training. It takes every Pokémon as fully trained (rank, level, best taste), finds the strongest team, then puts in ones trained already and leaves out ranks and tastes for as long as the chance holds. From 80% on, it looks for the one Pokémon whose training helps the most: out of the whole PC too, each fully trained and put in the team, with whom it takes the place of; only those that clearly help are listed. The gems and Pokéblocks each takes are shown.',
+        try: 'Put together your own team for this fight: swap Pokémon, change ranks and tastes, and see what the chance and the time come to. All on a copy of your save, which stays as it is; a rank up counts as levelled back to 100, a taste as fed to the full.\nFind what to train: under 80%, it looks through your whole PC for the team that gets there with the least training. It takes every Pokémon as fully trained (rank, level, best taste), finds the strongest team, then puts in ones trained already and leaves out ranks and tastes for as long as the chance holds. From 80% on, it looks for the one Pokémon whose training helps the most: out of the whole PC too, each fully trained and put in the team, with whom it takes the place of; only those that clearly help are listed. The gems and Pokéblocks each takes are shown.\nPress × on one you would rather not train: it counts as it is now, in every fight, and what to train is found again. It is listed under the button; press it there to train it again.',
         route: 'Each cell is a step, numbered below. A gold frame is a target, the green line is the replay point, the star is the wild shiny battle and the white frame is where you are.',
         mons: 'Click to target a Pokémon, again to drop it; a green dot is not caught yet, faded means you have it. Replaying on targets, the chapter replays after the last one.',
         drops: 'What you’ve gained since this chapter started here (or since Reset), by the game’s own counters. Shop items and EXP from candies don’t count.',
@@ -7381,8 +7383,9 @@
   // Who can go, as Underground.why has it: in your PC, party and buddy included, allowed in Sinnoh while the regions are
   // apart, and not gone yet today; those on a Candy Factory run too, which the game keeps from going till it ends, as
   // they will go then (the teams show them faded: ugOut). And those your friends can lend for it (lent), one a team. With
-  // their stats now and the sum of them, and how their types fare in each tunnel (ugFit), which pick who goes alone first
-  // there.
+  // their stats now and the sum of them, how their types fare in each tunnel (ugFit), which pick who goes alone first
+  // there, and what a team holds one of (kind): a friend's, or as the game counts them (Game.beingOf: all Mega Pokémon
+  // are one kind, else each species, its shiny ones apart).
   function ugPool(st, lent) {
     const G = NS.Game, out = [], themes = st.C.THEMES.map((x) => x.key);
     for (const mon of [...(G.S.mons || []), ...lent]) {
@@ -7391,7 +7394,7 @@
       let stats = {};
       try { stats = G.statsOf(mon) || {}; } catch {}
       const power = Object.values(stats).reduce((s, v) => s + (+v || 0), 0);
-      out.push({ mon, stats, power, fit: Object.fromEntries(themes.map((th) => [th, ugFit(mon, th)])) });
+      out.push({ mon, stats, power, kind: mon.lent ? 'lent' : G.beingOf(mon), fit: Object.fromEntries(themes.map((th) => [th, ugFit(mon, th)])) });
     }
     return out;
   }
@@ -7420,7 +7423,8 @@
   // tunnel's foes and on each run's dice, so threes are played, never guessed. Each is played on the same UG_NUMS sample
   // runs (ugSeeds), so how deep a team gets is an estimate. The candidates are the UG_CANDS strongest by stats and the
   // UG_CANDS strongest by stats and types (ugFit) of those with UG_FLOOR of the strongest one's stats at least (a weaker
-  // one, however its types fare, goes down far sooner), less those not worth a try (ugField). A search starts from the
+  // one, however its types fare, goes down far sooner), of each kind a team holds one of UG_ONE at most (or many strong
+  // Mega Pokémon fill both, who make no team alone), less those not worth a try (ugField). A search starts from the
   // threes already played that those Pokémon can make and the UG_SEEDS threes of the candidates strongest by either
   // measure: the UG_KEEP deepest of them on the first sample go on the others too, and the deepest on average is where
   // it starts. Then, up to UG_ROUNDS times, each place of that three takes each other candidate the game lets go with
@@ -7438,7 +7442,7 @@
   // each start floor you have opened, as do the UG_ALTS threes after it (how deep a team gets from a deeper start turns
   // on the team: the floors there and who it meets), and the best of those plays each order it can go in from its best
   // start (who leads each fight changes the run).
-  const UG_CANDS = 10, UG_LENT = 3, UG_FLOOR = 0.6, UG_SEEDS = 12, UG_KEEP = 3, UG_ROUNDS = 3, UG_STEP = 0.01, UG_XROUNDS = 4;
+  const UG_CANDS = 10, UG_ONE = 3, UG_FLOOR = 0.6, UG_SEEDS = 12, UG_KEEP = 3, UG_ROUNDS = 3, UG_STEP = 0.01, UG_XROUNDS = 4;
   const UG_NUMS = 3, UG_FINAL = 4, UG_TRY = 2, UG_SURE = 12, UG_ALTS = 3;
   // The simulations a search takes, about, and with a team's start floor, for the progress bar
   const UG_PICK = UG_SEEDS + 3 * UG_KEEP * (UG_NUMS - 1) + 2 * 3 * UG_CANDS + (UG_FINAL + UG_FINAL / 2) * UG_NUMS;
@@ -7569,11 +7573,20 @@
     // The three going deepest on the sample runs among the Pokémon a set of uids leaves
     const look = nums.slice(0, UG_NUMS);
     const pick = async (taken, ns = look) => {
-      // Besides your candidates, the UG_LENT strongest here of those friends lend
       const left = pool.filter((p) => !taken.has(p.mon.uid)), free = left.filter((p) => !p.mon.lent);
-      const top = (list, f, k = UG_CANDS) => [...list].sort((a, b) => f(b) - f(a) || !!b.mon.shiny - !!a.mon.shiny).slice(0, k);
+      const top = (list, f) => {
+        const held = new Map(), out = [];
+        for (const p of [...list].sort((a, b) => f(b) - f(a) || !!b.mon.shiny - !!a.mon.shiny)) {
+          const n = (held.get(p.kind) || 0) + 1;
+          if (n > UG_ONE) continue;
+          held.set(p.kind, n);
+          if (out.push(p) === UG_CANDS) break;
+        }
+        return out;
+      };
       const floor = UG_FLOOR * Math.max(0, ...free.map(power)), sum = (f) => (ps) => ps.reduce((s, p) => s + f(p), 0);
-      const cands = ugField([...new Set([...top(free, power), ...top(free.filter((p) => p.power >= floor), score), ...top(left.filter((p) => p.mon.lent), score, UG_LENT)])]);
+      // Besides your candidates, the strongest here of those friends lend
+      const cands = ugField([...new Set([...top(free, power), ...top(free.filter((p) => p.power >= floor), score), ...top(left.filter((p) => p.mon.lent), score)])]);
       // It starts from the threes found before and those already played on the first sample run that these Pokémon
       // make, and the UG_SEEDS new threes of the candidates strongest by either measure
       const seeds = [...new Set([...found, ...played.values()])].filter((x) => x.ps.every((p) => !taken.has(p.mon.uid)) && (found.includes(x) || x.by.has(ns[0])));
@@ -7674,12 +7687,13 @@
   // its own floors in the memo), so the order changes nothing found. On known seeds the plan is the day's (ugDayPlan).
   // keys: each planned Pokémon as it was when the search began, to tell when one has changed since, meanwhile too (ugLive).
   // Those your friends can lend (lending) are weighed on known seeds, as only the port plays them (ugPlay); noLend, when
-  // no team has one: how many were weighed, else why none was ('port' without the port, to the search's end)
+  // no team has one: how many were weighed, else why none was ('port' without the port, to the search's end). pool: how
+  // many can go together, one of each kind.
   async function ugFindTeams(st, job) {
     const lend = lending('sinnoh'), plays = () => !!(ugSeeded() && ugPort());
     const pool = ugPool(st, plays() ? lend.list : []), starts = ugStarts(st), seeded = ugSeeded(), n0 = ugSeedNext(st);
-    const out = { day: st.day, ids: st.slots.map(ugSlotId).filter(Boolean), pool: pool.length, plan: null, n: seeded ? n0 : null };
-    if (pool.length < 3) return out;
+    const out = { day: st.day, ids: st.slots.map(ugSlotId).filter(Boolean), pool: new Set(pool.map((p) => p.kind)).size, plan: null, n: seeded ? n0 : null };
+    if (out.pool < 3) return out;
     job.exact = seeded;
     job.memo = seeded ? new Map() : ugMemoOf(st.day);
     const had = new Map(pool.map((p) => [p.mon.uid, ugMonKey(p.mon)]));
@@ -7991,9 +8005,9 @@
   // that friend's were (since v0.6.312). Its module, asked for the Pokémon first, starts each day's record
   const lentOut = (m) => !!m?.lent && !!NS.FriendLend.lock(m);
   // Whether a bay's three can still go together: in the PC or still lent, not gone today or on a Candy Factory run
-  // (wait: once it ends), allowed in Sinnoh, kept apart by nothing (any three the plan leaves always can)
+  // (wait: once it ends), allowed in Sinnoh, kept apart by nothing; never one the others left too few Pokémon for
   function ugStepOk(st, x, wait = false) {
-    if (!x.mons) return true;
+    if (!x.mons) return false;
     const G = NS.Game, candy = wait ? new Set() : ugCandy(), mons = x.mons.map((m) => G.getMon(m.uid));
     const allowed = (m) => { try { return G.can(m, 'region', 'sinnoh') == null; } catch { return false; } };
     return !mons.some((m) => !m || st.used[m.uid] || lentOut(m) || candy.has(m.uid) || !allowed(m)) && ugCanGo(mons.map((mon) => ({ mon })));
@@ -11496,19 +11510,24 @@
   // to full, which the game asks of it anyway to count for anything.
   // Find what to train looks through the whole box: with the team as it stands short of TRY_GOAL of its runs, for the
   // team that gets there with the least training (tryPlan); from there on, for the one Pokémon whose training does the
-  // most for the team, in the place it is best put in, listed with what each takes (tryFind).
+  // most for the team, in the place it is best put in, listed with what each takes (tryFind). One you would rather not
+  // train can be left as it is (trySkip).
   const TRY_KINDS = ['zone', 'elite', 'mraid', 'mch', 'league', 'roam', 'wbz'];
   const TRY_PARTS = [10, 30, BT_FINAL], TRY_POOL = 14, TRY_FEW = 12, TRY_CUTS = [[12, 30], [8, BT_FINAL]], TRY_SHOW = 6, TRY_ROOM = 0.03, TRY_GOAL = 0.8;
   // The box a place is filled from, a page of it at a time: the strongest in the fight first (here), or one of the orders
   // the game's boxes have; the order chosen is kept in the browser
   const TRY_PAGE = 25, TRY_SORTS = ['here', 'rank', 'stats', 'level', 'dex', 'recent'];
   let trySort = oneOf(store.get('trySort', 'here'), TRY_SORTS, 'here');
+  // The species left as they are by what Find what to train finds, for any fight (a Primal's gems can be too hard to
+  // get), by id, kept in the browser; they still go in a team as they are
+  const trySkip = new Set(idList(store.get('trySkip', [])));
   // The one open, or null: its fight (key) and its result (of), the time it plays at (clock), the copy of the save it
   // plays on (base), its job, the team it started from and the one changed (from, slots: each the Pokémon as it was, mon,
   // and what is changed on it, ed), the place picked (sel) and whether its Pokémon is being chosen (pick), out of the box
   // rated for the fight (pool: yours, own, and those you have yet to get, neu, the strongest first) as it is asked for
   // (box: a search, q, the shiny, favourite or missing ones only, a type, and the page), the results by team (res), what
-  // Find what to train found (find) and the least training found for the fight (plan, kept as it takes a while)
+  // Find what to train found (find) and the least training found for the fight (plans: by the species left as they are,
+  // kept as each takes a while)
   let btTry = null;
   // Fights won again and again until a Ball holds: a win counts for as much as the time it takes
   const tryAgain = (f) => btFarmed(f) || f.tier === BT_CHROMA || f.tier === BT_MCAP;
@@ -11563,7 +11582,7 @@
     return {
       key, of, clock: of.clock, base: JSON.parse(JSON.stringify(NS.Game.S)), job: { key: `try ${key}`, runs: 0, stop: false },
       from, slots: tryCopy(from), sel: 0, pick: false, box: { q: '', shiny: false, fav: false, neu: false, type: '', page: 0 }, pool: null,
-      res: new Map(), plays: new Map(), find: null, plan: null,
+      res: new Map(), plays: new Map(), find: null, plans: new Map(),
     };
   }
   // Opens a fight's editor, or closes it when open
@@ -11673,12 +11692,12 @@
     return { top: Math.min(C.MAX_LEVEL, zone || C.MAX_LEVEL), ranks: tryRanks() ? Math.min(C.UNDERGROUND.RANK_MAX, tier || C.UNDERGROUND.RANK_MAX) : 0 };
   }
   // Each of yours the fight lets in, those out on an expedition too, trained to the full, by uid: level and rank as far
-  // as the fight counts them (tryTops), and the taste the guide gives it
+  // as the fight counts them (tryTops), and the taste the guide gives it; nothing changed on those left as they are
   function tryFulls(f, x) {
     const { top, ranks } = tryTops(f), own = btOwn(x.base), grown = btTrain(own, NS.CONFIG.MAX_LEVEL, [], JSON.parse(JSON.stringify(x.base))), full = new Map();
     own.forEach((m, i) => {
-      const { mon } = trySlot(m), ed = (mon.rank || 0) < ranks ? { rank: ranks } : mon.level < top ? { full: true } : {};
-      const rec = tryTastes() && tasteRecOf((ed.rank || ed.full ? grown[i] : mon).id), taste = rec && { up: [rec.up], dn: rec.dn };
+      const { mon } = trySlot(m), skip = trySkip.has(mon.id), ed = skip ? {} : (mon.rank || 0) < ranks ? { rank: ranks } : mon.level < top ? { full: true } : {};
+      const rec = !skip && tryTastes() && tasteRecOf((ed.rank || ed.full ? grown[i] : mon).id), taste = rec && { up: [rec.up], dn: rec.dn };
       if (taste && !tryFed(mon, taste)) ed.taste = taste;
       const s = { mon, ed, grown: grown[i] };
       if (btCan(f, tryMon(s))) full.set(mon.uid, s);
@@ -11696,8 +11715,10 @@
     // A fight fought once, won every time as it is, asks for no training
     if (!tryAgain(f) && ref.wins === ref.n) { Object.assign(F, { list: [], sure: true, on: false }); return; }
     // Short of the goal, the box is looked through; the team it came to, changed no more, goes on to what else helps it
-    if (ref.wins < TRY_GOAL * ref.n && !(x.plan?.slots && trySig(x.plan.slots) === F.sig)) {
-      const plan = x.plan ||= await tryPlan(f, x);
+    if (ref.wins < TRY_GOAL * ref.n && ![...x.plans.values()].some((p) => p.slots && trySig(p.slots) === F.sig)) {
+      const skips = [...trySkip].sort().join();
+      if (!x.plans.has(skips)) x.plans.set(skips, { ...(await tryPlan(f, x)), but: !!skips });
+      const plan = x.plans.get(skips);
       if (plan.slots) x.res.set(trySig(plan.slots), plan.r);
       Object.assign(F, { plan, list: [], on: false });
       return;
@@ -11929,6 +11950,7 @@
       if (same) delete s.ed[k]; else s.ed[k] = val;
       if (fit && !tryFits(f, x.slots)) s.ed = was;
     };
+    const find = () => { x.find = x.slots.length ? { sig: trySig(x.slots), on: true, done: 0, total: 0, list: null } : null; };
     if (what === 'slot') { x.sel = Math.min(+v, x.slots.length); tryPick(x, x.sel === x.slots.length); }
     else if (what === 'pick') tryPick(x, true);
     else if (what === 'back') { x.sel = Math.max(0, Math.min(x.sel, x.slots.length - 1)); tryPick(x, !x.slots.length); }
@@ -11949,12 +11971,22 @@
     else if (what === 'full') set('full', true, s.ed.full);
     else if (what === 'shiny') set('shiny', true, s.ed.shiny);
     else if (what === 'up' || what === 'dn') tryFeed(s, what, v);
-    else if (what === 'find' && x.slots.length) x.find = { sig: before, on: true, done: 0, total: 0, list: null };
+    else if (what === 'find') find();
     else if (what === 'stop') { x.find = null; x.job.stop = true; }
     else if (what === 'use') { const it = v === 'plan' ? x.find?.plan : x.find?.list?.[+v]; if (it?.slots) tryPut(x, it); }
+    else if (what === 'skip') {
+      // × on one found leaves its species as it is, its name under the button trains it again; either way it is found
+      // anew, from the team as it was before the plan, or that one trained, was tried on
+      const F = x.find, tried = [F?.plan, ...(F?.list || [])].find((z) => z?.slots && trySig(z.slots) === before);
+      if (tried && (tried === F.plan || tried.slots[tried.i].mon.id === +v)) tryPut(x, tried);
+      if (!trySkip.delete(+v)) trySkip.add(+v);
+      store.set('trySkip', [...trySkip]);
+      x.job.stop = true;
+      find();
+    }
     x.failed = false;
     if (trySig(x.slots) !== before) {
-      if (x.find?.on) x.find = null;   // it was finding for the team as it was
+      if (x.find?.on && x.find.sig === before) x.find = null;   // it was finding for the team as it was
       x.job.stop = true;
     }
     tryRun();
@@ -13196,12 +13228,19 @@
 #cc-panel .cc-tryc img{width:16px;height:16px;image-rendering:pixelated}
 #cc-panel .cc-tryact{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #cc-panel .cc-tryfinds{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
-#cc-panel .cc-tryfinds li{display:grid;grid-template-columns:34px minmax(0,1fr) max-content 60px;align-items:center;gap:8px;font-size:12px}
+#cc-panel .cc-tryskips{align-items:center}
+#cc-panel .cc-tryfinds li{display:grid;grid-template-columns:34px minmax(0,1fr) max-content 60px 20px;align-items:center;gap:8px;font-size:12px}
 #cc-panel .cc-tryfinds .cc-btname{word-break:keep-all}
 #cc-panel .cc-tryfinds .cc-trytake{grid-area:2/2/auto/-1;margin-top:-4px;color:var(--dim)}
 #cc-panel .cc-tryfinds .cc-btk{align-items:flex-end;font-size:11.5px;font-weight:600}
-#cc-panel .cc-tryfinds>li>:last-child{justify-content:center;padding:0}
-#cc-panel .cc-tryfinds.cc-tryplan li{grid-template-columns:34px minmax(0,1fr) max-content}
+#cc-panel .cc-tryfinds .cc-radd{padding:0}
+#cc-panel .cc-tryfinds .cc-qx{margin:0 -6px}
+#cc-panel .cc-tryfinds.cc-tryplan li{grid-template-columns:34px minmax(0,1fr) fit-content(58%) 20px;row-gap:2px}
+#cc-panel .cc-tryplan .cc-sp{grid-area:1/1/3/2}
+#cc-panel .cc-tryplan .cc-qx{grid-area:1/4/3/5}
+#cc-panel .cc-tryfinds.cc-tryplan .cc-trytake{grid-area:2/2/3/4;margin-top:0}
+#cc-panel .cc-tryfinds.cc-tryplan .cc-btk{flex-flow:row wrap;justify-content:flex-end;align-items:baseline;gap:0 6px;min-height:0}
+#cc-panel .cc-tryplan .cc-btk:last-child{grid-column:3/-1}
 #cc-panel .cc-tryfinds.cc-tryplan .cc-tryall{grid-template-columns:minmax(0,1fr) 60px;padding-bottom:6px;border-bottom:1px solid var(--line)}
 #cc-panel .cc-btsec{display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px solid var(--line)}
 #cc-panel .cc-btsh{font-size:12px;font-weight:600;color:var(--soft)}
@@ -15980,8 +16019,7 @@ ${prizes}`;
   function casinoHTML() {
     const t = T();
     const seg = `<div class="cc-seg cc-wide cc-views">${[['slots', t.csSlots], ['pachi', t.csPachi], ['push', t.csPush]].map(([k, l]) => `<button type="button" data-casino="${k}"${k === casinoView ? ' class="cc-sel"' : ''}>${l}</button>`).join('')}</div>`;
-    let html;
-    try { html = casinoView === 'pachi' ? pachiHTML() : casinoView === 'push' ? pushHTML() : slotHTML(); } catch { html = `<div class="cc-sec cc-empty">${t.unknown}</div>`; }
+    const html = part(`casino ${casinoView}`, casinoView === 'pachi' ? pachiHTML : casinoView === 'push' ? pushHTML : slotHTML) ?? `<div class="cc-sec cc-empty">${t.unknown}</div>`;
     // The pusher's card would only repeat the segment's name: its tip ends the segment row, as on Battles
     return `<div class="cc-btviews">${seg}${casinoView === 'push' ? helpBtn('push') : ''}</div>${html}`;
   }
@@ -16285,9 +16323,7 @@ ${prizes}`;
     const st = ugState();
     if (!st) return `<div class="cc-sec cc-empty">${t.ugNoSave}</div>`;
     let html = '';
-    for (const part of [ugTodayHTML, ugTeamsHTML, ugAheadHTML, ugFossilHTML, ugGeodeHTML, ugLogHTML]) {
-      try { html += part(st); } catch { html += `<div class="cc-sec cc-empty">${t.unknown}</div>`; }
-    }
+    for (const sec of [ugTodayHTML, ugTeamsHTML, ugAheadHTML, ugFossilHTML, ugGeodeHTML, ugLogHTML]) html += part(sec.name, () => sec(st)) ?? `<div class="cc-sec cc-empty">${t.unknown}</div>`;
     return html;
   }
 
@@ -16827,6 +16863,9 @@ ${prizes}`;
     const t = T(), up = ed.taste?.up[0], roman = (n) => RANKS[n] || n || 0;
     return [ed.rank != null ? t.tryPlanRank(roman(mon.rank), roman(ed.rank)) : ed.full ? t.tryPlanLevel(mon.level, tryMon({ mon, ed, ...s }).level) : '', up ? t.tryUp(t.gtStats[up], Math.round(100 * NS.CONFIG.TASTES.CAP)) : ''].filter(Boolean);
   }
+  // × at the end of one found, which leaves it untrained and finds again; and those left so, each to train again
+  const trySkipBtn = (s) => `<button type="button" class="cc-qx" data-try="skip" data-tv="${s.mon.id}" title="${esc(T().trySkip)}" aria-label="${esc(`${rawName(s.mon.id)}: ${T().trySkip}`)}">${ico('x')}</button>`;
+  const trySkipsHTML = () => (trySkip.size ? `<div class="cc-chips cc-tryskips"><span class="cc-btc">${T().trySkips}</span>${[...trySkip].map((id) => `<button type="button" class="cc-chip" data-try="skip" data-tv="${id}" title="${esc(T().trySkipBack)}"><span class="cc-sp">${spr(id, 22, 20)}</span>${nameOf(id)}${ico('x')}</button>`).join('')}</div>` : '');
   // What Find what to train found, the best first: each Pokémon of the box with whom it takes the place of, its training
   // and what that takes, what it brings in this fight (the time to a catch it saves, or the wins an hour, the chance, or
   // how far it gets that it adds, or the time of a win it saves) over what that comes to, and Try, which puts it in the
@@ -16851,7 +16890,7 @@ ${prizes}`;
       return `<li><span class="cc-sp">${tryPic(tryMon(s))}</span><span class="cc-btname"><b>${tryName(s)}</b><small>${esc(place)}</small></span>`
         + `<span class="cc-btk" title="${esc(t.btWon(r.wins, r.n))}"><b class="cc-okc">${tryNum(more)}</b><span class="cc-btt">${esc(makes)}</span></span>`
         + `<small class="cc-trytake">${tryGrows(s).map((g) => `<span class="cc-tryc">${esc(g)}</span>`).join('')}${tryCostHTML(s)}</small>`
-        + `<button type="button" class="cc-radd${on ? ' cc-in' : ''}" data-try="use" data-tv="${n}" aria-pressed="${on}">${on ? ico('check') : ''}${on ? t.tryUsed : t.tryUse}</button></li>`;
+        + `<button type="button" class="cc-radd${on ? ' cc-in' : ''}" data-try="use" data-tv="${n}" aria-pressed="${on}">${on ? ico('check') : ''}${on ? t.tryUsed : t.tryUse}</button>${trySkipBtn(s)}</li>`;
     };
     return `<ol class="cc-tryfinds">${F.list.map(row).join('')}</ol>${F.sig === sig ? '' : `<div class="cc-btc">${t.tryOld}</div>`}`;
   }
@@ -16859,20 +16898,21 @@ ${prizes}`;
   // the editor, or the one before it back; then each of it, the most to train first: its rank or level now and to be, the
   // stat its taste raises, and what they take
   function tryPlanHTML(f, x) {
-    const t = T(), { never, far, slots, r, most } = x.find.plan, pct = (v) => Math.round(100 * v);
-    if (never) return `<div class="cc-btc">${t.tryPlanNever(pct(far))}</div>`;
+    const t = T(), { never, far, slots, r, most, but } = x.find.plan, pct = (v) => Math.round(100 * v);
+    if (never) return `<div class="cc-btc">${t.tryPlanNever(pct(far), but)}</div>`;
     const on = trySig(x.slots) === trySig(slots), train = slots.filter((s) => Object.keys(s.ed).length);
     const costs = train.map(tryCosts), sum = (of) => costs.reduce((n, c) => n + of(c), 0), gems = sum((c) => c.rank?.need || 0), blocks = sum((c) => (c.taste ? (c.taste.rainbow || 0) + c.taste.fed : 0));
     const when = tryCatches(f) ? `${t.tryCatch} ${ugHM(tryCatchMs(r))}` : tryAgain(f) ? t.tryPerHour(tryHourly(r)) : '';
     const row = (s) => {
       const grows = tryGrows(s), cost = tryCostHTML(s);
-      return `<li><span class="cc-sp">${tryPic(tryMon(s))}</span><span class="cc-btname"><b>${tryName(s)}</b>${cost ? `<small>${cost}</small>` : ''}</span>`
-        + `<span class="cc-btk">${grows.length ? `<b>${esc(grows[0])}</b>${grows[1] ? `<span class="cc-btt">${esc(grows[1])}</span>` : ''}` : `<span class="cc-okc">${t.tryPlanReady}</span>`}</span></li>`;
+      return `<li><span class="cc-sp">${tryPic(tryMon(s))}</span><span class="cc-btname"><b>${tryName(s)}</b></span>`
+        + `<span class="cc-btk">${grows.length ? `<b>${esc(grows[0])}</b>${grows[1] ? `<span class="cc-btt">${esc(grows[1])}</span>` : ''}` : `<span class="cc-okc">${t.tryPlanReady}</span>`}</span>`
+        + `${cost ? `<small class="cc-trytake">${cost}</small>` : ''}${grows.length ? trySkipBtn(s) : ''}</li>`;
     };
     return `<ol class="cc-tryfinds cc-tryplan"><li class="cc-tryall"><span class="cc-btname"><b>${tryNum([t.tryPlanWin(Math.round((100 * r.wins) / r.n)), when].filter(Boolean).join(' · '))}</b>`
       + `<small>${esc(train.length ? t.tryPlanSum(train.length, [gems && t.tryGemsN(gems), blocks && t.tryBlocksN(blocks)].filter(Boolean)) : t.tryPlanReady)}</small></span>`
       + `<button type="button" class="cc-radd${on ? ' cc-in' : ''}" data-try="use" data-tv="plan" aria-pressed="${on}">${on ? ico('check') : ''}${on ? t.tryUsed : t.tryUse}</button></li>`
-      + `${[...slots].sort((a, b) => tryToll([b]) - tryToll([a])).map(row).join('')}</ol>${most < TRY_GOAL ? `<div class="cc-btc">${t.tryPlanMost(pct(most))}</div>` : ''}`;
+      + `${[...slots].sort((a, b) => tryToll([b]) - tryToll([a])).map(row).join('')}</ol>${most < TRY_GOAL ? `<div class="cc-btc">${t.tryPlanMost(pct(most), but)}</div>` : ''}`;
   }
   // How far that has got, of its parts: the strongest team, what each swap costs, then the steps tried, which are only
   // counted, as how many it takes shows at the end; never going back when one finds it has more to play
@@ -16898,7 +16938,7 @@ ${prizes}`;
       : !F?.on ? '' : F.step === 'most' ? t.tryStepMost : F.step ? t.tryStepLess(F.left, Math.round(100 * F.odds)) : F.total ? t.tryFinding(F.done, F.total) : '';
     return `<div class="cc-try">${fold}${tryResultHTML(f, x)}<div class="cc-bar"${on ? '' : ' hidden'}><i style="width:${Math.round(100 * Math.min(1, p))}%"></i></div>`
       + `<div class="cc-trybar" role="group" aria-label="${esc(t.tryTeam)}">${x.slots.map(tile).join('')}${add}</div>${x.pick || !x.slots[x.sel] ? tryPickHTML(f, x) : tryEditHTML(f, x)}`
-      + `<div class="cc-tryact">${F?.on ? act('stop', t.btStop) : act('find', t.tryFindBtn, !x.slots.length)}${sig === trySig(x.from) ? '' : act('reset', t.tryReset)}${x.slots.length ? act('clear', t.tryClear) : ''}${state ? `<span class="cc-btc">${state}</span>` : ''}</div>${tryFindsHTML(f, x)}</div>`;
+      + `<div class="cc-tryact">${F?.on ? act('stop', t.btStop) : act('find', t.tryFindBtn, !x.slots.length)}${sig === trySig(x.from) ? '' : act('reset', t.tryReset)}${x.slots.length ? act('clear', t.tryClear) : ''}${state ? `<span class="cc-btc">${state}</span>` : ''}</div>${trySkipsHTML()}${tryFindsHTML(f, x)}</div>`;
   }
   // Eggs: the incubator, the next egg, and the next shiny egg of each tier
   function eggHTML() {

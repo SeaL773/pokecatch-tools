@@ -6352,9 +6352,9 @@ test("greasy fork: every @name and @description fits Greasy Fork's limits, and t
 // The Underground on a fake game, the game's simulate faked; every wall roll draws money or a geode of the given tier
 // alike. Each simulation yields a turn to the page in between. The game is linked to an account and, as before the solo
 // game, the server seeds its expeditions; seeded: the solo game (CONFIG.SOLO), which seeds them itself.
-function ugGame({ simulate, geode = 0, mons = [], ug = {}, under = {}, dex = {}, stored = {}, holdsOne = () => false, mega = false, dayKey = () => 'd1', seeded = false, mods = {} }) {
+function ugGame({ simulate, geode = 0, mons = [], ug = {}, under = {}, dex = {}, stored = {}, holdsOne = () => false, beingOf = (m) => m.uid, mega = false, dayKey = () => 'd1', seeded = false, mods = {} }) {
   const g = game({ stored: { 'pokecatch-cloud-user': 'test', ...stored }, more: () => ({ Underground: { dayKey, themeOf: (key) => ({ key }), arceusOut: () => false, progress: () => null, simulate, wallMs: (rank) => 45e3 * [1.8, 1.8, 1.2, 1][rank] }, ...(mega ? { Mega: { open: () => true } } : {}), ...mods }) });
-  Object.assign(g.ns.Game, { statsOf: (mon) => ({ hp: mon.power }), can: () => null, holdsOne, DEX: dex, getMon: (uid) => g.state.mons.find((m) => m.uid === uid) || null });
+  Object.assign(g.ns.Game, { statsOf: (mon) => ({ hp: mon.power }), can: () => null, holdsOne, beingOf, DEX: dex, getMon: (uid) => g.state.mons.find((m) => m.uid === uid) || null });
   Object.assign(g.ns.CONFIG, { UNDERGROUND: {
     OPEN_BADGE: 'Forêt', PER_DAY: 2, PER_BOUGHT: [1, 1, 0], SLOTS: 1, SLOT_BUY: [150, 500, 1000], STEP_MS: 2800, GUARD_EVERY: 0, FLOORS: 1000, FLOOR_EXTRA: 0.83, WALL_SLOW: [1.8, 1.8, 1.2, 1],
     START_FLOORS: [], START_BONUS: {}, MILESTONES: [], GEODE_UP: [], GEM_PRICE: [100, 170, 340, 1000, 5000], THEMES: [{ key: 'volcanic', name: 'Volcaniques', types: [] }],
@@ -6441,10 +6441,20 @@ test("underground teams: no three the game's team picker keeps from going togeth
   const mons = [['bk', 64601, 50], ['zk', 644, 40], ['d1', 149, 30], ['d2', 149, 30], ['sh', 149, 25, true], ['w', 1, 5]].map(([uid, id, floors, shiny], i) => ({ uid, id, power: 600 - i * 10, shiny: !!shiny, floors }));
   const byUid = new Map(mons.map((m) => [m.uid, m])), plays = [];
   const holdsOne = (uids, m) => Array.from(uids, (u) => byUid.get(u)).some((o) => being(o) === being(m) || apart.some(([a, list]) => (o.id === a && list.includes(m.id)) || (m.id === a && list.includes(o.id))));
-  const g = ugGame({ simulate: async (team) => { plays.push(team.map((m) => m.uid)); return { floors: team.reduce((sum, m) => sum + m.floors, 0) }; }, holdsOne, mons, under: { next: { 0: 'volcanic' } } });
+  const g = ugGame({ simulate: async (team) => { plays.push(team.map((m) => m.uid)); return { floors: team.reduce((sum, m) => sum + m.floors, 0) }; }, holdsOne, beingOf: being, mons, under: { next: { 0: 'volcanic' } } });
   const out = await ugTeamsOf(g);
   assert.deepEqual([ugUids(out.plan.steps[0]), out.plan.steps[0].floors], [['bk', 'd1', 'sh'], 105]);
   assert.ok(plays.length > 0 && plays.every((t) => !(t.includes('bk') && t.includes('zk')) && !(t.includes('d1') && t.includes('d2'))));
+});
+test('underground teams: with more strong Mega Pokémon than a search weighs, of which a team holds one, each bay still sends one with two others, however far those are behind', async () => {
+  // Twelve Mega Pokémon, and four others with a ninth of their stats, as in a box where only the Mega ones were trained
+  const mons = [...Array.from({ length: 12 }, (_, i) => ({ uid: `m${i}`, id: 71501 + i, power: 900 - i, floors: 40 - i })), ...[1, 2, 3, 4].map((i) => ({ uid: `w${i}`, id: i, power: 100, floors: i }))];
+  const being = (m) => (m.id > 70000 ? 'mega' : `mon:${m.id}`), byUid = new Map(mons.map((m) => [m.uid, m])), holdsOne = (uids, m) => Array.from(uids, (u) => byUid.get(u)).some((o) => being(o) === being(m));
+  const plan = (box) => ugTeamsOf(ugGame({ simulate: async (team) => ({ floors: team.reduce((sum, m) => sum + m.floors, 0) }), holdsOne, beingOf: being, mons: box, ug: { THEMES: UG_TWO }, under: { extra: 1, next: { 0: 'volcanic', 1: 'flooded' } } }));
+  assert.deepEqual(Array.from((await plan(mons)).plan.steps, (x) => [x.mons && ugUids(x), x.floors]), [[['m0', 'w3', 'w4'], 47], [['m1', 'w1', 'w2'], 42]]);
+  // Of the Mega ones and one other no team can be made, which is said as for a box of two
+  const few = await plan(mons.slice(0, 13));
+  assert.deepEqual([few.plan, few.pool], [null, 2]);
 });
 test('underground teams: a Pokémon another of its kind matches or beats in level and every stat is never played while that one is free; a bay choosing among the Pokémon another bay leaves takes it once that one is sent', async () => {
   // x2 is a copy of x and y2 a weaker y; a team holds one of a kind, as the game's holdsOne has it. Each gets as deep
@@ -6453,7 +6463,7 @@ test('underground teams: a Pokémon another of its kind matches or beats in leve
     .map(([uid, id, power, floors]) => ({ uid, id, power, level: 50, floors }));
   const byUid = new Map(mons.map((m) => [m.uid, m])), plays = [];
   const holdsOne = (uids, m) => Array.from(uids, (u) => byUid.get(u)).some((o) => o.id === m.id);
-  const g = ugGame({ simulate: async (team) => { plays.push(team.map((m) => m.uid)); return { floors: team.reduce((sum, m) => sum + m.floors, 0) }; }, holdsOne, mons,
+  const g = ugGame({ simulate: async (team) => { plays.push(team.map((m) => m.uid)); return { floors: team.reduce((sum, m) => sum + m.floors, 0) }; }, holdsOne, beingOf: (m) => m.id, mons,
     ug: { THEMES: UG_TWO }, under: { extra: 1, next: { 0: 'volcanic', 1: 'flooded' } } });
   const out = await ugTeamsOf(g);
   assert.deepEqual(Array.from(out.plan.steps, (x) => [x.k, ugUids(x), x.floors]), [[0, ['x', 'y', 'z'], 60], [null, ['w', 'x2', 'y2'], 43]]);
@@ -10929,7 +10939,7 @@ test("training: full level evolves a Pokémon only into one the box does not hol
   assert.equal(g.run('JSON.stringify(btTry.slots[btTry.sel].ed)'), '{"shiny":true}');
   await searched(g);
 });
-test("training: from 80% on, the one Pokémon to train is looked for in the whole box, each trained to the full in the place of the weakest, one of the team in its own; the best first, Try puts it in or takes it out again, and finding again goes on from there", async () => {
+test("training: from 80% on, the one Pokémon to train is looked for in the whole box, each trained to the full in the place of the weakest, one of the team in its own; the best first, Try puts it in or takes it out again, and finding again goes on from there; × leaves a species as it is and finds the others", async () => {
   // A team is as strong as its powers, a fifth more for each rank. The best one, 1476, wins 48 runs of 60, those asking
   // 1450; its last at rank V makes 1520, one of the box there at rank V 1540, a weak one 1340; old is at rank V already.
   // twin, of the last's kind and stronger trained (1524), takes more to train: both are shown
@@ -10953,6 +10963,14 @@ test("training: from 80% on, the one Pokémon to train is looked for in the whol
   assert.deepEqual(team(), [['raw', 5]]);
   at('raw');
   assert.deepEqual(team(), [['mine', 0]]);
+  // ×, with the one it is on tried on: the team is as it was before that, and the others are found; both of a species go
+  // at once, and pressed again under the button it is trained again
+  at('raw');
+  const skip = async (id) => { g.run(`tryDo('skip', '${id}')`); await searched(g); return [found()[1].map(([u]) => u), team(), g.values.get('cc-trySkip')]; };
+  assert.deepEqual(await skip(7), [['mine', 'twin'], [['mine', 0]], '[7]']);
+  assert.deepEqual(await skip(6), [[], [['mine', 0]], '[7,6]']);
+  assert.deepEqual(await skip(7), [['raw'], [['mine', 0]], '[6]']);
+  assert.deepEqual(await skip(6), [['raw', 'mine', 'twin'], [['mine', 0]], '[]']);
   at('raw');
   await searched(g);
   g.run("tryDo('find')");
@@ -10967,10 +10985,10 @@ test('battles: one of yours goes in before one a friend lends that does no bette
   assert.deepEqual([res.now.wins, res.best.wins], [60, 60]);
   assert.deepEqual([res.best.uids.includes('own'), res.best.uids.includes(lent.uid)], [true, false]);
 });
-test("training: what to train is the least that wins 80% of the runs: from the strongest team with all of it trained, those trained already come in for as long as it holds; short of that at most, the goal is just under the most there is; when nothing ever wins it says so, and the card shows the team that gets furthest", async () => {
+test("training: what to train is the least that wins 80% of the runs: from the strongest team with all of it trained, those trained already come in for as long as it holds; short of that at most, the goal is just under the most there is; when nothing ever wins it says so, and the card shows the team that gets furthest; a species left as it is is not trained, and the others are", async () => {
   // Six at rank V, six stronger ones at none: a team is as strong as its powers, a fifth more for each rank
   const mons = [1, 2, 3, 4, 5, 6].map((id) => ({ uid: `ready${id}`, id, power: 100, rank: 5, level: 100 })).concat([11, 12, 13, 14, 15, 16].map((id) => ({ uid: `raw${id}`, id, power: 130, level: 100 })));
-  const planOf = async (need) => {
+  const planOf = async (need, then = () => {}) => {
     const strong = (m) => m.power * (1 + (m.rank || 0) / 5);
     const g = battleGame({ need, mons, rule: (team, seed) => team.reduce((sum, u) => sum + strong(g.ns.Game.getMon(u)), 0) >= need(seed), globals: { setInterval: () => 0, clearInterval: () => {} }, mods: () => ({ Underground: { unlocked: () => true, rankKeys: () => ['water:1'] } }) });
     g.ns.CONFIG.UNDERGROUND = { RANK_STAT: 1.15, RANK_MAX: 5, GEM_PRICE: [100, 170, 340, 1000, 5000] };
@@ -10981,7 +10999,9 @@ test("training: what to train is the least that wins 80% of the runs: from the s
     g.run("tryTrain('zone:145')");
     await searched(g);
     assert.equal(JSON.stringify(g.state), save);
-    return { row, plan: JSON.parse(g.run('JSON.stringify({ ...btTry.find.plan, slots: btTry.find.plan.slots?.map((s) => [s.mon.uid.replace(/\\d+/, \'\'), s.ed.rank ?? null]).sort() })')) };
+    const plan = JSON.parse(g.run('JSON.stringify({ ...btTry.find.plan, slots: btTry.find.plan.slots?.map((s) => [s.mon.uid.replace(/\\d+/, \'\'), s.ed.rank ?? null]).sort() })'));
+    await then(g);
+    return { row, plan };
   };
   // Four at rank V already and two of the others trained: 1320 of the 1300 asked, one fewer 1260
   const least = [...Array(2).fill(['raw', 5]), ...Array(4).fill(['ready', null])];
@@ -10991,6 +11011,22 @@ test("training: what to train is the least that wins 80% of the runs: from the s
   const some = (await planOf((seed) => (seed % 5 < 3 ? 1300 : 1e9))).plan;
   assert.deepEqual([some.slots, some.r.wins, Math.round(100 * some.most), Math.round(100 * some.goal)], [least, 36, 60, 55]);
   assert.equal((await planOf(() => 1e9)).plan.never, true);
+  // One after another left as it is, with the plan tried on: others are trained for the same wins each time, from the
+  // team as it was before, until one is left, which wins nothing; the last one back, so is the plan of before, unplayed
+  let runs = 0;
+  await planOf(() => (runs++, 1300), async (g) => {
+    const trained = () => JSON.parse(g.run('JSON.stringify(btTry.find.plan.slots?.filter((s) => s.ed.rank).map((s) => s.mon.id) ?? null)')), left = [];
+    const skip = async (id) => { g.run(`tryDo('skip', '${id}')`); await searched(g); return trained(); };
+    let last = null;
+    for (let by = trained(); by; by = await skip(left.at(-1))) {
+      assert.deepEqual([by.some((id) => left.includes(id)), g.run('btTry.find.plan.r.wins')], [false, 60]);
+      g.run("tryDo('use', 'plan')");
+      left.push((last = by)[0]);
+    }
+    assert.deepEqual([left.length, g.run('btTry.find.plan.never && btTry.find.plan.but'), g.run('trySig(btTry.slots) === trySig(btTry.from)')], [5, true, true]);
+    const was = runs;
+    assert.deepEqual([await skip(left.pop()), runs - was], [last, 0]);
+  });
 });
 
 // ---------- The title screen: what the time away brings ----------

@@ -297,9 +297,7 @@
     const st = ugState();
     if (!st) return `<div class="cc-sec cc-empty">${t.ugNoSave}</div>`;
     let html = '';
-    for (const part of [ugTodayHTML, ugTeamsHTML, ugAheadHTML, ugFossilHTML, ugGeodeHTML, ugLogHTML]) {
-      try { html += part(st); } catch { html += `<div class="cc-sec cc-empty">${t.unknown}</div>`; }
-    }
+    for (const sec of [ugTodayHTML, ugTeamsHTML, ugAheadHTML, ugFossilHTML, ugGeodeHTML, ugLogHTML]) html += part(sec.name, () => sec(st)) ?? `<div class="cc-sec cc-empty">${t.unknown}</div>`;
     return html;
   }
 

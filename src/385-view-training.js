@@ -89,6 +89,9 @@
     const t = T(), up = ed.taste?.up[0], roman = (n) => RANKS[n] || n || 0;
     return [ed.rank != null ? t.tryPlanRank(roman(mon.rank), roman(ed.rank)) : ed.full ? t.tryPlanLevel(mon.level, tryMon({ mon, ed, ...s }).level) : '', up ? t.tryUp(t.gtStats[up], Math.round(100 * NS.CONFIG.TASTES.CAP)) : ''].filter(Boolean);
   }
+  // × at the end of one found, which leaves it untrained and finds again; and those left so, each to train again
+  const trySkipBtn = (s) => `<button type="button" class="cc-qx" data-try="skip" data-tv="${s.mon.id}" title="${esc(T().trySkip)}" aria-label="${esc(`${rawName(s.mon.id)}: ${T().trySkip}`)}">${ico('x')}</button>`;
+  const trySkipsHTML = () => (trySkip.size ? `<div class="cc-chips cc-tryskips"><span class="cc-btc">${T().trySkips}</span>${[...trySkip].map((id) => `<button type="button" class="cc-chip" data-try="skip" data-tv="${id}" title="${esc(T().trySkipBack)}"><span class="cc-sp">${spr(id, 22, 20)}</span>${nameOf(id)}${ico('x')}</button>`).join('')}</div>` : '');
   // What Find what to train found, the best first: each Pokémon of the box with whom it takes the place of, its training
   // and what that takes, what it brings in this fight (the time to a catch it saves, or the wins an hour, the chance, or
   // how far it gets that it adds, or the time of a win it saves) over what that comes to, and Try, which puts it in the
@@ -113,7 +116,7 @@
       return `<li><span class="cc-sp">${tryPic(tryMon(s))}</span><span class="cc-btname"><b>${tryName(s)}</b><small>${esc(place)}</small></span>`
         + `<span class="cc-btk" title="${esc(t.btWon(r.wins, r.n))}"><b class="cc-okc">${tryNum(more)}</b><span class="cc-btt">${esc(makes)}</span></span>`
         + `<small class="cc-trytake">${tryGrows(s).map((g) => `<span class="cc-tryc">${esc(g)}</span>`).join('')}${tryCostHTML(s)}</small>`
-        + `<button type="button" class="cc-radd${on ? ' cc-in' : ''}" data-try="use" data-tv="${n}" aria-pressed="${on}">${on ? ico('check') : ''}${on ? t.tryUsed : t.tryUse}</button></li>`;
+        + `<button type="button" class="cc-radd${on ? ' cc-in' : ''}" data-try="use" data-tv="${n}" aria-pressed="${on}">${on ? ico('check') : ''}${on ? t.tryUsed : t.tryUse}</button>${trySkipBtn(s)}</li>`;
     };
     return `<ol class="cc-tryfinds">${F.list.map(row).join('')}</ol>${F.sig === sig ? '' : `<div class="cc-btc">${t.tryOld}</div>`}`;
   }
@@ -121,20 +124,21 @@
   // the editor, or the one before it back; then each of it, the most to train first: its rank or level now and to be, the
   // stat its taste raises, and what they take
   function tryPlanHTML(f, x) {
-    const t = T(), { never, far, slots, r, most } = x.find.plan, pct = (v) => Math.round(100 * v);
-    if (never) return `<div class="cc-btc">${t.tryPlanNever(pct(far))}</div>`;
+    const t = T(), { never, far, slots, r, most, but } = x.find.plan, pct = (v) => Math.round(100 * v);
+    if (never) return `<div class="cc-btc">${t.tryPlanNever(pct(far), but)}</div>`;
     const on = trySig(x.slots) === trySig(slots), train = slots.filter((s) => Object.keys(s.ed).length);
     const costs = train.map(tryCosts), sum = (of) => costs.reduce((n, c) => n + of(c), 0), gems = sum((c) => c.rank?.need || 0), blocks = sum((c) => (c.taste ? (c.taste.rainbow || 0) + c.taste.fed : 0));
     const when = tryCatches(f) ? `${t.tryCatch} ${ugHM(tryCatchMs(r))}` : tryAgain(f) ? t.tryPerHour(tryHourly(r)) : '';
     const row = (s) => {
       const grows = tryGrows(s), cost = tryCostHTML(s);
-      return `<li><span class="cc-sp">${tryPic(tryMon(s))}</span><span class="cc-btname"><b>${tryName(s)}</b>${cost ? `<small>${cost}</small>` : ''}</span>`
-        + `<span class="cc-btk">${grows.length ? `<b>${esc(grows[0])}</b>${grows[1] ? `<span class="cc-btt">${esc(grows[1])}</span>` : ''}` : `<span class="cc-okc">${t.tryPlanReady}</span>`}</span></li>`;
+      return `<li><span class="cc-sp">${tryPic(tryMon(s))}</span><span class="cc-btname"><b>${tryName(s)}</b></span>`
+        + `<span class="cc-btk">${grows.length ? `<b>${esc(grows[0])}</b>${grows[1] ? `<span class="cc-btt">${esc(grows[1])}</span>` : ''}` : `<span class="cc-okc">${t.tryPlanReady}</span>`}</span>`
+        + `${cost ? `<small class="cc-trytake">${cost}</small>` : ''}${grows.length ? trySkipBtn(s) : ''}</li>`;
     };
     return `<ol class="cc-tryfinds cc-tryplan"><li class="cc-tryall"><span class="cc-btname"><b>${tryNum([t.tryPlanWin(Math.round((100 * r.wins) / r.n)), when].filter(Boolean).join(' · '))}</b>`
       + `<small>${esc(train.length ? t.tryPlanSum(train.length, [gems && t.tryGemsN(gems), blocks && t.tryBlocksN(blocks)].filter(Boolean)) : t.tryPlanReady)}</small></span>`
       + `<button type="button" class="cc-radd${on ? ' cc-in' : ''}" data-try="use" data-tv="plan" aria-pressed="${on}">${on ? ico('check') : ''}${on ? t.tryUsed : t.tryUse}</button></li>`
-      + `${[...slots].sort((a, b) => tryToll([b]) - tryToll([a])).map(row).join('')}</ol>${most < TRY_GOAL ? `<div class="cc-btc">${t.tryPlanMost(pct(most))}</div>` : ''}`;
+      + `${[...slots].sort((a, b) => tryToll([b]) - tryToll([a])).map(row).join('')}</ol>${most < TRY_GOAL ? `<div class="cc-btc">${t.tryPlanMost(pct(most), but)}</div>` : ''}`;
   }
   // How far that has got, of its parts: the strongest team, what each swap costs, then the steps tried, which are only
   // counted, as how many it takes shows at the end; never going back when one finds it has more to play
@@ -160,5 +164,5 @@
       : !F?.on ? '' : F.step === 'most' ? t.tryStepMost : F.step ? t.tryStepLess(F.left, Math.round(100 * F.odds)) : F.total ? t.tryFinding(F.done, F.total) : '';
     return `<div class="cc-try">${fold}${tryResultHTML(f, x)}<div class="cc-bar"${on ? '' : ' hidden'}><i style="width:${Math.round(100 * Math.min(1, p))}%"></i></div>`
       + `<div class="cc-trybar" role="group" aria-label="${esc(t.tryTeam)}">${x.slots.map(tile).join('')}${add}</div>${x.pick || !x.slots[x.sel] ? tryPickHTML(f, x) : tryEditHTML(f, x)}`
-      + `<div class="cc-tryact">${F?.on ? act('stop', t.btStop) : act('find', t.tryFindBtn, !x.slots.length)}${sig === trySig(x.from) ? '' : act('reset', t.tryReset)}${x.slots.length ? act('clear', t.tryClear) : ''}${state ? `<span class="cc-btc">${state}</span>` : ''}</div>${tryFindsHTML(f, x)}</div>`;
+      + `<div class="cc-tryact">${F?.on ? act('stop', t.btStop) : act('find', t.tryFindBtn, !x.slots.length)}${sig === trySig(x.from) ? '' : act('reset', t.tryReset)}${x.slots.length ? act('clear', t.tryClear) : ''}${state ? `<span class="cc-btc">${state}</span>` : ''}</div>${trySkipsHTML()}${tryFindsHTML(f, x)}</div>`;
   }
