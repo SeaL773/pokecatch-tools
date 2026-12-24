@@ -34,8 +34,8 @@ async function parityPage({ secs, seed, only }) {
   const ids = Object.keys(G.DEX).map(Number).filter((id) => G.DEX[id]?.stats && !NS.FORMS?.isMega?.(id));
   let uid = 0;
   const total = (id) => Object.values(G.DEX[id].stats).reduce((s, x) => s + x, 0), best = [...ids].sort((x, y) => total(y) - total(x)).slice(0, 60);
-  const mon = (level, strong) => {
-    const id = pick(strong ? best : ids);
+  const mon = (level, strong, from = strong ? best : ids) => {
+    const id = pick(from);
     const m = { ...G.makeMon(id, Math.max(1, Math.min(C.MAX_LEVEL, level)), { shiny: rnd() < 0.2 }), uid: `p${++uid}`, reg: NS.FORMS?.regionOf?.(id) || 'kanto' };
     if (strong || rnd() < 0.3) m.rank = strong ? 5 : int(1, 5);
     const moves = (G.learnOf(m) || []).map((x) => (typeof x === 'string' ? x : x?.move ?? x?.id ?? x?.[0])).filter((x) => typeof x === 'string');
@@ -88,14 +88,21 @@ async function parityPage({ secs, seed, only }) {
     // other, which leaves the turns' order unset, the two leave it set and hold everything else
     horde: () => (five ? { ...chapter(pick(cleared.filter(wilds))), horde: pick([2, five]) } : null),
     roam: () => { const r = pick(roamers), ch = r && pick(r.chs); return r ? trial({ kind: 'roam', key: `roam:${r.id}:${ch}`, id: r.id, reg: regionOfCh(ch), foe: r.id, ch, at: { ch } }, 100) : null; },
-    // As far as the first speed tie the port meets, past which a run tells nothing (btFloorCheck), or else to its end
+    // As far as the first speed tie the port meets, past which a run tells nothing (btFloorCheck), or else to its end:
+    // fresh, or on from a run under way led by two unique Pokémon, as one begun before v0.6.32 may be, which the game
+    // no longer fields
     tower: () => {
       const f = { kind: 'tower', key: 'tower', week: NS.Tower.weekKey() }, clock = G.now(), stood = (x) => ({ floor: JSON.parse(x.mark)[0], mark: x.mark });
+      const ones = ids.filter((id) => G.DEX[id].unique), lead = ones.length && rnd() < 0.5 ? [1, 2].map(() => mon(C.MAX_LEVEL, true, ones)) : [];
       let ported = null, broke = null;
       return { f, level: 90, size: 18, play: async (state, n, use) => {
         if (use.E) { if (broke) throw broke; return stood(ported); }
-        try { ported = await btFloorRun(f, {}, JSON.parse(JSON.stringify(state)), n, true, E, clock, { held: true }); } catch (e) { broke = e; }
-        return ported && !ported.upto ? null : stood(await btFloorRun(f, {}, state, n, true, null, clock, ported ? { max: ported.upto } : {}));
+        if (lead.length) G.sandbox(state, () => {
+          NS.Tower.newRun().mons.unshift(...lead.map((m) => ({ uid: `t:${m.uid}`, src: m.uid, id: m.id, level: Math.min(m.level, C.TOWER.LEVEL_MAX), xp: 0, shiny: m.shiny, rank: m.rank })));
+          btFloorRest('tower', state);
+        });
+        try { ported = await btFloorRun(f, {}, JSON.parse(JSON.stringify(state)), n, !lead.length, E, clock, { held: true }); } catch (e) { broke = e; }
+        return ported && !ported.upto ? null : stood(await btFloorRun(f, {}, state, n, !lead.length, null, clock, ported ? { max: ported.upto } : {}));
       } };
     },
     // The time away (away) against the game's own (Adventure.offline): at a ✦, in a zone, at Arceus's capture, in a

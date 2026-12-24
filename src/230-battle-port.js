@@ -110,9 +110,10 @@
       // steps do. A Battle Tower or Candy Factory run's (the Tower's or CandyRun's team) is the run's Pokémon standing,
       // the first TEAM_SIZE (CANDY_RUN.TEAM) of them, and for the Tower those one of a kind (by singleOf) and of about
       // the floor's level (MARGIN below it at most; those over it by more than ABOVE, since v0.6.30, last, the lowest
-      // level and then the weakest first): the game works it out from the run's Pokémon, for the Tower the whole box,
-      // with their stats at each call; here the HP comes from the figures above, the Tower's list is worked out once a
-      // floor, and who comes once and in which order over the level once a run, as no level or stat total changes in one
+      // level and then the weakest first), none unique (since v0.6.32, whose new runs hold none: one begun before may):
+      // the game works it out from the run's Pokémon, for the Tower the whole box, with their stats at each call; here
+      // the HP comes from the figures above, the Tower's list is worked out once a floor, and who comes once and in
+      // which order over the level once a run, as no level or stat total changes in one
       let fixIn = null, fixMons = null, byUid = null;
       const fresh = () => { if (fix) { fixIn = G.activeTeam(); fixMons = G.teamMons(); byUid = new Map(fixMons.map((m) => [m.uid, m])); } };
       fresh();
@@ -127,7 +128,7 @@
         if (run !== towerRun) {
           const seen = new Set();
           towerRun = run; towerAt = 0;
-          towerKinds = (run.mons || []).filter((m) => { const k = G.singleOf(m.id) || m.id; return !seen.has(k) && !!seen.add(k); });
+          towerKinds = (run.mons || []).filter((m) => { const k = G.singleOf(m.id) || m.id; return !G.DEX[m.id]?.unique && !seen.has(k) && !!seen.add(k); });
           towerRise = above == null ? [] : [...towerKinds].sort((a, b) => a.level - b.level || total(a) - total(b));
         }
         if (run.floor !== towerAt) {
