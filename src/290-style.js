@@ -534,7 +534,12 @@
 #cc-panel .cc-tryfinds b i{font:18px/18px "Jersey 10",system-ui,sans-serif;letter-spacing:.5px}
 #cc-panel .cc-tryfigs small:last-child{display:flex;flex-wrap:wrap;column-gap:6px;white-space:normal}
 #cc-panel .cc-tryfigs em{font-style:normal;color:var(--faint)}
-#cc-panel .cc-trybar,#cc-panel .cc-trygrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+#cc-panel .cc-trybar,#cc-panel .cc-trydoes,#cc-panel .cc-trygrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+#cc-panel .cc-trydoes{margin-top:-4px}
+#cc-panel .cc-trydoes>div{display:flex;flex-direction:column;align-items:center;min-height:33px;font-size:10.5px;line-height:14px;white-space:nowrap}
+#cc-panel .cc-trydoes i{align-self:flex-start;min-width:2px;height:3px;margin-bottom:2px;border-radius:2px;background:var(--acc)}
+#cc-panel .cc-trydoes b{font-weight:500}
+#cc-panel .cc-trydoes small{font-size:inherit;color:var(--dim)}
 #cc-panel .cc-trym{position:relative;display:grid;place-items:center;min-width:0;height:44px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--dim);font:inherit;cursor:pointer}
 #cc-panel .cc-trym:hover{border-color:var(--line2)}
 #cc-panel .cc-trym.cc-new{border-style:dashed;border-color:var(--line2)}

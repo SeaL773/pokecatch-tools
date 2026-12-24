@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Holds the battle port (src/230-battle-port.js) to the live game: the same fights on the same seeds, played in the
-// game's own steps and in the port, must end alike down to each figure. A throwaway headless Chrome loads the game with
-// the userscript, on no save of anyone's: every fight is played in the game's sandbox on a new game's save holding
-// Pokémon drawn at random (their species, levels, ranks and moves set aside), and only GET requests to the game's own
-// origin pass, so nothing is written to its servers. The fights of the day (raids, the Candy Factory, the Pokéblock
-// boss) wait for a day the server draws and are left out; a page holds the port to the game on those as it goes (btTrial).
+// Holds the battle port (src/230-battle-port.js) and the battle core (src/225-battle-core.js, of the kinds of fight it
+// plays) to the live game: the same fights on the same seeds, played in the game's own steps, in the port and in the
+// core, must end alike down to each figure. A throwaway headless Chrome loads the game with the userscript, on no save
+// of anyone's: every fight is played in the game's sandbox on a new game's save holding Pokémon drawn at random (their
+// species, levels, ranks and moves set aside), and only GET requests to the game's own origin pass, so nothing is
+// written to its servers. The fights of the day (raids, the Candy Factory, the Pokéblock boss) wait for a day the server
+// draws and are left out; a page holds the port to the game on those as it goes (btTrial).
 //
 //   node tests/parity.mjs [userscript.js] [--secs 90] [--seed 1] [--only zone,tower] [--out result.json]
 //
@@ -43,6 +44,8 @@ async function parityPage({ secs, seed, only }) {
     return m;
   };
   const box = (n, level, strong) => Array.from({ length: n }, () => mon(level + (strong ? int(5, 25) : int(-8, 12)), strong));
+  // Those with no move that does damage
+  const bare = ids.filter((id) => !G.learnOf({ id, level: C.MAX_LEVEL }).some(([lv, k]) => lv <= C.MAX_LEVEL && !C.MOVE_BLACKLIST.includes(k) && G.movePower(k) > 0));
   // A new game's save with the whole story behind it, holding those Pokémon, the first six its team, and the roaming
   // legends each in a place, as the game draws one with Math.random whenever it finds none, and their weather with it.
   // The game opens a region on its own list of them as a save that travelled there loads.
@@ -67,7 +70,17 @@ async function parityPage({ secs, seed, only }) {
     }
     return opens.get(id);
   };
-  const trial = (f, level, when = null) => ({ f, level, again: true, play: (state, n, use) => btTrialRun(f, state, n, when, use) });
+  const trial = (f, level, when = null) => ({ f, level, when, again: true, play: (state, n, use) => btTrialRun(f, state, n, when, use) });
+  // A run of a fight in the core, as the game tells it; null for a fight it leaves to the port
+  const inCore = ({ f, when }, S, n) => {
+    const A = btArena(f, S, when), out = new Float64Array(5);
+    if (!A) return null;
+    // Those the fight's rules let in, as the game sends them; the dice go by whose save it is
+    const [sent, own] = G.sandbox(S, () => [btElite(f) || f.kind === 'league' ? G.eliteTeam(S.team) : S.team, btDice(`cc|${f.key}|${n}`)]);
+    btCore(A.K).runs(sent.map((u) => A.box[A.place(S.mons.find((m) => m.uid === u))]), A.course, own, 1, out);
+    return { ties: out[3], said: figures(out[0] > 0 ? { win: true, prog: 1, left: out[1], steps: out[2] } : { win: false, prog: out[1], steps: out[2] }) };
+  };
+  const figures = (r) => [r.win, r.prog, r.left, r.steps].join();
   // The chapters a roaming legend goes to: those of its regions before their League, with a route that has wild ones
   const before = (ch) => ch < Math.min(...ST.chaptersOf(regionOfCh(ch)).filter((x) => ST.CHAPTERS[x].league));
   const wilds = (x) => x.c.steps?.some((s) => s.kind === 'route' && s.wild > 0);
@@ -75,10 +88,15 @@ async function parityPage({ secs, seed, only }) {
   const cleared = chapters.filter((x) => gymOf(x.c) || btBossOf(x.ch));
   const chapter = ({ c, ch }) => { const gym = gymOf(c); return trial({ kind: 'gym', key: `gym:${ch}`, ch, from: ch, reg: regionOfCh(ch), gym, boss: gym ? null : btBossOf(ch) }, Math.min(100, btGymCap(ch))); };
   const raids = NS.MegaChapters?.RAIDS || [], first = C.ELITE.TIERS[0], tiers = [first, first, first, ...C.ELITE.TIERS];   // the first Elite tier more often, as its fights last
-  // A Legendary Mega Raid is played on its day, which the game takes from the run's clock (since v0.6.311)
-  const legend = (kind, z, tier) => trial({ kind, key: `${kind}:${z.id}:${tier || ''}`, id: z.id, reg: z.region, foe: (tier ? LZ.eliteFoe(z) : zoneFoe(z)) ?? z.id, ...(tier ? { tier, chroma: tier === BT_CHROMA ? 2 : 0 } : {}) }, tier ? 100 : z.level, kind === 'mraid' ? openAt(kind, () => !NS.MegaRaid.closed()) : openAt(z.id, () => !LZ.shut(z.id)));
+  // A Legendary Mega Raid is played on its day, which the game takes from the run's clock (since v0.6.311); a zone at an
+  // hour of the day drawn (hour), if it is open then, as some wild ones on its way sleep by night
+  const whenOf = (kind, z) => (kind === 'mraid' ? openAt(kind, () => !NS.MegaRaid.closed()) : openAt(z.id, () => !LZ.shut(z.id)));
+  const legend = (kind, z, tier, when = whenOf(kind, z)) => trial({ kind, key: `${kind}:${z.id}:${tier || ''}`, id: z.id, reg: z.region, foe: (tier ? LZ.eliteFoe(z) : zoneFoe(z)) ?? z.id, ...(tier ? { tier, chroma: tier === BT_CHROMA ? 2 : 0 } : {}) }, tier ? 100 : z.level, when);
+  const isOpen = (z, at) => G.sandbox(save([]), () => { G.setClock(at); try { return !LZ.shut(z.id); } finally { G.setClock(null); } });
   const KINDS = {
-    zone: () => legend('zone', pick(zones)),
+    zone: () => { const z = pick(zones), hour = G.now() + int(0, 23) * 36e5; return legend('zone', z, 0, isOpen(z, hour) ? hour : undefined); },
+    // Arceus's capture, its shield fallen an hour ago: the game fights it on such a save alone (held)
+    wbz: () => ({ ...legend('wbz', LZ.get(493)), held: { wb: { fight: { first: NS.WorldBoss.at18(G.time(), -3), n: 1, fallAt: G.time() - 36e5 } } } }),
     elite: () => legend('elite', pick(zones), pick([...tiers, BT_CHROMA])),
     mraid: () => (LZ.MEGA_ZONES?.length ? legend('mraid', pick(LZ.MEGA_ZONES), pick([BT_MCAP, ...tiers, BT_CHROMA])) : null),
     mch: () => { const r = pick(raids), id = r && NS.MegaChapters.zoneId(r.key), z = id && LZ.get(id); return z ? trial({ kind: 'mch', key: `mch:${r.key}`, id, reg: z.region, foe: r.mega ?? z.id, mch: r.key }, z.level, openAt(r.key, () => NS.MegaChapters.active(r.key))) : null; },
@@ -232,14 +250,19 @@ async function parityPage({ secs, seed, only }) {
     expedition: () => { const th = pick(C.UNDERGROUND.THEMES), start = pick([1, 1, ...(C.UNDERGROUND.START_FLOORS || [])]); return { f: { key: `expedition:${th.key}:${start}` }, level: int(30, 100), size: 3, sim: true, th, start }; },
   };
   const out = {}, t0 = performance.now(), names = Object.keys(KINDS).filter((k) => !only || only.includes(k)), pause = () => new Promise((r) => setTimeout(r, 0));
-  for (const kind of names) out[kind] = { runs: 0, same: 0, won: 0, tied: 0, odd: 0, unported: 0, apart: 0, skipped: 0, ms: 0, cases: [] };
+  for (const kind of names) out[kind] = { runs: 0, same: 0, won: 0, tied: 0, odd: 0, unported: 0, apart: 0, skipped: 0, ms: 0, core: BT_CORE.has(kind) ? { runs: 0, same: 0, tied: 0, apart: 0, left: 0 } : null, cases: [] };
   const note = (k, text) => { if (k.cases.length < 5) k.cases.push(text); };
   // The time away puts the page's clock on, past the stay of the roaming legends the other kinds' save was made with:
   // played last, for the last sixth of the time
   for (let n = 0; performance.now() - t0 < secs * 1000; n++) {
     const last = performance.now() - t0 > secs * 1000 * 5 / 6, turn = names.filter((k) => (k === 'away') === last), kind = turn.length ? turn[n % turn.length] : names[n % names.length], k = out[kind], x = KINDS[kind]();
     if (!x) { k.skipped++; continue; }
-    const mons = box(x.size || 6, x.level, rnd() < 0.5), state = JSON.stringify(save(mons)), at = `${x.f.key} seed ${n}`, t1 = performance.now();
+    // Now and then fewer than six come, or one of a kind of its own: a Ditto, which fights as its target does, or one
+    // with no move that does damage; there is a companion, or a berry for experience; or they come in in their own order
+    const mons = box(x.size || (rnd() < 0.2 ? int(1, 5) : 6), x.level, rnd() < 0.5);
+    if (rnd() < 0.2) mons[int(0, mons.length - 1)] = mon(x.level, false, rnd() < 0.5 ? [G.DITTO] : bare);
+    const own = { ...(rnd() < 0.3 ? { buddy: { uid: pick(mons).uid, ko: 0 } } : {}), ...(rnd() < 0.2 ? { buffs: { xp: { key: 'pinap-berry', until: G.time() + 1e10 } } } : {}), ...(rnd() < 0.1 ? { autoSwitch: false } : {}) };
+    const state = JSON.stringify({ ...save(mons), ...own, ...x.held }), at = `${x.f.key} seed ${n}`, t1 = performance.now();
     const share = new Map(), use = { E, share, ties: 0, noisy: false, failed: false }, ref = { E: null, ties: 0, noisy: false, failed: false };
     let port, game, failed = null;
     const play = async (u, seed = n) => {
@@ -276,6 +299,15 @@ async function parityPage({ secs, seed, only }) {
     // just compiled: that run of the game's alone ends another way, and as the port's when played again
     else if (JSON.stringify(port) === JSON.stringify(await play(ref))) k.odd++;
     else { k.apart++; note(k, `${at}: the game ${said.slice(0, 200)}, the port ${JSON.stringify(port)?.slice(0, 200)}`); }
+    const c = k.core;
+    if (c) {
+      let r = null, why = null;
+      try { r = inCore(x, JSON.parse(state), n); } catch (e) { why = String(e?.stack || e).slice(0, 300); }
+      if (!r && !why) c.left++;
+      else if (r?.ties) c.tied++;
+      else if (r && (r.said === figures(game) || r.said === figures(await play(ref)))) { c.runs++; c.same++; }
+      else { c.runs++; c.apart++; note(k, `${at}: the game ${figures(game)}, the core ${why || r.said}`); }
+    }
     await pause();
   }
   return { build: window.BUILD, kinds: out };
@@ -352,11 +384,13 @@ try {
 } catch (e) { res = { error: String(e?.stack ?? e).slice(0, 2000) }; } finally { await page?.close(); }
 const kinds = Object.entries(res.kinds ?? {});
 // A kind none of whose runs could be held says as little as one never played
-res.problems = [...(res.error ? [res.error] : []), ...kinds.flatMap(([kind, k]) => (k.apart ? [`${kind}: ${k.apart} of ${k.runs} runs ended apart from the game's\n  ${k.cases.join('\n  ')}`] : k.same ? [] : [`${kind}: no run held to the game\n  ${k.cases.join('\n  ')}`]))];
+const held = (what, k, cases) => (k.apart ? [`${what}: ${k.apart} of ${k.runs} runs ended apart from the game's\n  ${cases.join('\n  ')}`] : k.same ? [] : [`${what}: no run held to the game\n  ${cases.join('\n  ')}`]);
+res.problems = [...(res.error ? [res.error] : []), ...kinds.flatMap(([kind, k]) => [...held(kind, k, k.cases), ...(k.core ? held(`${kind} in the core`, k.core, k.cases) : [])])];
 res.ok = !res.problems.length;
 res.secs = Math.round((Date.now() - t0) / 1000);
 if (outPath) writeFileSync(outPath, JSON.stringify(res, null, 1));
 // A run that met a speed tie may differ between two runs of the game itself and tells nothing
-for (const [kind, k] of kinds) console.log(`${kind.padEnd(11)}${k.same} of ${k.runs} alike (${k.won} won), ${k.apart} apart; left out: ${k.tied} with a speed tie, ${k.odd} the game played another way once, ${k.unported} the port leaves to the game, ${k.skipped} the game did not play`);
+for (const [kind, k] of kinds) console.log(`${kind.padEnd(11)}${k.same} of ${k.runs} alike (${k.won} won), ${k.apart} apart; left out: ${k.tied} with a speed tie, ${k.odd} the game played another way once, ${k.unported} the port leaves to the game, ${k.skipped} the game did not play`
+  + (k.core ? `\n${''.padEnd(11)}in the core ${k.core.same} of ${k.core.runs} alike, ${k.core.apart} apart; left out: ${k.core.tied} with a speed tie, ${k.core.left} the core leaves to the port` : ''));
 if (!res.ok) console.error(res.problems.join('\n'));
 process.exit(res.ok ? 0 : 1);

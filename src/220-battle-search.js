@@ -126,13 +126,17 @@
     return few.sort(order)[0] || null;
   }
   // The best team. The one in place (filled up with the strongest that fit when short of a full one), the game's
-  // Optimiser pick, the strongest by matchup and the strongest in the box alone are played on a few runs, the best of
-  // them on more (btTop); then each place of the best takes each candidate (btCands), the swaps doing better on the
-  // first runs at different places are made together too, and the best of those takes over when it does better on more
-  // runs. Of two doing as well, the one without a friend's Pokémon, then with fewer out on an expedition, so it can go in
-  // now, then the faster (its won runs taking fewer of the game's steps, BT_FASTER). Last, the team in place and the best
-  // are played on 60 runs not used to pick, the chances shown; the best must win more of them to be shown, or as many
-  // faster, or, when neither wins any, come closer. Rounds of swaps start within a cap on the time from the starts
+  // Optimiser pick, the strongest by matchup and the strongest in the box alone are where it starts from. A fight the
+  // core plays has the whole box tried (hunt: btHunt); any other, a gym, a daily mode or one the core is off for, goes on
+  // by swaps of the strongest (climb). Last, the team in place and the best are played on runs not used to pick, the
+  // chances shown (BT_CORE_FINAL of them by the core, else BT_FINAL); the best must do better there to be shown: win
+  // more, or as many faster, or, when neither wins any, come closer. The core's are held to the game's own steps once
+  // more on the best (play.sure): apart, the search is done again without it.
+  // By swaps: the starts are played on a few runs, the best of them on more (btTop); then each place of the best takes
+  // each candidate (btCands), the swaps doing better on the first runs at different places are made together too, and the
+  // best of those takes over when it does better on more runs. Of two doing as well, the one without a friend's Pokémon,
+  // then with fewer out on an expedition, so it can go in now, then the faster (its won runs taking fewer of the game's
+  // steps, BT_FASTER). Rounds of swaps start within a cap on the time from the starts
   // played, or with sure, while the best loses some runs, until none does better (BT_ROUNDS at most): so the best found
   // does not hang on how fast the device is. A fight the queue plays again and again (btFarmed) goes on to them past a
   // best winning every run, for a faster one, each round trying the best a Pokémon short too (each one, the weakest
@@ -189,83 +193,117 @@
     // The runs this takes, about, for the progress shown: the starts, two rounds of swaps (one taking over, one finding
     // none better) and the final runs, each team's once; each round reckons again from its own swaps, as if one more
     // followed, and once none follows only the final runs are left
-    const nf = candy ? BT_CANDY_FINAL : BT_FINAL, round = (k) => k * screen + Math.min(BT_KEEP, k) * confirm;
+    let nf = candy ? BT_CANDY_FINAL : BT_FINAL;
+    let t0 = btClock();
+    const round = (k) => k * screen + Math.min(BT_KEEP, k) * confirm, late = () => btClock() - t0 >= (use.cap ?? BT_CAP);
     const finals = (team) => new Set([team ? team.join() : null, ...(now.length ? [now.join()] : []), ...(now.length && full.length > now.length ? [full.join()] : [])]).size * nf;
-    job.total = job.runs + round(starts.length) + 2 * round(size * Math.max(1, cands.length - size) + (btFarmed(f) ? 2 * size : 0)) + finals(null);
-    let best = await btTop(starts, score, before, screen, confirm);
-    const t0 = btClock();
-    for (let r = 0; r < BT_ROUNDS && !enough(best) && ((use.sure && best.s < 1) || btClock() - t0 < (use.cap ?? BT_CAP)); r++) {
-      const next = [], moves = [];
-      for (let i = 0; i < best.team.length; i++) for (const u of cands) {
-        const team = best.team.map((x, j) => (j === i ? u : x));
-        if (!best.team.includes(u) && btFits(f, team, box)) { next.push(team); moves.push([i, u]); }
-      }
-      // A fight the queue plays again and again: the best a Pokémon short, each one, the weakest by the game's matchup
-      // reckoning first (which a tie keeps); without its weakest two, three and on, as each one alone may not be faster
-      // by enough; and short of a full team a Pokémon more
-      if (btFarmed(f)) {
-        const worth = new Map(pool.map((p) => [p.mon.uid, +p.value || 0])), weak = [...best.team].sort((a, b) => (worth.get(a) || 0) - (worth.get(b) || 0));
-        const without = (out) => best.team.filter((u) => !out.includes(u));
-        if (weak.length > 1) for (const u of weak) next.push(without([u]));
-        for (let k = 2; k < weak.length; k++) next.push(without(weak.slice(0, k)));
-        if (best.team.length < size) for (const u of cands) if (!best.team.includes(u) && btFits(f, [...best.team, u], box)) next.push([...best.team, u]);
-      }
-      // The swaps (first in next) doing better than the best on the first runs made together, the best first, one a
-      // place: a team far from the best gets there in fewer rounds
-      const was = { team: best.team, ...(await score(best.team, 0, screen)) };
-      const more = (few) => {
-        const team = [...best.team], done = new Set(), out = [];
-        for (const k of [...few.keys()].filter((k) => k < moves.length && before(few[k], was)).sort((a, b) => (before(few[a], few[b]) ? -1 : before(few[b], few[a]) ? 1 : 0))) {
-          const [i, u] = moves[k], t = team.map((x, j) => (j === i ? u : x));
-          if (done.has(i) || team.includes(u) || !btFits(f, t, box)) continue;
-          team.splice(0, team.length, ...t); done.add(i);
-          if (done.size > 1) out.push([...team]);
-        }
-        return out;
-      };
-      job.total = job.runs + round(next.length) * (r + 1 < BT_ROUNDS ? 2 : 1) + finals(null);
-      const won = await btTop(next, score, before, screen, confirm, more);
-      if (!won || !before(won, best)) break;
-      best = won;
-    }
-    // A best winning every run played so far ties there with each swap winning them too, yet can lose others: it is
-    // played on BT_PROBE runs more, the swaps are screened on the runs of all those it loses (BT_HARD at most), and of
-    // the BT_KEEP winning most of those, one winning more of all the runs than the best takes over. Again with the new
-    // best while it loses any, BT_ROUNDS at most, none begun past the cap. With training to weigh (cost), a team winning
-    // every run goes on with the swaps above instead; a Candy Factory run is not won, only reaches a floor.
-    if (best.s === 1 && !cost && f.kind !== 'candy') {
-      const all = [...btSeq(0, screen), ...btSeq(100, confirm), ...btSeq(BT_PROBE_AT, BT_PROBE)];
-      const wins = async (team, seeds = all) => (await play.at(team, seeds)).map((x) => !!x.win), count = (w) => w.filter(Boolean).length;
-      job.total = job.runs + BT_PROBE + finals(best.team);
-      let mine = await wins(best.team);
-      for (let r = 0; r < BT_ROUNDS && mine.includes(false) && btClock() - t0 < (use.cap ?? BT_CAP); r++) {
-        const hard = all.filter((_, k) => !mine[k]).slice(0, BT_HARD), next = [], few = [];
+    const climb = async () => {
+      job.total = job.runs + round(starts.length) + 2 * round(size * Math.max(1, cands.length - size) + (btFarmed(f) ? 2 * size : 0)) + finals(null);
+      let best = await btTop(starts, score, before, screen, confirm);
+      t0 = btClock();
+      for (let r = 0; r < BT_ROUNDS && !enough(best) && ((use.sure && best.s < 1) || !late()); r++) {
+        const next = [], moves = [];
         for (let i = 0; i < best.team.length; i++) for (const u of cands) {
           const team = best.team.map((x, j) => (j === i ? u : x));
-          if (!best.team.includes(u) && btFits(f, team, box)) next.push(team);
+          if (!best.team.includes(u) && btFits(f, team, box)) { next.push(team); moves.push([i, u]); }
         }
-        job.total = job.runs + next.length * hard.length + BT_KEEP * all.length + finals(best.team);
-        for (const team of next) { const h = count(await wins(team, hard)); if (h) few.push({ team, h }); }
-        let lead = null;
-        for (const x of few.sort((a, b) => b.h - a.h).slice(0, BT_KEEP)) { const w = await wins(x.team); if (count(w) > count(lead ? lead.w : mine)) lead = { team: x.team, w }; }
-        if (!lead) break;
-        best = { team: lead.team };
-        mine = lead.w;
+        // A fight the queue plays again and again: the best a Pokémon short, each one, the weakest by the game's matchup
+        // reckoning first (which a tie keeps); without its weakest two, three and on, as each one alone may not be faster
+        // by enough; and short of a full team a Pokémon more
+        if (btFarmed(f)) {
+          const worth = new Map(pool.map((p) => [p.mon.uid, +p.value || 0])), weak = [...best.team].sort((a, b) => (worth.get(a) || 0) - (worth.get(b) || 0));
+          const without = (out) => best.team.filter((u) => !out.includes(u));
+          if (weak.length > 1) for (const u of weak) next.push(without([u]));
+          for (let k = 2; k < weak.length; k++) next.push(without(weak.slice(0, k)));
+          if (best.team.length < size) for (const u of cands) if (!best.team.includes(u) && btFits(f, [...best.team, u], box)) next.push([...best.team, u]);
+        }
+        // The swaps (first in next) doing better than the best on the first runs made together, the best first, one a
+        // place: a team far from the best gets there in fewer rounds
+        const was = { team: best.team, ...(await score(best.team, 0, screen)) };
+        const more = (few) => {
+          const team = [...best.team], done = new Set(), out = [];
+          for (const k of [...few.keys()].filter((k) => k < moves.length && before(few[k], was)).sort((a, b) => (before(few[a], few[b]) ? -1 : before(few[b], few[a]) ? 1 : 0))) {
+            const [i, u] = moves[k], t = team.map((x, j) => (j === i ? u : x));
+            if (done.has(i) || team.includes(u) || !btFits(f, t, box)) continue;
+            team.splice(0, team.length, ...t); done.add(i);
+            if (done.size > 1) out.push([...team]);
+          }
+          return out;
+        };
+        job.total = job.runs + round(next.length) * (r + 1 < BT_ROUNDS ? 2 : 1) + finals(null);
+        const won = await btTop(next, score, before, screen, confirm, more);
+        if (!won || !before(won, best)) break;
+        best = won;
       }
-    }
-    job.total = job.runs + finals(best.team);
+      // A best winning every run played so far ties there with each swap winning them too, yet can lose others: it is
+      // played on BT_PROBE runs more, the swaps are screened on the runs of all those it loses (BT_HARD at most), and of
+      // the BT_KEEP winning most of those, one winning more of all the runs than the best takes over. Again with the new
+      // best while it loses any, BT_ROUNDS at most, none begun past the cap. With training to weigh (cost), a team winning
+      // every run goes on with the swaps above instead; a Candy Factory run is not won, only reaches a floor.
+      if (best.s === 1 && !cost && !candy) {
+        const all = [...btSeq(0, screen), ...btSeq(100, confirm), ...btSeq(BT_PROBE_AT, BT_PROBE)];
+        const wins = async (team, seeds = all) => (await play.at(team, seeds)).map((x) => !!x.win), count = (w) => w.filter(Boolean).length;
+        job.total = job.runs + BT_PROBE + finals(best.team);
+        let mine = await wins(best.team);
+        for (let r = 0; r < BT_ROUNDS && mine.includes(false) && !late(); r++) {
+          const hard = all.filter((_, k) => !mine[k]).slice(0, BT_HARD), next = [], few = [];
+          for (let i = 0; i < best.team.length; i++) for (const u of cands) {
+            const team = best.team.map((x, j) => (j === i ? u : x));
+            if (!best.team.includes(u) && btFits(f, team, box)) next.push(team);
+          }
+          job.total = job.runs + next.length * hard.length + BT_KEEP * all.length + finals(best.team);
+          for (const team of next) { const h = count(await wins(team, hard)); if (h) few.push({ team, h }); }
+          let lead = null;
+          for (const x of few.sort((a, b) => b.h - a.h).slice(0, BT_KEEP)) { const w = await wins(x.team); if (count(w) > count(lead ? lead.w : mine)) lead = { team: x.team, w }; }
+          if (!lead) break;
+          best = { team: lead.team };
+          mine = lead.w;
+        }
+      }
+      return best.team;
+    };
+    // The box tried whole on the core: the pool, and those of the starts it leaves out (one of a kind weaker than another
+    // of yours), so the team in place is weighed as it is; null once the core is off (btPlayer)
+    const quick = () => !!play.core?.(), foes = btFoes(f), outs = new Set(btAwayMons().map((m) => m?.uid));
+    const hunt = async () => {
+      const rest = [...new Set(starts.flat())].filter((u) => !inPool.has(u)).map((u) => mons.get(u));
+      const list = [...pool, ...rest.map((mon) => ({ mon, value: +btParts(btAtTier(f, mon), foes).value || 0, legend: !!G.isLegend(mon.id), out: outs.has(mon.uid) }))], uids = list.map((p) => p.mon.uid), at = new Map(uids.map((u, i) => [u, i]));
+      const stats = btStats(list, f), apart = new Map(), less = list.map((p) => (p.mon.lent ? BT_HUNT.lent : 0) + (p.out ? BT_HUNT.out : 0));
+      const field = btField({
+        nodes: play.core().course.nodes, less: (t) => t.reduce((s, i) => s + less[i], 0),
+        legal: (a, b) => { const k = a < b ? a * uids.length + b : b * uids.length + a; return apart.get(k) ?? apart.set(k, btFits(f, [uids[a], uids[b]], box)).get(k); },
+        play: async (teams, from, n) => { const got = await play.many(teams.map((x) => x.map((i) => uids[i])), btSeq(BT_HUNT_AT + from, n)); if (!quick()) throw new Error('core off'); return got; },
+      });
+      try {
+        const t = await btHunt(field, {
+          units: btSeq(0, uids.length), size, starts: starts.map((team) => team.map((u) => at.get(u))), legend: list.map((p) => p.legend), value: list.map((p) => p.value), stat: uids.map((u) => stats.get(u) || 0),
+          farmed: btFarmed(f), thrift: false, late, tell: (left) => { job.total = job.runs + left + finals(null); },
+        });
+        return t.map((i) => uids[i]);
+      } catch (e) { if (job.stop || quick()) throw e; return null; }
+    };
     // Played on runs not used to pick: the runs won and how close the others come; for the Candy Factory the floor
     // reached on average and at best
     const final = (team) => play.final(team, nf);
+    let top = null;
+    if (quick()) {
+      nf = BT_CORE_FINAL;
+      const team = await hunt();
+      if (team && btFits(f, team, box)) { job.total = job.runs + finals(team); top = await final(team); if (!play.sure(team, 1000)) top = null; }
+      if (!quick()) nf = BT_FINAL;
+    }
+    if (!top) { const team = await climb(); job.total = job.runs + finals(team); top = await final(team); }
     // The team in place keeps the team held, as the game shows it, which its rules may cut down
     let cur = now.length && !box && !use.after ? { ...(await final(now)), held } : null;
-    let top = await final(best.team);
     // The best must win more of these runs than the team in place, or as many faster; when neither wins any, come
     // closer; for the Candy Factory, reach further on average. A team in place short of a full one is weighed filled up
     // with the strongest that fit as well, which stands for it unless the team as it is does better on these runs (one
     // Pokémon more changes how the game's engine plays a fight, and can lose it): so what is offered never does worse
-    // than the team in place.
-    const beats = (a, b) => (f.kind === 'candy' ? a.floor > b.floor : a.wins > b.wins || (a.wins > 0 && a.wins === b.wins && a.steps < b.steps * BT_FASTER) || (!a.wins && !b.wins && a.prog > b.prog));
+    // than the team in place. On the core's many runs two teams seldom win as many: the time a run takes weighs in, as
+    // it does in its search (btHunt), and one does as well (level) up to BT_LEVEL short of the other.
+    const worthOf = (r) => (r.wins ? (r.wins / r.n) * (1 - (btFarmed(f) ? 1 : 0.1) * BT_HUNT.pace * Math.log(r.all)) : r.prog - 2);
+    const beats = (a, b) => (quick() ? worthOf(a) > worthOf(b) : candy ? a.floor > b.floor : a.wins > b.wins || (a.wins > 0 && a.wins === b.wins && a.steps < b.steps * BT_FASTER) || (!a.wins && !b.wins && a.prog > b.prog));
+    const level = (a, b) => (quick() ? worthOf(a) > worthOf(b) - BT_LEVEL : !beats(b, a));
     let bar = cur;
     if (cur && full.length > now.length) { const filled = await final(full); if (!beats(cur, filled)) bar = filled; }
     if (bar && !beats(top, bar)) top = bar;
@@ -275,7 +313,7 @@
     // in the box only). For any plain one in the team: the one in place too, which the pool leaves out once a shiny one
     // of its kind is as strong (btPool), and one the game tells apart from its shiny ones (beingOf: a kind each). Not one
     // that takes more training (cost)
-    const foes = btFoes(f), outs = new Set(btAwayMons().map((m) => m?.uid)), worth = new Map();
+    const worth = new Map();
     const shinies = (box || [...G.allMons(), ...btAwayMons()]).filter((m) => m?.shiny && mons.has(m.uid) && btCan(f, m));
     const copyOf = (u, team) => {
       const m = mons.get(u);
@@ -292,7 +330,7 @@
       if (!team || !btFits(f, team, box) || costOf(team) > costOf(top.uids)) continue;
       job.total += nf;
       const alt = await final(team);
-      if (!beats(top, alt)) top = alt;
+      if (level(alt, top)) top = alt;
     }
     // A friend's Pokémon makes way for yours that does as well on these runs: the one of its kind, or the strongest
     for (const [i, u] of use.after ? [] : top.uids.entries()) {
@@ -300,13 +338,13 @@
       const kin = G.speciesOf(mons.get(u)), mine = pool.filter((p) => !p.mon.lent && !p.out && !top.uids.includes(p.mon.uid)).sort((a, b) => (G.speciesOf(b.mon) === kin) - (G.speciesOf(a.mon) === kin));
       const teams = mine.map((p) => top.uids.map((x, j) => (j === i ? p.mon.uid : x))).filter((team) => btFits(f, team, box)).slice(0, BT_KEEP);
       job.total += teams.length * nf;
-      for (const team of teams) { const alt = await final(team); if (!beats(top, alt)) { top = alt; break; } }
+      for (const team of teams) { const alt = await final(team); if (level(alt, top)) { top = alt; break; } }
     }
     // Moves set aside for the best (btBanTry): a fight with one foe, played with your box as it is; not for the queue,
     // which puts teams in without them. Offered, the team shows its chance without them on the same fresh runs as the
     // one with them, and so does the team in place; the runs shown to begin with stay to compare by (won)
-    if (base && !box && !cost && !use.home && !use.after && btBanFight(f) && top.wins < nf) {
-      const x = await btBanTry(f, job, base, mons, top.uids, nf, clock, top.wins);
+    if (base && !box && !cost && !use.home && !use.after && btBanFight(f) && top.wins <= nf - BT_BAN_GAIN * nf) {
+      const x = await btBanTry(f, job, base, mons, top.uids, nf, clock, top.wins, kept.laid);
       if (x) {
         if (cur) cur = { ...(cur.uids.join() === top.uids.join() ? x.plain : await play.final(cur.uids, x.plain.n, BT_BAN_FRESH)), won: cur.won, held };
         top = { ...x.plain, won: top.won, ban: x.ban };
@@ -333,46 +371,96 @@
     if (!better || !best.uids.some((u) => lent.has(u)) || best.wins / best.n < (own.ban ? own.ban.wins / own.ban.n : 0)) return r;
     return { ...x, now: r.now, best, own: { wins: own.wins, n: own.n, prog: own.prog } };
   }
-  // The Pokémon of a copy of the save (base) holding only a team: the team's (mons: uids to Pokémon), fresh, and your
+  // The Pokémon of a copy of the save (base) holding only a team: the team's (mons: names to Pokémon), fresh, and your
   // Megas besides. On each save it is handed the game counts the Mega Stones used against the Megas it finds there
   // (Mega.releasedBack, from Adventure.ensure), and one it finds none for goes back in the bag, with a message on screen.
   // A borrowed one (btLent) is there too, as outside a zone the game keeps only Pokémon of the box on the road (a
   // Legendary Mega Raid ahead of its day has its zone left out until its battle); it fights as S.fl.copies holds it
   function btTeamMons(base, mons, team) {
-    const megas = NS.Mega?.byMega || {};
-    return [...team.map((u) => { const m = { ...mons.get(u) }; delete m.hp; delete m.status; return m; }),
-      ...(base.mons || []).filter((m) => m && megas[m.id] && !team.includes(m.uid))];
+    const megas = NS.Mega?.byMega || {}, held = team.map((u) => { const m = { ...mons.get(u) }; delete m.hp; delete m.status; return m; }), uids = held.map((m) => m.uid);
+    return [...held, ...(base.mons || []).filter((m) => m && megas[m.id] && !uids.includes(m.uid))];
   }
   // A fight played on runs: each team's runs at their seeds, kept (kept.runs), so a team played again on the same runs is
-  // not played again. Each team plays on a copy of the save (base) holding only it (btTeamMons), its Pokémon as the box
-  // given holds them (mons: uids to Pokémon, the gym planner's trained ones), else as yours do. play plays n runs from
-  // one on, and play.at the runs given; score weighs runs for a search (a loss counting half of how far it got); final
-  // plays the runs the chances are shown on: the runs won, which of them (won, btClear) and how close the others come,
-  // for the Candy Factory the floor reached on average and at best.
+  // not played again. Each team plays on a copy of the save (base) holding only it (btTeamMons), its Pokémon as those
+  // given have them (mons: names to Pokémon, a team being the names of its own: the gym planner's trained ones by their
+  // uids, the editor's by what is changed on each), else as yours do. play plays n runs from one on, play.at the runs
+  // given, and play.many those of several teams; score weighs runs for a search (a loss counting half of how far it
+  // got); final plays the runs the chances are shown on: the runs won, which of them (won, btClear) and how close the
+  // others come, for the Candy Factory the floor reached on average and at best. play.tally tells what each of a team
+  // does on n runs of the core, null without it: its share of the damage done, and how many of its attacks hit.
+  // The core plays them where it plays the fight (btArena, laid out once for all that share laid), the port or the game's
+  // own steps the others (btTrial). The core is held to the game's steps: on a page's first BT_CORE_FIRST runs of a kind
+  // of fight, and on one of the team a search ends with (play.sure). A run ending apart twice, as once is no proof
+  // (btTrial), or one the core fails on, turns it off for that kind for the page. core: the fight as the core plays it,
+  // or null
+  const BT_CORE_FIRST = 3, btCoreRuns = {}, btCoreOut = new Set();
   function btPlayer(f, job, base, mons = null, when = null, kept = {}) {
     mons ||= new Map([...btOwn(base), ...btLent(f)].map((m) => [m.uid, m]));
-    const runs = (kept.runs ||= new Map()), share = (kept.share ||= new Map());
+    const runs = (kept.runs ||= new Map()), share = (kept.share ||= new Map()), laid = (kept.laid ||= { arena: undefined, dice: new Map() });
     let slice = Date.now();
-    const at = async (team, seeds) => {
-      const key = team.join(), rs = runs.get(key) || runs.set(key, []).get(key);
-      let state = null;
-      for (const i of seeds) {
-        if (rs[i]) continue;
-        if (job.stop) throw new Error('stopped');
-        if (!state) {
-          const held = btTeamMons(base, mons, team);
-          state = JSON.stringify({ ...base, mons: held, fl: { ...base.fl, copies: Object.fromEntries(held.filter((m) => m.lent).map((m) => [m.uid, m])) }, team, road: null, muted: true,
-            ...(f.kind === 'candy' ? { eventTeams: { [f.team]: team }, candy: { ...base.candy, run: null, played: null } } : { eventTeams: {} }) });
-        }
-        rs[i] = f.kind === 'candy' ? await btFloorTrial(f, job, state, i)
-          : btTrial(f.kind, (s, use) => btTrialRun(f, s, i, when, use), () => JSON.parse(state), share);
-        job.runs++;
-        if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); }
-      }
-      return seeds.map((i) => rs[i]);
+    const runsOf = (team) => { const key = team.join(); return runs.get(key) || runs.set(key, []).get(key); };
+    const stateOf = (team) => {
+      const held = btTeamMons(base, mons, team), uids = held.slice(0, team.length).map((m) => m.uid);
+      return JSON.stringify({ ...base, mons: held, fl: { ...base.fl, copies: Object.fromEntries(held.filter((m) => m.lent).map((m) => [m.uid, m])) }, team: uids, road: null, muted: true,
+        ...(f.kind === 'candy' ? { eventTeams: { [f.team]: uids }, candy: { ...base.candy, run: null, played: null } } : { eventTeams: {} }) });
     };
-    const play = (team, from, n) => at(team, btSeq(from, n));
-    play.at = at;
+    const off = (why) => { btCoreOut.add(f.kind); fault(`core ${f.kind}`, why); laid.arena = null; runs.clear(); };
+    const arena = () => {
+      if (laid.arena === undefined && btCoreOut.has(f.kind)) laid.arena = null;
+      if (laid.arena === undefined) try { laid.arena = btArena(f, base, when); } catch (e) { off(e); }
+      return laid.arena;
+    };
+    const same = (team, i) => {
+      const r = runsOf(team)[i], plain = (x) => [x.win, x.prog, x.left, x.steps].join(), state = stateOf(team);
+      for (let k = 0; k < 2; k++) if (r.ties || plain(btTrialRun(f, JSON.parse(state), i, when)) === plain(r)) return true;
+      return false;
+    };
+    // The dice of some runs, one after another, as the core takes them
+    const rolls = (seeds) => {
+      const out = new Int32Array(4 * seeds.length);
+      for (const [k, i] of seeds.entries()) { if (!laid.dice.has(i)) laid.dice.set(i, btDice(`cc|${f.key}|${i}`)); out.set(laid.dice.get(i), 4 * k); }
+      return out;
+    };
+    const byCore = async (teams, seeds) => {
+      const A = arena(), by = new Map();
+      for (const u of new Set(teams.flat())) { A.place(mons.get(u)); if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); } }
+      for (const team of teams) { const rs = runsOf(team), miss = seeds.filter((i) => !rs[i]), k = miss.join(); if (k) (by.get(k) || by.set(k, { miss, list: [] }).get(k)).list.push(team); }
+      for (const { miss, list } of by.values()) {
+        const out = await btCorePlay(job, A, list.map((team) => team.map((u) => A.place(mons.get(u)))), rolls(miss), miss.length);
+        let o = 0;
+        for (const team of list) { const rs = runsOf(team); for (const i of miss) { const win = out[o] > 0; rs[i] = { win, prog: win ? 1 : out[o + 1], left: win ? out[o + 1] : undefined, steps: out[o + 2], ties: out[o + 3] }; o += 5; } }
+      }
+      for (let n = btCoreRuns[f.kind] || 0; n < BT_CORE_FIRST; n++) {
+        if (!same(teams[n % teams.length], seeds[n % seeds.length])) return off('ended apart from the game');
+        btCoreRuns[f.kind] = n + 1;
+        await btYield();
+      }
+    };
+    const many = async (teams, seeds) => {
+      if (teams.length && seeds.length && arena()) try { await byCore(teams, seeds); } catch (e) { if (job.stop) throw e; off(e); }
+      if (!arena()) for (const team of teams) {
+        const rs = runsOf(team);
+        let state = null;
+        for (const i of seeds) {
+          if (rs[i]) continue;
+          if (job.stop) throw new Error('stopped');
+          state ||= stateOf(team);
+          rs[i] = f.kind === 'candy' ? await btFloorTrial(f, job, state, i) : btTrial(f.kind, (s, use) => btTrialRun(f, s, i, when, use), () => JSON.parse(state), share);
+          job.runs++;
+          if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); }
+        }
+      }
+      return teams.map((team) => { const rs = runsOf(team); return seeds.map((i) => rs[i]); });
+    };
+    const at = async (team, seeds) => (await many([team], seeds))[0], play = (team, from, n) => at(team, btSeq(from, n));
+    Object.assign(play, { at, many, core: arena, sure: (team, i) => { if (!arena() || same(team, i)) return true; off('ended apart from the game'); return false; } });
+    play.tally = (team, from, n) => {
+      const A = arena(), sums = new Float64Array(3 * team.length);
+      if (!A) return null;
+      (A.core ||= btCore(A.K)).runs(team.map((u) => A.box[A.place(mons.get(u))]), A.course, rolls(btSeq(from, n)), n, new Float64Array(5 * n), 0, sums);
+      const all = team.reduce((s, _, i) => s + sums[3 * i], 0) || 1;
+      return team.map((_, i) => ({ share: sums[3 * i] / all, hit: sums[3 * i + 1] ? sums[3 * i + 2] / sums[3 * i + 1] : null }));
+    };
     play.final = async (team, nf, from = 1000) => {
       const rs = await play(team, from, nf);
       return { uids: team, wins: rs.filter((r) => r.win).length, won: rs.map((r) => (f.kind === 'candy' ? r.floor : +r.win)), n: nf, prog: rs.reduce((s, r) => s + r.prog, 0) / nf, steps: btWonSteps(rs), all: rs.reduce((s, r) => s + (r.steps || 0), 0) / nf, floor: rs.reduce((s, r) => s + (r.floor || 0), 0) / nf, top: Math.max(0, ...rs.map((r) => r.floor || 0)) };

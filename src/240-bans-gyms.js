@@ -7,12 +7,12 @@
   // legend zone, a roaming legend, an Elite tier, a Mega Raid), each of its Pokémon in turn tries its damaging moves cut
   // to those that can burn or poison this foe, and its status moves cut to those that burn or poison, or to those that
   // paralyse (other cuts did no better on the game's legends). Of a Pokémon's cuts the one winning most of the shown
-  // runs is kept when it wins BT_BAN_GAIN more than without, those of the Pokémon before kept and the bans each holds
-  // already as well; none starts once BT_BAN_MS have gone. Picked as the best of the shown runs, they can be ahead there
-  // by luck: so those kept are played again on twice as many runs past them (from BT_BAN_FRESH) beside the team without,
-  // and offered only when they do clearly better there (btClear), by BT_BAN_LEAST runs at least; the chances of both
-  // shown are those runs'.
-  const BT_BAN_GAIN = 3, BT_BAN_LEAST = 5, BT_BAN_MS = 20000, BT_BAN_FRESH = 2000, BT_BAN_DOT = ['burn', 'poison'];
+  // runs is kept when it wins BT_BAN_GAIN of them more than without, those of the Pokémon before kept and the bans each
+  // holds already as well; none starts once BT_BAN_MS have gone. Picked as the best of the shown runs, they can be ahead
+  // there by luck: so those kept are played again on twice as many runs past them (from BT_BAN_FRESH) beside the team
+  // without, and offered only when they do clearly better there (btClear), by BT_BAN_LEAST of them at least; the chances
+  // of both shown are those runs'.
+  const BT_BAN_GAIN = 0.05, BT_BAN_LEAST = 0.04, BT_BAN_MS = 20000, BT_BAN_FRESH = 2000, BT_BAN_DOT = ['burn', 'poison'];
   const btBanFight = (f) => (f.kind === 'zone' || f.kind === 'roam' || f.kind === 'elite' || f.kind === 'mraid' || f.kind === 'mch') && f.foe != null;
   const strList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
   // The cuts a Pokémon can try against a fight's foe, its own bans (own) left as they are: each the moves it sets aside
@@ -33,8 +33,8 @@
   }
   // The cuts kept for a team (as above), each Pokémon as mons holds it, from the shown runs it wins without (was):
   // { ban: { bans: uid → { ban: all it would set aside, its own too; cut: those cut; k, keep }, wins, n }, plain: the
-  // team without them }, both on the runs past the shown ones; else null
-  async function btBanTry(f, job, base, mons, team, nf, when, was) {
+  // team without them }, both on the runs past the shown ones; else null. laid: the fight as the core has it (btPlayer)
+  async function btBanTry(f, job, base, mons, team, nf, when, was, laid) {
     const t0 = btClock(), own = (u) => strList(mons.get(u)?.ban);
     // A borrowed one has no moves screen to set bans on
     const ways = team.map((u) => { const m = mons.get(u); return [u, m && !m.lent ? btBanWays(f, m, own(u)) : []]; });
@@ -45,7 +45,7 @@
     const final = (cut, from, n = nf) => {
       const held = new Map(mons);
       for (const [u, w] of Object.entries(cut)) held.set(u, { ...mons.get(u), ban: [...own(u), ...w.ban] });
-      return btPlayer(f, job, base, held, when).play.final(team, n, from);
+      return btPlayer(f, job, base, held, when, { laid }).play.final(team, n, from);
     };
     let cut = {}, now = was;
     for (const [u, list] of ways) {
@@ -55,11 +55,11 @@
         const c = { ...cut, [u]: w }, n = (await final(c, 1000)).wins;
         if (!pick || n > pick.n) pick = { c, n };
       }
-      if (pick && pick.n >= now + BT_BAN_GAIN) { cut = pick.c; now = pick.n; }
+      if (pick && pick.n >= now + BT_BAN_GAIN * nf) { cut = pick.c; now = pick.n; }
     }
     if (!Object.keys(cut).length) return null;
     const n = 2 * nf, fresh = await final(cut, BT_BAN_FRESH, n), plain = await final({}, BT_BAN_FRESH, n);
-    if (fresh.wins < plain.wins + BT_BAN_LEAST || !btClear(fresh, plain)) return null;
+    if (fresh.wins < plain.wins + BT_BAN_LEAST * n || !btClear(fresh, plain)) return null;
     const bans = Object.fromEntries(Object.entries(cut).map(([u, w]) => [u, { ban: [...new Set([...own(u), ...w.ban])], cut: w.ban, k: w.k, keep: w.keep }]));
     return { ban: { bans, wins: fresh.wins, n }, plain };
   }

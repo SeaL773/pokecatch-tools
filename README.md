@@ -70,7 +70,8 @@ A few features are easy to miss:
 
 | Feature | Where | What it does |
 | --- | --- | --- |
-| **Custom simulation** | Battles · a fight worked out | Tries any team on it, even Pokémon you don't have; your save stays as it is |
+| **Custom simulation** | Battles · a fight worked out | Tries any team on it, even Pokémon you don't have, with each one's share of the damage and hit rate; your save stays as it is |
+| **Find what to train** | Battles · Custom simulation | Finds the least training that wins the fight, or the one Pokémon whose training helps most; **Stock only** keeps to the gems and Pokéblocks you have |
 | **Move bans** | Battles · a fight worked out | Names the moves worth banning; **Apply bans** sets them, **Put back** undoes it |
 | **Offline forecast** | Battles and the title screen | Says when to press **Continue** for a sure catch; pressing it earlier loses it |
 | **Trades** | The game's Trade screen | Says how and when each offer ends, and a shiny's chance before you post it |
@@ -110,7 +111,7 @@ Every move waits a random 1.5–4 seconds and uses the game's own controls.
 - **Automation leaves a trail.** The save the game syncs records every run, item and catch.
 - **So do withdrawals.** The save keeps your last trades, withdrawals among them: withdrawing just the offers nobody will take shows there.
 - **It can stand out.** Replaying much faster than by hand shows, and random waits do not hide it; steering restarts chapters many times.
-- **It can be seen.** The script's hook, its panel, what it adds to the game's windows (the button on Pokédex cards, the forecast in the Tastes window, the bar in the Candy window, the market's next 24 hours and the lines under your offers in Trade, the forecast on the title screen) and its storage keys are visible to any code on the page.
+- **It can be seen.** The script's hook, its panel, what it adds to the game's windows (the button on Pokédex cards, the forecast in the Tastes window, the bar in the Candy window, the market's next 24 hours and the lines under your offers in Trade, the forecast on the title screen), its storage keys and the background threads (Web Workers) it plays battles in are visible to any code on the page.
 - **No guarantees.** What the server checks is not visible from the client; nothing here guarantees against detection or penalties.
 - **Server warnings.** When the game shows a red banner counting down to a ban, the script does not stop on its own; whether to go on is your call.
 

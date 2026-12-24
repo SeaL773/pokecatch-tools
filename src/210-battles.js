@@ -443,29 +443,53 @@
   // apart on twice, or one the port fails on, turns it off for that kind for the page; one meeting a branch the port does
   // not play is the game's alone, as is one of whose battles the port played none (played), with nothing to hold it to.
   // Once is no proof: the first speed tie the game's turn order meets after V8 has compiled it, on nearly every page
-  // since Chrome 149, has the sort start over, so the game draws on it again and that run of its own goes another way;
-  // the code knows ties from then on, and the same run then ends as the port's. One with a speed tie that leaves a turn
-  // order unset tells nothing: V8 orders one as the code calling its sort happens to be compiled (the game's comparator
-  // draws on a tie), so the game's own runs of such a fight can differ from one another; nor does one meeting a horde on
-  // either side, the game drawing those on Math.random and not on the run's dice. share: a map the port keeps figures in
-  // from one run to the next, for runs on one save at one time (matchup).
+  // since Chrome 149, has the sort start over, so the game draws on it again and that run goes another way: its own, or
+  // the port's, whose first turn the game orders as the fight begins. The code knows ties from then on, so the same run
+  // played both ways again ends alike. One with a speed tie that leaves a turn order unset tells nothing: V8 orders one
+  // as the code calling its sort happens to be compiled (the game's comparator draws on a tie), so the game's own runs of
+  // such a fight can differ from one another; nor does one meeting a horde on either side, the game drawing those on
+  // Math.random and not on the run's dice. share: a map the port keeps figures in from one run to the next, for runs on
+  // one save at one time (matchup).
   const BT_ENG_FIRST = 8, BT_ENG_EVERY = 50;
   const btTrialEng = {};
   function btTrial(kind, play, state, share = null) {
     const k = (btTrialEng[kind] ||= { on: true, runs: 0 }), E = k.on ? btEngine() : null;
     if (!E) return play(state(), null);
-    const n = k.runs++, use = { E, share, played: false, ties: 0, noisy: false, failed: false };
-    let r = null;
-    try { r = play(state(), use); } catch (e) { if (!use.failed) throw e; if (!e.unported) { k.on = false; fault(`port ${kind}`, e); } }
+    const n = k.runs++, use = { E, share }, ref = { E: null, ties: 0, noisy: false, failed: false };
+    const port = () => {
+      Object.assign(use, { played: false, ties: 0, noisy: false, failed: false });
+      try { return play(state(), use); } catch (e) { if (!use.failed) throw e; if (!e.unported) { k.on = false; fault(`port ${kind}`, e); } return null; }
+    };
+    let r = port();
     if (!use.failed && (!use.played || (n >= BT_ENG_FIRST && n % BT_ENG_EVERY))) return r;
-    const ref = { E: null, ties: 0, noisy: false, failed: false }, apart = () => JSON.stringify(r) !== JSON.stringify(game);
     let game = play(state(), ref);
-    if (!use.failed && !use.ties && !use.noisy && !ref.noisy && apart()) {
+    const apart = () => !use.failed && !use.ties && !use.noisy && !ref.noisy && JSON.stringify(r) !== JSON.stringify(game);
+    if (apart()) {
+      r = port();
       game = play(state(), ref);
       if (apart()) { k.on = false; fault(`port ${kind}`, 'ended apart from the game'); }
     }
     return game;
   }
+  // The save, in the game's sandbox, as a run of a fight finds it: out of any other run, in the fight's region with the
+  // team tried, its Elite tier open and none of its rewards left to hand out (btTrialRun); the run's adv
+  function btEnter(f) {
+    const G = NS.Game, S = G.S, adv = NS.Adventure.ensure(), team = [...S.team];
+    Object.assign(adv, { event: null, tower: null, league: null, zone: null, battle: null, pending: null });
+    // Going to the fight's region over a link swaps in the team kept on that side: the team tried goes back in
+    G.enterRegion(f.reg);
+    Object.assign(S, { team, road: null, eventTeams: {}, roam: btRoam(f, S.roam) });
+    if (btElite(f)) {
+      const LZ = NS.LegendZones, rec = S.elite?.[f.id], tiers = NS.CONFIG.ELITE?.TIERS || [], top = Math.max(5, ...tiers);
+      (S.elite ||= {})[f.id] = f.kind === 'mraid'
+        ? { ...rec, mc: { ...rec?.mc, caught: rec?.mc?.caught || 1 }, cx: null, r: { t: f.tier === BT_CHROMA ? top : btFightTier(f) - 1, ats: {} }, got: Object.fromEntries(tiers.map((x) => [x, LZ.eliteReward(x, f.id)])) }
+        : { ...rec, r: { t: top, ats: {} } };
+    }
+    return adv;
+  }
+  // The dice a run lays its steps out on (btStage): its own, but for a roaming legend's, whose chapter is built the same
+  // on each run
+  const btLaying = (f, dice) => (f.kind === 'roam' ? NS.Game.awayDice(`cc|${f.key}`) : dice);
   // One run of the fight in the game's steps, on a copy of the save holding only the team, at the time given (on the
   // game's clock, as its own catch-up sets it); with use (btTrial), each battle in the battle port (use.E) from the step
   // meeting its foe on to its end, and use.noisy set on meeting a horde. Won on the game's victory at the last step, or
@@ -496,24 +520,14 @@
     const G = NS.Game, A = NS.Adventure;
     let r = { win: false, prog: 0 }, steps = 0;
     G.sandbox(state, () => {
-      G.setDice(G.awayDice(`cc|${f.key}|${seed}`));
+      const dice = G.awayDice(`cc|${f.key}|${seed}`);
+      G.setDice(btLaying(f, dice));
       if (when != null) G.setClock(when);
       try {
-        const S = G.S, adv = A.ensure(), team = [...S.team];
-        Object.assign(adv, { event: null, tower: null, league: null, zone: null, battle: null, pending: null });
-        // Going to the fight's region over a link swaps in the team kept on that side: the team tried goes back in
-        G.enterRegion(f.reg);
-        Object.assign(S, { team, road: null, eventTeams: {}, roam: btRoam(f, S.roam) });
-        if (btElite(f)) {
-          const LZ = NS.LegendZones, rec = S.elite?.[f.id], tiers = NS.CONFIG.ELITE?.TIERS || [];
-          const top = Math.max(5, ...tiers);
-          (S.elite ||= {})[f.id] = f.kind === 'mraid'
-            ? { ...rec, mc: { ...rec?.mc, caught: rec?.mc?.caught || 1 }, cx: null, r: { t: f.tier === BT_CHROMA ? top : btFightTier(f) - 1, ats: {} }, got: Object.fromEntries(tiers.map((x) => [x, LZ.eliteReward(x, f.id)])) }
-            : { ...rec, r: { t: top, ats: {} } };
-        }
-        const legs = f.kind === 'gym' ? btWay(f) : [null];
+        const adv = btEnter(f), legs = f.kind === 'gym' ? btWay(f) : [null];
         for (const [k, ch] of legs.entries()) {
           const span = btStage(f, adv, ch), nodes = adv.nodes, last = k === legs.length - 1;
+          G.setDice(dice);
           f.sky ||= btSkyAt(nodes[span.to]);
           let held = f.ahead ? adv.zone : null;
           if (held) adv.zone = null;

@@ -30,11 +30,19 @@
         : tryAgain(f) ? [[t.tryHour, (r) => t.tryWins(r.wins ? tryHourly(r) : 0), (r) => -tryPer(r)]] : []),
     ];
     // Of the team as it started, the runs won in place of what it had before
-    const note = both && a.n === BT_FINAL && !side ? `<em title="${esc(t.btNear)}">${t.tryNear}</em>` : same && a ? `${a.wins}/${a.n}` : '';
+    const note = both && a.n === x.nf && !side ? `<em title="${esc(t.btNear)}">${t.tryNear}</em>` : same && a ? `${a.wins}/${a.n}` : '';
     return `<div class="cc-tryfigs">${figs.map(([label, say, val, tip], i) => {
       const way = both ? Math.sign(val(a) - val(b)) || 0 : 0;
       return `<div${tip ? ` title="${esc(tip)}"` : ''}><small>${label}</small><b${side && way === side ? ` class="${side > 0 ? 'cc-okc' : 'cc-btlo'}"` : ''}>${a ? tryNum(say(a)) : x.slots.length ? '…' : '—'}</b><small>${same || !b ? '' : t.tryWas(esc(say(b)))}${i ? '' : note}</small></div>`;
     }).join('')}</div>`;
+  }
+  // What each of the team does in its runs, under its place, on the core (play.tally): its share of the damage, drawn
+  // against the most of any, and how many of its attacks hit
+  function tryDoesHTML(x) {
+    if (x.nf !== BT_CORE_FINAL || !x.slots.length) return '';
+    const t = T(), who = x.res.get(trySig(x.slots))?.who, pct = (v) => Math.round(100 * v), most = Math.max(...(who || []).map((w) => w.share), 0.01);
+    const one = (w) => { const hit = w.hit == null ? '–' : `${pct(w.hit)}%`; return `<div title="${esc(t.tryDoes(pct(w.share), hit))}"><i style="width:${pct(w.share / most)}%"></i><b>${t.tryDealt(pct(w.share))}</b><small>${t.tryHits(hit)}</small></div>`; };
+    return `<div class="cc-trydoes">${x.slots.map((_, i) => (who ? one(who[i]) : '<div></div>')).join('')}</div>`;
   }
   // The place picked: its Pokémon, what can be set on it, and what that takes of yours. It is not to be made shiny, or
   // left plain again, where the team would then hold it twice
@@ -55,16 +63,17 @@
       + `${NS.TASTES ? row(t.tryLike, stat('up', (k) => ups.includes(k))) + row(t.tryHate, stat('dn', (k) => dn === k)) : ''}</div>`
       + `${pills ? `<div class="cc-ptogs">${pills}</div>` : ''}${cost ? `<div class="cc-btc cc-tryneed">${t.tryNeeds}${cost}</div>` : ''}</div>`;
   }
-  // What a change takes (tryCosts), as the game's pictures of it: the gems, of either type, with those you hold, the
-  // Pokéblocks, and the level; '' for one you have yet to get
+  // What a change takes (tryCosts), as the game's pictures of it: the gems, of either type, with those you hold and how
+  // many of the rest these can be fused into, the Pokéblocks, with those you hold where they are too few, and the level;
+  // '' for one you have yet to get
   function tryCostHTML(s) {
     const t = T(), { rank, taste, full } = tryCosts(s), out = [];
     const chip = (icons, text, title) => out.push(`<span class="cc-tryc" title="${esc(title)}">${icons.map((id) => `<img src="${esc(itemSrc(id))}" width="16" height="16" alt="">`).join('')}${esc(text)}</span>`);
     if (rank) {
       const keys = rank.keys.map((k) => String(k).split(':'));
-      chip(keys.map(([type]) => `gem-${type}`), t.tryGems(t.puTiers[keys[0][1]] || '', rank.need, rank.have), keys.map(([type, tier]) => t.puGem(t.typeNames[type] || type, tier)).join(t.tryOr));
+      chip(keys.map(([type]) => `gem-${type}`), t.tryGems(t.puTiers[keys[0][1]] || '', rank.need, rank.have, rank.fuse), keys.map(([type, tier]) => t.puGem(t.typeNames[type] || type, tier)).join(t.tryOr));
     }
-    const block = (id, n) => { if (n) chip([id], `×${n}`, itemName(id)); };
+    const block = (id, n) => { const have = NS.Game.itemCount(id) || 0; if (n) chip([id], t.tryBlocks(n, have < n ? have : null), itemName(id)); };
     if (taste) { block('mystery-candy', taste.rainbow); if (taste.k) block(NS.TASTES.ITEM[taste.k], taste.fed); }
     if (full) out.push(`<span class="cc-tryc">${esc(t.btTrained(NS.CONFIG.MAX_LEVEL))}</span>`);
     return out.join('');
@@ -100,7 +109,7 @@
     const t = T(), F = x.find;
     if (!F?.list) return '';
     if (F.plan) return tryPlanHTML(f, x);
-    if (!F.list.length) return `<div class="cc-btc">${F.sure ? t.trySure : t.tryNone}</div>`;
+    if (!F.list.length) return `<div class="cc-btc">${F.sure ? t.trySure : t.tryNone(tryHave)}</div>`;
     const sig = trySig(x.slots), chance = (r) => Math.round((100 * r.wins) / r.n), hour = (r) => (r.wins ? tryHourly(r) : 0), secs = (r) => Math.round(btRunSecs(r.steps));
     // What it brings, then what that makes; a team that never won before has no time to save
     const far = (r, b) => [`+${+(tryFarPct(r) - tryFarPct(b)).toFixed(1)}%`, t.tryFarTo(tryFarPct(r))], less = (r, b) => tryPer(r) < tryPer(b);
@@ -120,14 +129,14 @@
     };
     return `<ol class="cc-tryfinds">${F.list.map(row).join('')}</ol>${F.sig === sig ? '' : `<div class="cc-btc">${t.tryOld}</div>`}`;
   }
-  // The least training found for the fight (tryPlan): what the team comes to and takes in all, with Try, which puts it in
-  // the editor, or the one before it back; then each of it, the most to train first: its rank or level now and to be, the
-  // stat its taste raises, and what they take
+  // The least training found for the fight (tryPlan): what the team comes to and takes in all, with what you are short of
+  // (tryBill) and Try, which puts it in the editor, or the one before it back; then each of it, the most to train first:
+  // its rank or level now and to be, the stat its taste raises, and what they take
   function tryPlanHTML(f, x) {
-    const t = T(), { never, far, slots, r, most, but } = x.find.plan, pct = (v) => Math.round(100 * v);
-    if (never) return `<div class="cc-btc">${t.tryPlanNever(pct(far), but)}</div>`;
-    const on = trySig(x.slots) === trySig(slots), train = slots.filter((s) => Object.keys(s.ed).length);
-    const costs = train.map(tryCosts), sum = (of) => costs.reduce((n, c) => n + of(c), 0), gems = sum((c) => c.rank?.need || 0), blocks = sum((c) => (c.taste ? (c.taste.rainbow || 0) + c.taste.fed : 0));
+    const t = T(), { never, far, slots, r, most, but, have } = x.find.plan, pct = (v) => Math.round(100 * v);
+    if (never) return `<div class="cc-btc">${t.tryPlanNever(pct(far), but, have)}</div>`;
+    const on = trySig(x.slots) === trySig(slots), train = slots.filter((s) => Object.keys(s.ed).length), short = tryBill(train);
+    const costs = train.map((s) => tryCosts(s)), sum = (of) => costs.reduce((n, c) => n + of(c), 0), gems = sum((c) => c.rank?.need || 0), blocks = sum((c) => (c.taste ? (c.taste.rainbow || 0) + c.taste.fed : 0));
     const when = tryCatches(f) ? `${t.tryCatch} ${ugHM(tryCatchMs(r))}` : tryAgain(f) ? t.tryPerHour(tryHourly(r)) : '';
     const row = (s) => {
       const grows = tryGrows(s), cost = tryCostHTML(s);
@@ -136,33 +145,38 @@
         + `${cost ? `<small class="cc-trytake">${cost}</small>` : ''}${grows.length ? trySkipBtn(s) : ''}</li>`;
     };
     return `<ol class="cc-tryfinds cc-tryplan"><li class="cc-tryall"><span class="cc-btname"><b>${tryNum([t.tryPlanWin(Math.round((100 * r.wins) / r.n)), when].filter(Boolean).join(' · '))}</b>`
-      + `<small>${esc(train.length ? t.tryPlanSum(train.length, [gems && t.tryGemsN(gems), blocks && t.tryBlocksN(blocks)].filter(Boolean)) : t.tryPlanReady)}</small></span>`
+      + `<small>${esc(train.length ? t.tryPlanSum(train.length, [gems && t.tryGemsN(gems, short.gems), blocks && t.tryBlocksN(blocks, short.blocks)].filter(Boolean)) : t.tryPlanReady)}</small></span>`
       + `<button type="button" class="cc-radd${on ? ' cc-in' : ''}" data-try="use" data-tv="plan" aria-pressed="${on}">${on ? ico('check') : ''}${on ? t.tryUsed : t.tryUse}</button></li>`
-      + `${[...slots].sort((a, b) => tryToll([b]) - tryToll([a])).map(row).join('')}</ol>${most < TRY_GOAL ? `<div class="cc-btc">${t.tryPlanMost(pct(most), but)}</div>` : ''}`;
+      + `${[...slots].sort((a, b) => tryToll([b]) - tryToll([a])).map(row).join('')}</ol>${most < TRY_GOAL ? `<div class="cc-btc">${t.tryPlanMost(pct(most), but, have)}</div>` : ''}`;
   }
-  // How far that has got, of its parts: the strongest team, what each swap costs, then the steps tried, which are only
-  // counted, as how many it takes shows at the end; never going back when one finds it has more to play
-  const tryPlanAt = (F, job) => (F.shown = Math.max(F.shown || 0, F.step === 'most' ? 0.35 * Math.min(1, job.runs / Math.max(1, job.total || 0))
-    : 0.35 + (0.25 * F.done) / Math.max(1, F.total) + 0.4 * (1 - 0.9 ** (F.tries || 0))));
+  // How far Find what to train has got: by the runs, of the strongest team half of it; then by the steps cutting its
+  // training down, which are only counted, as how many it takes shows at the end. Never going back when one finds it has
+  // more to play
+  function tryFindAt(F, job) {
+    const runs = job.total ? Math.min(1, job.runs / job.total) : 0;
+    return (F.shown = Math.max(F.shown || 0, F.step === 'one' ? runs : F.step === 'most' ? runs / 2 : F.step ? 1 - 0.5 * 0.75 ** F.tries : 0));
+  }
 
-  // The fold under a fight worked out, and the editor in it: the answer, the team to pick a place of, that place or the
-  // Pokémon to put there, then Find what to train. The bar keeps its place while nothing is played, so what is below
-  // does not move, and the search keeps what is typed.
+  // The fold under a fight worked out, and the editor in it: the answer, the team to pick a place of, with what each does
+  // under it, that place or the Pokémon to put there, then Find what to train, held to what you hold if so asked, where
+  // any training can be had. The bar keeps its place while nothing is played, so what is below does not move, and the
+  // search keeps what is typed.
   function tryHTML(f) {
     trySync();
     const t = T(), x = btTry?.key === f.key ? btTry : null;
     const fold = `<div class="cc-tryfold"><button type="button" class="cc-foldbtn" data-try-open="${esc(f.key)}" aria-expanded="${!!x}">${ico('down')}<span>${t.tryOpen}</span></button>${helpBtn('try')}</div>`;
     if (!x) return `<div class="cc-try">${fold}</div>`;
     const sig = trySig(x.slots), F = x.find, on = btJob === x.job, r = x.res.get(sig), base = x.res.get(trySig(x.from));
-    const p = F?.on && r?.n === BT_FINAL ? (F.step ? tryPlanAt(F, x.job) : F.done / Math.max(1, F.total)) : ((r?.n || 0) + (base?.n || 0)) / (2 * BT_FINAL), act = (what, text, off = false) => `<button type="button" class="cc-radd" data-try="${what}"${off ? ' disabled' : ''}>${text}</button>`;
+    const p = F?.on && r?.n === x.nf ? tryFindAt(F, x.job) : ((r?.n || 0) + (base?.n || 0)) / (2 * x.nf), act = (what, text, off = false) => `<button type="button" class="cc-radd" data-try="${what}"${off ? ' disabled' : ''}>${text}</button>`;
+    const held = tryRanks() || tryTastes() ? `<button type="button" class="cc-ptog${tryHave ? ' cc-on' : ''}" data-try="have" aria-pressed="${tryHave}">${tryHave ? ico('check') : ''}${t.tryHave}</button>` : '';
     const tile = (s, i) => {
       const m = tryMon(s), ed = trySig([s]) !== trySig([trySlot(s.mon)]) || !x.from.some((z) => z.mon.uid === s.mon.uid);
       return `<button type="button" class="cc-trym${i === x.sel ? ' cc-sel' : ''}${ed ? ' cc-mod' : ''}" data-try="slot" data-tv="${i}" aria-pressed="${i === x.sel}" title="${esc([rawName(m.id), trySays(m), ed && t.tryEdited].filter(Boolean).join(' · '))}">${tryPic(m)}</button>`;
     };
     const add = x.slots.length < btSize(f) ? `<button type="button" class="cc-trym cc-new${x.sel === x.slots.length ? ' cc-sel' : ''}" data-try="slot" data-tv="${x.slots.length}" aria-label="${esc(t.tryAdd)}" title="${esc(t.tryAdd)}">${ico('plus')}</button>` : '';
     const state = x.update ? t.btUpdWait : x.failed ? t.btFail : on && x.job.waits ? t.simWaits : !on && (btJob || btAll) && tryNext(x) ? t.btQueued
-      : !F?.on ? '' : F.step === 'most' ? t.tryStepMost : F.step ? t.tryStepLess(F.left, Math.round(100 * F.odds)) : F.total ? t.tryFinding(F.done, F.total) : '';
+      : !F?.on ? '' : F.step === 'most' ? t.tryStepMost(tryHave) : F.step === 'less' ? t.tryStepLess(F.left, Math.round(100 * F.odds)) : F.step ? t.tryStepOne : '';
     return `<div class="cc-try">${fold}${tryResultHTML(f, x)}<div class="cc-bar"${on ? '' : ' hidden'}><i style="width:${Math.round(100 * Math.min(1, p))}%"></i></div>`
-      + `<div class="cc-trybar" role="group" aria-label="${esc(t.tryTeam)}">${x.slots.map(tile).join('')}${add}</div>${x.pick || !x.slots[x.sel] ? tryPickHTML(f, x) : tryEditHTML(f, x)}`
-      + `<div class="cc-tryact">${F?.on ? act('stop', t.btStop) : act('find', t.tryFindBtn, !x.slots.length)}${sig === trySig(x.from) ? '' : act('reset', t.tryReset)}${x.slots.length ? act('clear', t.tryClear) : ''}${state ? `<span class="cc-btc">${state}</span>` : ''}</div>${trySkipsHTML()}${tryFindsHTML(f, x)}</div>`;
+      + `<div class="cc-trybar" role="group" aria-label="${esc(t.tryTeam)}">${x.slots.map(tile).join('')}${add}</div>${tryDoesHTML(x)}${x.pick || !x.slots[x.sel] ? tryPickHTML(f, x) : tryEditHTML(f, x)}`
+      + `<div class="cc-tryact">${F?.on ? act('stop', t.btStop) : act('find', t.tryFindBtn, !x.slots.length)}${held}${sig === trySig(x.from) ? '' : act('reset', t.tryReset)}${x.slots.length ? act('clear', t.tryClear) : ''}${state ? `<span class="cc-btc">${state}</span>` : ''}</div>${trySkipsHTML()}${tryFindsHTML(f, x)}</div>`;
   }
