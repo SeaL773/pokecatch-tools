@@ -305,11 +305,13 @@
     : new Promise((resolve) => { const ch = new MessageChannel(); ch.port1.onmessage = () => { ch.port1.close(); resolve(); }; ch.port2.postMessage(null); }));
   // A run of the Underground's simulate: the battle port's (btEngine().ugSim) while there is one, else the game's. The
   // port is held to the game's as it goes: the first UG_ENG_FIRST runs of a page, and one in UG_ENG_EVERY after, are
-  // played both ways and the game's run taken; a run the two tell apart on (any of its figures), or one the port fails
-  // on, turns the port off for the Underground for the page. One with a speed tie drawn on in a turn order tells
-  // nothing, as in btTrial. eng: what the runs of one search share. A team with a friend's Pokémon is the port's alone
-  // (null without it): the game's simulate finds that one outside the copy of the save a run is played on, so a run of
-  // it would leave it hurt.
+  // played both ways and the game's run taken; a run the two tell apart on (any of its figures) twice, or one the port
+  // fails on, turns the port off for the Underground for the page. Once is no proof: V8 draws again on one speed tie of
+  // a page (btTrial), and what the runs of a search share (eng) may be behind the save, as when an expedition sent or
+  // collected meanwhile holds a plate; so the second time the port reads the save anew. One with a speed tie that leaves
+  // a turn order unset tells nothing, as in btTrial. A team with a friend's Pokémon is the port's alone (null without
+  // it): the game's simulate finds that one outside the copy of the save a run is played on, so a run of it would leave
+  // it hurt.
   const UG_ENG_FIRST = 8, UG_ENG_EVERY = 50;
   let ugEngOn = true, ugEngRuns = 0;
   const ugPort = () => (ugEngOn ? btEngine()?.ugSim || null : null);
@@ -323,8 +325,14 @@
     let r = null, tied = 0;
     try { r = sim(team, theme, start, n, eng); tied = eng.ties; } catch (e) { ugEngOn = false; fault('port expedition', e); }
     if (r && k >= UG_ENG_FIRST && k % UG_ENG_EVERY) return r;
-    const game = await NS.Underground.simulate(team, theme, start, n);
-    if (r && !tied && JSON.stringify(r) !== JSON.stringify(game)) { ugEngOn = false; fault('port expedition', 'ended apart from the game'); }
+    let game = await NS.Underground.simulate(team, theme, start, n);
+    const apart = () => JSON.stringify(r) !== JSON.stringify(game);
+    if (r && !tied && apart()) {
+      for (const x of Object.keys(eng)) delete eng[x];
+      r = sim(team, theme, start, n, eng);
+      game = await NS.Underground.simulate(team, theme, start, n);
+      if (apart()) { ugEngOn = false; fault('port expedition', 'ended apart from the game'); }
+    }
     return game;
   }
   // What sets how a Pokémon does on a run, for the runs kept: its species, level and rank, its stats as the game works

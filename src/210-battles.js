@@ -440,12 +440,15 @@
   // played in the battle port, use.E) in the port while there is one, else all of it in the game's steps. The port is
   // held to the game's steps as it goes, by kind of fight: the first BT_ENG_FIRST runs of a kind on a page, and one in
   // BT_ENG_EVERY after, are played both ways on copies of the same save, and the game's run is taken. A run the two end
-  // apart on, or one the port fails on, turns it off for that kind for the page; one meeting a branch the port does not
-  // play is the game's alone, as is one of whose battles the port played none (played), with nothing to hold it to. One
-  // with a speed tie that leaves a turn order unset tells nothing: V8 orders one as the code calling its sort happens to
-  // be compiled (the game's comparator draws on a tie), so the game's own runs of such a fight can differ from one
-  // another; nor does one meeting a horde on either side, the game drawing those on Math.random and not on the run's
-  // dice. share: a map the port keeps figures in from one run to the next, for runs on one save at one time (matchup).
+  // apart on twice, or one the port fails on, turns it off for that kind for the page; one meeting a branch the port does
+  // not play is the game's alone, as is one of whose battles the port played none (played), with nothing to hold it to.
+  // Once is no proof: the first speed tie the game's turn order meets after V8 has compiled it, on nearly every page
+  // since Chrome 149, has the sort start over, so the game draws on it again and that run of its own goes another way;
+  // the code knows ties from then on, and the same run then ends as the port's. One with a speed tie that leaves a turn
+  // order unset tells nothing: V8 orders one as the code calling its sort happens to be compiled (the game's comparator
+  // draws on a tie), so the game's own runs of such a fight can differ from one another; nor does one meeting a horde on
+  // either side, the game drawing those on Math.random and not on the run's dice. share: a map the port keeps figures in
+  // from one run to the next, for runs on one save at one time (matchup).
   const BT_ENG_FIRST = 8, BT_ENG_EVERY = 50;
   const btTrialEng = {};
   function btTrial(kind, play, state, share = null) {
@@ -455,8 +458,12 @@
     let r = null;
     try { r = play(state(), use); } catch (e) { if (!use.failed) throw e; if (!e.unported) { k.on = false; fault(`port ${kind}`, e); } }
     if (!use.failed && (!use.played || (n >= BT_ENG_FIRST && n % BT_ENG_EVERY))) return r;
-    const ref = { E: null, ties: 0, noisy: false, failed: false }, game = play(state(), ref);
-    if (!use.failed && !use.ties && !use.noisy && !ref.noisy && JSON.stringify(r) !== JSON.stringify(game)) { k.on = false; fault(`port ${kind}`, 'ended apart from the game'); }
+    const ref = { E: null, ties: 0, noisy: false, failed: false }, apart = () => JSON.stringify(r) !== JSON.stringify(game);
+    let game = play(state(), ref);
+    if (!use.failed && !use.ties && !use.noisy && !ref.noisy && apart()) {
+      game = play(state(), ref);
+      if (apart()) { k.on = false; fault(`port ${kind}`, 'ended apart from the game'); }
+    }
     return game;
   }
   // One run of the fight in the game's steps, on a copy of the save holding only the team, at the time given (on the
@@ -621,11 +628,13 @@
   // first BT_ENG_FIRST runs of a kind on a page each has its own part checked, one after the other as many parts of a
   // run, the last to its end; after those, one run in BT_ENG_EVERY has the next part. Both sides play the part from the
   // same copy, kept as the port's run got there, on the same dice, and must stand the same at the last look before the
-  // first tie. A run over before its part has its start checked.
+  // first tie, the game's side the second time it is played at the latest (btTrial). A run over before its part has its
+  // start checked.
   async function btFloorCheck(play, kept, base, part, steps) {
     const from = kept ? part : null, max = part === BT_ENG_FIRST - 1 ? undefined : Math.max(1, Math.ceil(steps / BT_ENG_FIRST));
     const x = await play(kept || base, btEngine(), { max, from, held: true });
-    return !x.upto || (await play(kept || base, null, { max: x.upto, from })).mark === x.mark;
+    const same = async () => (await play(kept || base, null, { max: x.upto, from })).mark === x.mark;
+    return !x.upto || (await same()) || same();
   }
   // A Battle Tower or Candy Factory run's result: the port's while there is one and it holds, else the game's. One the
   // port fails on, or whose part checked ends apart from the game, turns it off for that kind for the page, as in

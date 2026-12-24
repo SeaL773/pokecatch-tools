@@ -2,13 +2,13 @@
   // The game's Adventure steps played without Adventure.step: the step and all it calls, ported one to one from the
   // game's Adventure module, so that on the same save and dice they take the same actions, draw the same numbers in
   // the same order and end on the same step as the game's. They work out once what does not change (stats, max HP and
-  // levels until a level or rank does; in a fight, the move each Pokémon picks on each foe and each move's least
-  // damage on a foe; in a run, the level caps and the experience each level takes) and leave out what the game's step
-  // does besides (the save's upkeep, the log, a boss fight's damage meter). They run in Game.sandbox, the game's own
-  // formulas (statsOf, maxHp, movePower, moveAcc, learnOf, STATUS, WEATHER) reading the copy. fight plays a battle of a
-  // zone's, a chapter's, a league's or an Elite fight on to its end, the game's steps playing the stops between; tower
-  // a Battle Tower or Candy Factory run, some steps at a time; ugSim an Underground run whole, about four times as fast
-  // as the game's simulate. None when the game lacks a part they read.
+  // levels until a level or rank does; in a fight, or for all the runs sharing it, the move each Pokémon picks on each
+  // foe and the least damage its moves do there; in a run, the level caps and the experience each level takes) and leave
+  // out what the game's step does besides (the save's upkeep, the log, a boss fight's damage meter). They run in
+  // Game.sandbox, the game's own formulas (statsOf, maxHp, movePower, moveAcc, learnOf, STATUS, WEATHER) reading the
+  // copy. fight plays a battle of a zone's, a chapter's, a league's or an Elite fight on to its end, the game's steps
+  // playing the stops between; tower a Battle Tower or Candy Factory run, some steps at a time; ugSim an Underground run
+  // whole, some ten times as fast as the game's simulate. None when the game lacks a part they read.
   function btMakeEngine() {
     const G = NS.Game, C = NS.CONFIG, STORY = NS.STORY, MOVES = NS.MOVES, CHART = NS.TYPE_CHART, ST = NS.STATUS, LZ = NS.LegendZones, WX = NS.WEATHER, DITTO = 132;
     const reads = ['random', 'statsOf', 'maxHp', 'lvl', 'learnOf', 'movePower', 'moveAcc', 'minPower', 'hitPowers', 'bestMoveAgainst', 'activeTeam', 'teamMons', 'getMon'];
@@ -101,7 +101,9 @@
         return x;
       };
       const statsOf = (m) => fig(m).s, maxHp = (m) => fig(m).hp, lvl = (m) => fig(m).l;
-      const sig = (m) => { const x = fig(m), s = x.s; return (x.sig ??= `${m.id}|${m.level}|${x.l}|${x.hp}|${s.atk}|${s.def}|${s.spa}|${s.spd}`); };
+      // A Pokémon as the runs that keep share know it again: its figures, and for yours which one it is and its moves set
+      // aside; '' for a foe with moves set aside or a run's own
+      const part = (m) => { const x = fig(m), s = x.s; return (x.part ??= m.foe && (m.ban || m.src) ? '' : `${m.foe ? '' : `${m.uid}|${m.ban || ''}|`}${m.id}|${m.level}|${x.l}|${x.hp}|${s.atk}|${s.def}|${s.spa}|${s.spd}`); };
       const curHp = (m) => (m.hp == null ? maxHp(m) : Math.min(m.hp, maxHp(m)));
       // The team: in one fight it does not change (the game's activeTeam filters the same road the same way at each
       // call); a run's changes its order at camps and on the road, so it is read from the game each time as the game's
@@ -140,16 +142,16 @@
       const activeTeam = () => fixIn || (adv.tower ? runTeam() : G.activeTeam());
       const teamMons = () => fixMons || (adv.tower ? runTeam().map(getMon).filter(Boolean) : G.teamMons());
       // By fight: the matchups (the game's memo, kept as long as a fight), the moves picked (on one target, on several),
-      // each move's least damage (on a foe, on an ally), the weather
+      // those that may knock a target out and those that may give it a status, the weather
       let fightOf = null;
-      const memo = new Map(), picks = new Map(), picksN = new Map(), sure = [new Map(), new Map()], weathers = new Map();
+      const memo = new Map(), picks = new Map(), picksN = new Map(), sure = new Map(), ails = new Map(), weathers = new Map();
       // A step's wild ones (previewPool), kept while the time away stays in one hour, under one sky
       let pools = new WeakMap();
       const poolOf = (n) => { let v = pools.get(n); if (!v) pools.set(n, (v = previewPool(n, adv.chapter))); return v; };
       // What the weather and the night weigh on, worked out again once they change (the matchups stay the fight's)
       let sky = null;
       const skyKey = () => (sky ??= String(WX?.current?.(node()) ?? ''));
-      const newSky = () => { picks.clear(); picksN.clear(); sure[0].clear(); sure[1].clear(); weathers.clear(); sky = null; };
+      const newSky = () => { for (const x of [picks, picksN, sure, ails, weathers]) x.clear(); sky = null; };
       const newHour = () => { pools = new WeakMap(); newSky(); };
       const onFight = () => { if (fightOf !== adv.battle) { fightOf = adv.battle; memo.clear(); newSky(); } };
       const node = () => adv.nodes?.[adv.node];
@@ -174,9 +176,27 @@
         return x.k;
       };
       const inner = (map, m) => { const k = who(m); let x = map.get(k); if (!x) map.set(k, (x = new Map())); return x; };
+      // What two Pokémon come to (work, what it is called) is the same in a fight for the same Pokémon, levels and
+      // statuses, so worked out once (map: that fight's). The same two also meet again run after run (a trainer's team, a
+      // route's wild ones, a tunnel's foes), so with share it is worked out once for all of them, under all it turns on:
+      // the two (part) and the weather. Not with a status weighing on a stat, which their figures leave out
+      const weighs = (m) => !!C.STATUS_FX.STAT[m.status];
+      function known(what, a, b, work) {
+        const x = share && !weighs(a) && !weighs(b) ? part(a) : '', y = x && part(b);
+        if (!y) return work(a, b);
+        const key = `${what}|${x}|${y}|${skyKey()}`;
+        let v = share.get(key);
+        if (v === undefined) share.set(key, (v = work(a, b)));
+        return v;
+      }
+      function inFight(map, what, a, b, work) {
+        const by = inner(map, a), k = who(b);
+        let v = by.get(k);
+        if (!v) by.set(k, (v = known(what, a, b, work)));
+        return v;
+      }
 
-      // The move a Pokémon uses on its targets, the most damage expected: the same in a fight for the same Pokémon,
-      // levels and statuses, so worked out once
+      // The move a Pokémon uses on its targets, the most damage expected
       function bestMove(att, targets) {
         if (Array.isArray(targets)) {
           let key = who(att);
@@ -185,11 +205,9 @@
           if (!mv) picksN.set(key, (mv = pickMove(att, targets)));
           return mv;
         }
-        const by = inner(picks, att), d = who(targets);
-        let mv = by.get(d);
-        if (!mv) by.set(d, (mv = pickMove(att, [targets])));
-        return mv;
+        return inFight(picks, 'pick', att, targets, pickOne);
       }
+      const pickOne = (att, def) => pickMove(att, [def]);
       function pickMove(att, targets) {
         const types = G.DEX[att.id].types, st = statsOf(att);
         const defs = targets.map((d) => { const s = statsOf(d); return { types: G.DEX[d.id].types, def: s.def * statMult(d, 'def'), spd: s.spd * statMult(d, 'spd') }; });
@@ -250,29 +268,26 @@
         return Math.max(1, Math.floor(base * stab * eff * gap * (crit ? C.CRIT_MULT : 1) * k));
       }
       const foeDamage = (b) => (b.kind === 'gym' ? C.GYM_DAMAGE * (b.gym.power || 1) : (C.ENEMY_DAMAGE[b.kind] ?? 1) * (b.power || 1));
-      // The move that surely knocks the target out, the most accurate, else the strongest of those: each move's least
-      // damage worked out once a fight for the same Pokémon, levels and statuses, held against the target's health
+      // The move that surely knocks the target out, the most accurate, of those the strongest: the first of knocks whose
+      // least damage takes the health left, a foe's as its fight has it
       function finisher(b, att, def, ally) {
-        const a = att.id === DITTO && def.id !== DITTO ? { ...att, id: def.id } : att, hp = curHp(def);
-        const by = inner(sure[ally ? 1 : 0], a), kd = who(def);
-        let list = by.get(kd);
-        if (!list) {
-          list = [];
-          const types = G.DEX[def.id].types, k = ally ? 1 : foeDamage(b);
-          for (const [lv, mk] of G.learnOf(a)) {
-            if (lv > a.level || C.MOVE_BLACKLIST.includes(mk)) continue;
-            const mv = MOVES[mk], power = mv ? G.movePower(mk, a) : 0;
-            if (power <= 0) continue;
-            const m = { key: mk, name: mv.name, type: mv.type, cat: mv.cat, power, acc: G.moveAcc(mk, a) }, eff = typeEff(mv.type, types);
-            if (eff === 0) continue;
-            const dmg = damage(a, def, { ...m, power: G.minPower(mk) }, eff, false, 0.85);
-            list.push([m, ally ? dmg : Math.max(1, Math.round(dmg * k))]);
-          }
-          by.set(kd, list);
+        const a = att.id === DITTO && def.id !== DITTO ? { ...att, id: def.id } : att, hp = curHp(def), k = ally ? 1 : foeDamage(b);
+        const got = inFight(sure, 'sure', a, def, knocks).find(([, dmg]) => (ally ? dmg : Math.max(1, Math.round(dmg * k))) >= hp);
+        return got && { att: a, mv: got[0] };
+      }
+      // A Pokémon's moves with the least damage each does to a target, in the order finisher takes them, less those doing
+      // no more than one before them
+      function knocks(a, def) {
+        const types = G.DEX[def.id].types, list = [];
+        for (const [lv, mk] of G.learnOf(a)) {
+          if (lv > a.level || C.MOVE_BLACKLIST.includes(mk)) continue;
+          const mv = MOVES[mk], power = mv ? G.movePower(mk, a) : 0;
+          if (power <= 0) continue;
+          const m = { key: mk, name: mv.name, type: mv.type, cat: mv.cat, power, acc: G.moveAcc(mk, a) }, eff = typeEff(mv.type, types);
+          if (eff !== 0) list.push([m, damage(a, def, { ...m, power: G.minPower(mk) }, eff, false, 0.85)]);
         }
-        let best = null;
-        for (const [m, dmg] of list) if (!(dmg < hp) && (!best || m.acc > best.acc || (m.acc === best.acc && m.power > best.power))) best = m;
-        return best && { att: a, mv: best };
+        let top = 0;
+        return list.sort(([x], [y]) => y.acc - x.acc || y.power - x.power).filter(([, dmg]) => dmg > top && (top = dmg));
       }
 
       // Statuses: a boss's resistance growing with each landed, its sleep and freeze fading
@@ -296,28 +311,20 @@
       const foesIn = (b) => b.foes.map((u) => b.enemies.find((m) => m.uid === u)).filter((m) => m && m.hp > 0);
       const foeSlots = (b) => b.foeSlots || Math.min(b.slots, 3);
 
-      // Sending in: the team ordered by matchup (how many hits each side needs), the Pokémon picked first. The same two
-      // meet again run after run (a trainer's team, a route's wild ones), so with share a matchup is worked out once for
-      // all of them, under all it turns on: which of yours it is (its moves set aside), both's figures and the weather
+      // Sending in: the team ordered by matchup (how many hits each side needs, both without a status), the Pokémon
+      // picked first
+      const calm = (m) => (m.status ? { ...m, status: null } : m);
+      function hits(a, d) {
+        const x = a.id === DITTO && d.id !== DITTO ? { ...a, id: d.id } : a, mv = bestMove(x, d);
+        const eff = mv.power <= 0 ? 0 : mv.typeless ? 1 : typeEff(mv.type, G.DEX[d.id].types);
+        const per = eff ? damage(x, d, mv, eff, false, 0.925) * (mv.acc ?? 100) / 100 : 0;
+        return per > 0 ? Math.max(1, maxHp(d) / per) : 1e3;
+      }
+      const meets = (mon, foe) => Math.log2(hits(foe, mon) / hits(mon, foe));
       function matchup(mon, foe) {
         const key = `${mon.uid}|${mon.id}|${mon.level}|${mon.rank || 0}|${foe.uid}|${foe.id}`;
         let v = memo.get(key);
-        if (v != null) return v;
-        const same = share && !foe.ban && !foe.src ? `${mon.uid}|${sig(mon)}|${sig(foe)}|${skyKey()}` : null;
-        if (same) v = share.get(same);
-        if (v == null) {
-          const calm = (m) => (m.status ? { ...m, status: null } : m);
-          const hits = (a, d, hp) => {
-            a = calm(a); d = calm(d);
-            const x = a.id === DITTO && d.id !== DITTO ? { ...a, id: d.id } : a, mv = bestMove(x, d);
-            const eff = mv.power <= 0 ? 0 : mv.typeless ? 1 : typeEff(mv.type, G.DEX[d.id].types);
-            const per = eff ? damage(x, d, mv, eff, false, 0.925) * (mv.acc ?? 100) / 100 : 0;
-            return per > 0 ? Math.max(1, hp / per) : 1e3;
-          };
-          v = Math.log2(hits(foe, mon, maxHp(mon)) / hits(mon, foe, maxHp(foe)));
-          if (same) share.set(same, v);
-        }
-        memo.set(key, v);
+        if (v == null) memo.set(key, (v = known('meet', calm(mon), calm(foe), meets)));
         return v;
       }
       function order(mons, foes, cur = []) {
@@ -385,8 +392,9 @@
       }
       // Those as fast as each other that leave the turn's order unset, if any: three or more, as which of them are
       // compared goes by how the sort is done (sortAs). Two are compared once whichever way it is, so their draw and
-      // their order are set, unless the sort takes a run first, which may compare them again, or goes a way unknown here.
-      // Firefox has the one way, optimized or not, which sets them all
+      // their order are set, unless the sort takes a run first, which may compare them again, or goes a way unknown here;
+      // but for one tie of a page, on which V8 starts the sort over (btTrial). Firefox has the one way, optimized or
+      // not, which sets them all
       const wayOf = (n) => sortWay[Math.min(n, sortWay.length - 1)];
       const unset = (q, way) => (way === 'linear' ? undefined : q.map((x) => q.filter((y) => y.spe === x.spe)).find((g) => g.length > (way === 'binary' ? 2 : 1))?.map((x) => x.uid));
       // Such a tie in the order the game drew as the fight began, before the port took it on (fight)
@@ -698,16 +706,17 @@
         if (turns && mon.bit >= turns && curHp(mon) > 0) { delete mon.status; delete mon.bit; ev.push({ ...e, what: 'end' }); }
         return ev;
       }
-      function statusMove(att, def) {
-        let out = null;
-        const types = G.DEX[def.id].types;
+      // The status move a Pokémon has for a target: the last it learns of those (ailing) whose status the target can get
+      function ailing(att, def) {
+        const types = G.DEX[def.id].types, list = [];
         for (const [lv, key] of G.learnOf(att)) {
           if (lv > att.level || G.movePower(key) > 0) continue;
           const fx = ST.MOVES[key];
-          if (fx && MOVES[key] && ST.canGet(def, fx[0]) && typeEff(MOVES[key].type, types, true) !== 0) out = { key, status: fx[0], chance: Math.min(MOVES[key].acc || fx[1], ST.capOf(key)) };
+          if (fx && MOVES[key] && typeEff(MOVES[key].type, types, true) !== 0) list.unshift({ key, status: fx[0], chance: Math.min(MOVES[key].acc || fx[1], ST.capOf(key)) });
         }
-        return out;
+        return list;
       }
+      const statusMove = (att, def) => inFight(ails, 'ail', att, def, ailing).find((x) => ST.canGet(def, x.status));
       function landEffect(b, def, r) { // after damage: a fire move thaws, a move's status lands
         if (def.status === 'freeze' && r.move.type === 'fire') { unstatus(def); r.thaw = true; }
         const fx = ST.effectOf(r.move.key);
@@ -1211,9 +1220,13 @@
       return out;
     }
     // A run (pe): team (the Pokémon sent), theme (themeOf's), start (the first floor), seed. job.ties: the run's draws
-    // on a speed tie in a turn order, the game's own runs of one with any differing as its sort is compiled (btTrial)
+    // on a speed tie in a turn order, the game's own runs of one with any differing as its sort is compiled (btTrial).
+    // On one seed every team meets the same foes, so what your Pokémon and those come to is kept from run to run
+    // (job.share, world's), begun anew past UG_KNOWN of it
+    const UG_KNOWN = 1e5;
     function ugSim(team, theme, start = 1, seed = null, job = {}) {
       if (!ugOk || !(Number.isInteger(seed) || (typeof seed === 'string' && seed !== ''))) return null;
+      if (!(job.share?.size < UG_KNOWN)) job.share = new Map();
       const dice = G.awayDice(`under|${seed}|fight`), plan = ugPlan((job.pools ||= {})[theme.key] ||= ugPools(theme), start, G.awayDice(`under|${seed}|plan`));
       const real = G.S, fresh = G.freshState();
       fresh.mons = team.map((m) => { const c = JSON.parse(JSON.stringify(m)); delete c.hp; delete c.status; return c; });
@@ -1234,7 +1247,7 @@
       G.sandbox(fresh, () => {
         G.setDice(dice);
         try {
-          const S = G.S, adv = S.adv, w = world(adv, false);
+          const S = G.S, adv = S.adv, w = world(adv, false, false, false, job.share);
           const mark = (n) => { // the floors' times, experience and health up to floor n (zn)
             for (; at.length < n;) {
               if (at.length + 1 < start) { at.push(0); for (const u of uids) { xp[u].push(0); hp[u].push(1); } continue; }

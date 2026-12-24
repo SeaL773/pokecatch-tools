@@ -225,7 +225,7 @@ async function parityPage({ secs, seed, only }) {
     expedition: () => { const th = pick(C.UNDERGROUND.THEMES), start = pick([1, 1, ...(C.UNDERGROUND.START_FLOORS || [])]); return { f: { key: `expedition:${th.key}:${start}` }, level: int(30, 100), size: 3, sim: true, th, start }; },
   };
   const out = {}, t0 = performance.now(), names = Object.keys(KINDS).filter((k) => !only || only.includes(k)), pause = () => new Promise((r) => setTimeout(r, 0));
-  for (const kind of names) out[kind] = { runs: 0, same: 0, won: 0, tied: 0, unported: 0, apart: 0, skipped: 0, ms: 0, cases: [] };
+  for (const kind of names) out[kind] = { runs: 0, same: 0, won: 0, tied: 0, odd: 0, unported: 0, apart: 0, skipped: 0, ms: 0, cases: [] };
   const note = (k, text) => { if (k.cases.length < 5) k.cases.push(text); };
   // The time away puts the page's clock on, past the stay of the roaming legends the other kinds' save was made with:
   // played last, for the last sixth of the time
@@ -246,7 +246,7 @@ async function parityPage({ secs, seed, only }) {
       }
       if (!x.sim) return x.play(JSON.parse(state), seed, u);
       if (!u.E) return NS.Underground.simulate(mons, NS.Underground.themeOf(x.th.key), x.start, n);
-      const job = {}, r = E.ugSim(mons, NS.Underground.themeOf(x.th.key), x.start, n, job);
+      const job = { share: u.share }, r = E.ugSim(u.first ? [...mons].reverse() : mons, NS.Underground.themeOf(x.th.key), x.start, n, job);
       u.ties = job.ties || 0;
       return r;
     };
@@ -254,8 +254,9 @@ async function parityPage({ secs, seed, only }) {
     // nor is a run for the hordes that met none
     try { game = await play(ref); } catch (e) { note(k, `${at}: the game: ${String(e?.message || e).slice(0, 160)}`); }
     if (!(game?.win || game?.prog > 0 || game?.floor > 0 || game?.floors > 0) || (x.horde && !ref.noisy)) { k.skipped++; continue; }
-    // On other dice first, so that what the port keeps from one run of a save to the next (share) is held to the game too
-    if (x.again) try { await play({ E, share, ties: 0 }, n + 1e6); } catch {}
+    // On other dice first, an expedition's team in another order, so that what the port keeps from one run of a save to
+    // the next (share) is held to the game too
+    if (x.again || x.sim) try { await play({ E, share, ties: 0, first: true }, n + 1e6); } catch {}
     try { port = await play(use); } catch (e) { failed = e; }
     const said = JSON.stringify(game);
     k.runs++;
@@ -264,6 +265,9 @@ async function parityPage({ secs, seed, only }) {
     else if (failed) { k.apart++; note(k, `${at}: the port failed: ${String(failed?.stack || failed).slice(0, 300)}`); }
     else if (JSON.stringify(port) === said) { k.same++; if (game.win || game.floor > 5 || game.floors > 5) k.won++; }
     else if (use.ties) k.tied++;
+    // Chrome 149 and later sort a turn order over once, drawing on its speed tie again, as they first meet one in code
+    // just compiled: that run of the game's alone ends another way, and as the port's when played again
+    else if (JSON.stringify(port) === JSON.stringify(await play(ref))) k.odd++;
     else { k.apart++; note(k, `${at}: the game ${said.slice(0, 200)}, the port ${JSON.stringify(port)?.slice(0, 200)}`); }
     await pause();
   }
@@ -346,6 +350,6 @@ res.ok = !res.problems.length;
 res.secs = Math.round((Date.now() - t0) / 1000);
 if (outPath) writeFileSync(outPath, JSON.stringify(res, null, 1));
 // A run that met a speed tie may differ between two runs of the game itself and tells nothing
-for (const [kind, k] of kinds) console.log(`${kind.padEnd(11)}${k.same} of ${k.runs} alike (${k.won} won), ${k.apart} apart; left out: ${k.tied} with a speed tie, ${k.unported} the port leaves to the game, ${k.skipped} the game did not play`);
+for (const [kind, k] of kinds) console.log(`${kind.padEnd(11)}${k.same} of ${k.runs} alike (${k.won} won), ${k.apart} apart; left out: ${k.tied} with a speed tie, ${k.odd} the game played another way once, ${k.unported} the port leaves to the game, ${k.skipped} the game did not play`);
 if (!res.ok) console.error(res.problems.join('\n'));
 process.exit(res.ok ? 0 : 1);

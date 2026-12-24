@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.14.11
-// @builds       6.14.10 75de28d93c 9e78ef7b17
+// @version      6.14.12
+// @builds       6.14.12 9e78ef7b17
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -55,7 +55,7 @@
   // Keep Alive's copy of it (keptCopy) counts as it. BUILD, the one this version was made for, and URL are deployment
   // identifiers, not a digest of the response bytes.
   const BUILD = '9e78ef7b17';
-  const VERSION = '6.14.11';
+  const VERSION = '6.14.12';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -7468,11 +7468,13 @@
     : new Promise((resolve) => { const ch = new MessageChannel(); ch.port1.onmessage = () => { ch.port1.close(); resolve(); }; ch.port2.postMessage(null); }));
   // A run of the Underground's simulate: the battle port's (btEngine().ugSim) while there is one, else the game's. The
   // port is held to the game's as it goes: the first UG_ENG_FIRST runs of a page, and one in UG_ENG_EVERY after, are
-  // played both ways and the game's run taken; a run the two tell apart on (any of its figures), or one the port fails
-  // on, turns the port off for the Underground for the page. One with a speed tie drawn on in a turn order tells
-  // nothing, as in btTrial. eng: what the runs of one search share. A team with a friend's Pokémon is the port's alone
-  // (null without it): the game's simulate finds that one outside the copy of the save a run is played on, so a run of
-  // it would leave it hurt.
+  // played both ways and the game's run taken; a run the two tell apart on (any of its figures) twice, or one the port
+  // fails on, turns the port off for the Underground for the page. Once is no proof: V8 draws again on one speed tie of
+  // a page (btTrial), and what the runs of a search share (eng) may be behind the save, as when an expedition sent or
+  // collected meanwhile holds a plate; so the second time the port reads the save anew. One with a speed tie that leaves
+  // a turn order unset tells nothing, as in btTrial. A team with a friend's Pokémon is the port's alone (null without
+  // it): the game's simulate finds that one outside the copy of the save a run is played on, so a run of it would leave
+  // it hurt.
   const UG_ENG_FIRST = 8, UG_ENG_EVERY = 50;
   let ugEngOn = true, ugEngRuns = 0;
   const ugPort = () => (ugEngOn ? btEngine()?.ugSim || null : null);
@@ -7486,8 +7488,14 @@
     let r = null, tied = 0;
     try { r = sim(team, theme, start, n, eng); tied = eng.ties; } catch (e) { ugEngOn = false; fault('port expedition', e); }
     if (r && k >= UG_ENG_FIRST && k % UG_ENG_EVERY) return r;
-    const game = await NS.Underground.simulate(team, theme, start, n);
-    if (r && !tied && JSON.stringify(r) !== JSON.stringify(game)) { ugEngOn = false; fault('port expedition', 'ended apart from the game'); }
+    let game = await NS.Underground.simulate(team, theme, start, n);
+    const apart = () => JSON.stringify(r) !== JSON.stringify(game);
+    if (r && !tied && apart()) {
+      for (const x of Object.keys(eng)) delete eng[x];
+      r = sim(team, theme, start, n, eng);
+      game = await NS.Underground.simulate(team, theme, start, n);
+      if (apart()) { ugEngOn = false; fault('port expedition', 'ended apart from the game'); }
+    }
     return game;
   }
   // What sets how a Pokémon does on a run, for the runs kept: its species, level and rank, its stats as the game works
@@ -8679,12 +8687,15 @@
   // played in the battle port, use.E) in the port while there is one, else all of it in the game's steps. The port is
   // held to the game's steps as it goes, by kind of fight: the first BT_ENG_FIRST runs of a kind on a page, and one in
   // BT_ENG_EVERY after, are played both ways on copies of the same save, and the game's run is taken. A run the two end
-  // apart on, or one the port fails on, turns it off for that kind for the page; one meeting a branch the port does not
-  // play is the game's alone, as is one of whose battles the port played none (played), with nothing to hold it to. One
-  // with a speed tie that leaves a turn order unset tells nothing: V8 orders one as the code calling its sort happens to
-  // be compiled (the game's comparator draws on a tie), so the game's own runs of such a fight can differ from one
-  // another; nor does one meeting a horde on either side, the game drawing those on Math.random and not on the run's
-  // dice. share: a map the port keeps figures in from one run to the next, for runs on one save at one time (matchup).
+  // apart on twice, or one the port fails on, turns it off for that kind for the page; one meeting a branch the port does
+  // not play is the game's alone, as is one of whose battles the port played none (played), with nothing to hold it to.
+  // Once is no proof: the first speed tie the game's turn order meets after V8 has compiled it, on nearly every page
+  // since Chrome 149, has the sort start over, so the game draws on it again and that run of its own goes another way;
+  // the code knows ties from then on, and the same run then ends as the port's. One with a speed tie that leaves a turn
+  // order unset tells nothing: V8 orders one as the code calling its sort happens to be compiled (the game's comparator
+  // draws on a tie), so the game's own runs of such a fight can differ from one another; nor does one meeting a horde on
+  // either side, the game drawing those on Math.random and not on the run's dice. share: a map the port keeps figures in
+  // from one run to the next, for runs on one save at one time (matchup).
   const BT_ENG_FIRST = 8, BT_ENG_EVERY = 50;
   const btTrialEng = {};
   function btTrial(kind, play, state, share = null) {
@@ -8694,8 +8705,12 @@
     let r = null;
     try { r = play(state(), use); } catch (e) { if (!use.failed) throw e; if (!e.unported) { k.on = false; fault(`port ${kind}`, e); } }
     if (!use.failed && (!use.played || (n >= BT_ENG_FIRST && n % BT_ENG_EVERY))) return r;
-    const ref = { E: null, ties: 0, noisy: false, failed: false }, game = play(state(), ref);
-    if (!use.failed && !use.ties && !use.noisy && !ref.noisy && JSON.stringify(r) !== JSON.stringify(game)) { k.on = false; fault(`port ${kind}`, 'ended apart from the game'); }
+    const ref = { E: null, ties: 0, noisy: false, failed: false }, apart = () => JSON.stringify(r) !== JSON.stringify(game);
+    let game = play(state(), ref);
+    if (!use.failed && !use.ties && !use.noisy && !ref.noisy && apart()) {
+      game = play(state(), ref);
+      if (apart()) { k.on = false; fault(`port ${kind}`, 'ended apart from the game'); }
+    }
     return game;
   }
   // One run of the fight in the game's steps, on a copy of the save holding only the team, at the time given (on the
@@ -8860,11 +8875,13 @@
   // first BT_ENG_FIRST runs of a kind on a page each has its own part checked, one after the other as many parts of a
   // run, the last to its end; after those, one run in BT_ENG_EVERY has the next part. Both sides play the part from the
   // same copy, kept as the port's run got there, on the same dice, and must stand the same at the last look before the
-  // first tie. A run over before its part has its start checked.
+  // first tie, the game's side the second time it is played at the latest (btTrial). A run over before its part has its
+  // start checked.
   async function btFloorCheck(play, kept, base, part, steps) {
     const from = kept ? part : null, max = part === BT_ENG_FIRST - 1 ? undefined : Math.max(1, Math.ceil(steps / BT_ENG_FIRST));
     const x = await play(kept || base, btEngine(), { max, from, held: true });
-    return !x.upto || (await play(kept || base, null, { max: x.upto, from })).mark === x.mark;
+    const same = async () => (await play(kept || base, null, { max: x.upto, from })).mark === x.mark;
+    return !x.upto || (await same()) || same();
   }
   // A Battle Tower or Candy Factory run's result: the port's while there is one and it holds, else the game's. One the
   // port fails on, or whose part checked ends apart from the game, turns it off for that kind for the page, as in
@@ -9364,13 +9381,13 @@
   // The game's Adventure steps played without Adventure.step: the step and all it calls, ported one to one from the
   // game's Adventure module, so that on the same save and dice they take the same actions, draw the same numbers in
   // the same order and end on the same step as the game's. They work out once what does not change (stats, max HP and
-  // levels until a level or rank does; in a fight, the move each Pokémon picks on each foe and each move's least
-  // damage on a foe; in a run, the level caps and the experience each level takes) and leave out what the game's step
-  // does besides (the save's upkeep, the log, a boss fight's damage meter). They run in Game.sandbox, the game's own
-  // formulas (statsOf, maxHp, movePower, moveAcc, learnOf, STATUS, WEATHER) reading the copy. fight plays a battle of a
-  // zone's, a chapter's, a league's or an Elite fight on to its end, the game's steps playing the stops between; tower
-  // a Battle Tower or Candy Factory run, some steps at a time; ugSim an Underground run whole, about four times as fast
-  // as the game's simulate. None when the game lacks a part they read.
+  // levels until a level or rank does; in a fight, or for all the runs sharing it, the move each Pokémon picks on each
+  // foe and the least damage its moves do there; in a run, the level caps and the experience each level takes) and leave
+  // out what the game's step does besides (the save's upkeep, the log, a boss fight's damage meter). They run in
+  // Game.sandbox, the game's own formulas (statsOf, maxHp, movePower, moveAcc, learnOf, STATUS, WEATHER) reading the
+  // copy. fight plays a battle of a zone's, a chapter's, a league's or an Elite fight on to its end, the game's steps
+  // playing the stops between; tower a Battle Tower or Candy Factory run, some steps at a time; ugSim an Underground run
+  // whole, some ten times as fast as the game's simulate. None when the game lacks a part they read.
   function btMakeEngine() {
     const G = NS.Game, C = NS.CONFIG, STORY = NS.STORY, MOVES = NS.MOVES, CHART = NS.TYPE_CHART, ST = NS.STATUS, LZ = NS.LegendZones, WX = NS.WEATHER, DITTO = 132;
     const reads = ['random', 'statsOf', 'maxHp', 'lvl', 'learnOf', 'movePower', 'moveAcc', 'minPower', 'hitPowers', 'bestMoveAgainst', 'activeTeam', 'teamMons', 'getMon'];
@@ -9463,7 +9480,9 @@
         return x;
       };
       const statsOf = (m) => fig(m).s, maxHp = (m) => fig(m).hp, lvl = (m) => fig(m).l;
-      const sig = (m) => { const x = fig(m), s = x.s; return (x.sig ??= `${m.id}|${m.level}|${x.l}|${x.hp}|${s.atk}|${s.def}|${s.spa}|${s.spd}`); };
+      // A Pokémon as the runs that keep share know it again: its figures, and for yours which one it is and its moves set
+      // aside; '' for a foe with moves set aside or a run's own
+      const part = (m) => { const x = fig(m), s = x.s; return (x.part ??= m.foe && (m.ban || m.src) ? '' : `${m.foe ? '' : `${m.uid}|${m.ban || ''}|`}${m.id}|${m.level}|${x.l}|${x.hp}|${s.atk}|${s.def}|${s.spa}|${s.spd}`); };
       const curHp = (m) => (m.hp == null ? maxHp(m) : Math.min(m.hp, maxHp(m)));
       // The team: in one fight it does not change (the game's activeTeam filters the same road the same way at each
       // call); a run's changes its order at camps and on the road, so it is read from the game each time as the game's
@@ -9502,16 +9521,16 @@
       const activeTeam = () => fixIn || (adv.tower ? runTeam() : G.activeTeam());
       const teamMons = () => fixMons || (adv.tower ? runTeam().map(getMon).filter(Boolean) : G.teamMons());
       // By fight: the matchups (the game's memo, kept as long as a fight), the moves picked (on one target, on several),
-      // each move's least damage (on a foe, on an ally), the weather
+      // those that may knock a target out and those that may give it a status, the weather
       let fightOf = null;
-      const memo = new Map(), picks = new Map(), picksN = new Map(), sure = [new Map(), new Map()], weathers = new Map();
+      const memo = new Map(), picks = new Map(), picksN = new Map(), sure = new Map(), ails = new Map(), weathers = new Map();
       // A step's wild ones (previewPool), kept while the time away stays in one hour, under one sky
       let pools = new WeakMap();
       const poolOf = (n) => { let v = pools.get(n); if (!v) pools.set(n, (v = previewPool(n, adv.chapter))); return v; };
       // What the weather and the night weigh on, worked out again once they change (the matchups stay the fight's)
       let sky = null;
       const skyKey = () => (sky ??= String(WX?.current?.(node()) ?? ''));
-      const newSky = () => { picks.clear(); picksN.clear(); sure[0].clear(); sure[1].clear(); weathers.clear(); sky = null; };
+      const newSky = () => { for (const x of [picks, picksN, sure, ails, weathers]) x.clear(); sky = null; };
       const newHour = () => { pools = new WeakMap(); newSky(); };
       const onFight = () => { if (fightOf !== adv.battle) { fightOf = adv.battle; memo.clear(); newSky(); } };
       const node = () => adv.nodes?.[adv.node];
@@ -9536,9 +9555,27 @@
         return x.k;
       };
       const inner = (map, m) => { const k = who(m); let x = map.get(k); if (!x) map.set(k, (x = new Map())); return x; };
+      // What two Pokémon come to (work, what it is called) is the same in a fight for the same Pokémon, levels and
+      // statuses, so worked out once (map: that fight's). The same two also meet again run after run (a trainer's team, a
+      // route's wild ones, a tunnel's foes), so with share it is worked out once for all of them, under all it turns on:
+      // the two (part) and the weather. Not with a status weighing on a stat, which their figures leave out
+      const weighs = (m) => !!C.STATUS_FX.STAT[m.status];
+      function known(what, a, b, work) {
+        const x = share && !weighs(a) && !weighs(b) ? part(a) : '', y = x && part(b);
+        if (!y) return work(a, b);
+        const key = `${what}|${x}|${y}|${skyKey()}`;
+        let v = share.get(key);
+        if (v === undefined) share.set(key, (v = work(a, b)));
+        return v;
+      }
+      function inFight(map, what, a, b, work) {
+        const by = inner(map, a), k = who(b);
+        let v = by.get(k);
+        if (!v) by.set(k, (v = known(what, a, b, work)));
+        return v;
+      }
 
-      // The move a Pokémon uses on its targets, the most damage expected: the same in a fight for the same Pokémon,
-      // levels and statuses, so worked out once
+      // The move a Pokémon uses on its targets, the most damage expected
       function bestMove(att, targets) {
         if (Array.isArray(targets)) {
           let key = who(att);
@@ -9547,11 +9584,9 @@
           if (!mv) picksN.set(key, (mv = pickMove(att, targets)));
           return mv;
         }
-        const by = inner(picks, att), d = who(targets);
-        let mv = by.get(d);
-        if (!mv) by.set(d, (mv = pickMove(att, [targets])));
-        return mv;
+        return inFight(picks, 'pick', att, targets, pickOne);
       }
+      const pickOne = (att, def) => pickMove(att, [def]);
       function pickMove(att, targets) {
         const types = G.DEX[att.id].types, st = statsOf(att);
         const defs = targets.map((d) => { const s = statsOf(d); return { types: G.DEX[d.id].types, def: s.def * statMult(d, 'def'), spd: s.spd * statMult(d, 'spd') }; });
@@ -9612,29 +9647,26 @@
         return Math.max(1, Math.floor(base * stab * eff * gap * (crit ? C.CRIT_MULT : 1) * k));
       }
       const foeDamage = (b) => (b.kind === 'gym' ? C.GYM_DAMAGE * (b.gym.power || 1) : (C.ENEMY_DAMAGE[b.kind] ?? 1) * (b.power || 1));
-      // The move that surely knocks the target out, the most accurate, else the strongest of those: each move's least
-      // damage worked out once a fight for the same Pokémon, levels and statuses, held against the target's health
+      // The move that surely knocks the target out, the most accurate, of those the strongest: the first of knocks whose
+      // least damage takes the health left, a foe's as its fight has it
       function finisher(b, att, def, ally) {
-        const a = att.id === DITTO && def.id !== DITTO ? { ...att, id: def.id } : att, hp = curHp(def);
-        const by = inner(sure[ally ? 1 : 0], a), kd = who(def);
-        let list = by.get(kd);
-        if (!list) {
-          list = [];
-          const types = G.DEX[def.id].types, k = ally ? 1 : foeDamage(b);
-          for (const [lv, mk] of G.learnOf(a)) {
-            if (lv > a.level || C.MOVE_BLACKLIST.includes(mk)) continue;
-            const mv = MOVES[mk], power = mv ? G.movePower(mk, a) : 0;
-            if (power <= 0) continue;
-            const m = { key: mk, name: mv.name, type: mv.type, cat: mv.cat, power, acc: G.moveAcc(mk, a) }, eff = typeEff(mv.type, types);
-            if (eff === 0) continue;
-            const dmg = damage(a, def, { ...m, power: G.minPower(mk) }, eff, false, 0.85);
-            list.push([m, ally ? dmg : Math.max(1, Math.round(dmg * k))]);
-          }
-          by.set(kd, list);
+        const a = att.id === DITTO && def.id !== DITTO ? { ...att, id: def.id } : att, hp = curHp(def), k = ally ? 1 : foeDamage(b);
+        const got = inFight(sure, 'sure', a, def, knocks).find(([, dmg]) => (ally ? dmg : Math.max(1, Math.round(dmg * k))) >= hp);
+        return got && { att: a, mv: got[0] };
+      }
+      // A Pokémon's moves with the least damage each does to a target, in the order finisher takes them, less those doing
+      // no more than one before them
+      function knocks(a, def) {
+        const types = G.DEX[def.id].types, list = [];
+        for (const [lv, mk] of G.learnOf(a)) {
+          if (lv > a.level || C.MOVE_BLACKLIST.includes(mk)) continue;
+          const mv = MOVES[mk], power = mv ? G.movePower(mk, a) : 0;
+          if (power <= 0) continue;
+          const m = { key: mk, name: mv.name, type: mv.type, cat: mv.cat, power, acc: G.moveAcc(mk, a) }, eff = typeEff(mv.type, types);
+          if (eff !== 0) list.push([m, damage(a, def, { ...m, power: G.minPower(mk) }, eff, false, 0.85)]);
         }
-        let best = null;
-        for (const [m, dmg] of list) if (!(dmg < hp) && (!best || m.acc > best.acc || (m.acc === best.acc && m.power > best.power))) best = m;
-        return best && { att: a, mv: best };
+        let top = 0;
+        return list.sort(([x], [y]) => y.acc - x.acc || y.power - x.power).filter(([, dmg]) => dmg > top && (top = dmg));
       }
 
       // Statuses: a boss's resistance growing with each landed, its sleep and freeze fading
@@ -9658,28 +9690,20 @@
       const foesIn = (b) => b.foes.map((u) => b.enemies.find((m) => m.uid === u)).filter((m) => m && m.hp > 0);
       const foeSlots = (b) => b.foeSlots || Math.min(b.slots, 3);
 
-      // Sending in: the team ordered by matchup (how many hits each side needs), the Pokémon picked first. The same two
-      // meet again run after run (a trainer's team, a route's wild ones), so with share a matchup is worked out once for
-      // all of them, under all it turns on: which of yours it is (its moves set aside), both's figures and the weather
+      // Sending in: the team ordered by matchup (how many hits each side needs, both without a status), the Pokémon
+      // picked first
+      const calm = (m) => (m.status ? { ...m, status: null } : m);
+      function hits(a, d) {
+        const x = a.id === DITTO && d.id !== DITTO ? { ...a, id: d.id } : a, mv = bestMove(x, d);
+        const eff = mv.power <= 0 ? 0 : mv.typeless ? 1 : typeEff(mv.type, G.DEX[d.id].types);
+        const per = eff ? damage(x, d, mv, eff, false, 0.925) * (mv.acc ?? 100) / 100 : 0;
+        return per > 0 ? Math.max(1, maxHp(d) / per) : 1e3;
+      }
+      const meets = (mon, foe) => Math.log2(hits(foe, mon) / hits(mon, foe));
       function matchup(mon, foe) {
         const key = `${mon.uid}|${mon.id}|${mon.level}|${mon.rank || 0}|${foe.uid}|${foe.id}`;
         let v = memo.get(key);
-        if (v != null) return v;
-        const same = share && !foe.ban && !foe.src ? `${mon.uid}|${sig(mon)}|${sig(foe)}|${skyKey()}` : null;
-        if (same) v = share.get(same);
-        if (v == null) {
-          const calm = (m) => (m.status ? { ...m, status: null } : m);
-          const hits = (a, d, hp) => {
-            a = calm(a); d = calm(d);
-            const x = a.id === DITTO && d.id !== DITTO ? { ...a, id: d.id } : a, mv = bestMove(x, d);
-            const eff = mv.power <= 0 ? 0 : mv.typeless ? 1 : typeEff(mv.type, G.DEX[d.id].types);
-            const per = eff ? damage(x, d, mv, eff, false, 0.925) * (mv.acc ?? 100) / 100 : 0;
-            return per > 0 ? Math.max(1, hp / per) : 1e3;
-          };
-          v = Math.log2(hits(foe, mon, maxHp(mon)) / hits(mon, foe, maxHp(foe)));
-          if (same) share.set(same, v);
-        }
-        memo.set(key, v);
+        if (v == null) memo.set(key, (v = known('meet', calm(mon), calm(foe), meets)));
         return v;
       }
       function order(mons, foes, cur = []) {
@@ -9747,8 +9771,9 @@
       }
       // Those as fast as each other that leave the turn's order unset, if any: three or more, as which of them are
       // compared goes by how the sort is done (sortAs). Two are compared once whichever way it is, so their draw and
-      // their order are set, unless the sort takes a run first, which may compare them again, or goes a way unknown here.
-      // Firefox has the one way, optimized or not, which sets them all
+      // their order are set, unless the sort takes a run first, which may compare them again, or goes a way unknown here;
+      // but for one tie of a page, on which V8 starts the sort over (btTrial). Firefox has the one way, optimized or
+      // not, which sets them all
       const wayOf = (n) => sortWay[Math.min(n, sortWay.length - 1)];
       const unset = (q, way) => (way === 'linear' ? undefined : q.map((x) => q.filter((y) => y.spe === x.spe)).find((g) => g.length > (way === 'binary' ? 2 : 1))?.map((x) => x.uid));
       // Such a tie in the order the game drew as the fight began, before the port took it on (fight)
@@ -10060,16 +10085,17 @@
         if (turns && mon.bit >= turns && curHp(mon) > 0) { delete mon.status; delete mon.bit; ev.push({ ...e, what: 'end' }); }
         return ev;
       }
-      function statusMove(att, def) {
-        let out = null;
-        const types = G.DEX[def.id].types;
+      // The status move a Pokémon has for a target: the last it learns of those (ailing) whose status the target can get
+      function ailing(att, def) {
+        const types = G.DEX[def.id].types, list = [];
         for (const [lv, key] of G.learnOf(att)) {
           if (lv > att.level || G.movePower(key) > 0) continue;
           const fx = ST.MOVES[key];
-          if (fx && MOVES[key] && ST.canGet(def, fx[0]) && typeEff(MOVES[key].type, types, true) !== 0) out = { key, status: fx[0], chance: Math.min(MOVES[key].acc || fx[1], ST.capOf(key)) };
+          if (fx && MOVES[key] && typeEff(MOVES[key].type, types, true) !== 0) list.unshift({ key, status: fx[0], chance: Math.min(MOVES[key].acc || fx[1], ST.capOf(key)) });
         }
-        return out;
+        return list;
       }
+      const statusMove = (att, def) => inFight(ails, 'ail', att, def, ailing).find((x) => ST.canGet(def, x.status));
       function landEffect(b, def, r) { // after damage: a fire move thaws, a move's status lands
         if (def.status === 'freeze' && r.move.type === 'fire') { unstatus(def); r.thaw = true; }
         const fx = ST.effectOf(r.move.key);
@@ -10573,9 +10599,13 @@
       return out;
     }
     // A run (pe): team (the Pokémon sent), theme (themeOf's), start (the first floor), seed. job.ties: the run's draws
-    // on a speed tie in a turn order, the game's own runs of one with any differing as its sort is compiled (btTrial)
+    // on a speed tie in a turn order, the game's own runs of one with any differing as its sort is compiled (btTrial).
+    // On one seed every team meets the same foes, so what your Pokémon and those come to is kept from run to run
+    // (job.share, world's), begun anew past UG_KNOWN of it
+    const UG_KNOWN = 1e5;
     function ugSim(team, theme, start = 1, seed = null, job = {}) {
       if (!ugOk || !(Number.isInteger(seed) || (typeof seed === 'string' && seed !== ''))) return null;
+      if (!(job.share?.size < UG_KNOWN)) job.share = new Map();
       const dice = G.awayDice(`under|${seed}|fight`), plan = ugPlan((job.pools ||= {})[theme.key] ||= ugPools(theme), start, G.awayDice(`under|${seed}|plan`));
       const real = G.S, fresh = G.freshState();
       fresh.mons = team.map((m) => { const c = JSON.parse(JSON.stringify(m)); delete c.hp; delete c.status; return c; });
@@ -10596,7 +10626,7 @@
       G.sandbox(fresh, () => {
         G.setDice(dice);
         try {
-          const S = G.S, adv = S.adv, w = world(adv, false);
+          const S = G.S, adv = S.adv, w = world(adv, false, false, false, job.share);
           const mark = (n) => { // the floors' times, experience and health up to floor n (zn)
             for (; at.length < n;) {
               if (at.length + 1 < start) { at.push(0); for (const u of uids) { xp[u].push(0); hp[u].push(1); } continue; }

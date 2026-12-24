@@ -6415,6 +6415,25 @@ test("underground teams: the port of the game's simulate is held to it, so one t
   assert.deepEqual(await plan(depths(true)), { sent: game.sent, on: false });
   assert.deepEqual(await plan('() => { throw new Error("port"); }'), { sent: game.sent, on: false });
 });
+// A run the two end apart on once is no proof: the browser has the game draw a speed tie of its own again, once a page,
+// and the save moves on under what a search's runs share.
+test('underground teams: a run its port ends apart from the game on is played again, so one the game plays another way once, or a save that changed under the search, does not turn the port off', async () => {
+  const mons = [1, 2, 3, 4].map((i) => ugMon(`a${i}`, 300 - i)), deep = Object.fromEntries(mons.map((m, i) => [m.uid, { volcanic: 30 - i }])), themes = [UG_TWO[0]];
+  const depth = ugDepths(deep), port = `(team) => ({ floors: team.reduce((sum, m) => sum + ${JSON.stringify(deep)}[m.uid].volcanic, 0) })`;
+  const sent = [[0, 'volcanic', 0, ['a1', 'a2', 'a3'], 87]];
+  // The game's third run goes another way, the same run played again as the port's
+  let plays = 0;
+  const once = ugGame({ simulate: async (team, theme) => { const r = await depth(team, theme); return ++plays === 3 ? { floors: r.floors - 1 } : r; }, ug: { THEMES: themes }, under: { next: { 0: 'volcanic' } }, mons });
+  once.run(`btEng = { ugSim: ${port} }`);
+  assert.deepEqual(ugSent((await ugTeamsOf(once)).plan), sent);
+  assert.deepEqual([once.run('ugEngOn'), once.run('faults.length'), plays > 3], [true, 0, true]);
+  // The loot holds the plates still to find: one is found while the search is on, which the port's runs share from before
+  let runs = 0;
+  const moved = ugGame({ simulate: async (team, theme) => { if (++runs === 3) moved.state.plates = 1; return { ...(await depth(team, theme)), plates: moved.state.plates || 0 }; }, ug: { THEMES: themes }, under: { next: { 0: 'volcanic' } }, mons });
+  moved.run(`btEng = { ugSim: (team, theme, start, n, job) => ({ ...(${port})(team), plates: (job.plates ??= NS.Game.S.plates || 0) }) }`);
+  assert.deepEqual(ugSent((await ugTeamsOf(moved)).plan), sent);
+  assert.deepEqual([moved.run('ugEngOn'), moved.run('faults.length')], [true, 0]);
+});
 test("underground teams: no three the game's team picker keeps from going together is played, two plain ones of a kind or Zekrom with Black Kyurem", async () => {
   // Black Kyurem (64601) and Zekrom (644) go deepest, then two plain Dragonite (149) and a shiny one. As the game's
   // holdsOne has it, Zekrom never goes with Black Kyurem, and a team holds one plain Dragonite and a shiny one besides.
@@ -8103,6 +8122,23 @@ test('battles: an Elite fight\'s battle port is held to the game\'s steps, so on
   assert.deepEqual(await search(plays(true)), { best: game.best, on: false });
   assert.deepEqual(await search('() => { throw new Error("port"); }'), { best: game.best, on: false });
   assert.deepEqual(await search('() => { throw Object.assign(new Error("gone"), { unported: true }); }'), { best: game.best, on: true });
+});
+test('battles: a run the game plays another way once, as the browser has it draw a speed tie again, and then as its port does not turn the port off', async () => {
+  // Every run is lost, but for the first the game's own steps play, which it wins
+  const g = battleGame({ elite: true, need: () => 200, mons: [{ uid: 'mewtwo', id: 150, power: 100 }, ...fillers()] });
+  let odd = 1, inPort = false;
+  const step = g.ns.Adventure.step;
+  g.run('globalThis').portIn = (v) => { inPort = v; };
+  g.ns.Adventure.step = () => { const ev = step(); return !inPort && odd && ev?.some((e) => e.type === 'fled') ? (odd--, [{ type: 'victory' }]) : ev; };
+  g.run(`btEng = { fight: (adv, max) => {
+    let steps = 0, ev = [];
+    portIn(true);
+    while (steps < max && !ev.some((e) => e.type === 'fled')) { ev = NS.Adventure.step(); steps++; }
+    portIn(false);
+    return { ev, steps, ties: 0 };
+  } }`);
+  await battleOf(g, 'elite');
+  assert.deepEqual([g.run('btTrialEng.elite.on'), g.run('faults.length'), odd], [true, 0, 0]);
 });
 test('battles: a roaming legend\'s runs in the battle port are held to the game\'s steps too, and a port ending them apart is turned off', async () => {
   const search = async (port) => {
@@ -9943,6 +9979,23 @@ test("battles: the Battle Tower's port is held to the game's steps, so one that 
   assert.deepEqual(await search(plays(0)), { shown: game.shown, on: true });
   assert.deepEqual(await search(plays(5)), { shown: game.shown, on: false });
   assert.deepEqual(await search('() => { throw new Error("port"); }'), { shown: game.shown, on: false });
+});
+test('battles: a part of a Battle Tower run the game plays another way once, and then as its port does, does not turn the port off', async () => {
+  // The first of its own steps the game plays on a run takes one Pokémon more down
+  const g = towerGame({ mons: towerMons(6) });
+  let odd = 1, inPort = false;
+  const step = g.ns.Adventure.step;
+  g.run('globalThis').portIn = (v) => { inPort = v; };
+  g.ns.Adventure.step = () => { const ev = step(); if (!inPort && odd) { odd--; g.ns.Game.S.tower.run.mons[5].hp = 0; } return ev; };
+  g.run(`btEng = { tower: (adv, max) => {
+    let steps = 0, end = null;
+    portIn(true);
+    while (!end && adv.tower && steps < max) { end = (NS.Adventure.step() || []).find((e) => e.type === 'towerEnd') || null; steps++; }
+    portIn(false);
+    return { end, steps, ties: 0 };
+  } }`);
+  const res = await battleOf(g, 'tower');
+  assert.deepEqual([res.fresh.floor, g.run('btTrialEng.tower.on'), g.run('faults.length'), odd], [13, true, 0, 0]);
 });
 test("battles: a Battle Tower port playing apart from the game only deep in a run, past a speed tie, is found out by the part of a run checked there", async () => {
   // 60 in the box: a run is some 120 steps. The port ties on its first step and, from floor 90 on, leaves one standing
