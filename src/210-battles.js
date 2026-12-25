@@ -490,6 +490,13 @@
   // The dice a run lays its steps out on (btStage): its own, but for a roaming legend's, whose chapter is built the same
   // on each run
   const btLaying = (f, dice) => (f.kind === 'roam' ? NS.Game.awayDice(`cc|${f.key}`) : dice);
+  // The zone the step that meets the boss of a Legendary Mega Raid ahead of its day is played in: its own, but for its
+  // id, another zone's of its region that is open then. The game's check of the zone at that step (LegendZones.shut,
+  // MegaRaid.gone) takes the day from the run's clock (since v0.6.311) but the week's boss from its own (MegaRaid.week,
+  // by Game.time): another one, so it would shut the raid, or one it has yet to learn, so it would ask its server. The
+  // battle is drawn from the step alone; who comes in and who goes first is set there, by stats that count the rank and
+  // the level as far as this zone does, and by the Pokémon its region lets in.
+  const btStandIn = (zone) => { const LZ = NS.LegendZones, { region } = LZ.get(zone.id); return { ...zone, id: LZ.ZONES.find((z) => z.region === region && !LZ.over(z.id) && !LZ.shut(z.id))?.id }; };
   // One run of the fight in the game's steps, on a copy of the save holding only the team, at the time given (on the
   // game's clock, as its own catch-up sets it); with use (btTrial), each battle in the battle port (use.E) from the step
   // meeting its foe on to its end, and use.noisy set on meeting a horde. Won on the game's victory at the last step, or
@@ -506,11 +513,8 @@
   // the tiers before the one fought are beaten (all of them for its ✦, its shiny not caught) and every tier's reward is
   // held as got, so a win hands nothing out there either. Each battle is marked as reported (meterDone): at a zone
   // fight's end the game files its damage report in a history it keeps in the browser (LegendZones.histAdd, since
-  // v0.6.30), which its sandbox does not hold back. One ahead of its day meets its boss with the zone left out: the
-  // game's check of the zone at that step (LegendZones.shut, MegaRaid.gone) takes the day from the run's clock (since
-  // v0.6.311) but the week's boss from its own (MegaRaid.week, by Game.time): another one, so it would shut the raid, or
-  // one it has yet to learn, so it would ask its server. The battle that step starts is drawn from the step alone, and
-  // the zone goes back in for the battle, as the game holds it there. The capture
+  // v0.6.30), which its sandbox does not hold back. One ahead of its day meets its boss in a stand-in for its zone
+  // (btStandIn), which goes back in for the battle. The capture
   // rate is put to 0 at the last step of every zone fight and in every wild or fixed encounter on a gym's way, so no
   // Ball the game throws holds (a catch of a legend or a shiny records it and has the game's cloud save sent at once);
   // Arceus, whose Ball that rate does not hold, is fought as a spirit (btStage), and the Legendary Mega Raid's capture
@@ -530,7 +534,7 @@
           G.setDice(dice);
           f.sky ||= btSkyAt(nodes[span.to]);
           let held = f.ahead ? adv.zone : null;
-          if (held) adv.zone = null;
+          if (held) adv.zone = btStandIn(held);
           adv.node = span.from;
           G.healTeam();
           if (adv.league) adv.league.team = [...G.activeTeam()];

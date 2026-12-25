@@ -29,7 +29,7 @@
     };
     let best = null;
     for (const t of [now, fill(now), fill([]), fill(now, true)]) if (t.length) { const x = await play(t); if (better(x, best)) best = x; }
-    const t0 = btClock(), short = pool.slice(0, 24).map((p) => p.mon.uid);
+    const t0 = btClock(), short = btCands(pool, 24, new Map(pool.map((p) => [p.mon.uid, p.value])));
     search: for (let pass = 0; pass < 6; pass++) {
       let moved = false;
       const tries = [];

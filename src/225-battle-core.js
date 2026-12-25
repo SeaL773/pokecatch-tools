@@ -391,18 +391,22 @@
       }
       return steps;
     }
-    // A wild one of a zone's way down: the experience each of yours gets, and the levels it gains with it, where the way
-    // can give it any (next: as it is a level up, need: what that takes; gainXp in the port)
+    // Experience one of yours gets, and the levels it gains with it, where the fight can give it any (next: as it is a
+    // level up, need: what that takes; gainXp in the port)
+    let kos = 0;
+    function feed(i, n) {
+      const was = who[i], most = full[i];
+      let f = was;
+      for (xp[i] += n; f.next && xp[i] >= f.need; f = f.next) xp[i] -= f.need;
+      if (f === was) return;
+      put(i, f, f.hp);
+      if (hp[i] > 0) hp[i] += f.hp - most;
+    }
+    // A foe down that gives some (S.more): what each gets, then the candy of your companion, once enough are down (goal)
+    // since its last (kos; the game's buddyKo)
     function gain(foe) {
-      for (let i = 0; i < nA; i++) {
-        const was = who[i], most = full[i];
-        let f = was;
-        if (!f.next) continue;
-        for (xp[i] += Math.round(foe.xp * (on[i] ? XP_ON : 1) * (f.buddy ? XP_BUDDY : 1) * S.way.more); f.next && xp[i] >= f.need; f = f.next) xp[i] -= f.need;
-        if (f === was) continue;
-        put(i, f, f.hp);
-        if (hp[i] > 0) hp[i] += f.hp - most;
-      }
+      for (let i = 0; i < nA; i++) if (who[i].next) feed(i, Math.round(foe.xp * (on[i] ? XP_ON : 1) * (who[i].buddy ? XP_BUDDY : 1) * S.more));
+      for (let i = 0; i < nA; i++) if (who[i].goal && ++kos >= who[i].goal) { kos = 0; if (who[i].next) feed(i, who[i].candy); }
     }
     const share = (from, to) => { let left = 0, all = 0; for (let i = from; i < to; i++) { left += hp[i]; all += full[i]; } return left / (all || 1); };
     const heal = () => { for (let i = 0; i < nA; i++) hp[i] = full[i], st[i] = slept[i] = lost[i] = bit[i] = conf[i] = cap[i] = 0; };
@@ -416,13 +420,16 @@
         for (let i = 0; i < nA; i++) { put(i, list[i], list[i].hp); sure[i] = lock[i] = 0; xp[i] = list[i].xp; }
         heal();
         let steps = 0, won = 1, far = 0;
+        kos = course.ko;
         for (const stage of course.stages) {
           if (stage.heal) heal();
           for (let i = 0; i < stage.draws; i++) rnd();
           begin(stage, course.skies[stage.sky]);
           steps += stage.steps + play(20000);
-          if (over === 1 && S.way) gain(who[nA]);
-          if (over === 1 || (over === 3 && !stage.hard && share(0, nA) > share(nA, nF)) || (over === 3 && stage.passes)) continue;
+          // A fight drawn out goes to the side with more health left, its foe down as any other
+          const down = over === 1 || (over === 3 && !stage.hard && share(0, nA) > share(nA, nF));
+          if (down && S.more) gain(who[nA]);
+          if (down || (over === 3 && stage.passes)) continue;
           won = 0;
           far = Math.min(1, Math.max(0, (stage.at + (1 - share(nA, nF))) / course.nodes));
           break;
@@ -500,9 +507,7 @@
   // (it throws) where the form is drawn as well
   function btWayPool(n, adv, dittos) {
     const G = NS.Game, C = NS.CONFIG, FO = NS.FORMS, D = NS.DAYTIME, pool = previewPool(n, adv.chapter), night = D?.phase().key === 'night' && !D.indoorNode(n), made = new Map();
-    const plain = pool.map((x) => x.id).filter((x) => !C.ILLUSION?.includes(x) && !G.isLegend(x)), low = C.XP_LOW, ref = C.XP_BASE_REF;
-    // The experience one down gives, before what multiplies it (the port's foeDown)
-    const worth = (m) => (low && m.level < low.BELOW ? 1 + (low.MAX - 1) * Math.min(1, (low.BELOW - m.level) / (low.BELOW - 2)) : 1) * G.levelXp(m.level) / C.XP_WINS_PER_LEVEL * Math.sqrt((NS.BASE_EXP[m.id] || ref) / ref);
+    const plain = pool.map((x) => x.id).filter((x) => !C.ILLUSION?.includes(x) && !G.isLegend(x));
     const foe = (e, level) => {
       let id = previewChain(e.id, level, n.dexCh ?? adv.chapter, true, Infinity).at(-1);
       while (!previewInNode(id, n) && G.PREVO[id]) id = G.PREVO[id].from;
@@ -510,11 +515,16 @@
       if (!made.has(key)) {
         for (let i = 0; i < 12; i++) if ((FO?.vivillonHere?.(id, `r${i}`) ?? id) !== id || (FO?.femaleHere?.(id, `r${i}`) ?? id) !== id) throw new Error('forms');
         const m = Object.assign(G.makeMon(id, level, { shiny: false }), { foe: true });
-        made.set(key, Object.assign(btFighter(m, [], null, dittos), { xp: worth(m), more: !!C.ILLUSION?.includes(id) && plain.length > 0, naps: !!night && !!D.diurnal(id) }));
+        made.set(key, Object.assign(btFighter(m, [], null, dittos), { xp: btWorth(m), more: !!C.ILLUSION?.includes(id) && plain.length > 0, naps: !!night && !!D.diurnal(id) }));
       }
       return made.get(key);
     };
     return { total: pool.reduce((s, e) => s + e.w, 0), draws: 0, more: G.buffMult('xp'), list: pool.map((e) => ({ w: e.w, f: Array.from({ length: Math.max(1, e.max - e.min + 1) }, (_, k) => foe(e, e.min + k)) })) };
+  }
+  // The experience a foe down gives, before what multiplies it (the port's foeDown)
+  function btWorth(m) {
+    const C = NS.CONFIG, low = C.XP_LOW, ref = C.XP_BASE_REF;
+    return (low && m.level < low.BELOW ? 1 + (low.MAX - 1) * Math.min(1, (low.BELOW - m.level) / (low.BELOW - 2)) : 1) * NS.Game.levelXp(m.level) / C.XP_WINS_PER_LEVEL * Math.sqrt((NS.BASE_EXP[m.id] || ref) / ref);
   }
   // The kinds of fight the core plays: those of one foe or of stage after stage, none of whose stops hands out anything
   // that changes the rest of the run
@@ -541,7 +551,7 @@
         const adv = btEnter(f), span = btStage(f, adv), nodes = adv.nodes, held = f.ahead ? adv.zone : null;
         G.setDice(dice);
         f.sky ||= btSkyAt(nodes[span.to]);
-        if (held) adv.zone = null;
+        if (held) adv.zone = btStandIn(held);
         G.healTeam();
         if (adv.league) adv.league.team = [...G.activeTeam()];
         let heal = false, stops = 0, draws = 0;
@@ -576,6 +586,9 @@
             const L = s.lift = { aura: LEG.AURA || 0, power: k.power ?? LEG.POWER, health: k.hp ?? LEG.HP, wide: b.slots >= C.TEAM_SIZE ? 1 + C.ENEMY_HP_PER_ALLY * (C.TEAM_SIZE - 1) : 1, hp: G.maxHp({ ...one, hpMult: fine }) / fine, on: mult, back: plain };
             if (Math.floor(L.hp * (L.wide * (L.health * up))) !== met[0].hp || L.power * up ** 2 !== b.power) throw new Error('lift');
           }
+          // The experience its foe down gives, on a zone's way and at the end of a fight alike; none in Elite
+          s.more = way ? s.way.more : b.elite ? 0 : G.buffMult('xp');
+          if (s.more && !way) met[0].xp = btWorth(one);
           stages.push(s);
           heal = false; stops = 0; draws = 0;
         }
@@ -586,16 +599,17 @@
     try { for (const m of state.mons.filter((x) => btCan(f, x)).slice(0, 24)) if ((laid = lay(m.uid))) break; } catch (e) { fault(`core ${f.kind}`, e); }
     if (!laid) return null;
     const { stages, dittos } = laid, copies = new Map(), copyOf = (id) => copies.get(id) || copies.set(id, btCopy(id, dittos)).get(id);
-    const box = [], places = new Map(), known = new WeakMap(), ways = stages.filter((s) => s.way), met = stages.flatMap((s) => [...s.foes, ...(s.way ? s.way.list.flatMap((e) => e.f) : [])]);
-    const ids = [...new Set(met.map((x) => x.id))], most = ways.reduce((n, s) => n + Math.max(...s.way.list.flatMap((e) => e.f.map((x) => x.xp))) * s.way.more, 0) * K.XP_ON;
-    // A Pokémon with the levels the way can give it (gain)
+    const box = [], places = new Map(), known = new WeakMap(), met = stages.flatMap((s) => [...s.foes, ...(s.way ? s.way.list.flatMap((e) => e.f) : [])]);
+    const ids = [...new Set(met.map((x) => x.id))], most = stages.reduce((n, s) => n + (s.more ? Math.max(...(s.way ? s.way.list.flatMap((e) => e.f) : s.foes).map((x) => x.xp)) * s.more : 0), 0) * K.XP_ON;
+    // A Pokémon with the levels the fight can give it (gain), and as your companion what its candy takes and gives at each
     const make = (m) => {
       const f0 = btFighter(m, ids), cap = most ? G.capFor(m) : 0;
       if (dittos.length && !f0.as) f0.copy = copyOf(m.id);
       if (m.lent || m.level >= cap) return f0;
-      f0.xp = m.xp || 0; f0.buddy = state.buddy?.uid === m.uid;
-      let have = f0.xp + ways.length + most * (f0.buddy ? K.XP_BUDDY : 1);
-      for (let x = f0, lv = m.level; lv < cap && have >= (x.need = G.xpForNext(lv, m)); x = x.next) { have -= x.need; x.next = btFighter({ ...m, level: ++lv }, ids); x.next.buddy = f0.buddy; }
+      const buddy = state.buddy?.uid === m.uid, as = (x, level) => Object.assign(x, buddy ? { buddy, goal: G.buddyGoal({ ...m, level }), candy: G.candyXp({ ...m, level }) } : {});
+      as(f0, m.level).xp = m.xp || 0;
+      let have = f0.xp + stages.length + most * (buddy ? K.XP_BUDDY : 1);
+      for (let x = f0, lv = m.level; lv < cap && have + (x.candy || 0) >= (x.need = G.xpForNext(lv, m)); x = x.next) { have -= x.need; x.next = btFighter({ ...m, level: ++lv }, ids); as(x.next, lv); }
       return f0;
     };
     const place = (m) => {
@@ -604,15 +618,15 @@
       const mon = { ...m }; delete mon.hp; delete mon.status;
       const like = JSON.stringify(mon);
       if ((i = places.get(like)) === undefined) {
-        // The bonus of a shiny one goes to those the save holds
+        // A shiny one the save holds gets its region's bonus of the shiny Pokédex, a borrowed one the plain one
         const j = state.mons.findIndex((x) => x.uid === mon.uid);
-        state.mons[j < 0 ? state.mons.length : j] = mon;
+        if (!mon.lent) state.mons[j < 0 ? state.mons.length : j] = mon;
         places.set(like, (i = box.push(G.sandbox(state, () => make(mon))) - 1));
       }
       known.set(m, i);
       return i;
     };
-    return { K, box, place, course: { stages, skies, nodes: stages.at(-1).at + 1 }, core: null, sent: new Map() };
+    return { K, box, place, course: { stages, skies, nodes: stages.at(-1).at + 1, ko: state.buddy?.ko || 0 }, core: null, sent: new Map() };
   }
   // ---- More hands ----
   // The core also plays in workers (btHand), each made from its own text, one for each of the device's cores but one,

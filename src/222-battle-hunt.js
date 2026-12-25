@@ -3,19 +3,24 @@
   // rated highest. A search on it knows the Pokémon by their places in a list its caller has: units, those it may take.
   // A run is weighed by how it ends, as the chance to win of a team that ends one so: by the health left (up) or how
   // far it fell short (down), measured on some two million runs of teams near the best. So 4 runs tell a team winning
-  // easily from one scraping through, where both win them all. From BT_HUNT_SURE runs on half of it is the runs won.
+  // easily from one scraping through, where both win them all. From BT_HUNT_SURE runs on half of it is the runs won, and
+  // on enough of them (from 500 on) more and more, till at 1000 it is these alone.
+  //   looks, last: how often it is searched, each time on dice of its own, as the few runs a good Pokémon is tried on can
+  //     go against it once but seldom twice, and the runs the teams found are then told apart on
   //   first, few: the runs of each Pokémon in each place of the best, and of one that only one place takes
-  //   keep: how many of them go on
+  //   keep, asks: how many of them go on, and how often at most that is asked, as the best changes: from the second time
+  //     on without the half that did worse the first time, where more than 4 keep are left
+  //   leads: how many of the best teams are swapped on, side by side
   //   cuts: a race of teams: how many go on after how many runs
-  //   rounds, pairs: the rounds of swaps at most, and how many pairs of good swaps are made together in one
-  //   ends: the last race: how many of the best teams played, then its cuts
-  //   pace: what the time a run takes weighs in a fight won again and again; a tenth of it in any other
+  //   rounds, pairs: the rounds at most, and how many pairs of good swaps are made together on the best and on the others
+  //   ends: the last race of a search: how many of the best teams played, then its cuts
+  //   pace: what the time a run takes weighs in a fight won once
   //   lent, out, cost: what a friend's Pokémon has to bring to go in, one out, and the one taking the most training
   const BT_HUNT = {
-    first: 4, few: 12, keep: 30, cuts: [[60, 4], [16, 24], [5, 96], [1, 400]], rounds: 8, pairs: 20, ends: [8, [[4, 600], [1, 1600]]],
-    up: 0.066, down: 0.09, pace: 0.05, lent: 0.01, out: 0.004, cost: 0.01,
+    looks: 2, last: 1500, first: 4, few: 12, keep: 30, asks: 3, leads: 3, cuts: [[60, 4], [16, 24], [6, 96], [2, 400]], rounds: 16, pairs: [20, 8], ends: [4, [[2, 800], [1, 1600]]],
+    up: 0.066, down: 0.09, pace: 0.005, lent: 0.01, out: 0.004, cost: 0.01,
   };
-  // The runs it plays are apart from any other's: from BT_HUNT_AT on
+  // The runs it plays are apart from any other's: from BT_HUNT_AT on, each search as many further
   const BT_HUNT_SURE = 96, BT_HUNT_AT = 10000;
   // The runs the chances are shown on by the core, and how much worse than another team on them one counts as good
   const BT_CORE_FINAL = 500, BT_LEVEL = 0.01;
@@ -47,11 +52,12 @@
     };
     // What each of some brings a team, the best first: the team with each in each place (by val, on one runs), evened out
     // by what the place costs whoever takes it. One that only one place takes (a legend, most often), on lone runs, is
-    // rated by what that place costs too
-    const rate = async (t, units, val, one, lone) => {
+    // rated by what that place costs too. way: the unit one goes in a place as, null where it does not
+    const rate = async (t, units, val, one, lone, way = (i, u) => (takes(t, i, u) ? u : null)) => {
       const tries = [], per = new Map(), cost = t.map(() => 0), worth = new Map(), mean = (list, of) => (list.length ? list.reduce((s, q) => s + of(q), 0) / list.length : 0);
       for (const u of units) {
-        const list = [...t.keys()].filter((i) => takes(t, i, u)).map((i) => ({ i, u, x: at(swap(t, i, u)) }));
+        const list = [];
+        for (const i of t.keys()) { const v = way(i, u); if (v != null) list.push({ i, u, x: at(swap(t, i, v)) }); }
         if (list.length) { per.set(u, list); worth.set(u, 0); tries.push(...list); }
       }
       await more([...per.values()].filter((l) => l.length === 1).map((l) => l[0].x), lone);
@@ -64,58 +70,93 @@
     };
     return { seen, swap, takes, at, more, rate };
   }
-  // The best team found: the starts given and the strongest by matchup (value) and by stats (stat), with and without
+  // The best team found. The starts given and the strongest by matchup (value) and by stats (stat), with and without
   // legends, race; then each of the units is tried in each place of the best (rate), and those that do most for it are
-  // swapped in, one or two at a time, for as long as a swap does better (climb). A fight won again and again (farmed)
-  // also tries a Pokémon less, which can be faster. In any other, what each brings is asked again of the team that came
-  // of it, and the best teams played race once more, on enough runs to tell close ones apart; it ends with a team winning
-  // every run that costs nothing, or, with thrift, any such team. tax: what the cost of a team weighs. late: no more
-  // rounds; tell: about how many runs are left.
-  async function btHunt({ seen, swap, takes, at, more, rate }, { units, size, starts, legend, value, stat, tax = 1, farmed, thrift, late, tell }) {
-    const { first, few, keep, cuts, rounds, pairs, ends, pace } = BT_HUNT, last = cuts[cuts.length - 1][1];
+  // swapped into it and into the next best teams (leads), one or two at a time, for as long as one does better: a swap
+  // that only pays together with another is found from a team a little behind. What each brings is asked again of the
+  // team that came of it, and the best teams played race once more, on enough runs to tell close ones apart. A fight won
+  // again and again (farmed) also tries a Pokémon less, which can be faster, and is searched once: its time tells more
+  // on few runs than a chance does. It ends with a team winning every run that costs nothing, or, with thrift, any such
+  // team. field: the teams played on the dice of the k-th search (btField); tax: what the cost of a team weighs; late: no
+  // more rounds; tell: about how many runs are left. Where a team is held to a stock all of it shares (its field's room),
+  // kin gives the ways to train the Pokémon of a unit, the least first: each goes in a place as the fullest of them there
+  // is enough for.
+  async function btHunt(field, { units, kin = null, size, starts, legend, value, stat, tax = 1, farmed, thrift, late, tell }) {
+    const { looks, first, few, keep, asks, leads, cuts, rounds, pairs, ends, pace } = BT_HUNT, last = cuts[cuts.length - 1][1];
     // What a team is worth: its runs, a little for how far they get, all of it while none wins (lost), less the time they
-    // take and what its Pokémon cost
-    const slow = farmed ? pace : pace / 10;
-    let lost = false;
-    const val = (x) => ((x.n < BT_HUNT_SURE ? x.s : (x.s + x.w) / 2) + (lost ? 1 : 0.02) * x.far - slow * x.w * Math.log(x.steps / x.n)) / x.n - tax * x.less;
-    const best = (xs, k) => xs.sort((a, b) => val(b) - val(a)).slice(0, k);
-    const race = async (teams, stages) => {
-      let xs = [...new Set(teams.map(at))];
-      for (const [k, m] of stages) { await more(xs, m); xs = best(xs, k); }
-      return xs;
+    // take, in a fight won again and again as much as the wins (par: the steps of a run of the team it starts from), and
+    // what its Pokémon cost
+    let lost = false, par = 1;
+    const val = (x) => {
+      const wins = x.n < BT_HUNT_SURE ? 0 : Math.min(1, Math.max(0.5, x.n / 1000)), v = (wins * x.w + (1 - wins) * x.s + (lost ? 1 : 0.02) * x.far) / x.n, time = x.steps / x.n;
+      return (farmed && !lost ? (v * par) / time : v - (pace * x.w * Math.log(time)) / x.n) - tax * x.less;
     };
-    const enough = (x) => !farmed && x.w === x.n && (thrift || !x.less);
+    const best = (xs, k) => xs.sort((a, b) => val(b) - val(a)).slice(0, k), enough = (x) => !farmed && x.w === x.n && (thrift || !x.less);
     const by = (v) => [...units].sort((a, b) => v[b] - v[a]), rank = by(value), strong = by(stat), plain = (list) => list.filter((u) => !legend[u]);
-    const fill = (from) => { const t = []; for (const u of [...from, ...rank]) if (t.length < size && takes(t, -1, u)) t.push(u); return t; };
-    // About what a round of swaps plays, and what each brings
-    const round = cuts.reduce((s, [, m], i) => s + (i ? cuts[i - 1][0] * (m - cuts[i - 1][1]) : (keep * size + pairs) * m), 0), whole = units.length * size * first;
-    tell((farmed ? 1 : 2) * (whole + 2 * round));
-    let [top] = await race([...starts, ...[rank, strong, plain(rank), plain(strong)].map(fill)], [[2, 16], [1, 64]]);
-    if (enough(top)) { await more([top], last); if (enough(top)) return top.t; }
-    lost = !top.w;
-    const good = async (x) => (await rate(x.t, units, val, first, few)).slice(0, keep).map(([u]) => u);
-    const climb = async (x, cands, times, then) => {
-      for (let r = 0; r < times && !late() && !enough(x); r++) {
-        tell((r + 1 < times ? 2 : 1) * round + then);
-        const t = x.t, ones = t.flatMap((_, i) => cands.filter((u) => takes(t, i, u)).map((u) => ({ i, u, x: at(swap(t, i, u)) }))), next = ones.map((q) => q.x.t);
-        if (farmed && t.length > 1) next.push(...t.map((u) => t.filter((v) => v !== u)));
-        if (t.length < size) next.push(...cands.filter((u) => takes(t, -1, u)).map((u) => [...t, u]));
-        const xs = await race([t, ...next], cuts.slice(0, 1)), most = ones.sort((a, b) => val(b.x) - val(a.x)).slice(0, 14), two = [];
-        for (const [k, p] of most.entries()) { const y = swap(t, p.i, p.u); for (const q of most.slice(0, k)) if (p.i !== q.i && takes(y, q.i, q.u)) two.push([val(p.x) + val(q.x), swap(y, q.i, q.u)]); }
-        const ys = await race(two.sort((a, b) => b[0] - a[0]).slice(0, pairs).map(([, y]) => y), cuts.slice(0, 1));
-        const [won] = await race([...xs, ...ys, x].map((y) => y.t), cuts.slice(1));
-        if (won === x) break;
-        x = won;
-        lost = !x.w;
+    // Those to try: the units, or with kin each Pokémon once, by its fullest way
+    const full = (u) => kin(u).at(-1), each = kin ? [...new Set(units.map(full))] : units;
+    // About what a round of swaps plays, and a search
+    const round = cuts.reduce((s, [, m], i) => s + (i ? cuts[i - 1][0] * (m - cuts[i - 1][1]) : leads * (keep * size + pairs[1]) * m), 0), whole = 2 * each.length * size * first + 3 * round;
+    const look = async ({ seen, swap, takes, at, more, rate }, then) => {
+      const race = async (xs, stages) => { xs = [...new Set(xs)]; for (const [k, m] of stages) { await more(xs, m); xs = best(xs, k); } return xs; };
+      const fill = (from) => { const t = []; for (const u of [...from, ...rank]) if (t.length < size && takes(t, -1, u)) t.push(u); return at(t); };
+      // What one goes in a place of a team as (a new place: -1), null where it does not; one of the team in its own only
+      // trained further
+      const way = (t, i, u) => {
+        if (!kin) return takes(t, i, u) ? u : null;
+        const own = kin(u);
+        for (let k = own.length - 1; k >= 0 && own[k] !== t[i]; k--) if (takes(t, i, own[k])) return own[k];
+        return null;
+      };
+      // The teams one or two swaps from one (x), out of cands
+      const near = async (x, cands, lead) => {
+        const t = x.t, ones = [], two = [];
+        for (const i of t.keys()) for (const u of cands) { const v = way(t, i, u); if (v != null) ones.push({ i, u, v, x: at(swap(t, i, v)) }); }
+        const next = ones.map((q) => q.x);
+        if (farmed && t.length > 1) next.push(...t.map((u) => at(t.filter((v) => v !== u))));
+        if (t.length < size) for (const u of cands) { const v = way(t, -1, u); if (v != null) next.push(at([...t, v])); }
+        await more(next, cuts[0][1]);
+        const most = ones.sort((a, b) => val(b.x) - val(a.x)).slice(0, 14);
+        for (const [k, p] of most.entries()) { const y = swap(t, p.i, p.v); for (const q of most.slice(0, k)) { const v = p.i !== q.i ? way(y, q.i, q.u) : null; if (v != null) two.push([val(p.x) + val(q.x), swap(y, q.i, v)]); } }
+        return [...next, ...two.sort((a, b) => b[0] - a[0]).slice(0, pairs[lead ? 0 : 1]).map(([, y]) => at(y))];
+      };
+      tell(whole + then);
+      lost = false;
+      let [top] = await race([...starts.map(at), ...[rank, strong, plain(rank), plain(strong)].map(fill)], [[2, 16], [1, 64]]);
+      if (enough(top)) { await more([top], last); if (enough(top)) return top; }
+      lost = !top.w;
+      par = top.steps / top.n;
+      // tried: the good ones a team has been swapped with
+      const tried = new Map();
+      let cands = null, asked = null, some = each;
+      for (let r = 0, n = 0; r < rounds && !late() && !enough(top); r++) {
+        const from = best([...seen.values()].filter((x) => x === top || x.n >= BT_HUNT_SURE), leads).filter((x) => !cands || tried.get(x) !== cands);
+        if (!cands || !from.length) {
+          if (asked === top || n++ === asks) break;
+          const good = (await rate(top.t, some, val, first, few, (i, u) => way(top.t, i, u))).map(([u]) => u);
+          cands = [...new Set([...(kin ? top.t.map(full) : []), ...good.slice(0, keep), ...(cands || [])])].slice(0, 2 * keep);
+          if (!asked) { const out = new Set(good.slice(Math.max(4 * keep, good.length >> 1))); some = each.filter((u) => !out.has(u)); }
+          asked = top;
+          continue;
+        }
+        tell(2 * round + then);
+        const next = [...from, top];
+        for (const x of from) { tried.set(x, cands); next.push(...(await near(x, cands, x === top))); }
+        [top] = await race(next, cuts);
+        lost = !top.w;
       }
-      return x;
+      return enough(top) || late() ? top : (await race([top, ...best([...seen.values()].filter((x) => x.n >= BT_HUNT_SURE), ends[0])], ends[1]))[0];
     };
-    top = await climb(top, await good(top), rounds, farmed ? 0 : whole + 2 * round);
-    if (farmed || enough(top) || late()) return top.t;
-    top = await climb(top, await good(top), 3, 0);
-    if (enough(top)) return top.t;
-    [top] = await race(best([...seen.values()].filter((x) => x.n >= BT_HUNT_SURE), ends[0]).map((x) => x.t), ends[1]);
-    return top.t;
+    const found = [], times = farmed ? 1 : looks;
+    for (let k = 0; k < times && (!k || !late()); k++) {
+      const x = await look(field(k), (times - 1 - k) * whole);
+      if (enough(x)) return x.t;
+      found.push(x.t);
+    }
+    const { at, more } = field(looks), xs = [...new Set(found.map(at))];
+    if (xs.length > 1) await more(xs, BT_HUNT.last);
+    lost = !xs.some((x) => x.w);
+    return best(xs, 1)[0].t;
   }
 
   // ---- The least training ----

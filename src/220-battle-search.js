@@ -65,12 +65,15 @@
     }
     return out.sort((a, b) => b.value - a.value || !!b.mon.shiny - !!a.mon.shiny);
   }
-  // Those a search picks from: of each kind its rules count once, the strongest in the box, the strongest out and the one
-  // a friend lent, so neither one out nor a borrowed one ever hides yours that can fight now. With cost (the training
-  // each needs, for a planner), of a kind's Pokémon as strong, the one needing least.
+  // Those a search picks from: of each kind its rules count once (kind), the strongest of each species in the box, the
+  // strongest out and the one a friend lent, so neither one out nor a borrowed one ever hides yours that can fight now.
+  // Where a kind is many species, as all Megas are one, or the forms of a Rotom, the matchup does not tell which of them
+  // a team is best with, so all of these stay. With cost (the training each needs, for a planner), of a species'
+  // Pokémon as strong, the one needing least.
   async function btPool(f, foes, job, box = null, cost = null) {
     const G = NS.Game, kind = btElite(f) || f.kind === 'league' ? G.speciesOf : G.beingOf, out = await btRated(f, foes, job, box);
-    const keyOf = (p) => { const k = kind(p.mon); return k && k + (p.out ? '|out' : '') + (p.mon.lent ? '|lent' : ''); }, keep = new Map();
+    for (const p of out) p.kind = kind(p.mon);
+    const keyOf = (p) => p.kind && `${p.kind}|${p.mon.id}${p.out ? '|out' : ''}${p.mon.lent ? '|lent' : ''}`, keep = new Map();
     for (const p of out) {
       const key = keyOf(p), top = key && keep.get(key);
       if (key && (!top || (cost && p.value === top.value && (cost.get(p.mon.uid) || 0) < (cost.get(top.mon.uid) || 0)))) keep.set(key, p);
@@ -97,10 +100,12 @@
     return stat;
   }
   // The candidates a search swaps in: the n strongest here by the game's matchup reckoning (the pool's order) and the n
-  // strongest by their stats in this fight (stat, btStats)
+  // strongest by their stats in this fight (stat, btStats), BT_KIN at most of a kind a team takes one of
+  const BT_KIN = 3;
   function btCands(pool, n, stat) {
     const of = (p) => stat.get(p.mon.uid) || 0;
-    return [...new Set([...pool.slice(0, n), ...[...pool].sort((a, b) => of(b) - of(a)).slice(0, n)].map((p) => p.mon.uid))];
+    const top = (list) => { const per = new Map(); return list.filter((p) => { const k = (per.get(p.kind) || 0) + 1; per.set(p.kind, k); return !p.kind || k <= BT_KIN; }).slice(0, n); };
+    return [...new Set([...top(pool), ...top([...pool].sort((a, b) => of(b) - of(a)))].map((p) => p.mon.uid))];
   }
   // Two teams on the same runs (won: by run, 1 for a win, or for the Candy Factory the floor reached): a clearly does
   // better when the runs only it wins (w) are ahead of those only b wins (l) by twice what luck alone spreads them,
@@ -173,8 +178,10 @@
       for (const u of [...start, ...pool.filter((p) => !(home && p.out)).map((p) => p.mon.uid)]) if (team.length < size && !team.includes(u) && btFits(f, [...team, u], box)) team.push(u);
       return team;
     };
+    // The team the game's Optimiser would pick, out of the strongest of each kind
     let opt = [];
-    try { opt = A.counterTeam(pool.map((p) => ({ uid: p.mon.uid, value: p.value, dot: p.dot, para: p.para, legend: p.legend })), size, btElite(f) || f.kind === 'league' ? NS.CONFIG.ELITE.LEGENDS : Infinity) || []; } catch {}
+    const kinds = new Set(), firsts = pool.filter((p) => !p.kind || (!kinds.has(p.kind) && kinds.add(p.kind)));
+    try { opt = A.counterTeam(firsts.map((p) => ({ uid: p.mon.uid, value: p.value, dot: p.dot, para: p.para, legend: p.legend })), size, btElite(f) || f.kind === 'league' ? NS.CONFIG.ELITE.LEGENDS : Infinity) || []; } catch {}
     // A team in place short of a full one is searched from filled up with the strongest that fit; as it is, it is only
     // weighed at the end
     const full = fill(now), starts = [];
@@ -269,10 +276,10 @@
       const rest = [...new Set(starts.flat())].filter((u) => !inPool.has(u)).map((u) => mons.get(u));
       const list = [...pool, ...rest.map((mon) => ({ mon, value: +btParts(btAtTier(f, mon), foes).value || 0, legend: !!G.isLegend(mon.id), out: outs.has(mon.uid) }))], uids = list.map((p) => p.mon.uid), at = new Map(uids.map((u, i) => [u, i]));
       const stats = btStats(list, f), apart = new Map(), less = list.map((p) => (p.mon.lent ? BT_HUNT.lent : 0) + (p.out ? BT_HUNT.out : 0));
-      const field = btField({
+      const field = (k) => btField({
         nodes: play.core().course.nodes, less: (t) => t.reduce((s, i) => s + less[i], 0),
         legal: (a, b) => { const k = a < b ? a * uids.length + b : b * uids.length + a; return apart.get(k) ?? apart.set(k, btFits(f, [uids[a], uids[b]], box)).get(k); },
-        play: async (teams, from, n) => { const got = await play.many(teams.map((x) => x.map((i) => uids[i])), btSeq(BT_HUNT_AT + from, n)); if (!quick()) throw new Error('core off'); return got; },
+        play: async (teams, from, n) => { const got = await play.many(teams.map((x) => x.map((i) => uids[i])), btSeq(BT_HUNT_AT * (k + 1) + from, n)); if (!quick()) throw new Error('core off'); return got; },
       });
       try {
         const t = await btHunt(field, {
@@ -300,10 +307,11 @@
     // with the strongest that fit as well, which stands for it unless the team as it is does better on these runs (one
     // Pokémon more changes how the game's engine plays a fight, and can lose it): so what is offered never does worse
     // than the team in place. On the core's many runs two teams seldom win as many: the time a run takes weighs in, as
-    // it does in its search (btHunt), and one does as well (level) up to BT_LEVEL short of the other.
-    const worthOf = (r) => (r.wins ? (r.wins / r.n) * (1 - (btFarmed(f) ? 1 : 0.1) * BT_HUNT.pace * Math.log(r.all)) : r.prog - 2);
+    // it does in its search (btHunt), in a fight won again and again as much as the wins; and one does as well (level) up
+    // to BT_LEVEL short of the other, there of what it is worth.
+    const worthOf = (r) => (!r.wins ? r.prog - 2 : btFarmed(f) ? r.wins / r.n / r.all : (r.wins / r.n) * (1 - BT_HUNT.pace * Math.log(r.all)));
     const beats = (a, b) => (quick() ? worthOf(a) > worthOf(b) : candy ? a.floor > b.floor : a.wins > b.wins || (a.wins > 0 && a.wins === b.wins && a.steps < b.steps * BT_FASTER) || (!a.wins && !b.wins && a.prog > b.prog));
-    const level = (a, b) => (quick() ? worthOf(a) > worthOf(b) - BT_LEVEL : !beats(b, a));
+    const level = (a, b) => (quick() ? worthOf(a) > worthOf(b) - BT_LEVEL * (btFarmed(f) && b.wins ? worthOf(b) : 1) : !beats(b, a));
     let bar = cur;
     if (cur && full.length > now.length) { const filled = await final(full); if (!beats(cur, filled)) bar = filled; }
     if (bar && !beats(top, bar)) top = bar;
@@ -374,8 +382,8 @@
   // The Pokémon of a copy of the save (base) holding only a team: the team's (mons: names to Pokémon), fresh, and your
   // Megas besides. On each save it is handed the game counts the Mega Stones used against the Megas it finds there
   // (Mega.releasedBack, from Adventure.ensure), and one it finds none for goes back in the bag, with a message on screen.
-  // A borrowed one (btLent) is there too, as outside a zone the game keeps only Pokémon of the box on the road (a
-  // Legendary Mega Raid ahead of its day has its zone left out until its battle); it fights as S.fl.copies holds it
+  // A borrowed one (btLent) is not among them in the copy: the game keeps it in S.fl.copies alone, and gives a shiny one
+  // of the box another bonus
   function btTeamMons(base, mons, team) {
     const megas = NS.Mega?.byMega || {}, held = team.map((u) => { const m = { ...mons.get(u) }; delete m.hp; delete m.status; return m; }), uids = held.map((m) => m.uid);
     return [...held, ...(base.mons || []).filter((m) => m && megas[m.id] && !uids.includes(m.uid))];
@@ -401,7 +409,7 @@
     const runsOf = (team) => { const key = team.join(); return runs.get(key) || runs.set(key, []).get(key); };
     const stateOf = (team) => {
       const held = btTeamMons(base, mons, team), uids = held.slice(0, team.length).map((m) => m.uid);
-      return JSON.stringify({ ...base, mons: held, fl: { ...base.fl, copies: Object.fromEntries(held.filter((m) => m.lent).map((m) => [m.uid, m])) }, team: uids, road: null, muted: true,
+      return JSON.stringify({ ...base, mons: held.filter((m) => !m.lent), fl: { ...base.fl, copies: Object.fromEntries(held.filter((m) => m.lent).map((m) => [m.uid, m])) }, team: uids, road: null, muted: true,
         ...(f.kind === 'candy' ? { eventTeams: { [f.team]: uids }, candy: { ...base.candy, run: null, played: null } } : { eventTeams: {} }) });
     };
     const off = (why) => { btCoreOut.add(f.kind); fault(`core ${f.kind}`, why); laid.arena = null; runs.clear(); };

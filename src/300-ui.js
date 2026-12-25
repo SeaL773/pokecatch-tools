@@ -123,14 +123,11 @@
       const move = (ev) => {
         if (!btnMoved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
         btnMoved = true;
-        place(btn, ev.clientX - dx, ev.clientY - dy);
+        btnPos = place(btn, ev.clientX - dx, ev.clientY - dy);
       };
       const up = () => {
         btn.removeEventListener('pointermove', move); btn.removeEventListener('pointerup', up); btn.removeEventListener('pointercancel', up);
-        if (btnMoved) {
-          btnPos = { x: parseFloat(btn.style.left) || 0, y: parseFloat(btn.style.top) || 0 };
-          store.set('btnPos', btnPos);
-        }
+        if (btnMoved) store.set('btnPos', btnPos);
       };
       try { btn.setPointerCapture(e.pointerId); } catch {}
       btn.addEventListener('pointermove', move); btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up);
@@ -413,17 +410,21 @@
 
     if (panelPos) Object.assign(panel.style, { left: panelPos.x + 'px', top: panelPos.y + 'px', right: 'auto', bottom: 'auto' });
     if (btnPos) place(btn, +btnPos.x || 0, +btnPos.y || 0);
-    // The head drags the panel, by mouse or touch; on a phone it moves the sheet up and down instead (below)
+    // The head drags the panel, by mouse or touch, once it moves 5px, so a click on it leaves the panel where you last put
+    // it, however far a small window pushed it in since; on a phone it moves the sheet up and down instead (below)
     const head = panel.querySelector('.cc-head');
     head.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || e.target.closest('button') || matchMedia(PHONE).matches) return;
       const r = panel.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
-      const move = (ev) => place(panel, ev.clientX - dx, ev.clientY - dy);
+      let moved = false;
+      const move = (ev) => {
+        if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 5) return;
+        moved = true;
+        panelPos = place(panel, ev.clientX - dx, ev.clientY - dy);
+      };
       const up = () => {
         head.removeEventListener('pointermove', move); head.removeEventListener('pointerup', up); head.removeEventListener('pointercancel', up);
-        const r2 = panel.getBoundingClientRect();
-        panelPos = { x: r2.left, y: r2.top };
-        store.set('pos', panelPos);
+        if (moved) store.set('pos', panelPos);
       };
       try { head.setPointerCapture(e.pointerId); } catch {}
       head.addEventListener('pointermove', move); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
@@ -443,18 +444,23 @@
       panel.style.setProperty('--cc-lift', (phone && !sheetFull ? sheetLift : 0) + 'px');
     };
     applyHeight();
-    phoneQ.addEventListener('change', applyHeight);
+    phoneQ.addEventListener('change', () => { applyHeight(); keepOnScreen(); });
     sizer.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       if (phoneQ.matches) { sheetSize(e); return; }
       // Pinned by its top, so the bottom edge follows the pointer
       const r = panel.getBoundingClientRect(), y0 = e.clientY, vh = document.documentElement.clientHeight || innerHeight;
-      place(panel, r.left, r.top);
-      const move = (ev) => { panel.style.height = Math.max(240, Math.min(vh - r.top - EDGE, r.height + ev.clientY - y0)) + 'px'; };
+      let moved = false;
+      const move = (ev) => {
+        if (!moved && Math.abs(ev.clientY - y0) < 5) return;
+        if (!moved) panelPos = place(panel, r.left, r.top);
+        moved = true;
+        panel.style.height = Math.max(240, Math.min(vh - r.top - EDGE, r.height + ev.clientY - y0)) + 'px';
+      };
       const up = () => {
         sizer.removeEventListener('pointermove', move); sizer.removeEventListener('pointerup', up); sizer.removeEventListener('pointercancel', up);
-        const r2 = panel.getBoundingClientRect();
-        panelH = Math.round(r2.height); panelPos = { x: r2.left, y: r2.top };
+        if (!moved) return;
+        panelH = Math.round(panel.getBoundingClientRect().height);
         store.set('panelH', panelH); store.set('pos', panelPos);
       };
       try { sizer.setPointerCapture(e.pointerId); } catch {}

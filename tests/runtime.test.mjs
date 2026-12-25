@@ -7540,6 +7540,19 @@ test('battles: below Elite V the box is weighed as it fights at the tier, a rank
   // The legend zone itself counts ranks in full: 80 × 1.15^5 ≈ 161 against 100 × 1.15^2 ≈ 132
   assert.deepEqual(await pool(false), [['r5', 161]]);
 });
+test('battles: of a kind that is many species, as all Megas are one, each species is searched with, the strongest of it, and no more than three of the kind take the places of the strongest', async () => {
+  const mega = (uid, id, power) => ({ uid, id, power, level: 100 });
+  const g = battleGame({ need: () => 140, mons: [mega('a1', 70001, 90), mega('a2', 70001, 80), mega('b', 70002, 70), mega('c', 70003, 60), mega('d', 70004, 50), { uid: 'p1', id: 6, power: 40 }, { uid: 'p2', id: 6, power: 30 }, { uid: 'q', id: 7, power: 20 }] });
+  g.ns.Game.beingOf = (m) => (m.id > 70000 ? 'mega' : `mon:${m.id}`);
+  g.ns.Adventure.counterParts = (m) => ({ value: m.power, dot: 0, para: 0 });
+  let res = null;
+  g.run('btPool(btFights()[0], [{ id: 145, level: 100, boss: true }], { stop: false }).then((pool) => [pool.map((p) => p.mon.uid), btCands(pool, 4, new Map(pool.map((p) => [p.mon.uid, p.value])))])').then((r) => { res = r; });
+  for (let i = 0; i < 50 && !res; i++) {
+    await new Promise((resolve) => setImmediate(resolve));
+    for (const [id, t] of [...g.timers]) { g.timers.delete(id); t.fn(); }
+  }
+  assert.deepEqual(Array.from(res, (list) => Array.from(list)), [['a1', 'b', 'c', 'd', 'p1', 'q'], ['a1', 'b', 'c', 'p1']]);
+});
 test('battles: a team winning every run the search plays is played on more, and a swap winning the runs it loses there is offered', async () => {
   // Every run asks 140 power, but one in twenty past the search's own runs asks 200: the team in place, Kyurem and five
   // others (150), wins every run the search plays and loses those, which Lugia in for one of the others (235) wins
@@ -9659,7 +9672,7 @@ test('battles: a Legendary Mega Raid row worked out once the game no longer hold
   assert.equal(res.shut, true);
   assert.deepEqual([live.seen, live.banned], [[], []]);
 });
-test('battles: on the days between, the next Legendary Mega Raid is listed once the game names it, at the step picked on its card (else the game\'s), and worked out as when it opens, its boss met with the zone left out, so that the game never asks its server whose week it is; Apply puts the team in ahead', async () => {
+test('battles: on the days between, the next Legendary Mega Raid is listed once the game names it, at the step picked on its card (else the game\'s), and worked out as when it opens, its boss met in the place of an open zone of its region, so that the game never asks its server whose week it is; Apply puts the team in ahead', async () => {
   // Every run asks 230 power: Mewtwo, Mega A and four others get there
   const mons = [{ uid: 'mewtwo', id: 150, power: 100 }, { uid: 'megaA', id: 70031, power: 90 }, ...fillers()];
   const { g, live } = megaGame({ need: () => 230, mons });
@@ -9672,11 +9685,13 @@ test('battles: on the days between, the next Legendary Mega Raid is listed once 
   const row = rowOf(g, '(x) => x.kind === "mraid"');
   assert.match(row, /传说超级团体战 · \S+ \d\d:\d\d 开放 · 精英 I</);
   assert.deepEqual([...row.matchAll(/data-bt-mstep="71501:(\d)"( class="cc-sel")?/g)].map((m) => [+m[1], !!m[2]]), [[7, false], [1, true], [2, false], [3, false], [4, false], [5, false], [6, false]]);
+  // Zones of its region: one over, one shut at that hour, one open; and one of another region
+  Object.assign(g.ns.LegendZones, { ZONES: [[144, 'kanto'], [716, 'kalos'], [717, 'kalos'], [718, 'kalos']].map(([id, region]) => ({ id, region, zone: `Z${id}`, level: 70 })), over: (id) => id === 716, shut: (id) => id === 717 });
   const res = await battleOf(g, 'mraid');
   assert.deepEqual([res.best.wins, res.when], [60, opens]);
-  // The step meeting the boss played with the zone out (the game's check, on the raid's day by the run's clock, would ask
-  // its server whose week it is), the battle with it back in, that clock at the opening
-  assert.equal(live.seen[0].zone, null);
+  // The step meeting the boss played in the open zone's place, at the raid's level and step (the game's check, on the
+  // raid's day by the run's clock, would ask its server whose week it is), the battle in its own, that clock at the opening
+  assert.deepEqual([live.seen[0].zone.id, live.seen[0].zone.level, live.seen[0].zone.elite], [718, 100, 1]);
   assert.deepEqual([live.fought.zone.id, live.fought.zone.elite, live.fought.at], [71501, 1, opens]);
   assert.deepEqual(live.banned, []);
   assert.deepEqual([g.state.elite, g.state.megaRaid], [undefined, undefined]);
@@ -10989,6 +11004,54 @@ test('battles: one of yours goes in before one a friend lends that does no bette
   assert.deepEqual([res.now.wins, res.best.wins], [60, 60]);
   assert.deepEqual([res.best.uids.includes('own'), res.best.uids.includes(lent.uid)], [true, false]);
 });
+test('training: one caught since the editor was opened is found too, with what was changed on the team kept', async () => {
+  // Six at rank V win nothing, with the one caught later in for one of them every run
+  const strong = (m) => m.power * (1 + (m.rank || 0) / 5), mons = [1, 2, 3, 4, 5, 6].map((id) => ({ uid: `ready${id}`, id, power: 100, rank: 5, level: 100 }));
+  const g = battleGame({ need: () => 1300, mons, strong, globals: { setInterval: () => 0, clearInterval: () => {} }, mods: () => ({ Underground: { unlocked: () => true, rankKeys: () => ['water:1'] } }) });
+  g.ns.CONFIG.UNDERGROUND = { RANK_STAT: 1.15, RANK_MAX: 5, GEM_PRICE: [100, 170, 340, 1000, 5000] };
+  g.ns.Adventure.counterParts = (m) => ({ value: strong(m), dot: 0, para: 0 });
+  await computeOf(g, 'zone:145');
+  g.run("tryTrain('zone:145')");
+  await searched(g);
+  assert.equal(g.run('btTry.find.plan.never'), true);
+  g.run("btTry.sel = 0; tryDo('shiny')");
+  await searched(g);
+  const team = () => JSON.parse(g.run('JSON.stringify(btTry.slots.map((s) => [s.mon.uid, s.ed]))')), was = team();
+  g.state.mons.push({ uid: 'caught', id: 20, power: 200, rank: 5, level: 100 });
+  g.run("tryDo('find')");
+  assert.deepEqual(team(), was);
+  await searched(g);
+  assert.deepEqual([g.run("btTry.find.plan.slots.some((s) => s.mon.uid === 'caught')"), g.run('btTry.find.plan.r.wins')], [true, 60]);
+});
+test('training: what is caught while the editor is open leaves the place picked, a rank set lower and a search under way alone', async () => {
+  const strong = (m) => m.power * (1 + (m.rank || 0) / 5), mons = [1, 2, 3, 4, 5, 6].map((id) => ({ uid: `ready${id}`, id, power: 100, rank: 5, level: 90 }));
+  const g = battleGame({ need: () => 1300, mons, strong, globals: { setInterval: () => 0, clearInterval: () => {} }, mods: () => ({ Underground: { unlocked: () => true, rankKeys: () => ['water:1'] } }) });
+  g.ns.CONFIG.UNDERGROUND = { RANK_STAT: 1.15, RANK_MAX: 5, GEM_PRICE: [100, 170, 340, 1000, 5000] };
+  g.ns.Adventure.counterParts = (m) => ({ value: strong(m), dot: 0, para: 0 });
+  await computeOf(g, 'zone:145');
+  g.run("tryToggle('zone:145')");
+  await searched(g);
+  const uids = () => Array.from(g.run('btTry.slots.map((s) => s.mon.uid)')), was = uids(), caught = (id) => g.state.mons.push({ uid: `caught${id}`, id, power: 200, rank: 5, level: 100 });
+  // The fourth picked, nothing changed yet
+  g.run("tryDo('slot', 3)");
+  caught(20);
+  g.run("tryDo('pick')");
+  await searched(g);
+  g.run("tryList(tryFight(btTry.key), btTry); tryDo('take', 'caught20')");
+  assert.deepEqual(uids(), was.map((u, i) => (i === 3 ? 'caught20' : u)));
+  g.run("tryDo('slot', 1); tryDo('rank', 3)");
+  caught(21);
+  g.run("tryDo('pick')");
+  assert.deepEqual([g.run('btTry.sel'), g.run('JSON.stringify(btTry.slots[1].ed)')], [1, '{"rank":3}']);
+  g.run("tryDo('back'); tryDo('find')");
+  caught(22);
+  g.run("tryDo('slot', 0)");
+  assert.equal(g.run('btTry.find.on'), true);
+  g.run("tryDo('pick')");
+  assert.deepEqual([g.run('btTry.sel'), g.run('btTry.find.on')], [0, true]);
+  await searched(g);
+  assert.deepEqual([g.run('btTry.find.on'), g.run('btTry.failed')], [false, false]);
+});
 test("training: what to train is the least that wins 80% of the runs: from the strongest team with all of it trained, those trained already come in for as long as it holds; short of that at most, the goal is just under the most there is; when nothing ever wins it says so, and the card shows the team that gets furthest; a species left as it is is not trained, and the others are", async () => {
   // Six at rank V, six stronger ones at none: a team is as strong as its powers, a fifth more for each rank
   const mons = [1, 2, 3, 4, 5, 6].map((id) => ({ uid: `ready${id}`, id, power: 100, rank: 5, level: 100 })).concat([11, 12, 13, 14, 15, 16].map((id) => ({ uid: `raw${id}`, id, power: 130, level: 100 })));
@@ -11452,6 +11515,12 @@ function positionHarness(stored = {}) {
       const r = btn.getBoundingClientRect(), dx = 10, dy = 10;
       drag(btn, r.left + dx, r.top + dy, toX + dx, toY + dy);
     },
+    // A press on the head and one on the bottom edge that move by less than the hand shakes
+    pressPanel() {
+      const r = panel.getBoundingClientRect(), x = r.left + 30;
+      drag(head, x, r.top + 20, x + 2, r.top + 22, { target: { closest: () => null } });
+      drag(sizer, x, r.top + r.height - 4, x, r.top + r.height - 2);
+    },
     resizePanelHeight(delta) {
       const r = panel.getBoundingClientRect(), y = r.top + r.height - 4;
       fire(sizer, 'pointerdown', { clientX: r.left + 50, clientY: y });
@@ -11507,6 +11576,16 @@ test('position: after changing the panel height, a larger window uses the new in
   g.resize(1600, 900);
   assert.equal(g.panel.style.left, '492px');
   assert.equal(g.panel.style.top, '92px');
+});
+
+test('position: a press on the head or the bottom edge that drags nothing leaves the place and the height set before', () => {
+  const g = positionHarness({ pos: JSON.stringify({ x: 1160, y: 250 }), btnPos: JSON.stringify({ x: 1500, y: 830 }) });
+  const saved = new Map(g.values);
+  g.resize(900, 223);
+  g.pressPanel();
+  g.resize(1600, 900);
+  assert.deepEqual([positionStyles(g), g.panel.style.height, g.state().panelH], [['1160px', '250px', '1500px', '830px'], '', 0]);
+  assert.deepEqual(g.values, saved);
 });
 
 test('position: elements never dragged keep their default CSS right/bottom anchor', () => {

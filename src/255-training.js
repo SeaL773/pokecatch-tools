@@ -25,12 +25,13 @@
   // Whether it finds only training the gems and Pokéblocks you hold are enough for, kept in the browser
   let tryHave = store.get('tryHave', false) === true;
   // The one open, or null: its fight (key) and its result (of), the time it plays at (clock), the copy of the save it
-  // plays on (base), its job, the team it started from and the one changed (from, slots: each the Pokémon as it was, mon,
-  // and what is changed on it, ed), the place picked (sel) and whether its Pokémon is being chosen (pick), out of the box
-  // rated for the fight (pool: yours, own, and those you have yet to get, neu, the strongest first) as it is asked for
-  // (box: a search, q, the shiny, favourite or missing ones only, a type, and the page), the results by team (res), on
-  // how many runs (nf), what plays them (player), what Find what to train found (find) and the least training found for
-  // the fight (plans: by what it was held to, kept as each takes a while)
+  // plays on (base) and what the box came to then (stock: tryStock), its job, the team it started from and the one
+  // changed (from, slots: each the Pokémon as it was, mon, and what is changed on it, ed), the place picked (sel) and
+  // whether its Pokémon is being chosen (pick), out of the box rated for the fight (pool: yours, own, and those you have
+  // yet to get, neu, the strongest first) as it is asked for (box: a search, q, the shiny, favourite or missing ones
+  // only, a type, and the page), the results by team (res), on how many runs (nf), what plays them (player), what Find
+  // what to train found (find) and the least training found for the fight (plans: by what it was held to and the team at
+  // hand, kept as each takes a while)
   let btTry = null;
   // Fights won again and again until a Ball holds: a win counts for as much as the time it takes
   const tryAgain = (f) => btFarmed(f) || f.tier === BT_CHROMA || f.tier === BT_MCAP;
@@ -79,11 +80,17 @@
     return trySig([s]) === trySig([trySlot(s.mon)]) ? null : trySlot(s.mon, s.old);
   }
 
+  // The box and what there is to train it with, as a plan goes by them: who is in it, how far each is trained, the gems
+  // and the Pokéblocks
+  function tryStock() {
+    const G = NS.Game, S = G.S;
+    return JSON.stringify([btOwn(S).map((m) => [m.uid, m.id, m.level, m.rank || 0, +!!m.shiny, m.taste, m.ban]), S.under?.gems, ['mystery-candy', ...Object.values(NS.TASTES?.ITEM || {})].map((id) => G.itemCount?.(id) || 0)]);
+  }
   // An editor on a fight's result: its best team, on the save as it is now
   function tryStart(key, of) {
     const from = of.best.uids.map(btMon).filter(Boolean).map((m) => trySlot(m));
     return {
-      key, of, clock: of.clock, base: JSON.parse(JSON.stringify(NS.Game.S)), job: { key: `try ${key}`, runs: 0, stop: false },
+      key, of, clock: of.clock, base: JSON.parse(JSON.stringify(NS.Game.S)), stock: tryStock(), job: { key: `try ${key}`, runs: 0, stop: false },
       from, slots: tryCopy(from), sel: 0, pick: false, box: { q: '', shiny: false, fav: false, neu: false, type: '', page: 0 }, pool: null,
       res: new Map(), nf: BT_FINAL, player: null, kept: {}, find: null, plans: new Map(),
     };
@@ -100,23 +107,40 @@
     if (btTry?.key !== key) tryToggle(key);
     if (btTry && !btTry.find?.on) tryDo('find');
   }
-  // The one open once its fight is worked out again: it starts from the new best team, and what was changed stays, on the
-  // Pokémon as they are by then, but for what they have since
+  // The one open once its fight is worked out again: it starts from the new best team
   function trySync() {
     const x = btTry, of = x && btRes[x.key];
-    if (!of?.best?.uids?.some(btMon) || of === x.of) return;
+    if (of?.best?.uids?.some(btMon) && of !== x.of) tryAnew(x, of);
+  }
+  // One caught, trained or fed since it was opened counts too, once its box is shown or searched through. What was found
+  // stays, with what is left to train of it, for as long as each of it is still there; a search under way starts over
+  function tryRenew() {
+    const x = btTry, F = x?.find;
+    if (!x || x.stock === tryStock() || !x.of.best.uids.some(btMon)) return;
+    const found = [F?.plan, ...(F?.list || [])].filter((z) => z?.slots), same = F?.sig === trySig(x.slots);
+    tryAnew(x, x.of);
+    if (!F || !found.every((z) => z.slots.every((s) => s.mon.lent || btMon(s.mon.uid)))) return;
+    for (const z of found) z.slots = z.slots.map(tryNow);
+    for (const k of ['team', 'was']) if (F[k]) F[k] = F[k].map(tryNow);
+    const sig = same || F.on ? trySig(btTry.slots) : F.sig;
+    btTry.find = F.on ? { sig, on: true, list: null } : Object.assign(F, { sig });
+  }
+  // A place as the box has its Pokémon by now, with what is changed on it but for what it has since
+  function tryNow({ mon, ed, old }) {
+    const s = trySlot(btMon(mon.uid) || mon, old && (btMon(old.uid) || old)), m = s.mon, e = s.ed = { ...ed };
+    // A rank to raise it to reached, the level it went back to is still to make up
+    if (e.rank > (mon.rank || 0) && e.rank <= (m.rank || 0)) { delete e.rank; e.full = true; }
+    if (m.level >= NS.CONFIG.MAX_LEVEL) delete e.full;
+    if (m.shiny) delete e.shiny;
+    if ('taste' in e && (e.taste ? tryFed(m, e.taste) : !m.taste?.h)) delete e.taste;
+    return s;
+  }
+  // Started over from a result (of), at the place picked, with what was changed kept, on the Pokémon as they are by then
+  function tryAnew(x, of) {
     const y = btTry = tryStart(x.key, of);
     x.job.stop = true;
-    if (trySig(x.slots) === trySig(x.from)) return;
-    y.slots = x.slots.map(({ mon, ed, old }) => {
-      const s = trySlot(btMon(mon.uid) || mon, old && (btMon(old.uid) || old)), m = s.mon, e = s.ed = { ...ed };
-      if (m.level >= NS.CONFIG.MAX_LEVEL) delete e.full;
-      if (m.shiny) delete e.shiny;
-      if (e.rank === (m.rank || 0)) delete e.rank;
-      if ('taste' in e && (e.taste ? tryFed(m, e.taste) : !m.taste?.h)) delete e.taste;
-      return s;
-    });
-    Object.assign(y, { sel: x.sel, pick: x.pick, box: x.box });
+    if (trySig(x.slots) !== trySig(x.from)) y.slots = x.slots.map(tryNow);
+    Object.assign(y, { sel: Math.max(0, Math.min(x.sel, y.slots.length - (x.pick ? 0 : 1))), pick: x.pick, box: x.box });
     if (y.pick) tryRate(y);
   }
 
@@ -228,12 +252,14 @@
     const F = x.find, now = tryCopy(x.slots), ref = F.ref = x.res.get(F.sig);
     // A fight fought once, won every time as it is, asks for no training
     if (!tryAgain(f) && ref.wins === ref.n) { Object.assign(F, { list: [], sure: true, on: false }); return; }
-    // Short of the goal, the box is looked through; the team that comes to, changed no more, goes on to what else helps it
-    if (ref.wins < TRY_GOAL * ref.n) {
-      const skips = [...trySkip].sort().join(), key = `${+tryHave} ${skips}`, team = (slots) => slots.map((s) => trySig([s])).sort().join();
-      if (!x.plans.has(key)) x.plans.set(key, { ...(await tryPlan(f, x)), but: !!skips, have: tryHave });
+    // Short of the goal, the box is looked through, from the team at hand too; the team that comes to, and one of yours
+    // that wins as much as it (out of what you hold, with tryHave), go on to what else helps them
+    const team = (slots) => slots.map((s) => trySig([s])).sort().join(), mine = team(now), yours = now.every((s) => s.mon.lent || btMon(s.mon.uid)) && (!tryHave || tryHas(now));
+    if (ref.wins < TRY_GOAL * ref.n && !(yours && [...x.plans.values()].some((p) => p.slots && team(p.slots) === mine))) {
+      const skips = [...trySkip].sort().join(), key = `${+tryHave} ${skips} ${mine}`;
+      if (!x.plans.has(key)) x.plans.set(key, { ...(await tryPlan(f, x, now)), but: !!skips, have: tryHave });
       const plan = x.plans.get(key);
-      if (plan.never || team(plan.slots) !== team(now)) {
+      if (plan.never || plan.r.wins > ref.wins || !yours) {
         if (plan.slots) x.res.set(trySig(plan.slots), plan.r);
         Object.assign(F, { plan, list: [], on: false });
         return;
@@ -357,16 +383,18 @@
 
   // The least training that wins a fight TRY_GOAL of the time, out of all of yours, those out on an expedition too: the
   // team (slots) with its result on the runs shown (r), and what the strongest wins (most). First that one, each trained
-  // as far as it can be (tryWays): the box tried whole (btHunt), or without the core as a best team is searched for then
-  // (btSearch), which knows no stock all of a team shares: held to what you hold, those the fight rates highest are tried
-  // as the box is. One that wins less than the goal lowers it to just below what it wins (TRY_NEAR); where it wins less
-  // than TRY_LEAST, no training helps (never, with how far it gets). Then its training is cut down for as long as the
-  // chance holds (btThrift), what it takes weighed by its toll (tryBill). Without the core that goes on few runs, asks
-  // TRY_SPARE more of them, and keeps to those the fight rates highest; and as one may hold on so few by luck, the way is
-  // gone back up on the runs shown, none of which it was picked by, to the first team that holds there, or else the one
-  // winning the most.
+  // as far as it can be (tryWays): the box tried whole (btHunt), from the best team and the one at hand (now) too, or
+  // without the core as a best team is searched for then (btSearch), which knows no stock all of a team shares: held to
+  // what you hold, those the fight rates highest are tried as the box is. The legend of a zone grows with the ranks of
+  // the team (its lift, in btArena), so all of the training can lose there where less of it wins: short of the goal,
+  // every way to train is tried. One that wins less than the goal lowers it to just below what it wins (TRY_NEAR); where
+  // it wins less than TRY_LEAST, no training helps (never, with how far it gets). Then its training is cut down for as
+  // long as the chance holds (btThrift), what it takes weighed by its toll (tryBill). Without the core that goes on few
+  // runs, asks TRY_SPARE more of them, and keeps to those the fight rates highest; and as one may hold on so few by luck,
+  // the way is gone back up on the runs shown, none of which it was picked by, to the first team that holds there, or
+  // else the one winning the most.
   const TRY_NEAR = 0.05, TRY_LEAST = 0.01, TRY_SPARE = 0.03, TRY_PLAN_CAP = 15000, TRY_PLAN_MS = 60000;
-  async function tryPlan(f, x) {
+  async function tryPlan(f, x, now) {
     const F = x.find, job = x.job, { mons, play } = tryPlayer(f, x), core = play.core(), t0 = btClock(), late = (ms) => () => btClock() - t0 > ms, asIs = x.res.get(trySig(x.from));
     if (asIs.wins >= TRY_GOAL * asIs.n) return { slots: tryCopy(x.from), r: asIs, goal: TRY_GOAL };
     F.step = 'most';
@@ -383,14 +411,16 @@
       const k = Math.min(sort[a], sort[b]) * kinds.length + Math.max(sort[a], sort[b]), two = () => { const [m, o] = [a, b].map((u) => mons.get(names[u])); return btFits(f, [m.uid, o.uid], [m, o]); };
       return pairs.get(k) ?? pairs.set(k, two()).get(k);
     };
-    const field = btField({
+    const fields = [], field = (k) => (fields[k] ||= btField({
       nodes: core?.course.nodes || 1, legal, room: tryHave ? (t) => tryHas(team(t)) : null, less: (t) => tryToll(team(t)),
-      play: async (teams, from, n) => { const got = await play.many(teams.map((t) => t.map((u) => names[u])), btSeq(BT_HUNT_AT + from, n)); if (core && !play.core()) throw new Error('core off'); return got; },
-    });
+      play: async (teams, from, n) => { const got = await play.many(teams.map((t) => t.map((u) => names[u])), btSeq(BT_HUNT_AT * (k + 1) + from, n)); if (core && !play.core()) throw new Error('core off'); return got; },
+    })), { at, more, takes } = field(0);
     // The most of its own ways a team takes one in with, where all of it is held to what you hold
-    const fill = (uids) => uids.reduce((t, uid) => { const u = [...(of.get(uid) || [])].reverse().find((v) => field.takes(t, -1, v)); return u == null ? t : [...t, u]; }, []);
-    const from = x.from.map((s) => s.mon.uid), toll = (u) => field.at([u]).less, foes = btFoes(f);
-    const hunt = async (tried) => {
+    const fill = (uids) => uids.reduce((t, uid) => { const u = [...(of.get(uid) || [])].reverse().find((v) => takes(t, -1, v)); return u == null ? t : [...t, u]; }, []);
+    const from = x.from.map((s) => s.mon.uid), toll = (u) => at([u]).less, foes = btFoes(f);
+    // The team at hand, where each of it is one of the ways
+    const hand = now.map((s) => { const sig = trySig([s]); return (of.get(s.mon.uid) || []).find((u) => names[u] === sig); }), begin = [fill(from), fill(now.map((s) => s.mon.uid)), hand.includes(undefined) ? [] : hand];
+    const hunt = async (tried, starts = begin, held = tryHave) => {
       const value = [], stat = [], legend = [], stats = core ? null : btStats(tried.map((u) => ({ mon: { ...mons.get(names[u]), uid: u } })), f);
       let slice = Date.now();
       for (const u of tried) {
@@ -400,15 +430,23 @@
         legend[u] = !!NS.Game.isLegend(m.id);
         if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); }
       }
-      return btHunt(field, { units: tried, size, starts: [fill(from)].filter((t) => t.length), legend, value, stat, tax: BT_HUNT.cost / Math.max(1, ...full.map(toll)), farmed: false, thrift: true, late: late(TRY_PLAN_CAP), tell: (left) => { job.total = job.runs + left; } });
+      const those = new Set(tried), ways = new Map([...of.values()].map((own) => [own, own.filter((u) => those.has(u))]));
+      return btHunt(field, {
+        units: tried, kin: held ? (u) => ways.get(kin[u]) : null, size, starts: starts.filter((t) => t.length), legend, value, stat, tax: BT_HUNT.cost / Math.max(1, ...full.map(toll)), farmed: false, thrift: true, late: late(TRY_PLAN_CAP),
+        tell: (left) => { job.total = job.runs + left; },
+      });
     };
+    const how = core ? BT_THRIFT : BT_THRIFT_FEW, lift = btZone(f) && !btElite(f);
     let start = null, some = btSeq(0, units.length);
-    if (core) start = await hunt(tryHave ? some : full);
-    else {
+    if (core) {
+      start = await hunt(tryHave && !lift ? some : full);
+      await more([at(start)], how.hold);
+      if (lift && btOdds(at(start), how.sure) < TRY_GOAL) start = await hunt(some, [...begin, start], false);
+    } else {
       const box = full.map((u) => mons.get(names[u])), cost = { get: (uid) => toll(of.get(uid).at(-1)) }, pool = await btPool(f, foes, job, box, cost), high = btCands(pool, TRY_POOL, btStats(pool, f));
       // Of each, nothing done, half of it and all of it
       const some3 = (uids) => [...new Set(uids)].filter((uid) => of.has(uid)).flatMap((uid) => { const own = of.get(uid); return [...new Set([0, own.length >> 1, own.length - 1])].map((i) => own[i]); });
-      if (tryHave) start = await hunt((some = some3([...from, ...high])));
+      if (tryHave) start = await hunt((some = some3([...from, ...now.map((s) => s.mon.uid), ...high])));
       else {
         const { best } = await btSearch(f, job, { box, play: btPlayer(f, job, x.base, new Map(box.map((m) => [m.uid, m])), x.clock), cost, thrift: true, cap: TRY_PLAN_CAP, starts: [from] });
         if (!best) return { never: true, far: 0 };
@@ -416,11 +454,11 @@
         some = some3([...best.uids, ...from, ...high]);
       }
     }
-    const how = core ? BT_THRIFT : BT_THRIFT_FEW, x0 = field.at(start);
-    await field.more([x0], how.hold);
+    const x0 = at(start);
+    await more([x0], how.hold);
     const most = btOdds(x0, how.sure), goal = most < TRY_GOAL ? Math.max(most * 0.9, most - TRY_NEAR) : TRY_GOAL, lost = { never: true, far: x0.far / x0.n };
     if (most < TRY_LEAST) return lost;
-    const path = await btThrift(field, {
+    const path = await btThrift(field(0), {
       units: some, kin: (u) => kin[u], start, goal: core ? goal : Math.min(1, goal + TRY_SPARE), how, late: late(TRY_PLAN_MS),
       tell: (t, odds, step) => Object.assign(F, { step: 'less', left: t.filter(toll).length, odds, tries: step }),
     });
@@ -477,6 +515,7 @@
 
   // A press in the editor (what, with its value v); a team changed is played as it now is
   function tryDo(what, v) {
+    if (what === 'find' || what === 'pick' || (what === 'slot' && +v >= btTry?.slots.length)) tryRenew();
     const x = btTry, s = x?.slots[x.sel], before = x && trySig(x.slots);
     if (!x) return;
     // A change that leaves the Pokémon as it was is none; one that makes it another of the team over again is not taken
@@ -485,12 +524,13 @@
       if (same) delete s.ed[k]; else s.ed[k] = val;
       if (fit && !tryFits(f, x.slots)) s.ed = was;
     };
-    const find = () => { x.find = x.slots.length ? { sig: trySig(x.slots), on: true, list: null } : null; };
-    // Found anew, from the team as it was before one found, if of these, was tried on
+    const find = () => { const y = btTry; y.find = y.slots.length ? { sig: trySig(y.slots), on: true, list: null } : null; };
+    // Found anew, from the team as it was before one found, if of these, was tried on; in the box as it is by now
     const again = (of) => {
       const F = x.find, tried = [F?.plan, ...(F?.list || [])].find((z) => z?.slots && trySig(z.slots) === before);
       if (tried && of(tried)) tryPut(x, tried);
       x.job.stop = true;
+      tryRenew();
       find();
     };
     if (what === 'slot') { x.sel = Math.min(+v, x.slots.length); tryPick(x, x.sel === x.slots.length); }
