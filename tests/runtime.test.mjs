@@ -11385,3 +11385,134 @@ test("battles: the cards of a legend's zone, Arceus's capture and a raid have th
   assert.deepEqual([row({ kind: 'tower' }), row({ kind: 'candy' })], ['', end]);
   assert.equal(t.asked.length, n);
 });
+
+// The panel's and floating button's placement, resize handler and drag handlers, taken from the shipped script. They
+// only need the small DOM below; everything else in mountUI (rendering, tabs, the game) is left out.
+const positionCode = source.slice(source.indexOf('    const EDGE = 8;'), source.indexOf('    const toFront ='));
+const positionButtonCode = source.slice(source.indexOf('    let btnMoved = false;'), source.indexOf('    btn.onclick ='));
+const positionPanelCode = source.slice(source.indexOf('    if (panelPos) Object.assign(panel.style'), source.indexOf('    grab.onclick ='));
+
+function positionHarness(stored = {}) {
+  const values = new Map(Object.entries(stored));
+  let rejectWrites = false;
+  const store = {
+    get: (key, fallback) => values.has(key) ? JSON.parse(values.get(key)) : fallback,
+    set: (key, value) => { if (!rejectWrites) values.set(key, JSON.stringify(value)); },
+  };
+  const makeStyle = () => ({ setProperty(name, value) { this[name] = value; } });
+  const makeElement = (width, height) => ({
+    _width: width, _height: height, _listeners: {}, style: makeStyle(),
+    get offsetWidth() { return this._width; },
+    get offsetHeight() { return parseFloat(this.style.height) || this._height; },
+    classList: { contains: (name) => name === 'cc-open', add() {}, remove() {}, toggle() {} },
+    addEventListener(type, fn) { (this._listeners[type] ||= []).push(fn); },
+    removeEventListener(type, fn) { const list = this._listeners[type] || [], i = list.indexOf(fn); if (i >= 0) list.splice(i, 1); },
+    setPointerCapture() {},
+    getBoundingClientRect() {
+      const left = parseFloat(this.style.left) || 0, top = parseFloat(this.style.top) || 0;
+      return { left, top, width: this.offsetWidth, height: this.offsetHeight, right: left + this.offsetWidth, bottom: top + this.offsetHeight };
+    },
+  });
+  const panel = makeElement(400, 600), btn = makeElement(48, 48), head = makeElement(400, 40), grab = makeElement(400, 20), sizer = makeElement(400, 8);
+  const parts = { '.cc-head': head, '.cc-grab': grab, '.cc-resize': sizer };
+  panel.querySelector = (selector) => parts[selector];
+  const viewport = { width: 1600, height: 900 };
+  const document = { documentElement: {
+    get clientWidth() { return viewport.width; },
+    get clientHeight() { return viewport.height; },
+  } };
+  const phone = { matches: false, addEventListener() {} };
+  const context = vm.createContext({
+    document, innerWidth: viewport.width, innerHeight: viewport.height, store, panel, btn, PHONE: '(max-width: 640px)',
+    matchMedia: () => phone, Math, parseFloat, console,
+  });
+  vm.runInContext(`${positionCode}
+    ${positionButtonCode}
+    ${positionPanelCode}
+    globalThis.positionState = () => ({ panelPos, btnPos, panelH });
+  `, context);
+  const fire = (target, type, event = {}) => {
+    for (const fn of [...(target._listeners[type] || [])]) fn({ button: 0, pointerId: 1, preventDefault() {}, ...event });
+  };
+  const drag = (target, fromX, fromY, toX, toY, extra = {}) => {
+    fire(target, 'pointerdown', { clientX: fromX, clientY: fromY, ...extra });
+    fire(target, 'pointermove', { clientX: toX, clientY: toY });
+    fire(target, 'pointerup', { clientX: toX, clientY: toY });
+  };
+  return {
+    panel, btn, values,
+    state: () => vm.runInContext('positionState()', context),
+    rejectWrites(value) { rejectWrites = value; },
+    resize(width, height) { viewport.width = width; viewport.height = height; vm.runInContext('keepOnScreen()', context); },
+    dragPanel(toX, toY) {
+      const r = panel.getBoundingClientRect(), dx = 30, dy = 20;
+      drag(head, r.left + dx, r.top + dy, toX + dx, toY + dy, { target: { closest: () => null } });
+    },
+    dragButton(toX, toY) {
+      const r = btn.getBoundingClientRect(), dx = 10, dy = 10;
+      drag(btn, r.left + dx, r.top + dy, toX + dx, toY + dy);
+    },
+    resizePanelHeight(delta) {
+      const r = panel.getBoundingClientRect(), y = r.top + r.height - 4;
+      fire(sizer, 'pointerdown', { clientX: r.left + 50, clientY: y });
+      fire(sizer, 'pointermove', { clientX: r.left + 50, clientY: y + delta });
+      fire(sizer, 'pointerup', { clientX: r.left + 50, clientY: y + delta });
+    },
+  };
+}
+
+const positionStyles = (g) => [g.panel.style.left, g.panel.style.top, g.btn.style.left, g.btn.style.top];
+
+test('position: shrinking the window clamps the panel and button, and enlarging restores their saved targets', () => {
+  const g = positionHarness({ pos: JSON.stringify({ x: 1160, y: 250 }), btnPos: JSON.stringify({ x: 1500, y: 830 }) });
+  const saved = new Map(g.values);
+  g.resize(1600, 900);
+  assert.deepEqual(positionStyles(g), ['1160px', '250px', '1500px', '830px']);
+
+  g.resize(900, 223);
+  assert.deepEqual(positionStyles(g), ['492px', '8px', '844px', '167px']);
+
+  g.resize(1600, 900);
+  assert.deepEqual(positionStyles(g), ['1160px', '250px', '1500px', '830px']);
+  assert.deepEqual(g.values, saved, 'temporary viewport clamping must not change the saved targets');
+});
+
+test('position: dragging in a small window keeps the new in-memory targets even when storage cannot save them', () => {
+  const g = positionHarness({ pos: JSON.stringify({ x: 1160, y: 250 }), btnPos: JSON.stringify({ x: 1500, y: 830 }) });
+  const saved = new Map(g.values);
+  g.resize(900, 223);
+  g.rejectWrites(true);
+  g.dragPanel(120, 40);
+  g.dragButton(100, 50);
+  // Both drag handlers move their target in memory. The panel's top is clamped before it is saved, as on screen.
+  assert.deepEqual([g.state().panelPos.x, g.state().panelPos.y], [120, 8]);
+  assert.deepEqual([g.state().btnPos.x, g.state().btnPos.y], [100, 50]);
+  assert.deepEqual(positionStyles(g), ['120px', '8px', '100px', '50px']);
+  assert.deepEqual(g.values, saved, 'the simulated full storage refused every write');
+
+  g.resize(1600, 900);
+  assert.deepEqual(positionStyles(g), ['120px', '8px', '100px', '50px']);
+});
+
+test('position: after changing the panel height, a larger window uses the new in-memory position', () => {
+  const g = positionHarness({ pos: JSON.stringify({ x: 1160, y: 250 }), btnPos: JSON.stringify({ x: 1500, y: 830 }) });
+  g.resize(900, 700);
+  g.rejectWrites(true);
+  g.resizePanelHeight(-100);
+  assert.equal(g.panel.style.height, '500px');
+  assert.equal(g.panel.style.left, '492px');
+  assert.equal(g.state().panelH, 500);
+  assert.deepEqual([g.state().panelPos.x, g.state().panelPos.y], [492, 92]);
+
+  g.resize(1600, 900);
+  assert.equal(g.panel.style.left, '492px');
+  assert.equal(g.panel.style.top, '92px');
+});
+
+test('position: elements never dragged keep their default CSS right/bottom anchor', () => {
+  const g = positionHarness({});
+  g.resize(900, 223);
+  assert.deepEqual([g.panel.style.left, g.btn.style.left], [undefined, undefined]);
+  g.resize(1600, 900);
+  assert.deepEqual([g.panel.style.left, g.btn.style.left], [undefined, undefined]);
+});

@@ -14580,9 +14580,13 @@
       Object.assign(el.style, { left: p.x + 'px', top: p.y + 'px', right: 'auto', bottom: 'auto' });
       return p;
     };
+    // The saved drag targets, read from storage once. Keep them in memory too: store.set can silently fail when another
+    // tab owns the game or storage is full, and a resize must still return to the spot the user just dragged to. place()
+    // writes its clamped result to style only; these two stay the targets, so shrinking the window does not overwrite them.
+    let panelPos = store.get('pos', null), btnPos = store.get('btnPos', null);
     const keepOnScreen = () => {
-      if (panel.style.left && panel.classList.contains('cc-open')) place(panel, parseFloat(panel.style.left) || 0, parseFloat(panel.style.top) || 0);
-      if (btn.style.left) place(btn, parseFloat(btn.style.left) || 0, parseFloat(btn.style.top) || 0);
+      if (panelPos && panel.classList.contains('cc-open')) place(panel, +panelPos.x || 0, +panelPos.y || 0);
+      if (btnPos) place(btn, +btnPos.x || 0, +btnPos.y || 0);
     };
     const toFront = () => { window.__pcZ = (window.__pcZ || 100000) + 1; panel.style.zIndex = window.__pcZ; toastOver(); };
     addEventListener('resize', keepOnScreen);
@@ -14607,7 +14611,10 @@
       };
       const up = () => {
         btn.removeEventListener('pointermove', move); btn.removeEventListener('pointerup', up); btn.removeEventListener('pointercancel', up);
-        if (btnMoved) store.set('btnPos', { x: parseFloat(btn.style.left) || 0, y: parseFloat(btn.style.top) || 0 });
+        if (btnMoved) {
+          btnPos = { x: parseFloat(btn.style.left) || 0, y: parseFloat(btn.style.top) || 0 };
+          store.set('btnPos', btnPos);
+        }
       };
       try { btn.setPointerCapture(e.pointerId); } catch {}
       btn.addEventListener('pointermove', move); btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up);
@@ -14888,10 +14895,8 @@
     wireDrag();
     wireSearch();
 
-    const pos = store.get('pos', null);
-    if (pos) Object.assign(panel.style, { left: pos.x + 'px', top: pos.y + 'px', right: 'auto', bottom: 'auto' });
-    const bpos = store.get('btnPos', null);
-    if (bpos) place(btn, +bpos.x || 0, +bpos.y || 0);
+    if (panelPos) Object.assign(panel.style, { left: panelPos.x + 'px', top: panelPos.y + 'px', right: 'auto', bottom: 'auto' });
+    if (btnPos) place(btn, +btnPos.x || 0, +btnPos.y || 0);
     // The head drags the panel, by mouse or touch; on a phone it moves the sheet up and down instead (below)
     const head = panel.querySelector('.cc-head');
     head.addEventListener('pointerdown', (e) => {
@@ -14901,7 +14906,8 @@
       const up = () => {
         head.removeEventListener('pointermove', move); head.removeEventListener('pointerup', up); head.removeEventListener('pointercancel', up);
         const r2 = panel.getBoundingClientRect();
-        store.set('pos', { x: r2.left, y: r2.top });
+        panelPos = { x: r2.left, y: r2.top };
+        store.set('pos', panelPos);
       };
       try { head.setPointerCapture(e.pointerId); } catch {}
       head.addEventListener('pointermove', move); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
@@ -14932,7 +14938,8 @@
       const up = () => {
         sizer.removeEventListener('pointermove', move); sizer.removeEventListener('pointerup', up); sizer.removeEventListener('pointercancel', up);
         const r2 = panel.getBoundingClientRect();
-        panelH = Math.round(r2.height); store.set('panelH', panelH); store.set('pos', { x: r2.left, y: r2.top });
+        panelH = Math.round(r2.height); panelPos = { x: r2.left, y: r2.top };
+        store.set('panelH', panelH); store.set('pos', panelPos);
       };
       try { sizer.setPointerCapture(e.pointerId); } catch {}
       sizer.addEventListener('pointermove', move); sizer.addEventListener('pointerup', up); sizer.addEventListener('pointercancel', up);
