@@ -152,14 +152,14 @@
   const HUNT_GAIN = 1.1, RENEW_LEFT = 2 * 60e3;
   // The target's battles a run of chapter ch meets with the draw berries bm (boostOf): each route step on now, its wild
   // battles times the share of the target's species (ids) in its table, as the queue's rates reckon it; for a stone's
-  // drop (d), only the steps where and when it falls
+  // drop (d), only the steps where and when it falls, a horde counting as the rolls it brings (dropTries)
   function huntMeets(ch, ids, bm, d = null) {
     const steps = (NS.STORY.CHAPTERS[ch]?.steps || []).filter((s) => s.kind === 'route'), reg = regionOfCh(ch);
     let n = 0;
     steps.forEach((step, i) => {
       if (!(+step.wild > 0) || stepWhen(step).length) return;
       if (d && (!dropAt(d, step.name, reg) || (d.when && (indoorStep(step, ch) || !condAt(d.when, null, weatherAt(step, ch)))))) return;
-      for (const e of stepPool(ch, steps, i, bm)) if (e.on && ids.has(e.id)) n += (+step.wild || 0) * (+e.pct || 0);
+      for (const e of stepPool(ch, steps, i, bm)) if (e.on && ids.has(e.id)) n += (+step.wild || 0) * (+e.pct || 0) * (d ? dropTries(e.id, reg) : 1);
     });
     return n;
   }
@@ -232,7 +232,8 @@
   // The families only wild battles use are let run out where none passes, and kept working again once back on a route: in
   // an event, a legend zone, a League and the Battle Tower, and once steering is about to wait in a League for a held
   // shiny. The capture berry works on every Ball thrown at a rate of the Pokémon's own, so in an event and at a legend a
-  // zone lets you catch too, but not at Arceus, whose Ball holds at a fixed one.
+  // zone lets you catch too, but not at Arceus, whose Ball holds at a fixed one. The roaming berry also has a chapter's
+  // Mega Raid stay 2 hours (since v0.6.33); it is not eaten for that, in the raid either.
   const WILD_FAMILIES = ['capture', 'dex', 'horde', 'rare', 'roam', 'shiny'];
   function worksHere(fam, adv = ADV()) {
     if (!WILD_FAMILIES.includes(fam)) return true;

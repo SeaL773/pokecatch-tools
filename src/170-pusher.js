@@ -591,7 +591,7 @@
 
   // The pusher's prizes. Every SKY.every medals (the table's gauge counts them) the one that fills the gauge brings a
   // prize down from a sky slot: the k-th (S.casino.push.k, from 0) is fixedRoll('pushsky', k, ·)'s, a gem (its tier by
-  // GEM_TIERS on roll 1, its type on roll 2), a stone the shop sells or an evolution item (roll 3 picks which), and it
+  // GEM_TIERS on roll 1, type on roll 2, a usable type instead on roll 4), a shop stone or evolution item (roll 3). It
   // falls from SKY.slots[[0, 1, 3, 4][k % 4]]. Alakazite falls from the middle slot once 3300 medals have counted
   // (push.mc): each that brings no prize, while it is not found both ways and none is out. Lost, it goes back to its
   // case and the count starts over. What drops off the front into a paying bin is won, the rest is lost; past the start
@@ -599,8 +599,15 @@
   const PUSH_EVO = ['kings-rock', 'metal-coat', 'dragon-scale', 'prism-scale', 'deep-sea-tooth', 'deep-sea-scale'];
   const PUSH_AHEAD = 12, PUSH_SCAN = 300, PUSH_LIST = 6;
   const pushDef = () => pushCP()?.DEF ?? null;
+  // In the game's order, once per scan. A legendary gem can become usable with a form of Arceus you own, so even at
+  // the same prize count the list can change. Game.ownedMons may set up the Daycare on the save.
+  function pushGems(D) {
+    const G = NS.Game, U = NS.Underground;
+    if (!U?.gemUsable) return null;
+    return G.sandbox({ ...G.S }, () => D.GEM_TIERS.map((_, tier) => D.GEM_TYPES.filter((type) => U.gemUsable(`${type}:${tier}`) !== false)));
+  }
   // The k-th prize from the sky: { id } or a gem { id: 'gem', type, tier }
-  function pushPrizeOf(k, D, stones) {
+  function pushPrizeOf(k, D, stones, gems) {
     const roll = (slot) => NS.Game.fixedRoll('pushsky', k, slot);
     let u = roll(0), kind = 'gem';
     for (const [key, w] of Object.entries(D.SKY.kinds)) if ((u -= w) < 0) { kind = key; break; }
@@ -608,7 +615,10 @@
     if (kind === 'evo') return { id: PUSH_EVO[Math.floor(roll(3) * PUSH_EVO.length)] };
     let v = roll(1), tier = 0;
     while (tier < D.GEM_TIERS.length - 1 && (v -= D.GEM_TIERS[tier]) >= 0) tier++;
-    return { id: 'gem', type: D.GEM_TYPES[Math.floor(roll(2) * D.GEM_TYPES.length)], tier };
+    let type = D.GEM_TYPES[Math.floor(roll(2) * D.GEM_TYPES.length)];
+    const usable = gems?.[tier];
+    if (usable?.length && !usable.includes(type)) type = usable[Math.floor(roll(4) * usable.length)];
+    return { id: 'gem', type, tier };
   }
   // The game's own jackpots: a rare or legendary gem, an evolution item, Alakazite
   const pushTop = (p) => (p.id === 'gem' ? p.tier >= 2 : p.id === PUSH_MEGA.gem || PUSH_EVO.includes(p.id));
@@ -716,9 +726,9 @@
     let stones = [];
     try { stones = (NS.Game.shopStones() || []).filter((id) => typeof id === 'string'); } catch {}
     const k = Math.max(0, Math.floor(+p.k || 0)), slots = P.SKY.slots.filter((_, i) => i !== P.SKY.megaSlot);
-    const skies = [], first = Math.max(1, (tb.need || P.SKY.every) - tb.gauge);
+    const skies = [], first = Math.max(1, (tb.need || P.SKY.every) - tb.gauge), gems = first <= o.cap ? pushGems(P) : null;
     for (let n = first; n <= o.cap; n += P.SKY.every) {
-      const i = k + skies.length, prize = pushPrizeOf(i, P, stones);
+      const i = k + skies.length, prize = pushPrizeOf(i, P, stones, gems);
       skies.push({ x: P.W * slots[i % slots.length][0], y: P.PMIN, item: prize.id, g: prize.id === 'gem' ? `${prize.type}.${prize.tier}` : undefined });
     }
     j.base = { P, seed: tb.seed, t: tb.t, yp: tb.yp, wallUntil: tb.wallUntil, gauge: tb.gauge, need: tb.need,
@@ -861,12 +871,12 @@
     let stones = [];
     try { stones = (NS.Game.shopStones() || []).filter((id) => typeof id === 'string'); } catch {}
     const slots = D.SKY.slots.map((_, i) => i).filter((i) => i !== D.SKY.megaSlot);
-    const sig = `${trainerKey()}|${k0}|${stones.join()}`;
+    const gems = pushGems(D), sig = `${trainerKey()}|${k0}|${stones.join()}|${gems?.join('|')}`;
     if (pushScan?.sig !== sig) {
       const list = [];
       for (let j = 0; j < PUSH_SCAN; j++) {
         const k = k0 + j, slot = slots[k % slots.length];
-        list.push({ ...pushPrizeOf(k, D, stones), n: j + 1, x: D.W * D.SKY.slots[slot][0] });
+        list.push({ ...pushPrizeOf(k, D, stones, gems), n: j + 1, x: D.W * D.SKY.slots[slot][0] });
       }
       pushScan = { sig, list };
     }

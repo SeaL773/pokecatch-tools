@@ -232,6 +232,21 @@
       return per > 0 ? Math.max(1, full[y] / per) : NO_MOVE;
     }
     const meet = (x, y) => { const k = x * MOST + y; if (Number.isNaN(meets[k])) meets[k] = Math.log2(hitsOn(y, x) / hitsOn(x, y)); return meets[k]; };
+    // The matchup of one of yours on the n foes there (hit). On one: the hits it stands over those it needs. On several
+    // (since v0.6.33): the hits it stands from them all at once over the fewest it needs on any of them, less where one's
+    // best move is of a type it is weak to
+    function edgeOn(x, n) {
+      if (n < 2) return meet(x, hit[0]);
+      let taken = 0, dealt = 0, weak = 0;
+      for (let j = 0; j < n; j++) {
+        const y = hit[j], p = pair(y, x);
+        taken += 1 / hitsOn(y, x);
+        dealt = Math.max(dealt, 1 / hitsOn(x, y));
+        const { best } = p.cases[0];
+        if (p.a.moves[best].p > 0) weak = Math.max(weak, p.eff[best]);
+      }
+      return Math.log2(dealt / taken) - (weak >= 4 ? 1.5 : weak >= 2 ? 0.5 : 0);
+    }
     const has = (list, n, x) => { for (let i = 0; i < n; i++) if (list[i] === x) return true; return false; };
     let filled = 0, came = false;
     function fill(list, n, wanted, size) {
@@ -257,7 +272,7 @@
       for (let i = nA; i < nF && foes < S.foeSlots; i++) if (hp[i] > 0) hit[foes++] = i;
       for (let i = 0; i < nA; i++) if (hp[i] > 0) rank[up++] = i;
       if (AUTO && foes) {
-        for (let j = 0; j < up; j++) { let sum = 0; for (let k = 0; k < foes; k++) sum += meet(rank[j], hit[k]); edge[rank[j]] = sum / foes + (has(inA, sentA, rank[j]) ? 0.1 : 0); }
+        for (let j = 0; j < up; j++) edge[rank[j]] = edgeOn(rank[j], foes) + (has(inA, sentA, rank[j]) ? 0.1 : 0);
         for (let j = 1; j < up; j++) { const x = rank[j]; let k = j; while (k > 0 && edge[rank[k - 1]] < edge[x]) { rank[k] = rank[k - 1]; k--; } rank[k] = x; }
       }
       const n = Math.min(S.slots, up);
@@ -563,11 +578,13 @@
           const b = adv.battle, foes = b?.enemies, one = foes?.[0], way = !!n.way, plain = C.ENEMY_DAMAGE.static ?? 1, mult = b?.kind === 'gym' ? C.GYM_DAMAGE * (b.gym.power || 1) : C.ENEMY_DAMAGE[b?.kind] ?? 1;
           if (!one || adv.node !== at || b.horde || b.event || b.reward || b.pick || (way && (b.kind !== 'wild' || foes.length > 1))) throw new Error('fight');
           if (held) adv.zone = held;
-          const z = LZ.get(b.zone) || {}, met = foes.map((m) => btFighter(m, [], z, way ? [] : dittos)), used = drawn();
+          const z = LZ.get(b.zone) || {}, met = foes.map((m) => btFighter(m, [], z, way ? [] : dittos)), foeSlots = b.foeSlots || Math.min(b.slots, 3), paces = met.slice(0, foeSlots).map((x) => x.spe);
+          // The numbers it drew, less the one on two foes sent in as fast as each other: the core draws that itself (order)
+          const used = drawn() - (paces.length - new Set(paces).size);
           if (met.some((x) => x.spe === G.statsOf(G.getMon(lead)).spe)) return null;
           const s = {
             at: at - span.from, steps: 1 + stops, heal, draws: draws + (way ? 0 : used), foes: way ? [] : met, way: null, lift: null, sky: skyOf(n), hard: !!b.elite, passes: way, power: mult * (b.power || 1), back: plain * (b.power || 1),
-            slots: b.slots, foeSlots: b.foeSlots || Math.min(b.slots, 3), boss: !!b.boss, rages: !!(b.zone || b.boss), mid: !!b.zone && !z.counter, sweeps: !b.zone && !b.boss && !!C.BOSS_ZONE_TOTAL && b.slots >= C.TEAM_SIZE,
+            slots: b.slots, foeSlots, boss: !!b.boss, rages: !!(b.zone || b.boss), mid: !!b.zone && !z.counter, sweeps: !b.zone && !b.boss && !!C.BOSS_ZONE_TOTAL && b.slots >= C.TEAM_SIZE,
           };
           if (way) {
             const like = JSON.stringify(n);
@@ -618,7 +635,7 @@
       const mon = { ...m }; delete mon.hp; delete mon.status;
       const like = JSON.stringify(mon);
       if ((i = places.get(like)) === undefined) {
-        // A shiny one the save holds gets its region's bonus of the shiny Pokédex, a borrowed one the plain one
+        // A shiny one the save holds gets its region's bonus of your shiny Pokédex, a borrowed one that of its owner (sb)
         const j = state.mons.findIndex((x) => x.uid === mon.uid);
         if (!mon.lent) state.mons[j < 0 ? state.mons.length : j] = mon;
         places.set(like, (i = box.push(G.sandbox(state, () => make(mon))) - 1));

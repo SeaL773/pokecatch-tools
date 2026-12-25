@@ -75,7 +75,7 @@
   }
   // The one ball thrown after a won wild battle lands when its capture chance tops the largest of its four shake rolls
   // to the fourth power. The chance is the game's: the species' capture rate (fixed for a legendary or mythical one),
-  // capped, times the capture berry; the ball makes no difference.
+  // capped, times the capture berry; the ball makes no difference. What Balls missed add (legendBall) is a legend zone's.
   const catchNeed = (n) => { let m = 0; for (let s = 0; s < 4; s++) m = Math.max(m, NS.Game.fixedRoll('wildcatch', n, s)); return m ** 4; };
   function catchChance(id, mult) {
     const C = NS.CONFIG, mon = NS.Game.DEX?.[id];

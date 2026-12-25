@@ -67,7 +67,8 @@
   const btClock = () => Date.now() - (btJob?.held || 0);
   // The Elite tier an area fights next: the one after the best beaten, or past Elite V the ✦ step while the game holds
   // it (its chroma stage 2, the shiny to catch: one Ball on each win); in a zone of one of a legend's forms (chromaOf)
-  // only that step; 0 with none left
+  // only that step; 0 with none left. Elite V once beaten can be fought again since v0.6.33 (LegendZones.eliteReplay),
+  // but gives nothing, so it is not listed
   function btTierOf(z) {
     const LZ = NS.LegendZones;
     if (z.chromaOf != null) return LZ.chromaStage?.(z.id) === 2 ? BT_CHROMA : 0;
@@ -318,7 +319,7 @@
       // has the cloud save sent at once, so on the copy neither throws one: the shiny legend is one the game lets go once
       // beaten (nocatch), Arceus a spirit (let go the same), the fight itself the same.
       const z = LZ.get(f.id), elite = btElite(f) ? btFightTier(f) : null, chroma = f.tier === BT_CHROMA ? 2 : 0, J = C.LEGEND_ZONE;
-      const at = { name: z.zone, bg: z.bg, fallback: z.fallback, scene: z.scene, sky: z.sky, habitat: z.habitat, ch: adv.chapter, ...('weather' in z ? { weather: z.weather } : {}) };
+      const at = { name: z.zone, bg: z.bg, fallback: z.fallback, scene: z.scene, sky: z.sky, habitat: z.habitat, ch: adv.chapter, ...('weather' in z ? { weather: z.weather } : {}), ...(z.weatherDamage ? { weatherDamage: z.weatherDamage } : {}) };
       adv.zone = { id: z.id, foe: f.foe, level: elite ? C.MAX_LEVEL : z.level, back: adv.chapter, ...(elite ? { elite } : {}), ...(chroma ? { chroma } : {}) };
       const way = !elite && z.areas?.length ? Array.from({ length: J.WILD }, () => ({ ...at, type: 'wild', way: true, dexCh: ST.firstChapterOf(z.region), dex: [1, z.dex[1]], areas: z.areas, lv: [z.level - J.WILD_LV[0], z.level - J.WILD_LV[1]] })) : [];
       adv.nodes = [...way, { ...at, type: 'static', id: f.foe, level: elite ? C.MAX_LEVEL : z.level, zone: z.id, ...(elite ? { elite } : {}), ...(chroma ? { chroma, shiny: true, nocatch: true } : {}), ...(z.mega ? { where: NS.MegaRaid?.PLACE } : {}), ...(f.kind === 'wbz' ? { spirit: true } : {}) }];
@@ -331,7 +332,7 @@
         if (!ST.CHAPTERS[ch]?.league) continue;
         const steps = ST.CHAPTERS[ch].steps, heal = steps.find((s) => s.kind === 'heal'), g = gymNow(steps.find((s) => s.kind === 'gym'));
         if (!g) continue;
-        const at = { name: g.name, bg: g.bg, fallback: g.fallback, scene: g.scene, ch };
+        const at = { name: g.name, bg: g.bg, fallback: g.fallback, scene: g.scene, ch, night: btNight(f) };
         if (heal) nodes.push({ ...at, name: heal.name, type: 'heal', bg: 'pokecenter', fallback: heal.bg });
         nodes.push({ ...at, type: 'gym', gym: { ...g, badge: null, keep: false, power: (g.power || 1) * (C.ELITE.LEAGUE?.POWER?.[f.tier] ?? 1) }, leagueElite: f.tier, team: g.team.map(([id]) => [id, C.MAX_LEVEL]) });
       }
@@ -348,7 +349,7 @@
       NS.Adventure.buildChapter(f.ch);
       const n = adv.nodes.find((x) => x.roamer === f.id);
       if (!n) throw new Error('no roamer');
-      adv.nodes = [n];
+      adv.nodes = [{ ...n, night: btNight(f) }];
       return { from: 0, to: 0 };
     }
     // A gym or a chapter's boss: a chapter of its way built afresh, as the game builds it when the team enters it, and
@@ -358,7 +359,7 @@
     // records its catch) and what a fixed encounter hands out once beaten.
     adv.chapter = ch;
     NS.Adventure.buildChapter(ch);
-    let nodes = adv.nodes.filter((n) => BT_WAY.has(n.type)).map((n) => { const x = { ...n }; delete x.roamer; delete x.reward; return x; });
+    let nodes = adv.nodes.filter((n) => BT_WAY.has(n.type)).map((n) => { const x = { ...n, night: btNight(f) }; delete x.roamer; delete x.reward; return x; });
     if (ch === f.ch) {
       const boss = nodes.findIndex((n) => n.chapterBoss);
       const to = f.gym ? nodes.findIndex((n) => n.type === 'gym') : boss >= 0 ? boss : nodes.findLastIndex((n) => n.type === 'trainer' || n.type === 'static');
@@ -414,9 +415,13 @@
     return NaN;
   }
   // The weather a fight's step (node) has on the save and at the time set (null for none; can: whether it could have
-  // one), and whether it is night: what the game's battle reads of the clock, as each scales the damage of some types
-  // (WEATHER.damageMult), night indoors too. With the chapter played in (ch), by which the game tells both
-  const btSkyAt = (node) => ({ node, ch: NS.Game.S.adv.chapter, w: NS.WEATHER.current(node) || null, can: !!NS.WEATHER.hours(node, 1), night: NS.DAYTIME.phase().key === 'night' });
+  // one), and whether it counts as night: each scales the damage of some types (WEATHER.damageMult). With the chapter
+  // played in (ch), by which the game tells the weather
+  const btSkyAt = (node) => ({ node, ch: NS.Game.S.adv.chapter, w: NS.WEATHER.current(node) || null, can: !!NS.WEATHER.hours(node, 1), night: !!NS.WEATHER.nightHere(node) });
+  // Whether a fight's steps count as night by the clock: since v0.6.33 those of the chapters and of a League alone, a
+  // zone having a night of its own or none, whatever the hour, and a raid none (WEATHER.nightHere). The game leaves the
+  // hour out of its sandbox, so each step laid out there is told it (night)
+  const btNight = (f) => !btZone(f) && f.kind !== 'raid' && NS.DAYTIME.phase().key === 'night';
   // The roaming legends of the save (roam) as a fight is played on a copy: each stays where it is, as the game moves on
   // those whose time is up, by chance, and one gives the chapter it is in its weather. None for a chapter's Mega Raid: one
   // in its chapter keeps it shut with that weather, and is gone by the hour it is up
@@ -430,10 +435,10 @@
     const G = NS.Game, S = G.S, ch = f.kind === 'gym' ? r.sky.ch : f.kind === 'roam' ? f.ch : S.adv.chapter, stamp = [Math.floor(gameNow() / 60000), ch, f.up, NS.WEATHER.forced].join();
     if (r.skyNow?.stamp === stamp) return r.skyNow;
     const at = btWhen(f) || null, node = f.kind === 'roam' || (btZone(f) && f.kind !== 'mch') ? { ...r.sky.node, ch } : r.sky.node;
-    const copy = { ...S, adv: { ...S.adv, chapter: ch }, roam: btRoam(f, S.roam), mega: JSON.parse(JSON.stringify(S.mega || {})) };
+    const copy = { ...S, adv: { ...S.adv, chapter: ch, zone: btZone(f) ? { id: f.id } : null }, roam: btRoam(f, S.roam), mega: JSON.parse(JSON.stringify(S.mega || {})) };
     return (r.skyNow = { stamp, at, ...G.sandbox(copy, () => {
       G.setClock(at);
-      try { return btSkyAt(node); } finally { G.setClock(null); }
+      try { return btSkyAt({ ...node, night: btNight(f) }); } finally { G.setClock(null); }
     }) });
   }
   // A run of a fight (play: btTrialRun or btRaidTrial, on the copy of the save state() makes; with use, its battles
@@ -472,13 +477,14 @@
     return game;
   }
   // The save, in the game's sandbox, as a run of a fight finds it: out of any other run, in the fight's region with the
-  // team tried, its Elite tier open and none of its rewards left to hand out (btTrialRun); the run's adv
+  // team tried, its Elite tier open and none of its rewards left to hand out (btTrialRun); the run's adv. No Ball counted
+  // yet: from the 250th at a legend on, each holds oftener than its battle's rate tells (LEGEND_PITY, since v0.6.33)
   function btEnter(f) {
     const G = NS.Game, S = G.S, adv = NS.Adventure.ensure(), team = [...S.team];
     Object.assign(adv, { event: null, tower: null, league: null, zone: null, battle: null, pending: null });
     // Going to the fight's region over a link swaps in the team kept on that side: the team tried goes back in
     G.enterRegion(f.reg);
-    Object.assign(S, { team, road: null, eventTeams: {}, roam: btRoam(f, S.roam) });
+    Object.assign(S, { team, road: null, eventTeams: {}, legTries: {}, roam: btRoam(f, S.roam) });
     if (btElite(f)) {
       const LZ = NS.LegendZones, rec = S.elite?.[f.id], tiers = NS.CONFIG.ELITE?.TIERS || [], top = Math.max(5, ...tiers);
       (S.elite ||= {})[f.id] = f.kind === 'mraid'
@@ -491,12 +497,13 @@
   // on each run
   const btLaying = (f, dice) => (f.kind === 'roam' ? NS.Game.awayDice(`cc|${f.key}`) : dice);
   // The zone the step that meets the boss of a Legendary Mega Raid ahead of its day is played in: its own, but for its
-  // id, another zone's of its region that is open then. The game's check of the zone at that step (LegendZones.shut,
+  // id, another zone's of its region that is open then and, as its own, has no night of its own (WEATHER.nightHere,
+  // which scales the damage telling who comes in). The game's check of the zone at that step (LegendZones.shut,
   // MegaRaid.gone) takes the day from the run's clock (since v0.6.311) but the week's boss from its own (MegaRaid.week,
   // by Game.time): another one, so it would shut the raid, or one it has yet to learn, so it would ask its server. The
   // battle is drawn from the step alone; who comes in and who goes first is set there, by stats that count the rank and
   // the level as far as this zone does, and by the Pokémon its region lets in.
-  const btStandIn = (zone) => { const LZ = NS.LegendZones, { region } = LZ.get(zone.id); return { ...zone, id: LZ.ZONES.find((z) => z.region === region && !LZ.over(z.id) && !LZ.shut(z.id))?.id }; };
+  const btStandIn = (zone) => { const LZ = NS.LegendZones, { region } = LZ.get(zone.id); return { ...zone, id: LZ.ZONES.find((z) => z.region === region && !z.night && z.when !== 'night' && !z.moon && !LZ.over(z.id) && !LZ.shut(z.id))?.id }; };
   // One run of the fight in the game's steps, on a copy of the save holding only the team, at the time given (on the
   // game's clock, as its own catch-up sets it); with use (btTrial), each battle in the battle port (use.E) from the step
   // meeting its foe on to its end, and use.noisy set on meeting a horde. Won on the game's victory at the last step, or

@@ -315,22 +315,42 @@
       // Sending in: the team ordered by matchup (how many hits each side needs, both without a status), the Pokémon
       // picked first
       const calm = (m) => (m.status ? { ...m, status: null } : m);
-      function hits(a, d) {
+      function hits(a, d, hp, pair) {
         const x = a.id === DITTO && d.id !== DITTO ? { ...a, id: d.id } : a, mv = bestMove(x, d);
         const eff = mv.power <= 0 ? 0 : mv.typeless ? 1 : typeEff(mv.type, G.DEX[d.id].types);
+        pair.weak = eff;
         const per = eff ? damage(x, d, mv, eff, false, 0.925) * (mv.acc ?? 100) / 100 : 0;
-        return per > 0 ? Math.max(1, maxHp(d) / per) : 1e3;
+        return per > 0 ? Math.max(1, hp / per) : 1e3;
       }
-      const meets = (mon, foe) => Math.log2(hits(foe, mon) / hits(mon, foe));
+      function meets(mon, foe) {
+        const pair = { v: 0, in: 0, out: 0, weak: 0 };
+        pair.out = hits(mon, foe, maxHp(foe), pair);
+        pair.in = hits(foe, mon, maxHp(mon), pair); // the foe's move leaves its effectiveness in weak
+        pair.v = Math.log2(pair.in / pair.out);
+        return pair;
+      }
       function matchup(mon, foe) {
         const key = `${mon.uid}|${mon.id}|${mon.level}|${mon.rank || 0}|${foe.uid}|${foe.id}`;
         let v = memo.get(key);
         if (v == null) memo.set(key, (v = known('meet', calm(mon), calm(foe), meets)));
         return v;
       }
+      // Against several foes at once, weigh the best target against all their attacks and the worst weakness.
+      // A horde, a lone foe and the Tower's choice of form still go by the mean matchup.
+      function scoreAgainst(mon, foes) {
+        if (foes.length < 2 || adv.battle?.horde) return foes.reduce((t, f) => t + matchup(mon, f).v, 0) / foes.length;
+        let incoming = 0, best = 0, weak = 0;
+        for (const f of foes) {
+          const pair = matchup(mon, f);
+          incoming += 1 / pair.in;
+          best = Math.max(best, 1 / pair.out);
+          weak = Math.max(weak, pair.weak);
+        }
+        return Math.log2(best / incoming) - (weak >= 4 ? 1.5 : weak >= 2 ? 0.5 : 0);
+      }
       function order(mons, foes, cur = []) {
         if (S.autoSwitch === false || !foes.length) return mons;
-        const s = (m) => foes.reduce((t, f) => t + matchup(m, f), 0) / foes.length + (cur.includes(m.uid) ? 0.1 : 0);
+        const s = (m) => scoreAgainst(m, foes) + (cur.includes(m.uid) ? 0.1 : 0);
         return mons.map((m, i) => ({ m, i, s: s(m) })).sort((x, y) => y.s - x.s || x.i - y.i).map((x) => x.m);
       }
       function fill(slots, want, n) {
@@ -351,7 +371,7 @@
         if (!adv.tower || (adv.tower.kind || 'tower') !== 'tower' || !foes.length) return ev;
         for (const m of alive()) {
           if (!(m.forms?.length > 1)) continue;
-          const score = (id) => foes.reduce((s, f) => s + matchup(id === m.id ? m : { ...m, id }, f), 0) / foes.length + (id === m.id ? 0.05 : 0);
+          const score = (id) => foes.reduce((s, f) => s + matchup(id === m.id ? m : { ...m, id }, f).v, 0) / foes.length + (id === m.id ? 0.05 : 0);
           let best = m.id, top = score(m.id);
           for (const id of m.forms) {
             if (id === m.id || !G.DEX[id]) continue;
@@ -482,7 +502,7 @@
         if (flee && b.kind === 'gym') { w.hp = 0; ev.push({ type: 'fled', enemy: w, legend: true }); } else if (flee) w.hp = 1;
         if (!away) {
           const low = C.XP_LOW, fight = b.kind === 'trainer' || b.kind === 'gym';
-          const base = (low && w.level < low.BELOW ? 1 + (low.MAX - 1) * Math.min(1, (low.BELOW - w.level) / (low.BELOW - 2)) : 1) * levelXp(w.level) / C.XP_WINS_PER_LEVEL * Math.sqrt((fixed('exp', () => NS.BASE_EXP)[w.id] || C.XP_BASE_REF) / C.XP_BASE_REF) * (fight ? 1.5 : 1) * (b.league ? C.LEAGUE_TRAINERS.xp[region()] ?? 1 : 1);
+          const base = (low && w.level < low.BELOW ? 1 + (low.MAX - 1) * Math.min(1, (low.BELOW - w.level) / (low.BELOW - 2)) : 1) * levelXp(w.level) / C.XP_WINS_PER_LEVEL * Math.sqrt((fixed('exp', () => NS.BASE_EXP)[w.id] || C.XP_BASE_REF) / C.XP_BASE_REF) * (fight ? 1.5 : 1) * (b.league && !G.regionDone(region()) ? C.LEAGUE_TRAINERS.xp[region()] ?? 1 : 1);
           const more = buff('xp'), buddy = S.buddy?.uid;
           for (const m of teamMons()) {
             const capped = m.level >= capOf(m), on = b.allies.includes(m.uid);
@@ -538,7 +558,7 @@
         if (b.pay && got?.success) G.addItem(b.pay[0], -Math.min(b.pay[1], G.itemCount(b.pay[0])));
         S.stats.wins++;
         ev.push({ type: 'victory', kind: b.kind, money });
-        if (b.kind === 'wild' && !away && !adv.zone) ev.push(...drops(w));
+        if (b.kind === 'wild' && !away && !adv.zone) ev.push(...drops(w, b.horde ? b.enemies.length : 1));
         adv.battle = null; adv.node++;
         return ev;
       }
@@ -547,6 +567,13 @@
       const raidRun = () => { const { reg, date } = adv.event, all = ((S.raids ||= {}).pity ||= {}); return all[reg]?.date === date ? all[reg] : (all[reg] = { n: 0, whole: true, date }); };
       const raidSure = () => (raidRun().n || 0) >= C.RAID.PITY - 1;
       const raidMiss = () => { const p = raidRun(); p.n = Math.min((p.n || 0) + 1, C.RAID.PITY - 1); };
+      // The extra chance after repeated misses at an ordinary zone's legend, before the berry and the cap
+      function legendPity(w, d) {
+        const p = C.LEGEND_PITY, z = adv.zone;
+        if (!p || !z || z.elite || z.chroma || w.shiny || !(d.legendary || d.mythical)) return 0;
+        const zone = LZ.get(z.id);
+        return !zone || zone.wb || zone.mega ? 0 : Math.max(0, (S.legTries?.[w.id] || 0) - p.FROM + 1) * p.STEP;
+      }
       // A catch (de; force: at a legend, whatever the settings say; opts: its odds and Ball): where the settings
       // catch, one the box holds already or has no room for is taken in at once; else a Ball is thrown and its shakes
       // drawn. A catch made by a Ball ends the time away; else it is not played (the trials put the fight's rate at 0): it
@@ -565,8 +592,9 @@
         const ball = opts?.ball || G.tierOf(w.id).ball;
         S.stats.throws++;
         const rate = () => {
-          const d = G.DEX[w.id], r = adv.battle?.rate ?? (d.legendary || d.mythical ? C.LEGENDARY_CAPTURE_RATE : null), k = G.buffMult('capture');
-          return Math.min(C.CAPTURE_MAX * k, (r != null ? r / 255 : d.captureRate * C.CAPTURE_BONUS / 255) * k);
+          const d = G.DEX[w.id], r = adv.battle?.rate ?? (d.legendary || d.mythical ? C.LEGENDARY_CAPTURE_RATE : null);
+          const base = (r != null ? r / 255 : d.captureRate * C.CAPTURE_BONUS / 255) + legendPity(w, d), k = G.buffMult('capture');
+          return Math.min(C.CAPTURE_MAX * k, base * k);
         };
         const prob = opts?.prob ?? rate(), k = Math.pow(prob, 0.25);
         let n = 0, i = 0;
@@ -578,11 +606,11 @@
       }
       // What a wild Pokémon beaten on a route drops (So), each by its own odds: a soul, a cell, a Mega Stone
       const give = (item, n = 1) => ((item === 'coin' ? G.coinIn(n) : G.addItem(item, n)), n);
-      function drops(w) {
+      function drops(w, tries) {
         const ev = [], so = C.SOULS, ce = C.CELLS, reg = region(), at = adv.nodes[adv.node], souls = soulStep();
         if (!adv.gifts?.[so.once] && G.DEX[w.id]?.types.includes(so.type) && reg === so.region && G.itemCount(so.item) < so.need && !!souls && souls.caught.every((id) => S.dex[id]) && rnd() < so.rate && give(so.item)) ev.push({ type: 'soul', enemy: w, n: G.itemCount(so.item), need: so.need });
         if (reg === ce.region && ce.owns.every((id) => G.owns(id)) && G.keyHeld(ce.item) < ce.need && rnd() < ce.rate && give(ce.item)) ev.push({ type: 'cell', enemy: w, n: G.keyHeld(ce.item), need: ce.need });
-        const gem = at && NS.Mega?.drop(w.id, at.name, reg, conds(at));
+        const gem = at && NS.Mega?.drop(w.id, at.name, reg, conds(at), tries);
         if (gem) ev.push({ type: 'megaGem', enemy: w, place: at.name, ...gem });
         return ev;
       }

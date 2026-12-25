@@ -133,6 +133,13 @@
   }
   const zoneName = (z) => (z.region && z.region !== curRegion() ? `${regionName(z.region)} · ` : '') + tr(z.zone || '');
   const legTries = (id) => { try { return +NS.Game.S.legTries?.[id] || 0; } catch { return 0; } };
+  // The chance a Ball holds at a zone's legend after so many thrown at it (legTries), no capture berry counted: the
+  // legends' own rate, up by LEGEND_PITY.STEP a Ball once FROM of them missed (since v0.6.33), capped as any catch. Not
+  // for an Elite, a ✦, a Mega Raid, Arceus or a roaming legend, whose Balls hold at rates of their own
+  function legendBall(tries) {
+    const C = NS.CONFIG, P = C.LEGEND_PITY;
+    return Math.min(C.CAPTURE_MAX, C.LEGENDARY_CAPTURE_RATE / 255 + (P ? Math.max(0, tries - P.FROM + 1) * P.STEP : 0));
+  }
   // Still in the zone the queue went into, by what the save's zone says: the game keeps it as it is while it repeats the
   // zone, and over a reload. Its own Elite tiers, capture step and wall inscription are never the queue's.
   const ownZone = (adv) => {
@@ -210,15 +217,16 @@
       return weather != null && weather === key;
     } catch { return false; }
   }
-  // The game's own 24-hour weather forecast for one step, kept for the current hour
-  let wxCache = { hour: -1, map: new Map() };
+  // The game's own 24-hour weather forecast for one step, kept for the current hour while the roaming berry's times stay:
+  // since v0.6.33 it has a chapter's Mega Raid, and so its weather, stay an hour longer
+  let wxCache = { stamp: '', map: new Map() };
   function stepForecast(ch, step) {
-    const hour = Math.floor(gameNow() / HOUR);
-    if (wxCache.hour !== hour) wxCache = { hour, map: new Map() };
+    const S = NS.Game.S, stamp = JSON.stringify([Math.floor(gameNow() / HOUR), S.buffs?.roam, S.link?.side]);
+    if (wxCache.stamp !== stamp) wxCache = { stamp, map: new Map() };
     const key = ch + '|' + step.kind + '|' + step.name;   // a fixed encounter can share its route's name, not its climate
     if (!wxCache.map.has(key)) {
       let list = null;
-      try { list = NS.WEATHER.hours({ ch, name: step.name, bg: step.bg, climate: step.climate, indoor: step.indoor, areas: step.areas }, 24); } catch {}
+      try { list = NS.WEATHER.hours({ ch, name: step.name, bg: step.bg, climate: step.climate, indoor: stepIndoor(step, ch), areas: step.areas }, 24); } catch {}
       wxCache.map.set(key, Array.isArray(list) ? list : null);
     }
     return wxCache.map.get(key);

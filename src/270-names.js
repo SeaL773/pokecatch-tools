@@ -70,7 +70,7 @@
   // game's own text for it is still what it shows, else the name goes by tr
   const COND_FR = {
     morning: 'Matin', day: 'Jour', night: 'Nuit',
-    rain: 'Pluie', storm: 'Orage', sun: 'Soleil ardent', sand: 'Tempête de sable', snow: 'Neige', ash: 'Cendres', fog: 'Brouillard', blizzard: 'Blizzard', breeze: 'Vent léger', gale: 'Bourrasque',
+    rain: 'Pluie', storm: 'Orage', sun: 'Soleil ardent', sand: 'Tempête de sable', snow: 'Neige', ash: 'Cendres', fog: 'Brouillard', blizzard: 'Blizzard', breeze: 'Vent léger', gale: 'Bourrasque', psyche: 'Champ Psychique',
     spring: 'Printemps', summer: 'Été', autumn: 'Automne', winter: 'Hiver',
     sunday: 'Dimanche', monday: 'Lundi', tuesday: 'Mardi', wednesday: 'Mercredi', thursday: 'Jeudi', friday: 'Vendredi', saturday: 'Samedi',
   };

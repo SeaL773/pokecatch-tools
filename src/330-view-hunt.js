@@ -386,13 +386,14 @@
     else if (!dropsOn()) { const x = p ? t.qSpotLocked : t.qDropLocked; lines.push(`<small>${esc(x)}</small>`); tips.push(x); }
     else {
       const d = dropOf(gem), spots = plan.idx.get(qKey(e)) || [];
-      // The wins (a drop) or tries (a spot) still to go; at a spot, one found waits to be picked up
-      const n = d ? dropLeft(gem, shiny) : p ? spotLeft(gem, shiny) : null;
+      // The wins (a drop, on average where hordes roll more than once) or tries (a spot) still to go; at a spot, one found
+      // waits to be picked up
+      const win = d ? dropWins(gem, shiny) : null, n = d ? win?.n ?? null : p ? spotLeft(gem, shiny) : null;
       // Between two tries at a spot, the battles still to start before a run built there tries again
       const gap = p && n ? spotGap(gem) : 0;
-      const left = n == null ? '' : d ? t.qDropLeft(num(n)) : n ? t.qTriesLeft(num(n)) : t.qSpotWaits;
+      const left = n == null ? '' : d ? t.qDropLeft(num(n), win.about) : n ? t.qTriesLeft(num(n)) : t.qSpotWaits;
       const wins = [left, gap ? t.qSpotGap(num(gap)) : ''].filter(Boolean).map((x) => ` · ${x}`).join('');
-      const winsTip = n == null ? '' : ` · ${d ? t.qDropTip(num(n), d.fam.map((f) => rawName(f)).join(lang === 'zh' ? '或' : ' or ')) : n ? t.qTriesTip(num(n), num(+NS.Mega?.SPOT_GAP || 0)) : t.qSpotWaitsTip(tr(spotStep(p)))}`;
+      const winsTip = n == null ? '' : ` · ${d ? t.qDropTip(num(n), d.fam.map((f) => rawName(f)).join(lang === 'zh' ? '或' : ' or '), win.about) : n ? t.qTriesTip(num(n), num(+NS.Mega?.SPOT_GAP || 0)) : t.qSpotWaitsTip(tr(spotStep(p)))}`;
       const rate = (sp) => (d ? rateText(sp) : '');
       if (p && !spots.length && spotWaiting(gem) === undefined && !spotTeamOk(p)) {
         // No run there tries until the team holds what the spot lists

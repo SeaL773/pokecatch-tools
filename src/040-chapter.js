@@ -177,13 +177,16 @@
     } catch {}
     return out;
   }
+  // Whether a step lies indoors by its own scene. The game looks a node's scene up among those of the chapter you are in,
+  // so a step of another chapter is told its own, as the game's map does since v0.6.33. undefined: left to the game
+  const stepIndoor = (step, ch) => (typeof step.indoor === 'boolean' ? step.indoor : NS.SCENES?.resolve(step, ch)?.indoor);
   // Each entry keeps what its step needs (need: all of it) and its own conditions (any: one is enough;
   // null when it is off for a reason the clock does not change; a berry that rules it out ends on the clock, at until),
   // for the forecast. The node carries its chapter, as a built run's does, so a roamer's or a Mega Raid's weather
   // (MegaChapters.weatherAt) reads the right chapter.
   function stepPool(ch, steps, i, bm = null) {
     try {
-      const pool = encounterPool({ ...steps[i], ch, lv: steps[i].lv || NS.STORY.routeBand(ch, i, steps.length) }, ch, bm);
+      const pool = encounterPool({ ...steps[i], ch, indoor: stepIndoor(steps[i], ch), lv: steps[i].lv || NS.STORY.routeBand(ch, i, steps.length) }, ch, bm);
       const need = stepNeeds(steps[i]), when = need.filter((k) => !condAt(k));
       return pool.map((e) => {
         const any = e.when?.length ? e.when : e.on || e.held ? [] : null;
@@ -220,7 +223,7 @@
   }
   // The weather the game checks it against: the encounter's own climate in its chapter
   function staticWeather(ch, step) {
-    try { return NS.WEATHER.current({ name: step.name, bg: step.bg, fallback: step.fallback, scene: step.scene, indoor: step.indoor, climate: step.climate, habitat: step.habitat, loot: step.loot, ch }); } catch { return null; }
+    try { return NS.WEATHER.current({ name: step.name, bg: step.bg, fallback: step.fallback, scene: step.scene, indoor: stepIndoor(step, ch), climate: step.climate, habitat: step.habitat, loot: step.loot, ch }); } catch { return null; }
   }
   // The game checks these conditions when building a run, not when fighting its already placed encounters.
   // Keep this separate from the minute-cached generation sources: passing a node or replacing the run expires it.
@@ -467,7 +470,7 @@
     if (!node) return null;
     const step = (NS.STORY.CHAPTERS[ch]?.steps || []).find((s) => s.kind === 'route' && s.name === node.name);
     try {
-      return NS.WEATHER.current({ ch, name: node.name, bg: node.bg, climate: step?.climate, indoor: step?.indoor, areas: node.areas });
+      return NS.WEATHER.current({ ch, name: node.name, bg: node.bg, climate: step?.climate, indoor: stepIndoor(step || node, ch), areas: node.areas });
     } catch { return null; }
   }
   const cond = (k) => { try { const c = NS.DAYTIME.cond(k); return { icon: c.icon, name: condName(k, c.name) }; } catch { return { icon: '', name: k }; } };

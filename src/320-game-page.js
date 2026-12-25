@@ -220,11 +220,11 @@
   const worldEndText = (e) => T()[{ done: 'otDone', cap: 'otCap', back: 'otBack' }[e.end]](
     new Date(e.at).toLocaleTimeString(lang === 'zh' ? 'zh-CN' : 'en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
   // A shiny's chance a trainer takes it, posted at now at a demand of n bars for a trainer's delay of d minutes
-  // (WorldTrade.delayMin), as Oa sets its ticks: the first max(SHINY_MIN, d × SHINY_SLOW) minutes on, times 1 ± JITTER,
-  // then every SHINY_TICK[n] (none: never), each over the market's speed in the hour it starts from, up to 5 minutes
-  // before SHINY_LIFE; tick k takes it at max(SHINY_TICK_P, SHINY_TICK_FIRST × SHINY_TICK_DECAY^k), times SHINY_AFTER
-  // past SHINY_TARGET; SHINY_SURE always. Over the jitter the ticks move together until one meets an hour's start, the
-  // target or the end, so the chance is summed piece by piece
+  // (WorldTrade.delayMin), as Oa sets its ticks: the first max(SHINY_MIN[n], d × SHINY_SLOW[n]) minutes on, times
+  // 1 ± JITTER, then every SHINY_TICK[n] (none: never), each over the market's speed in the hour it starts from, up to
+  // 5 minutes before SHINY_LIFE; tick k takes it at max(SHINY_TICK_P, SHINY_TICK_FIRST × SHINY_TICK_DECAY^k), times
+  // SHINY_AFTER past SHINY_TARGET; SHINY_SURE always. Over the jitter the ticks move together until one meets an hour's
+  // start, the target or the end, so the chance is summed piece by piece
   function takeChance(n, d, now) {
     const C = NS.CONFIG.WORLD_TRADE, W = NS.WorldTrade, M = 6e4, H = 36e5, tx = (C.SHINY_TICK?.[n] || 0) * M;
     if (!tx) return 0;
@@ -236,7 +236,7 @@
       if (!speeds.has(h)) speeds.set(h, W.speed(h * H) || 1);
       return speeds.get(h);
     };
-    const first = Math.max(C.SHINY_MIN || 0, d * (C.SHINY_SLOW || 1)) * M / speed(now);
+    const first = Math.max(C.SHINY_MIN?.[n] || 0, d * (C.SHINY_SLOW?.[n] || 1)) * M / speed(now);
     const ticks = (j) => { const ts = []; for (let t = now + first * j; t <= end; t += tx / speed(t)) ts.push(t); return ts; };
     const chance = (j) => 1 - ticks(j).reduce((q, t, k) => q * (1 - Math.min(1, Math.max(tp, tf * tr ** k) * (t > top ? ta : 1))), 1);
     let sum = 0;
@@ -250,14 +250,15 @@
     return sum / (2 * C.JITTER);
   }
   // The post dialog's row of the exact chance, which the game draws on but does not show, offering a shiny of that
-  // species, level and rank for the species wanted at the demand of n bars it shows: for each such shiny you hold, as
-  // the dialog does not say which it is, a range when they differ. Then the hour of the next MARKET_HOURS it is best to
-  // post at, when it beats posting now by OT_BETTER points: what a trainer thinks of the trade does not change with
-  // time, the market's speed does.
+  // species, level and rank for the species wanted at the demand of n bars it shows: for each such shiny you hold in
+  // that demand (its IVs count too: WorldTrade.shinyDemand), as the dialog does not say which it is, a range when they
+  // differ. Then the hour of the next MARKET_HOURS it is best to post at, when it beats posting now by OT_BETTER
+  // points: what a trainer thinks of the trade does not change with time, the market's speed does.
   const OT_BETTER = 3;
   function postAskHTML(id, level, rank, want, n, now = Date.now()) {
-    const delays = (NS.Game.S.mons || []).filter((m) => m.id === id && m.shiny && m.level === level && (m.rank || 0) === rank)
-      .map((m) => NS.WorldTrade.delayMin(m, want)).filter((d) => d != null);
+    const W = NS.WorldTrade;
+    const delays = (NS.Game.S.mons || []).filter((m) => m.id === id && m.shiny && m.level === level && (m.rank || 0) === rank && W.shinyDemand(m, want) === n)
+      .map((m) => W.delayMin(m, want)).filter((d) => d != null);
     if (!delays.length) return '';
     const ask = (at) => { const ps = delays.map((d) => +(takeChance(n, d, at) * 100).toFixed(1)); return { at, lo: Math.min(...ps), hi: Math.max(...ps) }; };
     const text = (a) => `${a.lo === a.hi ? a.lo : `${a.lo}–${a.hi}`}%`;

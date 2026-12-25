@@ -362,7 +362,10 @@
       case 'mega': return t.howMega(name(h.base), stone());
       case 'megaStory': return h.bossId ? t.howMegaBoss(stone(), `${placeName(h.ch)} · ${tr(h.s.name)}`, name(h.bossId)) : t.howMegaStory(stone(), `${placeName(h.ch)} · ${tr(h.s.name)}`);
       case 'megaUnder': return t.howMegaUnder(stone());
-      case 'megaDrop': return t.howMegaDrop(stone(), h.fam.map(name).join(or), h.at.map(at).join(' / '), sky(h.when), Math.round(h.rate * 1000) / 10);
+      case 'megaDrop': {
+        const pct = (p) => Math.round(p * 1000) / 10, horde = hordeOdds(h.rate);
+        return t.howMegaDrop(stone(), h.fam.map(name).join(or), h.at.map(at).join(' / '), sky(h.when), pct(h.rate), horde && pct(horde), hordeSize());
+      }
       case 'megaSpot': return t.howMegaSpot(stone(), at(h.at), h.team.map(name).join(and), sky(h.when)) + (h.waiting ? ` · ${t.howMegaWaiting(at(h.at))}` : '');
       case 'megaRank': return t.howMegaRank(stone(), name(h.base), h.rank);
       case 'megaTower': return t.howMegaTower(stone(), h.floor, h.shiny, h.top);
@@ -403,18 +406,20 @@
   // since the game reports the share of an entry it leaves out without the berries
   const shownRate = (s) => (s?.on ? spotRate(s) : s?.offExp > 0 ? s.offExp / runCost(s.offUpto) : 0);
   const rateText = (s) => { const r = shownRate(s); return r > 0 ? ' · ' + T().qRate(Math.max(1, Math.round(1 / r)), s.on && !s.st && !s.ph && berryOn(regionOfCh(s.ch))) : ''; };
-  // Of the chapters where a queued Pokémon can be caught now, go where it comes most often per battle played.
+  // Of the chapters where a queued Pokémon can be caught now, go where it comes most often per battle played, or for a
+  // stone where its drop is rolled most often (rolls, hordes counted).
   // Other queued Pokémon the same runs meet count half, as long as the first one keeps at least half its best
   // rate there; the current chapter stays unless another is more than 10% better.
   function pickSpot(spots, others, curCh) {
+    const gain = (s) => s.rolls ?? s.exp;
     const scored = spots.map((s) => {
-      let upto = s.upto, val = s.exp;
+      let upto = s.upto, val = gain(s);
       for (const list of others) {
         const o = list.find((x) => x.ch === s.ch);
-        if (o) { upto = Math.max(upto, o.upto); val += o.exp / 2; }
+        if (o) { upto = Math.max(upto, o.upto); val += gain(o) / 2; }
       }
       const cost = runCost(upto);
-      return { s, lead: s.exp / cost, all: val / cost };
+      return { s, lead: gain(s) / cost, all: val / cost };
     });
     const top = Math.max(...scored.map((x) => x.lead));
     const fit = scored.filter((x) => x.lead >= top / 2).sort((a, b) => b.all - a.all || a.s.ch - b.s.ch);

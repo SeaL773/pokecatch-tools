@@ -114,10 +114,11 @@
     } catch { return ''; }
   };
   // What the chapters' tables and weather read besides the clock: the trainer, the chapters unlocked, what the game is
-  // forced to, the gifts taken (quest species, veils), and the roamers and Mega Raids that set a chapter's weather
+  // forced to, the gifts taken (quest species, veils), and the roamers and Mega Raids that set a chapter's weather, with
+  // the roaming berry, which has those raids stay longer
   const routeWorld = () => {
     const S = NS.Game.S, adv = ADV();
-    return JSON.stringify([trainerKey(), adv.unlocked, NS.DAYTIME?.forced, NS.WEATHER?.forced, adv.gifts, NS.MegaChapters?.open?.(), S.mega?.s, S.roam?.at, S.roam?.caught]);
+    return JSON.stringify([trainerKey(), adv.unlocked, NS.DAYTIME?.forced, NS.WEATHER?.forced, adv.gifts, NS.MegaChapters?.open?.(), S.mega?.s, S.roam?.at, S.roam?.caught, S.buffs?.roam, S.link?.side]);
   };
   // The table and the draws of each step of a fresh run, kept while what they read stays: routeWorld, the time of day,
   // the weather hour, the tide, the season and the game's day (the Friend Safari, the spots of the day). The battle, the
@@ -196,9 +197,10 @@
     routes.forEach((step, i) => { if (!stepWhen(step, t).length) for (let k = 0; k < (+step.wild || 0); k++) out.push({ step, i, len: routes.length }); });
     return out;
   }
-  // The node such a run puts a route step's wild Pokémon on, field by field as the game builds it
+  // The node such a run puts a route step's wild Pokémon on, field by field as the game builds it, but told whether it is
+  // indoors (stepIndoor): the game finds that out once you are there
   function routeNode(ch, { step, i, len }) {
-    const node = { name: step.name, bg: step.bg, fallback: step.fallback, scene: step.scene, indoor: step.indoor, climate: step.climate, habitat: step.habitat, loot: step.loot, ch };
+    const node = { name: step.name, bg: step.bg, fallback: step.fallback, scene: step.scene, indoor: stepIndoor(step, ch), climate: step.climate, habitat: step.habitat, loot: step.loot, ch };
     if (step.tides || step.tide) node.tides = true;
     const lv = step.lv || NS.STORY.routeBand(ch, i, len);
     if (lv) node.lv = lv;

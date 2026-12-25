@@ -2,19 +2,19 @@
   // A queued stone's raid up now: the Battles search works out its best team on a copy of the save, of those in the box
   // now (btCompute with home, as zoneTeamTick: one out on an expedition cannot go in; one search at a time, so one under
   // way is waited for). When that team wins at least raidMin percent of the search's fights it goes in as the raid's own
-  // team (btApply), and the queue goes into the raid. Else the raid is set aside for the rest of its hour, as when its
+  // team (btApply), and the queue goes into the raid. Else the raid is set aside for as long as it is up, as when its
   // search does not work out or twice finds a team that cannot go in.
-  let raidGo = null;   // { gem, until, key, before, tries, p }: the raid being made ready, for its hour
+  let raidGo = null;   // { gem, ep, key, before, tries, p }: the raid being made ready, known by its own slot (raidSlot)
   function raidTick(pick) {
     const t = T(), gem = pick.raid, name = qName(pick);
     const aside = (why, p = null) => {
-      raidSkip.set(gem, { until: pick.until, why, p });
+      raidSkip.set(gem, { ep: pick.ep, why, p });
       raidGo = null; cancelQueued();
       status = t.raidAside(name, t.raidWhy(why, p, raidMin));
     };
     const f = btFights().find((x) => x.kind === 'mch' && x.mch === gem);
     if (!f) { cancelQueued(); status = t.raidWait(name); return; }
-    if (raidGo?.gem !== gem || raidGo.until !== pick.until) raidGo = { gem, until: pick.until, key: null, before: null, tries: 0, p: null };
+    if (raidGo?.gem !== gem || raidGo.ep !== pick.ep) raidGo = { gem, ep: pick.ep, key: null, before: null, tries: 0, p: null };
     const r = btRes[f.key];
     if (raidGo.key !== f.key || r === raidGo.before) {
       cancelQueued();
@@ -44,8 +44,8 @@
   const raidMost = (p) => (p > 0 && p < 1 ? Math.max(ZONE_LOSSES, Math.ceil(Math.log(0.01) / Math.log(1 - p))) : ZONE_LOSSES);
   // In a raid the queue went into. The game fights it again, win or lose, while it is up, then goes back to the chapter
   // it came from by itself. The queue leaves earlier once no stone it is after is left there (found, out of the queue,
-  // or the queue switched off), or once the team has lost run.most fights in a row, setting the raid aside for the rest
-  // of its hour.
+  // or the queue switched off), or once the team has lost run.most fights in a row, setting the raid aside for as long
+  // as it is up.
   function raidRunTick(run) {
     const t = T(), gem = run.raid, want = () => (qauto ? pendingQueue().filter((e) => e.gem === gem && raidLeft(gem, !!e.shiny) != null) : []);
     const left = want();
@@ -63,7 +63,7 @@
     status = t.raidOut(tr(itemName(gem)), run.lost);
     schedule('go', run.back, () => {
       if (zoneRun !== run || !ownZone(ADV())) return false;
-      raidSkip.set(gem, { until: raidUp(gem)?.until ?? gameNow() + HOUR, why: 'lost' });
+      raidSkip.set(gem, { ep: raidUp(gem)?.ep, why: 'lost' });
       return true;
     });
   }

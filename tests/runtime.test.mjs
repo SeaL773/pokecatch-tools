@@ -56,7 +56,17 @@ function game({ queueMode = false, overlap = false, stored = {}, more = () => ({
       // The chapter call the map's buttons make: a fresh run of that chapter (building one leaves any zone)
       setChapter: ch => { calls.push(['set', ch]); adv.chapter = ch; adv.nodes = adv.nodes.map(n => ({ ...n })); adv.node = 0; adv.zone = null; return true; },
     },
-    DAYTIME: { phase: () => ({ key: phase }) }, WEATHER: { current: () => 'sun', hours: () => null },
+    DAYTIME: { phase: () => ({ key: phase }) },
+    WEATHER: {
+      current: () => 'sun', hours: () => null,
+      // As the game's since v0.6.33: a step told so and a night zone, whatever the hour; else by the clock, but never in a
+      // zone, the Tower, an event or the sandbox
+      nightHere: n => {
+        const a = ns.Game.S.adv, z = a?.zone && ns.LegendZones?.get?.(a.zone.id);
+        if (n?.night || (z && (z.night || z.when === 'night' || z.moon))) return true;
+        return a?.zone || a?.tower || a?.event || ns.Game.inSandbox?.() ? false : ns.DAYTIME.phase().key === 'night';
+      },
+    },
     CONFIG: { BUFF_BERRIES: {}, ROAMING: { GROUPS: [{ ids: [641, 642], unlock: 'Maître Unys', regions: ['unova'] }, { ids: [243], unlock: 'Maître Johto', regions: ['johto'] }], CATCH: 0.04, MIN_LEVEL: 100 },
     PHENOMENA: { REGIONS: ['unova'], CHANCE: [0.05, 0.1], ITEM: 0.2, KINDS: {
       dust: { bg: ['cave'], pool: { 529: 5, 530: 1, local: 79, evolved: 15 } },
@@ -1377,14 +1387,14 @@ test('queue Mega Stone: the wins left follow the game rolls from its count, and 
   const rolls = { 5: [0.7, 0.5], 9: [0.2, 0.05], 12: [0.3, 0.9] };
   g.ns.Game.fixedRoll = (key, n, k = 0) => { assert.equal(key, 'gem:charizardite'); return k === 0 ? (rolls[n] ? 0.005 : 0.5) : rolls[n][k - 1]; };
   g.state.mega.n = { charizardite: 3 };
-  assert.equal(g.run('dropLeft("charizardite-x")'), 10);
+  assert.equal(g.run('dropWins("charizardite-x").n'), 10);
   // The shiny X found already: the 7th battle gives the X itself
   g.state.mega.s = { ...g.state.mega.s, 'charizardite-x': [1, 0] };
-  assert.equal(g.run('dropLeft("charizardite-x")'), 7);
+  assert.equal(g.run('dropWins("charizardite-x").n'), 7);
   g.state.mega.g = { ...g.state.mega.g, 'charizardite-x': [1, 0] };
   g.run('checkCatch()');
   assert.equal(g.run('notice'), '拿到了charizardite-x！队列里的超级石都拿到了');
-  assert.equal(g.run('dropLeft("charizardite-x")'), null); assert.equal(g.run('pendingQueue().length'), 0);
+  assert.equal(g.run('dropWins("charizardite-x")'), null); assert.equal(g.run('pendingQueue().length'), 0);
   assert.deepEqual(g.touched, []);
 });
 test('queue Mega Stone: past a run of battles without a stone the chance goes up, from the run the save keeps or, with none, from its count while none of its stones is found', () => {
@@ -1394,14 +1404,14 @@ test('queue Mega Stone: past a run of battles without a stone the chance goes up
   // Count 40 and no run kept: the game starts it at 40 while no Charizardite is found. The chance, 1 % and 0.5 % more
   // for each battle from the 100th in a row, passes 0.302 at the 158th: 118 battles on
   g.state.mega.n = { charizardite: 40 };
-  assert.equal(g.run('dropLeft("charizardite-x")'), 118);
+  assert.equal(g.run('dropWins("charizardite-x").n'), 118);
   // The run the save keeps: 150 battles in a row without one leave 8
   g.state.mega.nd = { charizardite: 150 };
-  assert.equal(g.run('dropLeft("charizardite-x")'), 8);
+  assert.equal(g.run('dropWins("charizardite-x").n'), 8);
   // No run kept and the normal Y found: it starts at 0, so the X is 158 battles on
   delete g.state.mega.nd;
   g.state.mega.g = { ...g.state.mega.g, 'charizardite-y': [1, 0] };
-  assert.equal(g.run('dropLeft("charizardite-x")'), 158);
+  assert.equal(g.run('dropWins("charizardite-x").n'), 158);
   assert.deepEqual(g.touched, []);
 });
 test('queue Mega Stone: queued before the Kalos League, it waits, and is farmed once the League is won', () => {
@@ -1429,6 +1439,44 @@ test('queue Mega Stone: one that drops anywhere is farmed where its family comes
   assert.equal(g.run('enqueueStone("tyranitarite")'), true);
   assert.equal(g.run('queue.at(-1).reg'), 'kanto');
   assert.equal(g.run('queuePlan(true).pick?.ch'), 2);
+  assert.deepEqual(g.touched, []);
+});
+test('Mega Stones from a horde: since v0.6.33 each of its foes rolls for the stone until one gives it, so the odds, the wins still to go and the places count the hordes', () => {
+  const g = stoneGame();
+  const text = () => g.of(70061, 'megaDrop')[0].text;
+  assert.doesNotMatch(text(), /成群/);
+  g.ns.EVOLUTIONS[4] = [{ to: 5 }]; g.ns.EVOLUTIONS[5] = [{ to: 6 }];
+  g.ns.CONFIG.HORDE = { REGION: 'kalos', CHANCE: 1, SIZE: 5, ONLY: [703] };
+  g.ns.STORY.regionUnlocked = () => true;
+  g.phase('night');
+  // 1 - 0.99^5
+  assert.match(text(), /有 1% 几率掉落，成群（5 只）时 4\.9%（卡洛斯联盟后）$/);
+  // The 3rd roll gives Charizardite Y, the 7th the shiny X, the 10th the X. All met in hordes of five, a horde ends its
+  // rolls at a stone: three wins, though ten rolls in fives would be two
+  const rolls = { 5: [0.7, 0.5], 9: [0.2, 0.05], 12: [0.3, 0.9] };
+  g.ns.Game.fixedRoll = (key, n, k = 0) => (k === 0 ? (rolls[n] ? 0.005 : 0.5) : rolls[n][k - 1]);
+  g.state.mega.n = { charizardite: 3 };
+  const wins = () => { g.run('dropCache = { stamp: "", map: new Map() }'); return JSON.parse(g.run('JSON.stringify(dropWins("charizardite-x"))')); };
+  assert.deepEqual(Array.from(g.run('dropRuns("charizardite-x")')), [3, 4, 3]);
+  assert.deepEqual(wins(), { n: 3, about: true });
+  assert.match(stoneRowOf(g, 'charizardite-x'), /还要赢约 3 场/);
+  // Half the battles hordes: 1.75, 1.875 and 1.75 wins on average for the 3, 4 and 3 rolls
+  g.ns.CONFIG.HORDE.CHANCE = 0.5;
+  assert.deepEqual(wins(), { n: 5, about: true });
+  // The horde berry doubles their chance
+  g.ns.CONFIG.BUFF_BERRIES.pomeg = { family: 'horde', mult: 2 };
+  g.state.buffs.horde = { key: 'pomeg', until: Date.now() + 3600000 };
+  assert.deepEqual(wins(), { n: 3, about: true });
+  delete g.state.buffs.horde;
+  // A line's last form never comes as a horde: every win is one roll, and of two places meeting the family alike the one
+  // meeting its first form rolls more
+  const pool = g.ns.Adventure.zonePool;
+  g.ns.Adventure.zonePool = (node, ...rest) => (/^Route [39]$/.test(node.name) ? [{ id: 6, on: true, pct: 0.5 }] : pool(node, ...rest));
+  assert.deepEqual(wins(), { n: 10, about: false });
+  g.ns.Adventure.zonePool = (node, ...rest) => (/^Route [39]$/.test(node.name) ? [{ id: node.name === 'Route 3' ? 6 : 4, on: true, pct: 0.5 }] : pool(node, ...rest));
+  g.run('dropCache = { stamp: "", map: new Map() }');
+  assert.deepEqual(JSON.parse(g.run('JSON.stringify(dropPlaces("charizardite-x", "kanto").map((s) => [s.ch, s.exp, s.rolls]))')), [[0, 1, 3], [1, 1, 1]]);
+  assert.equal(g.run('queuePlan(true).pick.ch'), 0);
   assert.deepEqual(g.touched, []);
 });
 test('Mega Stones: a stone not found has a line of its own with which raid fight drops the kind shown, if won, and the wins still to go where it drops, kept when the row is opened', () => {
@@ -1804,6 +1852,37 @@ test('queue: names the waiting entry due next from the game weather forecast', (
   g.ns.WEATHER.hours = () => [{ at: next - 3600e3, key: 'sun' }, { at: next, key: 'rain' }];
   g.run('tick()'); assert.match(g.frames.at(-1), /60预计 (明天 )?\d\d:00 起能抓/);
 });
+test('a step of another chapter is indoors by its own scene, not by the chapter you are in', () => {
+  const g = game({ more: () => ({ SCENES: {} }) }), D = g.ns.DAYTIME, W = g.ns.WEATHER;
+  // As the game: a scene is looked up among those of the chapter given, else of the one you are in, 0 here, whose Cave is
+  // indoors; chapter 1's is open to the sky. No weather indoors
+  g.ns.SCENES.resolve = (x, ch = g.state.adv.chapter) => (x.name === 'Cave' ? { indoor: ch !== 1 } : null);
+  D.indoorNode = (n) => (typeof n.indoor === 'boolean' ? n.indoor : g.ns.SCENES.resolve(n)?.indoor ?? n.bg === 'gym');
+  W.current = (n) => (D.indoorNode(n) ? null : 'rain');
+  W.hours = (n) => [{ at: 0, key: W.current(n) }];
+  g.ns.Adventure.zonePool = (n) => [{ id: D.indoorNode(n) ? 1 : 60, on: true, pct: 10 }];
+  const at = (ch, step) => {
+    const s = JSON.stringify({ kind: 'route', wild: 1, bg: 'cave', ...step });
+    return Array.from(g.run(`[indoorStep(${s}, ${ch}), weatherAt(${s}, ${ch}), staticWeather(${ch}, ${s}), stepForecast(${ch}, ${s})[0].key, stepPool(${ch}, [${s}], 0)[0].id, NS.DAYTIME.indoorNode(routeNode(${ch}, { step: ${s}, i: 0, len: 1 }))]`));
+  };
+  const inside = [true, null, null, null, 1, true], outside = [false, 'rain', 'rain', 'rain', 60, false];
+  assert.deepEqual([at(0, { name: 'Cave' }), at(1, { name: 'Cave' })], [inside, outside]);
+  // A step that says so itself, and one with no scene, which the game judges by its background
+  assert.deepEqual([at(2, { name: 'Tower', indoor: true }), at(2, { name: 'Hall', bg: 'gym' }), at(2, { name: 'Road' })], [inside, inside, outside]);
+});
+test('weather forecast: kept for the hour, but asked for again once a roaming berry is eaten or its side changes, as it has a chapter\'s Mega Raid stay longer', () => {
+  const g = game(), H = 3600e3, hour = Math.floor(Date.now() / H) * H;
+  let asked = 0;
+  g.ns.Game.time = () => hour + 60e3;
+  // The raid's storm goes on into the next hour only while the berry works there
+  g.ns.WEATHER.hours = () => { asked++; const b = g.state.buffs.roam; return [{ at: hour, key: 'storm' }, { at: hour + H, key: b && !(b.side === 'from' && g.state.link?.side === 'to') ? 'storm' : 'sun' }]; };
+  const next = () => g.run(`stepForecast(0, { kind: 'route', name: 'Cave' })[1].key`);
+  assert.deepEqual([next(), next(), asked], ['sun', 'sun', 1]);
+  g.state.buffs.roam = { key: 'rowap', at: hour, until: hour + H, side: 'from' };
+  assert.deepEqual([next(), next(), asked], ['storm', 'storm', 2]);
+  g.state.link = { side: 'to' };
+  assert.deepEqual([next(), asked], ['sun', 3]);
+});
 test('queue: the first chapter stays day until it is cleared, so a night entry there gets no time', () => {
   const g = game({ queueMode: true, stored: { 'cc-queue': JSON.stringify([{ id: 43, reg: 'unova' }]) } });
   const hour = d => d.getHours();
@@ -2033,6 +2112,14 @@ test('queue legend zone: a page loaded again goes on in the zone the queue went 
     assert.match(n.frames.at(-1), /出来后继续/); assert.equal(n.values.has('cc-zoneRun'), false);
     for (let i = 0; i < 6; i++) n.lose();
     assert.equal(n.timers.size, 0); assert.deepEqual(n.calls, []);
+  }
+});
+test('legend zone: a Ball holds at the game\'s rate, going up from the 250th missed on, never past the cap', () => {
+  const g = game();
+  Object.assign(g.ns.CONFIG, { CAPTURE_MAX: 0.6, LEGENDARY_CAPTURE_RATE: 3, LEGEND_PITY: { FROM: 250, STEP: 0.001 } });
+  // 3 / 255, with 0.001 more at 250 missed and 0.151 more at 400
+  for (const [tries, p] of [[0, 0.0117647], [249, 0.0117647], [250, 0.0127647], [400, 0.1627647], [2000, 0.6]]) {
+    assert.ok(Math.abs(g.run(`legendBall(${tries})`) - p) < 1e-6, `${tries} missed`);
   }
 });
 test('queue legend zone: never steers a zone you went into, and waits for the week of its own form', () => {
@@ -2813,6 +2900,11 @@ test('queue target berry: a stone is farmed with the berry its family is met mos
   g.run('tick()');
   const s = JSON.parse(g.run('JSON.stringify(huntState)'));
   assert.equal(s.k, 'soon'); assert.equal(s.key, 'bluk'); assert.equal(s.from, 1); assert.ok(Math.abs(s.to - 4 / 3) < 1e-9);
+  // Hordes counted, each of their foes rolling: 1 + 0.025 × 4 rolls a battle
+  g.ns.CONFIG.HORDE = { REGION: 'kalos', CHANCE: 0.025, SIZE: 5, ONLY: [] };
+  g.ns.STORY.regionUnlocked = () => true;
+  assert.ok(Math.abs(g.run('huntMeets(1, new Set([4]), { rare: null, dex: 1 }, dropOf("charizardite-x"))') - 1.1) < 1e-9);
+  assert.equal(g.run('huntMeets(1, new Set([4]), { rare: null, dex: 1 })'), 1);
   // By day it drops nowhere, so no berry is eaten for it
   g.phase('day'); g.run('tick()');
   assert.notEqual(JSON.parse(g.run('JSON.stringify(huntState)'))?.k, 'soon');
@@ -3595,6 +3687,25 @@ test('shiny once: the battle count, the chapters unlocked, the weather hour, a b
   // A pick, first in the rows and alone in the plan
   c.run('setChoice(101, { n: 101, id: 1, who: trainerKey() })');
   assert.deepEqual(rows(), [1, 333]); assert.deepEqual(Array.from(c.run('[...landPlan().ids]')), [1]);
+});
+test('shiny once: the tables of now and those ahead follow a roaming berry eaten, which has a chapter\'s Mega Raid, and its weather, stay longer', () => {
+  const g = laterGame();
+  // Rain in the forest, by day, for as long as the berry has it
+  g.ns.WEATHER.current = (node) => (node?.bg === 'forest' && g.state.buffs.roam?.until > g.ns.Game.now() ? 'rain' : 'sun');
+  g.run('previewWild = (node) => ({ kind: "guess", level: 5, entries: [{ id: node.bg !== "forest" ? 1 : ns.WEATHER.current(node) === "rain" ? 60 : 333, p: 1 }] })');
+  const now = () => Array.from(g.run('shinyOptions(101)'), (o) => o.id).sort((a, b) => a - b);
+  // What the forest gives ahead and from which hour on (the cave is drawn again at night, giving 1 as now)
+  const ahead = () => Array.from(g.run('shinyLater(101)')).filter((o) => o.id !== 1).map((o) => [o.id, (o.at - g.base) / g.H]);
+  assert.deepEqual([now(), ahead()], [[1, 333], []]);
+  assert.equal(g.run('laterReady(101, 1)'), true);
+  g.state.buffs.roam = { key: 'rowap', at: g.base - g.H, until: g.base + g.H };
+  assert.equal(g.run('laterReady(101, 1)'), false);
+  // Rain now, and 333 again once it is over
+  assert.deepEqual([now(), ahead()], [[1, 60], [[333, 1]]]);
+  // Another one adds its hour to it, up to the night, which shuts the forest until hour 10
+  g.state.buffs.roam = { ...g.state.buffs.roam, until: g.base + 2 * g.H };
+  assert.equal(g.run('laterReady(101, 1)'), false);
+  assert.deepEqual([now(), ahead()], [[1, 60], [[333, 10]]]);
 });
 test('shiny once: the look ahead follows a berry eaten, a species registered under one and a new weather', () => {
   const g = laterGame();
@@ -4511,16 +4622,16 @@ test('names: with the game\'s own form mapping, an Unown letter still goes by it
 // ---------- Game text in the panel's language ----------
 // The game's strings as its language packs have them (French source → that language), and its item names by id
 const GAME_DICTS = {
-  en: { 'Forêt de Jade': 'Viridian Forest', 'Badge Âme': 'Soul Badge', Grotte: 'Cave', Pluie: 'Rain', Brume: 'Fog', Brouillard: 'Fog', Nuit: 'Night' },
-  'zh-Hans': { 'Forêt de Jade': '常磐森林', 'Badge Âme': '粉红徽章', Pluie: '下雨', Brume: '雾', Brouillard: '起雾', Nuit: '夜晚' },
+  en: { 'Forêt de Jade': 'Viridian Forest', 'Badge Âme': 'Soul Badge', Grotte: 'Cave', Pluie: 'Rain', Brume: 'Fog', Brouillard: 'Fog', 'Champ Psychique': 'Psychic Terrain', Nuit: 'Night' },
+  'zh-Hans': { 'Forêt de Jade': '常磐森林', 'Badge Âme': '粉红徽章', Pluie: '下雨', Brume: '雾', Brouillard: '起雾', 'Champ Psychique': '精神场地', Nuit: '夜晚' },
 };
 const GAME_ITEMS = { en: { venusaurite: 'Venusaurite' }, 'zh-Hans': { venusaurite: '妙蛙花进化石' } };
 // The same strings as the game's language files write them: minified, keys bare or in "" or '', values in "", '' or ``
 const LANG_FILE_TEXT = {
   'zh-Hans': '(window.I18N_DATA=window.I18N_DATA||{})["zh-Hans"]={pokemon:{1:["妙蛙种子","种子宝可梦","它会吸收背上种子里储存着的营养成长。"],3:["妙蛙花","种子宝可梦","花朵散发出迷人的香味。"]},moves:{"vine-whip":"藤鞭",rollout:"滚动"},items:{"fire-stone":"火之石",venusaurite:"妙蛙花进化石"}};'
-    + '(window.I18N=window.I18N||{})["zh-Hans"]={"Forêt de Jade":"常磐森林",\'Badge Âme\':\'粉红徽章\',Pluie:"下雨",Brume:"雾",Brouillard:`起雾`,Nuit:"夜晚","Il s\'ouvre à la réception.":"收到后立即打开。"};\n',
+    + '(window.I18N=window.I18N||{})["zh-Hans"]={"Forêt de Jade":"常磐森林",\'Badge Âme\':\'粉红徽章\',Pluie:"下雨",Brume:"雾",Brouillard:`起雾`,"Champ Psychique":"精神场地",Nuit:"夜晚","Il s\'ouvre à la réception.":"收到后立即打开。"};\n',
   en: '(window.I18N_DATA=window.I18N_DATA||{}).en={pokemon:{1:["Bulbasaur","Seed Pokémon","It grows by absorbing the nutrients stored in its seed."]},moves:{"vine-whip":"Vine Whip"},items:{"fire-stone":"Fire Stone",venusaurite:"Venusaurite"}};'
-    + '(window.I18N=window.I18N||{}).en={"Forêt de Jade":"Viridian Forest",\'Badge Âme\':\'Soul Badge\',Grotte:"Cave",Pluie:"Rain",Brume:"Fog",Brouillard:"Fog",Nuit:"Night"};\n',
+    + '(window.I18N=window.I18N||{}).en={"Forêt de Jade":"Viridian Forest",\'Badge Âme\':\'Soul Badge\',Grotte:"Cave",Pluie:"Rain",Brume:"Fog",Brouillard:"Fog","Champ Psychique":"Psychic Terrain",Nuit:"Night"};\n',
 };
 // The panel over a game playing in `gameKey` (fr: no pack loaded), with its translation, the names it replaced at start
 // in its own language (weathers, day phases, items) and the panel's own render step; `files` serves language files
@@ -4528,7 +4639,7 @@ function panelLangPage({ panel = 'zh', gameKey = 'en', stored = {}, files = { 'z
   const names = source.slice(source.indexOf('  // ---------- Pokémon names,'), source.indexOf('  // ---------- Static sprites'));
   const at = source.indexOf('    const names = loadNames(lang);'), step = source.slice(at, source.indexOf('    let html;', at));
   const dict = GAME_DICTS[gameKey] || {}, t = (s) => dict[s] ?? s;
-  const types = { rain: { name: t('Pluie'), icon: '🌧️' }, fog: { name: t('Brouillard'), icon: '🌫️' } };
+  const types = { rain: { name: t('Pluie'), icon: '🌧️' }, fog: { name: t('Brouillard'), icon: '🌫️' }, psyche: { name: t('Champ Psychique'), icon: '🔮' } };
   const phases = [{ key: 'night', name: t('Nuit'), icon: '🌙' }];
   const ns = {
     I18n: { lang: gameKey }, _t: t, ITEM_NAMES: { venusaurite: GAME_ITEMS[gameKey]?.venusaurite || 'Florizarrite' },
@@ -4577,6 +4688,7 @@ test('panel language: with the game in English, a Chinese panel shows places, we
   const zh = p.texts();
   // Fog and Brume are both "Fog" in English: the weather is still the one the game shows
   assert.deepEqual({ ...zh, raid: undefined }, { chapter: '常磐森林', missing: 'Cave', rain: '下雨', fog: '起雾', night: '夜晚', stone: '妙蛙花进化石', raid: undefined });
+  assert.equal(p.run('weatherInfo("psyche").name'), '精神场地');
   for (const s of ['常磐森林', '粉红徽章', '下雨', '妙蛙花进化石']) assert.ok(zh.raid.includes(s), `${s} in ${zh.raid}`);
   assert.doesNotMatch(zh.raid, /[A-Za-z]/);
   // One download, drawn once it came in; the dictionary is not stored
@@ -5032,7 +5144,7 @@ function pusherGame({ stored = {} } = {}) {
 function game_({ stored, CP, rafs, next }) {
   return game({
     stored: { 'cc-tab': '"slots"', 'cc-casinoView': '"push"', ...stored },
-    more: () => ({ CasinoPushOn: () => true }),
+    more: () => ({ CasinoPushOn: () => true, Underground: {} }),
     globals: {
       window: { CoinPusher: CP },
       requestAnimationFrame: (fn) => { const id = next(); rafs.set(id, fn); return id; },
@@ -5334,6 +5446,29 @@ test('coin pusher: the prizes to come are the game\'s fixed rolls, with the meda
   assert.deepEqual(Array.from(fates, (o) => [o.id, o.fate]), [['gem', 'win'], ['alakazite', null]]);
   live.coins[1].x = 150;
   assert.equal(p.g.run('pushForecast().items[0].fate'), 'lose');
+});
+test('coin pusher: an unusable sky gem takes roll 4 among usable types of its tier, keeping the draw if none fit', () => {
+  const p = pusherGame(), { g } = p, G = g.ns.Game;
+  p.open();
+  G.sandbox = (state, fn) => { const real = G.S; G.S = state; try { return fn(); } finally { G.S = real; } };
+  g.ns.Underground.gemUsable = (key) => {
+    if (['normal:0', 'fire:3', 'water:3', 'psychic:3'].includes(key)) return true;
+    G.S.pension ||= { mons: [] };
+    return key === 'bug:3' && G.S.mons.some((m) => m.base === 493 && m.type === 'bug');
+  };
+  // Fire stays, Bug becomes Water (second of Fire, Water, Psychic), and there is no replacement for rare Flying.
+  G.fixedRoll = skyRolls({ 0: [0.1, 0.99, 0.07, 0, 0.95], 1: [0.1, 0.99, 0.62, 0.9, 0.4], 2: [0.1, 0.95, 0.5, 0, 0.7] });
+  g.run('pushGoalToggle("gem-water:3")');
+  const forecast = () => g.run('pushForecast()'), f = forecast();
+  assert.deepEqual(Array.from(f.next.slice(0, 3), (x) => [x.type, x.tier]), [['fire', 3], ['water', 3], ['flying', 2]]);
+  assert.equal(f.goals[0].g.n, 2);
+  assert.equal(g.state.pension, undefined);
+  // A gem already on the table is not drawn again, even when its type is no longer usable.
+  assert.deepEqual([f.items[0].type, f.items[0].tier], ['fire', 1]);
+  g.state.mons.push({ base: 493, type: 'bug' });
+  const changed = forecast();
+  assert.equal(changed.next[1].type, 'bug');
+  assert.equal(changed.goals[0].g, null);
 });
 test('coin pusher: a goal is pushed first and its next one shown; once the game counts it won, auto drop stops', () => {
   const p = pusherGame({ stored: { 'cc-pushKeep': '100' } });
@@ -5996,13 +6131,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  // Turned off, the script touches nothing'));
-  const window = { BUILD: 'd26d21e3d6' };
+  const window = { BUILD: '85caf67db8' };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=d26d21e3d6`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=d26d21e3d6`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=85caf67db8`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=85caf67db8`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -7430,9 +7565,9 @@ function battleGame({ mons, need, strong = (m) => m.power, rule = null, pace = n
     const keys = new Set(), kept = [];
     return list.filter((u) => { const m = getMon(u), k = species(m); if (!k || keys.has(k) || kept.some((x) => apart(m, x))) return false; keys.add(k); kept.push(m); return true; });
   };
-  let dice = null;
+  let dice = null, boxed = false;
   Object.assign(G, {
-    sandbox: (state, fn) => { const real = G.S; G.S = state; try { return fn(); } finally { G.S = real; } },
+    sandbox: (state, fn) => { const real = G.S; G.S = state; boxed = state !== real; try { return fn(); } finally { G.S = real; boxed = false; } }, inSandbox: () => boxed,
     awayDice: (seed) => ({ seed: +String(seed).split('|').pop() }), setDice: (d) => { dice = d; }, now, setClock: (t) => { clock = t; },
     enterRegion: () => false, healTeam: () => {}, activeTeam: () => G.S.team, maxHp: () => 100, can: () => null, statsOf: (m) => ({ hp: m.power }),
     teamMons: () => G.S.team.map(getMon).filter(Boolean), curHp: (m) => m.hp ?? 100,
@@ -7820,7 +7955,7 @@ test('battles: a best team not clearly better than the team in place says about 
   // From run 1000 (40 past a round of 60) on, the even runs under `more` of each 60
   assert.deepEqual([await row(6), await row(20)], [true, false]);
 });
-test('battles: a result tells the weather and night its runs were played in, and once either is another there, to work it out again', async () => {
+test('battles: a result tells the weather its runs were played in, and once it is another there, to work it out again; the hour, which a zone does not go by, is neither told nor asked about', async () => {
   const g = battleGame({ need: () => 60, mons: fillers() });
   let w = 'rain';
   g.adv.zone = { id: 145 };
@@ -7836,7 +7971,7 @@ test('battles: a result tells the weather and night its runs were played in, and
   w = 'rain';
   assert.ok(!next().includes('cc-btlo cc-btsky'));
   g.phase('night');
-  assert.match(next(), /cc-btlo cc-btsky">[^<]*\[night\][^<]*\[day\]/);
+  assert.ok(!next().includes('cc-btlo cc-btsky') && !row().includes('[night]'));
 });
 test('battles: a legend\'s fight is worked out for the weather it has from the chapter the game is in then; from another, its card says beside that which it would be, and only in the fight that the chance is out of date', async () => {
   const g = battleGame({ need: () => 60, mons: fillers() });
@@ -7857,36 +7992,75 @@ test('battles: a legend\'s fight is worked out for the weather it has from the c
   at({ chapter: 0 });
   assert.deepEqual(line(), ['cc-btc cc-btlo cc-btsky', says('btSkyNow', 'rain', 'sun')]);
 });
-test('battles: a fight played as at its opening tells that hour\'s weather and night, and is out of date only once that hour is another', async () => {
+test('battles: a fight played as at its opening tells that hour\'s weather and a night zone\'s night, and is out of date only once that hour is another', async () => {
   const opens = Date.now() + 5 * 3600e3;
   const g = battleGame({ need: () => 60, shut: (t) => t < opens, mons: fillers() });
-  // Rain by day now, and at its opening what the forecast and the clock say
-  let sky = 'sun', then = 'night';
+  // Rain by day now, and at its opening, by night, what the forecast says
+  let sky = 'sun';
   const open = () => g.ns.Game.now() >= opens;
+  g.ns.LegendZones.get(145).when = 'night';
   Object.assign(g.ns.WEATHER, { current: () => (open() ? sky : 'rain'), hours: () => [], info: (k) => ({ name: k, icon: '' }) });
-  g.ns.DAYTIME.phase = () => ({ key: open() ? then : 'day' });
+  g.ns.DAYTIME.phase = () => ({ key: open() ? 'night' : 'day' });
   const r = await battleOf(g), row = () => { delete r.skyNow; return rowOf(g, '(x) => x.key === "zone:145"'); };
   assert.deepEqual([r.sky.w, r.sky.night], ['sun', true]);
   assert.ok(row().includes(g.run('T().btAtOpen')) && !row().includes('cc-btlo cc-btsky'));
   sky = 'storm';
   assert.match(row(), /<div class="cc-btc cc-btsky">[^<]*\[sun\][^<]*\[storm\]/);
-  then = 'day';
+  // Gone into from here, that is the weather it will have
+  g.adv.zone = { id: 145 };
   assert.ok(row().includes(g.run('T().btSkyThen("", "")').slice(0, 5)) && row().includes('cc-btlo cc-btsky'));
   assert.equal(g.clock(), null);
 });
 test('battles: a fight worked out while open and shut now goes by what its next opening will be, not by now', async () => {
-  // Open by night only; it shuts by day, and by its next opening it is night again
-  let shut = false, then = 'night';
+  // It shuts with rain, and by its next opening the sun is back
+  let shut = false, then = 'sun';
   const opens = Date.now() + 5 * 3600e3, closed = (t) => shut && t < opens;
   const g = battleGame({ need: () => 60, shut: closed, mons: fillers() });
-  g.ns.DAYTIME.phase = () => ({ key: closed(g.ns.Game.now()) ? 'day' : then });
+  Object.assign(g.ns.WEATHER, { current: () => (closed(g.ns.Game.now()) ? 'rain' : then), hours: () => [], info: (k) => ({ name: k, icon: '' }) });
+  g.adv.zone = { id: 145 };
   const r = await battleOf(g), row = () => { delete r.skyNow; return rowOf(g, '(x) => x.key === "zone:145"'); };
-  assert.deepEqual([r.when, r.sky.night], [null, true]);
+  assert.deepEqual([r.when, r.sky.w], [null, 'sun']);
   shut = true;
-  assert.ok(!row().includes('cc-btlo cc-btsky'));
-  then = 'day';
+  assert.ok(!row().includes('cc-btlo cc-btsky') && !row().includes('[rain]'));
+  then = 'storm';
   assert.ok(row().includes(g.run('T().btSkyThen("", "")').slice(0, 5)));
   assert.equal(g.clock(), null);
+});
+test('battles: on the copy a run is played on, by night the steps of a gym, a League and a roaming legend are told so, as the game leaves the hour out there, and those of a zone or a raid never; a Mega zone\'s step has its damage by type', () => {
+  const g = gymGame({ mons: [{ uid: 'a', id: 70, level: 38 }], need: () => 30 });
+  Object.assign(g.ns.STORY.CHAPTERS[1], { league: true });
+  g.ns.STORY.CHAPTERS[1].steps[0].roam = 641;
+  Object.assign(g.ns.LegendZones.get(145), { weather: 'psyche', weatherDamage: { psychic: 1.1 } });
+  // The night of each step as the game's battle reads it there, after the run is laid out
+  const laid = (f) => g.run(`(f) => { const G = NS.Game, state = JSON.parse(JSON.stringify(G.S)); return G.sandbox(state, () => { state.adv.zone = null; btStage(f, state.adv, f.ch); return JSON.stringify(state.adv.nodes.map((n) => [!!NS.WEATHER.nightHere(n), n.weatherDamage || null])); }); }`)(f);
+  const fights = [{ kind: 'gym', ch: 1, from: 1, gym: true }, { kind: 'league', reg: 'unova', tier: 1 }, { kind: 'roam', id: 641, ch: 1, at: { ch: 1 } }];
+  for (const night of [false, true]) {
+    g.phase(night ? 'night' : 'day');
+    for (const f of fights) {
+      const nodes = JSON.parse(laid(f));
+      assert.ok(nodes.length && nodes.every(([dark]) => dark === night), `${f.kind} by ${night ? 'night' : 'day'}`);
+    }
+    assert.deepEqual(JSON.parse(laid({ kind: 'zone', id: 145, foe: 145 })), [[false, { psychic: 1.1 }]]);
+    assert.equal(g.run('btNight({ kind: "raid" })'), false);
+  }
+  // A zone that opens by night is a night one at any hour
+  g.phase('day');
+  g.ns.LegendZones.get(145).when = 'night';
+  assert.deepEqual(JSON.parse(laid({ kind: 'zone', id: 145, foe: 145 })).map(([dark]) => dark), [true]);
+});
+test('battles: a legend tried 250 times or more is fought on a copy that has none counted, so that its Ball, whose rate is put to 0, cannot hold there; the save keeps its count', async () => {
+  const g = battleGame({ need: () => 60, mons: fillers() }), step = g.ns.Adventure.step, seen = new Set();
+  g.state.legTries = { 145: 400 };
+  g.ns.Adventure.step = () => { seen.add(JSON.stringify([g.ns.Game.S.legTries, g.ns.Game.S.adv.battle?.rate ?? 0])); return step(); };
+  await battleOf(g);
+  assert.deepEqual([...seen], ['[{},0]']);
+  assert.deepEqual(g.state.legTries, { 145: 400 });
+});
+test('battles: a Mega Raid ahead of its day is met in an open zone of its region that has no night of its own', () => {
+  const g = battleGame({ need: () => 60, mons: fillers() }), LZ = g.ns.LegendZones;
+  LZ.ZONES = [{ id: 1, region: 'kalos', when: 'night' }, { id: 2, region: 'kalos', moon: 'full' }, { id: 3, region: 'unova' }, { id: 4, region: 'kalos' }, { id: 5, region: 'kalos' }];
+  Object.assign(LZ, { get: () => ({ region: 'kalos' }), over: (id) => id === 4, shut: () => false });
+  assert.equal(g.run('btStandIn({ id: 77191, level: 100 }).id'), 5);
 });
 test('battles: a chapter\'s Mega Raid has the weather it has from the chapter you are in, a gym that of its way\'s, in its runs and after', async () => {
   const { g } = chapterRaidGame({ mons: [{ uid: 'megaA', id: 70031, power: 100 }, ...fillers()] });
@@ -8124,6 +8298,19 @@ test('battles: past Elite V the ✦ step is listed and played as the game plays 
   await battleOf(g1, 'elite');
   assert.deepEqual(seen1[0], [1, undefined, 5]);
   assert.equal(g1.state.elite, undefined);
+});
+test('battles: Elite V already won, which since v0.6.33 can be fought again for nothing, is not listed; the ✦ step past it still is', () => {
+  const g = battleGame({ elite: true, need: () => 140, mons: fillers() }), cx = { stage: 0 };
+  Object.assign(g.ns.LegendZones, { eliteBest: () => 5, eliteReplay: () => true, chromaStage: () => cx.stage });
+  const tiers = () => JSON.parse(g.run('JSON.stringify(btFights().filter((x) => x.kind === "elite").map((x) => x.tier))'));
+  assert.deepEqual(tiers(), []);
+  cx.stage = 2;
+  assert.deepEqual(tiers(), [6]);
+  // Its shiny caught: nothing is left to win there
+  cx.stage = 3;
+  assert.deepEqual(tiers(), []);
+  g.ns.LegendZones.eliteBest = () => 4;
+  assert.deepEqual(tiers(), [5]);
 });
 // The battle port (btEngine) on the fake, put in place of the one the page makes: a port that plays the fake's own
 // battles agrees with the game; one ending them the other way, or failing, must not reach the odds; one meeting a
@@ -9132,11 +9319,75 @@ test('Mega Raids: which fight from now drops each stone, if won, follows the gam
   // Up now till the slot ends; 3 hours on too, but dry then; 4 the second of a run, so off; 5 on, raining again
   g.ns.WEATHER.hours = () => [{ at: t0 - HOUR, key: 'rain' }, { at: (s0 + 1) * HOUR, key: 'sun' }, { at: (s0 + 5) * HOUR, key: 'rain' }];
   g.run('wxCache = { hour: -1, map: new Map() }; raidTimeCache = { stamp: "", map: new Map() }');
-  assert.deepEqual(JSON.parse(g.run('JSON.stringify(raidTimes("slowbronite"))')), [{ at: t0, until: (s0 + 1) * HOUR, now: true }, { at: (s0 + 5) * HOUR, until: (s0 + 6) * HOUR, now: false }]);
+  assert.deepEqual(JSON.parse(g.run('JSON.stringify(raidTimes("slowbronite"))')), [{ at: t0, until: (s0 + 1) * HOUR, now: true, ep: s0 }, { at: (s0 + 5) * HOUR, until: (s0 + 6) * HOUR, now: false, ep: s0 + 5 }]);
   // Its chapter not reached, it does not come up
   g.adv.unlocked = 0;
   assert.equal(g.run('raidTimes("slowbronite").length'), 0);
   assert.deepEqual(live.banned, []);
+});
+test('Mega Raids: since v0.6.33 a raid stays a second hour when a roaming berry worked at any moment of its own', () => {
+  const { g, live, t0, s0 } = chapterRaidGame({ mons: fillers() }), MIN = 60000;
+  Object.assign(g.ns.CONFIG, { BUFF_STACK: 8, BUFF_MIN: 60 });
+  g.ns.WEATHER.hours = () => [{ at: t0 - 2 * HOUR, key: 'rain' }];
+  let on = [];
+  g.ns.WEATHER.chance = (key, slot) => (key === 'mraid:slowbronite' && on.includes(slot - s0) ? 0.01 : 0.5);
+  // Its raids as [own slot, from, until, up now], in hours from the slot under way; only the berry changes in between
+  const times = (slots, roam = null, link = null) => {
+    if (slots.join() !== on.join()) { on = slots; g.run('raidTimeCache = { stamp: "", map: new Map() }'); }
+    g.state.buffs = roam ? { roam: { key: 'rowap', ...roam } } : {}; g.state.link = link;
+    return JSON.parse(g.run('JSON.stringify(raidTimes("slowbronite"))')).map((x) => [x.ep - s0, x.at / HOUR - s0, x.until / HOUR - s0, x.now]);
+  };
+  // Never eaten
+  assert.deepEqual(times([0, 3]), [[0, 0.5, 1, true], [3, 3, 4, false]]);
+  // Working now, up to before the next raid, then up to into it
+  assert.deepEqual(times([0, 3], { at: t0 - 5 * MIN, until: t0 + 55 * MIN }), [[0, 0.5, 2, true], [3, 3, 4, false]]);
+  assert.deepEqual(times([0, 3], { at: t0 - 5 * MIN, until: (s0 + 3) * HOUR + MIN }), [[0, 0.5, 2, true], [3, 3, 5, false]]);
+  // Two raids an hour apart: the first one's second hour, then one of its own
+  assert.deepEqual(times([0, 2], { at: t0, until: t0 + HOUR }), [[0, 0.5, 2, true], [2, 2, 3, false]]);
+  // Its own hour over: eaten in its last minute it is still up, for this hour; eaten since, it is not
+  assert.deepEqual(times([-1], { at: s0 * HOUR - MIN, until: (s0 + 1) * HOUR - MIN }), [[-1, 0.5, 1, true]]);
+  assert.deepEqual(times([-1], { at: s0 * HOUR, until: (s0 + 1) * HOUR }), []);
+  // Worn off since, it keeps that raid up and not the next one
+  assert.deepEqual(times([-1, 3], { at: (s0 - 1) * HOUR - 50 * MIN, until: (s0 - 1) * HOUR + 10 * MIN }), [[-1, 0.5, 1, true], [3, 3, 4, false]]);
+  // Worn off before the raid's hour
+  assert.deepEqual(times([-1], { at: (s0 - 3) * HOUR, until: (s0 - 1) * HOUR }), []);
+  // The berry before the one eaten last counts (was), and one with no start is as old as a full stack
+  assert.deepEqual(times([-1], { at: t0 - MIN, until: t0 + HOUR, was: [(s0 - 2) * HOUR, s0 * HOUR - 30 * MIN] }), [[-1, 0.5, 1, true]]);
+  assert.deepEqual(times([-1], { until: t0 + 10 * MIN }), [[-1, 0.5, 1, true]]);
+  // Eaten on the side an unfinished link left from, it does nothing on the side the link opened
+  assert.deepEqual(times([-1], { until: t0 + 10 * MIN, side: 'from' }, { side: 'to' }), []);
+  assert.deepEqual(times([-1], { until: t0 + 10 * MIN, side: 'from' }, { side: 'from' }), [[-1, 0.5, 1, true]]);
+  // Its row on the Battles page
+  times([0], { at: t0, until: t0 + HOUR });
+  assert.equal(g.run('btFights().find((x) => x.kind === "mch").until'), (s0 + 2) * HOUR);
+  assert.ok(rowOf(g, '(x) => x.kind === "mch"').includes(g.run(`T().raidNow(fmtAt(${(s0 + 2) * HOUR}))`)));
+  assert.deepEqual(live.banned, []);
+});
+test('queue Mega Raid: a raid the berry keeps up a second hour is the same one, made ready or set aside; the chapter\'s next raid, and another chapter\'s, is a new one', () => {
+  const { g, t0, s0 } = chapterRaidGame({ mons: fillers(), trainer: true, on: [0, 2], rolls: { 'mraid:slowbronite': { 1: [0.5, 0.01] } } });
+  Object.assign(g.ns.CONFIG, { BUFF_STACK: 8, BUFF_MIN: 60 });
+  g.ns.WEATHER.hours = () => [{ at: t0 - HOUR, key: 'rain' }];
+  g.ns.WEATHER.chance = (key, slot) => ((key === 'mraid:slowbronite' ? [0, 2] : [1]).includes(slot - s0) ? 0.01 : 0.5);
+  g.state.buffs = { roam: { key: 'rowap', at: t0, until: t0 + 10 * 60000 } };
+  let now = t0;
+  Object.assign(g.ns.Game, { time: () => now, now: () => now });
+  g.run('enqueueStone("slowbronite"); auto = false; qauto = true; tick()');
+  const go = () => JSON.parse(g.run('JSON.stringify([raidGo.ep, raidGo.tries])'));
+  assert.deepEqual(go(), [s0, 1]);
+  now = t0 + HOUR; g.run('tick()');
+  assert.deepEqual(go(), [s0, 1]);
+  now = t0 + 2 * HOUR; g.run('tick()');
+  assert.deepEqual(go(), [s0 + 2, 0]);
+  // Set aside in its first hour
+  now = t0;
+  const aside = () => g.run('[!!raidSkipped("slowbronite"), !!raidSkipped("lucarionite"), stoneDue()]').join();
+  g.run('raidSkip.set("slowbronite", { ep: raidUp("slowbronite").ep, why: "sim" })');
+  assert.equal(aside(), 'true,false,false');
+  now = t0 + HOUR;
+  assert.equal(g.run('raidUp("lucarionite").ep'), s0 + 1);
+  assert.equal(aside(), 'true,false,false');
+  now = t0 + 2 * HOUR;
+  assert.equal(aside(), 'false,false,true');
 });
 test('Mega Raids: past a run of wins without a stone its chance goes up, from the runs the save keeps or, with none, from the raid\'s count; once the normal stone is found every boss is shiny', () => {
   const { g, live } = chapterRaidGame({ mons: fillers() });
@@ -9231,7 +9482,7 @@ test('queue Mega Raid: a fight lost moves the raid on to its next fight, yet cou
   for (let i = 0; i < 4; i++) fight(false);
   assert.match(g.frames.at(-1), /slowbronite第 4 场打赢就掉/);
   fight(false);
-  assert.match(g.frames.at(-1), /slowbronite的超级团体战连输 5 场，退出，这一小时不打/);
+  assert.match(g.frames.at(-1), /slowbronite的超级团体战连输 5 场，退出，这次不打/);
   g.fire(); assert.deepEqual(g.calls.at(-1), ['go', 0]);
   assert.equal(g.run('stoneDue()'), false);
   assert.deepEqual(live.banned, []);
@@ -9244,7 +9495,7 @@ test('queue Mega Raid: a Mega Raid whose best team wins less often than the leas
   const p = g.run('btRes["mch:slowbronite:"].best.wins / btRes["mch:slowbronite:"].best.n');
   assert.ok(p > 0.05 && p < 0.3, String(p));
   g.run('tick()');
-  assert.match(g.frames.at(-1), new RegExp(`slowbronite：最佳队伍胜率 ${Math.round(p * 100)}%，低于 30%，这一小时不打`));
+  assert.match(g.frames.at(-1), new RegExp(`slowbronite：最佳队伍胜率 ${Math.round(p * 100)}%，低于 30%，这次不打`));
   assert.equal(g.run('stoneDue()'), false);
   assert.equal(g.state.eventTeams['zone:9070801'], undefined);
   assert.ok(!g.calls.some((c) => c[0] === 'zone'));
@@ -10192,6 +10443,7 @@ function raidGame({ mons, held, friends = [], raids, used = [] }) {
     },
   }) });
   const G = g.ns.Game, FL = g.ns.FriendLend, RD = g.ns.Raids, accepted = () => g.ns.Cloud.friends.list.filter((x) => x.status === 'accepted');
+  const raidPower = (m) => m.power * (m.statMult || 1) * (m.shiny ? 1 + (m.sb ?? 10) / 100 : 1);
   const lends = () => accepted().flatMap((x) => x.lend.map((m, i) => ({ ...m, uid: `f:${x.uid}:${i}`, level: 100, lent: { from: x.uid, name: x.name, u: String(i) } })));
   const getMon = (u) => (FL.isCopy(u) ? G.S.fl.copies[u] || lends().find((m) => m.uid === u) : G.S.mons.find((m) => m.uid === u)) || null;
   const rec = () => { const R = (G.S.raids ||= { done: {}, pick: {}, bots: {}, botsV: 3, allies: [] }); R.reads = (R.reads || 0) + 1; return R; };
@@ -10206,7 +10458,7 @@ function raidGame({ mons, held, friends = [], raids, used = [] }) {
     eventTeam: (key) => { const list = (G.S.eventTeams[key] ||= []); for (let i = list.length - 1; i >= 0; i--) if (!getMon(list[i])) list.splice(i, 1); return list; },
   });
   Object.assign(g.ns.Adventure, {
-    ensure: () => G.S.adv, counterParts: (m) => ({ value: m.power * (m.statMult || 1), dot: 0, para: 0 }),
+    ensure: () => G.S.adv, counterParts: (m) => ({ value: raidPower(m), dot: 0, para: 0 }),
     startRaid: (r) => {
       const S = G.S, R = rec(), lent = G.eventTeam(teamKey(r)).filter(FL.isCopy).length;
       if (lent > 4 || G.eventTeam(teamKey(r)).length - lent > 2) throw new Error('more than the raid takes');
@@ -10220,7 +10472,7 @@ function raidGame({ mons, held, friends = [], raids, used = [] }) {
     step: () => {
       const S = G.S, adv = S.adv, hp = 400 + 100 * (dice.seed % 3);
       if (!adv.battle) { const n = adv.nodes[0]; adv.battle = { turn: 0, rate: n.rate, enemies: [{ hp, max: hp, nocatch: !!n.nocatch }] }; return [{ type: 'battleStart' }]; }
-      const b = adv.battle, power = [...RD.mine(adv.event.reg).slice(0, 2).map(getMon), ...rec().allies].reduce((s, m) => s + m.power * (m.statMult || 1), 0);
+      const b = adv.battle, power = [...RD.mine(adv.event.reg).slice(0, 2).map(getMon), ...rec().allies].reduce((s, m) => s + raidPower(m), 0);
       b.turn++;
       b.enemies[0].hp -= power;
       if (b.enemies[0].hp <= 0) {
@@ -10309,6 +10561,18 @@ test('raids: of two friends lending the same Pokémon the one stronger with the 
     friends: [lender('ash', 'Ash', 200, [100]), lender('brock', 'Brock', 200, [95], { pts: 80 })],
   }), 'raid');
   assert.deepEqual([Array.from(r.best.uids), Math.round(3 * r.best.turns)], [['a', 'b', 'f:brock:0'], 4]);
+});
+test('raids: a borrowed shiny keeps its owner’s bonus in the matchup and the fight, on top of friendship', async () => {
+  // Beside 395 power it takes 105 to beat the middle boss in one turn. Ash lends 102 with no shiny bonus,
+  // Brock 77 × 1.15 × 1.20 = 106.26. Without the owner’s bonus neither would be picked for that win.
+  const ash = lender('ash', 'Ash', 200, [102]), brock = lender('brock', 'Brock', 200, [77], { pts: 80 });
+  Object.assign(ash.lend[0], { shiny: true, sb: 0 });
+  Object.assign(brock.lend[0], { shiny: true, sb: 20 });
+  const r = await battleOf(raidGame({
+    mons: ['a', 'b'].map((uid, i) => ({ uid, id: 101 + i, power: 100 })), held: ['a', 'b'], raids: raidRec(65, 65), friends: [ash, brock],
+  }), 'raid');
+  assert.deepEqual(lentIn(r.best.uids), ['f:brock:0']);
+  assert.equal(Math.round(3 * r.best.turns), 4);
 });
 test('raids: a best team no surer than the one in place but faster is offered for that, not as about the same, the borrowed left out for stronger trainers; all runs are played at the moment the search starts', async () => {
   const g = raidGame({
@@ -10679,19 +10943,20 @@ test("tastes: the guide's pick by role, the other attack disliked; a form it lac
 });
 
 // The game's world trade as the panel reads it: WorldTrade's shiny trades a day by rarity, the market's mood by the
-// hour (moods, by the hour's index: 1 unless given; its speed 1) and a trainer's delay for one of your shinies (delays,
-// by its uid and the species wanted), the save's offers and count of the day (kept since the game started the day
-// over, once, unless reset is false) and its Pokémon. A species' rarity is its id's hundreds less one: 1xx common, 2xx
-// uncommon, 3xx rare
+// hour (moods, by the hour's index: 1 unless given; its speed 1) and a trainer's delay and demand for one of your
+// shinies (delays and demands, by its uid and the species wanted), the save's offers and count of the day (kept since
+// the game started the day over, once, unless reset is false) and its Pokémon. A species' rarity is its id's hundreds
+// less one: 1xx common, 2xx uncommon, 3xx rare
 const tradeTier = (id) => Math.floor((id % 1e4) / 100) - 1;
-function tradeGame({ outs = [], worldDay, reset = true, mons = [], moods = {}, speeds = {}, delays = {} } = {}) {
+function tradeGame({ outs = [], worldDay, reset = true, mons = [], moods = {}, speeds = {}, delays = {}, demands = {} } = {}) {
   const g = game({ more: () => ({ WorldTrade: {
     caps: () => [2, 2, 1], tier: (id) => Math.min(2, tradeTier(id)), mood: (t) => moods[Math.floor(t / HOUR)] ?? 1,
     speed: (t) => speeds[Math.floor(t / HOUR)] ?? 1, delayMin: (m, want) => delays[`${m.uid}>${want}`] ?? null,
+    shinyDemand: (m, want) => demands[`${m.uid}>${want}`] ?? 0,
   } }) });
   Object.assign(g.state, { worldOuts: outs, worldDay, mons, ...(reset && { worldReset1912: 1 }) });
-  g.ns.CONFIG.WORLD_TRADE = { SHINY_TICK: [0, 20, 8, 3], SHINY_TICK_FIRST: [0, 0.07, 0.17, 0.8], SHINY_TICK_DECAY: 0.82, SHINY_TICK_P: [0, 0.012, 0.012, 0.12],
-    SHINY_SURE: [0, 0, 0, 1], SHINY_TARGET: [180, 180, 90, 30], SHINY_AFTER: 0.25, SHINY_MIN: 3, SHINY_SLOW: 3, SHINY_LIFE: 180, JITTER: 0.2 };
+  g.ns.CONFIG.WORLD_TRADE = { SHINY_TICK: [0, 20, 8, 12], SHINY_TICK_FIRST: [0, 0.06, 0.13, 0.8], SHINY_TICK_DECAY: 0.82, SHINY_TICK_P: [0, 0.009, 0.009, 0.12],
+    SHINY_SURE: [0, 0, 0, 1], SHINY_TARGET: [180, 180, 90, 120], SHINY_AFTER: 0.25, SHINY_MIN: [3, 3, 3, 12], SHINY_SLOW: [3, 3, 3, 12], SHINY_LIFE: 180, JITTER: 0.2 };
   panelLoad(g, {}, source.slice(source.indexOf('  // ---------- Trades:'), source.indexOf("  // ---------- The game's page:")));
   return g;
 }
@@ -10767,12 +11032,13 @@ test("trades: a shiny posted since v0.6.29 is taken at the first tick whose draw
 });
 test("trades: a shiny's chance is that of any of its ticks taking it, over the post's jitter and the market's speed in the hour each tick starts from; one in high demand always, one nobody wants never; the post dialog gives it for each shiny it may offer", () => {
   // Tick k's chance at a demand of n bars, a quarter of it from tick `past` on (past the target); K ticks' chance
-  const p = (k, n, past = Infinity) => Math.max(0.012, [0, 0.07, 0.17][n] * 0.82 ** k) * (k >= past ? 0.25 : 1);
+  const p = (k, n, past = Infinity) => Math.max(0.009, [0, 0.06, 0.13][n] * 0.82 ** k) * (k >= past ? 0.25 : 1);
   const P = (K, n, past) => 1 - Array.from({ length: K }, (_, k) => 1 - p(k, n, past)).reduce((a, b) => a * b, 1);
   // Hour h and the three after it at speed 1; s at 1 and the four after it at 2
   const h = Date.UTC(2026, 11, 19, 8) / HOUR, s = h + 24, at = (hour, min) => hour * HOUR + min * MIN;
+  const demands = { 'a>301': 3, 'b>301': 1, 'c>301': 1, 'd>301': 1, 'e>301': 1 };
   const g = tradeGame({
-    speeds: { [s + 1]: 2, [s + 2]: 2, [s + 3]: 2, [s + 4]: 2 },
+    demands, speeds: { [s + 1]: 2, [s + 2]: 2, [s + 3]: 2, [s + 4]: 2 },
     mons: [
       { uid: 'a', id: 202, shiny: true, level: 50, rank: 2 }, { uid: 'b', id: 202, shiny: true, level: 50 }, { uid: 'c', id: 202, shiny: true, level: 50 },
       { uid: 'd', id: 202, level: 50 }, { uid: 'e', id: 202, shiny: true, level: 40 }, { uid: 'f', id: 202, shiny: true, level: 50 },
@@ -10800,19 +11066,32 @@ test("trades: a shiny's chance is that of any of its ticks taking it, over the p
     sure: 1, none: 0, one, two: (P(21, 2, 10) + P(20, 2, 10)) / 2, fast: (P(17, 1) + P(16, 1)) / 2,
     straddle: (5 * P(16, 1) + P(17, 1)) / 6, posted: P(17, 1),
   });
+  // The least first tick and the slowing go by demand: at 2 bars, slowed 6 times, it is 24 to 36 minutes on, the first
+  // past the target the 10th up to 26, the 9th up to 34, then the 8th. At 1 bar, 60 minutes at least, it is 48 to 72
+  const C = g.ns.CONFIG.WORLD_TRADE;
+  C.SHINY_SLOW = [3, 3, 6, 12];
+  near({ two: chance(2, 5, at(h, 0)), one: chance(1, 5, at(h, 0)) }, { two: (2 * P(19, 2, 9) + 5 * P(19, 2, 8) + 3 * P(18, 2, 8) + 2 * P(18, 2, 7)) / 12, one });
+  C.SHINY_SLOW = [3, 3, 3, 12];
+  C.SHINY_MIN = [3, 60, 3, 12];
+  near({ two: chance(2, 5, at(h, 0)), one: chance(1, 5, at(h, 0)) }, { two: (P(21, 2, 10) + P(20, 2, 10)) / 2, one: (7 * P(7, 1) + 17 * P(6, 1)) / 24 });
+  C.SHINY_MIN = [3, 3, 3, 12];
   // The dialog: the one shiny of that species, level and rank held, at 3 bars of demand and at 1
   const pc = (x) => +(x * 100).toFixed(1);
   assert.equal(g.run(`postAskHTML(202, 50, 2, 301, 3, ${at(h, 0)})`), '接受率<b>100%</b>');
+  demands['a>301'] = 1;
   assert.equal(g.run(`postAskHTML(202, 50, 2, 301, 1, ${at(h, 0)})`), `接受率<b>${pc(one)}%</b>`);
   // Two alike but for their delays: c's first tick 48 to 72 minutes on, 7 ticks up to 55 and 6 past. f, no trainer
   // would want, the one not shiny (d) and the one of another level (e) are not it
   assert.equal(g.run(`postAskHTML(202, 50, 0, 301, 1, ${at(h, 0)})`), `接受率<b>${pc((7 * P(7, 1) + 17 * P(6, 1)) / 24)}–${pc(one)}%</b>`);
   assert.equal(g.run(`postAskHTML(202, 60, 0, 301, 1, ${at(h, 0)})`), '');
+  // Alike, but their IVs put c in another demand: only the one in the demand shown counts
+  demands['c>301'] = 2;
+  assert.equal(g.run(`postAskHTML(202, 50, 0, 301, 1, ${at(h, 0)})`), `接受率<b>${pc(one)}%</b>`);
 });
 test('trades: the post dialog names the hour of the next day with the best chance once it beats posting now by 3 points, and none for a shiny always taken', () => {
   // The market twice as fast from hour h + 6 to h + 9: a post at h + 6 has all its ticks in it
   const h = Date.UTC(2026, 11, 19, 8) / HOUR, fast = Object.fromEntries([6, 7, 8, 9].map((i) => [h + i, 2]));
-  const ask = (speeds, n) => tradeGame({ speeds, mons: [{ uid: 'a', id: 202, shiny: true, level: 50 }], delays: { 'a>301': 5 } }).run(`postAskHTML(202, 50, 0, 301, ${n}, ${h * HOUR})`);
+  const ask = (speeds, n) => tradeGame({ speeds, mons: [{ uid: 'a', id: 202, shiny: true, level: 50 }], delays: { 'a>301': 5 }, demands: { 'a>301': n } }).run(`postAskHTML(202, 50, 0, 301, ${n}, ${h * HOUR})`);
   const at = new Date((h + 6) * HOUR).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const [, now, when, then] = /^接受率<b>([\d.]+)%<small>(\d\d:\d\d) 挂出 ([\d.]+)%<\/small><\/b>$/.exec(ask(fast, 1)) || [];
   assert.equal(when, at);
@@ -11396,7 +11675,7 @@ test("battles: a ✦'s card says how likely 8 hours away bring the catch with ea
 });
 test("battles: the cards of a legend's zone, Arceus's capture and a raid have that row too, each by its own Ball, a raid's sure once enough are thrown; a chapter's Mega Raid and a run of the Battle Tower or the Candy Factory only where the game is at them, with the button and no odds", () => {
   const t = titleGame({ 0: { end: null } }), { g } = t;
-  Object.assign(g.ns.CONFIG, { LEGENDARY_CAPTURE_RATE: 3, RAID: { CATCH: 0.01, PITY: 150 }, WORLDBOSS: { CATCH: 0.02 } });
+  Object.assign(g.ns.CONFIG, { CAPTURE_MAX: 0.6, LEGENDARY_CAPTURE_RATE: 3, RAID: { CATCH: 0.01, PITY: 150 }, WORLDBOSS: { CATCH: 0.02 } });
   const row = (f, r = null) => castRowOf(g, f, r), off = '(刷新看时间)';
   const at = (adv) => Object.assign(g.adv, { zone: null, event: null, tower: null, ...adv }), team = (wins) => ({ best: { uids: ['a', 'b'], wins, n: 60, all: 84 } });
   const odds = (p) => `离线 8 小时抓到的机会：${p}%`, later = '你现在不在这一场，进去后才能看时间', how = '刷新后，标题画面写着几点进去一定抓到';
@@ -11409,6 +11688,14 @@ test("battles: the cards of a legend's zone, Arceus's capture and a raid have th
   at({});
   assert.deepEqual([row(zone), row(zone, team(60)), row(wbz, team(20)), row(raid, team(20)), row({ ...raid, pity: 90 }, team(20)), row(raid, team(0))],
     ['', [off, odds(97), later], [off, odds(87), later], [off, odds(64), later], [off, odds(99), later], [off, odds(0), later]]);
+  // Balls missed before raise the later ones at a legend's zone, by its own foe, over the 100.8 or the 5 thrown; not
+  // Arceus's, though the game counts those too
+  g.ns.CONFIG.LEGEND_PITY = { FROM: 250, STEP: 0.001 };
+  const missed = (n, f, wins) => { g.state.legTries = { [f.foe]: n }; return row(f, team(wins))[1]; };
+  assert.deepEqual([0, 200].map((n) => missed(n, zone, 20)), [odds(70), odds(92)]);
+  assert.deepEqual([0, 249, 250, 400].map((n) => missed(n, zone, 1)), [odds(6), odds(7), odds(7), odds(60)]);
+  assert.deepEqual([missed(400, { ...zone, id: 386, foe: 38601 }, 1), missed(400, wbz, 20)], [odds(60), odds(87)]);
+  delete g.state.legTries; delete g.ns.CONFIG.LEGEND_PITY;
   // Shut in 2 hours, a legend's zone with no hours of its own never: 75.6 fights by then, Arceus's won one in three
   hours = 2;
   assert.deepEqual([row(zone, team(60)), row(wbz, team(20)), row(raid, team(60)), row({ ...raid, pity: 90 }, team(60))],

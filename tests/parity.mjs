@@ -100,6 +100,52 @@ async function parityPage({ secs, seed, only }) {
   const whenOf = (kind, z) => (kind === 'mraid' ? openAt(kind, () => !NS.MegaRaid.closed()) : openAt(z.id, () => !LZ.shut(z.id)));
   const legend = (kind, z, tier, when = whenOf(kind, z), more = null) => trial({ kind, key: `${kind}:${z.id}:${tier || ''}`, id: z.id, reg: z.region, foe: z.forms ? pick(z.forms) : (tier ? LZ.eliteFoe(z) : zoneFoe(z)) ?? z.id, ...(tier ? { tier, chroma: tier === BT_CHROMA ? 2 : 0 } : {}), ...more }, tier ? 100 : z.level, when);
   const isOpen = (z, at) => G.sandbox(save([]), () => { G.setClock(at); try { return !LZ.shut(z.id); } finally { G.setClock(null); } });
+  // A last knockout, which both engines can resume directly. The usual trials compare progress and health, not
+  // a trainer's experience, the horde's stone rolls or a zone's catch probability. Keep the Ball from holding.
+  function knockout(kind, tries = 0, shiny = false) {
+    const horde = kind === 'horde', zone = kind === 'zone', id = horde ? 303 : zone ? 144 : 87;
+    const play = (port) => {
+      const S = JSON.parse(JSON.stringify(save([{ id: 3, uid: 'ally', reg: 'kanto', level: 25, xp: 0 }])));
+      return G.sandbox(S, () => {
+        const adv = NS.Adventure.ensure(), node = { name: horde ? 'Grotte Granite' : zone ? LZ.get(id).zone : 'Salle', bg: 'cave' };
+        const enemies = Array.from({ length: horde ? five : 1 }, (_, i) => ({ id, uid: `foe${i}`, level: 50, foe: true, hp: 0, shiny }));
+        const b = { kind: horde ? 'wild' : zone ? 'static' : 'trainer', enemies, allies: S.team, foes: [], queue: [], meterDone: true };
+        Object.assign(adv, { node: 0, nodes: [node], battle: b });
+        if (horde) {
+          Object.assign(b, { horde: true, rate: 0 });
+          adv.chapter = ST.CHAPTERS.findIndex((c) => c.steps.some((s) => s.name === node.name));
+          // Two rolls at Mawilite: miss, then hit. The rest of the horde must not roll again.
+          const { gem, rate } = NS.Mega.DROPS.find((d) => d.fam.includes(id));
+          let n = 0;
+          while (G.fixedRoll(`gem:${gem}`, n) < rate || G.fixedRoll(`gem:${gem}`, n + 1) >= rate) {
+            if (++n === 1000) throw new Error('no second-roll stone drop found');
+          }
+          S.mega = { g: {}, s: {}, n: { [gem]: n }, nd: { [gem]: 0 } };
+        } else if (zone) {
+          b.zone = id;
+          adv.zone = { id, foe: id, level: 100, back: adv.chapter };
+          S.legTries = { [id]: tries };
+          S.buffs.capture = { key: 'razz-berry', until: G.time() + 6e4 };
+        } else {
+          b.league = true;
+          adv.chapter = ST.CHAPTERS.findIndex((c) => c.league);
+          if (!G.regionDone(regionOfCh(adv.chapter))) throw new Error('expected a League replay');
+        }
+        let seed = 0;
+        while (zone && G.awayDice(seed)() < (C.CAPTURE_MAX * G.buffMult('capture')) ** 0.25) {
+          if (++seed === 1000) throw new Error('no first-shake miss found');
+        }
+        G.setDice(G.awayDice(seed));
+        try {
+          const ev = port ? E.fight(adv, 1).ev : NS.Adventure.step(), gem = ev.find((x) => x.type === 'megaGem'), ball = ev.find((x) => x.type === 'capture');
+          if (!port && (horde ? !gem : zone ? !ball || ball.success : !ev.some((x) => x.type === 'xp' && x.amount))) throw new Error(`no ${kind} reward to compare`);
+          return JSON.stringify([S.mons[0].level, S.mons[0].xp, gem?.key, gem?.shiny, S.mega?.n, S.mega?.nd, ball?.prob, ball?.shakes, S.legTries, G.random()]);
+        } finally { G.setDice(null); }
+      });
+    };
+    const game = play(false), port = play(true);
+    if (game !== port) throw new Error(`${kind} knockout (${tries} misses, shiny ${shiny}): the game ${game}, the port ${port}`);
+  }
   const KINDS = {
     zone: () => { const z = pick(zones), hour = G.now() + int(0, 23) * 36e5; return legend('zone', z, 0, isOpen(z, hour) ? hour : undefined); },
     // Arceus's capture, its shield fallen an hour ago: the game fights it on such a save alone (held)
@@ -180,7 +226,7 @@ async function parityPage({ secs, seed, only }) {
         if (what !== 'raid' && rnd() < 0.3) {
           const i = int(0, team.length - 1), m = G.getMon(team[i]), uid = `f:pal:${m.uid}`;
           S.mons = S.mons.filter((x) => x !== m);
-          (S.fl ||= {}).copies = { [uid]: { ...m, uid, lent: { from: 'pal', name: 'Pal', u: m.uid } } };
+          (S.fl ||= {}).copies = { [uid]: { ...m, uid, ...(m.shiny ? { sb: 0 } : {}), lent: { from: 'pal', name: 'Pal', u: m.uid } } };
           team[i] = uid;
         }
         Object.assign(adv, { event: null, tower: null, league: null, zone: null, battle: null, pending: null, node: 0 });
@@ -189,7 +235,11 @@ async function parityPage({ secs, seed, only }) {
         Object.assign(S, { team: S.mons.map((m) => m.uid), road: null, eventTeams: { [`zone:${f.id}`]: [...team] }, buddy: { uid: pick(S.mons).uid, ko: int(0, 99) }, buffs: {} });
         for (const [key, b] of Object.entries(C.BUFF_BERRIES)) if (['capture', 'xp', 'money'].includes(b.family) && rnd() < 0.3) S.buffs[b.family] = { key, until: G.time() + int(1, 14) * 6e4 };
         if (what !== 'raid') {
-          if (what === 'mch') (S.mega ||= { g: {}, s: {} }).r = { [r.key]: int(0, 400) };
+          if (what === 'zone') S.legTries = { [f.foe]: pick([0, C.LEGEND_PITY.FROM - 1, C.LEGEND_PITY.FROM, 500]) };
+          if (what === 'mch') {
+            (S.mega ||= { g: {}, s: {} }).r = { [r.key]: int(0, 400) };
+            if (rnd() < 0.5) S.buffs.roam = { key: 'rowap-berry', at: G.time(), until: G.time() + 6e4 };
+          }
           btStage(f, adv);
           for (const x of adv.nodes) { delete x.nocatch; delete x.spirit; }
           // A Legendary Mega Raid at its capture, or at its ✦ with every step before it behind
@@ -288,6 +338,12 @@ async function parityPage({ secs, seed, only }) {
   const out = {}, t0 = performance.now(), names = Object.keys(KINDS).filter((k) => !only || only.includes(k)), pause = () => new Promise((r) => setTimeout(r, 0));
   for (const kind of names) out[kind] = { runs: 0, same: 0, won: 0, tied: 0, odd: 0, unported: 0, apart: 0, skipped: 0, ms: 0, core: BT_CORE.has(kind) ? { runs: 0, same: 0, tied: 0, apart: 0, left: 0 } : null, cases: [] };
   const note = (k, text) => { if (k.cases.length < 5) k.cases.push(text); };
+  if (names.includes('gym')) knockout('gym');
+  if (names.includes('horde')) knockout('horde');
+  if (names.includes('zone')) {
+    for (const n of [C.LEGEND_PITY.FROM - 1, C.LEGEND_PITY.FROM, 500, 1000]) knockout('zone', n);
+    knockout('zone', 500, true);
+  }
   // The time away puts the page's clock on, past the stay of the roaming legends the other kinds' save was made with:
   // played last, for the last sixth of the time
   for (let n = 0; performance.now() - t0 < secs * 1000; n++) {
@@ -301,7 +357,7 @@ async function parityPage({ secs, seed, only }) {
     const trialed = BT_CORE.has(kind), rest = x.again && rnd() < 0.5 ? Array.from({ length: pick([3, 40]) }, () => mon(int(5, 100), false, rnd() < 0.3 ? megas : ids)) : [];
     if (!strong && x.again && rnd() < 0.2) mons[int(0, mons.length - 1)] = mon(x.level, true, megas);
     const pal = trialed && btZone(x.f) && !strong && rnd() < 0.2 ? pick(mons) : null;
-    if (pal) Object.assign(pal, { lent: { from: 'pal', name: 'Pal', u: pal.uid }, uid: `f:pal:${pal.uid}` });
+    if (pal) Object.assign(pal, { lent: { from: 'pal', name: 'Pal', u: pal.uid }, uid: `f:pal:${pal.uid}`, ...(pal.shiny ? { sb: Math.round(C.SHINY_DEX.MAX * 100) } : {}) });
     // Those below the top level (low) on their way to the next, as often as not right before it: so close that the last
     // foe's experience gets one there, or as far as the companion's candy does
     const low = mons.filter((m) => m.level < C.MAX_LEVEL && m !== pal);
