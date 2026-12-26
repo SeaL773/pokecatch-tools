@@ -18,20 +18,56 @@
     }).join('')}</div>`;
   };
   const ugHM = (ms) => { const m = Math.max(1, Math.ceil(ms / 60000)); return T().shHM(Math.floor(m / 60), m % 60); };
-  // Loot as icons: geodes from the legendary down, plates, fossils and shards, then items by the game's price
-  function ugChips(sum, max = 9) {
-    const L = UGC().LOOT, chips = [];
-    const add = (src, title, n) => chips.push(`<span class="cc-ugi" title="${esc(title)}"><img src="${esc(src)}" alt="">${n > 1 ? `<small>×${big(n)}</small>` : ''}</span>`);
-    for (const i of [4, 3, 2, 1, 0]) if (sum.geodes[i]) add(ugGeodeSrc(i), ugGeodeName(i), sum.geodes[i]);
-    for (const p of sum.plates) add(ugGeodeSrc(p.t), tr(L.PLATES?.[p.type] || ''), 1);
+  // A geode as an icon, its count past one after it
+  const ugGeodeChip = (i, n, title = ugGeodeName(i)) => `<span class="cc-ugi" title="${esc(title)}"><img class="cc-geo" src="${esc(ugGeodeSrc(i))}" alt="">${n > 1 ? `<small>×${big(n)}</small>` : ''}</span>`;
+  const ugList = (floors) => floors.join(lang === 'zh' ? '、' : ', ');
+  // The same with the floors those geodes lie on, in gold, in place of the count: the first n of them, all on hover
+  // (the Chinese comma set closer, as wide as the English one)
+  const ugFloorChip = (i, floors, n = floors.length) => `<span class="cc-ugi cc-ugat" title="${esc(`${ugGeodeName(i)} · ${T().ugFloors(ugList(floors), floors.length)}`)}"><img class="cc-geo" src="${esc(ugGeodeSrc(i))}" alt=""><span>${floors.slice(0, n).join(lang === 'zh' ? '<i>、</i>' : ', ')}${n < floors.length ? '…' : ''}</span></span>`;
+  // What a run brings stands in two rows, its geodes in one and all else in the other. The geodes (their count by tier,
+  // as ugTally has it) from the Supreme down, a tier whose floors at gives ({ tier: floors }) by those
+  // (floors: how many of them at most, a tier; else all)
+  function ugGeodeRow(geodes, at = {}, floors = {}) {
+    const row = [4, 3, 2, 1, 0].filter((i) => geodes[i]).map((i) => (at[i]?.length ? ugFloorChip(i, at[i], floors[i]) : ugGeodeChip(i, geodes[i]))).join('');
+    return row && `<div class="cc-uggs">${row}</div>`;
+  }
+  // How many floors a bay's one line of geodes has room for, the next ones first, the Supreme ones' before the legendary
+  // ones' and one each at least. The line is 334 px, less in a window narrower than the panel is on a computer, 10 of
+  // them between two tiers: an icon takes 25 and by its floors 3 more, a count 6 and 6 a digit, a floor with its comma up
+  // to 31, the dots for those left out 9
+  function ugFloorRoom(geodes, at) {
+    let room = Math.min(334, innerWidth - 76) + 10;
+    for (const [i, n] of geodes.entries()) if (n) room -= at[i]?.length ? 30 : 35 + (n > 1 ? 6 + 6 * String(n).length : 0);
+    const fit = (i, keep) => {
+      const all = at[i]?.length || 0, n = all * 31 <= room - keep ? all : Math.max(1, Math.floor((room - keep - 9) / 31));
+      room -= n * 31 + (n < all ? 9 : 0);
+      return n;
+    };
+    const legend = at[3]?.length || 0;
+    return { 4: fit(4, legend && (legend > 1 ? 40 : 31)), 3: fit(3, 0) };
+  }
+  // All else as icons in seven columns: Mega Stones from its geodes, plates (their floor, f, on hover), fossils and shards,
+  // then items by the game's price. A shiny Mega Stone ({ k, s }) or fossil (its species with a trailing *) has the shiny
+  // mark. Past max of them a button says how many more there are and shows them all (ugLootOpen, by this key: a bay, a run)
+  function ugThings(sum, { max = 6, key = '' } = {}) {
+    const L = UGC().LOOT, t = T(), chips = [];
+    const add = (src, title, n, shiny) => chips.push(`<span class="cc-ugi${n > 99 ? ' cc-ugmany' : ''}" title="${esc(shiny ? `${title} · ${t.monShiny}` : title)}"><img src="${esc(src)}" alt="">${shinyBadge({ shiny })}${n > 1 ? `<small>×${big(n)}</small>` : ''}</span>`);
+    for (const { k, s } of sum.stones || []) add(itemSrc(k), itemName(k), 1, s);
+    for (const p of sum.plates) add(itemSrc(`plate-${p.type}`), [tr(L.PLATES?.[p.type] || ''), p.f && t.ugFloors(p.f, 1)].filter(Boolean).join(' · '), 1);
     const fossils = {};
     for (const id of sum.fossils) fossils[id] = (fossils[id] || 0) + 1;
-    for (const [id, n] of Object.entries(fossils)) add(itemSrc(UG_FOSSIL_ITEM[id] || 'old-amber'), rawName(+id), n);
+    for (const [id, n] of Object.entries(fossils)) add(itemSrc(UG_FOSSIL_ITEM[parseInt(id)] || 'old-amber'), rawName(parseInt(id)), n, id.endsWith('*'));
     if (sum.shards) add(itemSrc('event-shard'), itemName('event-shard'), sum.shards);
     for (const [id, n] of Object.entries(sum.items).sort((a, b) => ugItemPrice(b[0]) - ugItemPrice(a[0]))) add(itemSrc(id), itemName(id), n);
-    const more = chips.length - max;
-    return `<div class="cc-ugl">${chips.slice(0, max).join('')}${more > 0 ? `<span class="cc-ugi cc-dim">+${more}</span>` : ''}${sum.money ? `<span class="cc-ugm">${big(sum.money)} ₽</span>` : ''}</div>`;
+    if (!chips.length) return '';
+    const open = ugLootOpen === key, more = chips.length - max > 1 ? chips.length - max : 0;   // one more takes no more room than the button
+    const rest = more ? `<button type="button" class="cc-ugi cc-ugmore" data-ug-loot="${esc(key)}" aria-expanded="${open}"${open ? '' : ` title="${t.ugLootMore(more)}" aria-label="${t.ugLootMore(more)}"`}>${open ? t.ugLootLess : `+${more}`}</button>` : '';
+    return `<div class="cc-ugts">${(more && !open ? chips.slice(0, max) : chips).join('')}${rest}</div>`;
   }
+  // Both rows; while the second is closed the first keeps to one line
+  const ugLootHTML = (sum, { at = {}, ...o } = {}) => ugGeodeRow(sum.geodes, at, ugLootOpen === o.key ? {} : ugFloorRoom(sum.geodes, at)) + ugThings(sum, o);
+  // Its money: at the right of the line above the icons, over Apply beside a suggested team's
+  const ugMoney = (sum) => (sum.money ? `<span class="cc-ugm">${big(sum.money)} ₽</span>` : '');
   // Several of one species among these: each with its level and stat total on hover (a shiny one shows by its sprite)
   function ugTwins(mons) {
     const G = NS.Game, t = T(), by = new Map(), out = new Map();
@@ -46,49 +82,55 @@
     const t = T(), mon = NS.Game.getMon(m.uid);
     return !mon ? (m.lent ? t.ugOutLent : t.ugOutGone) : st.used[m.uid] ? t.ugOutUsed : lentOut(mon) ? t.ugOutLent : candy.has(m.uid) ? t.ugOutCandy : '';
   }
-  // A team as tiles: each one's sprite with its rank, name and level (slim: the level on hover only), marking who leaves
-  // the party or the buddy spot (the game takes them out when sent) or is on a Candy Factory run; faded, who cannot go
-  // now (why, as ugOut has it; else who is on a Candy Factory run), all of it on hover
-  function ugTeamHTML(mons, twins, why = null, slim = false) {
+  // A team as tiles: each one's sprite with its rank, beside it the name and under that who lends it, that it leaves the
+  // party or the buddy spot (the game takes it out when sent) or is on a Candy Factory run, else its form; faded, who
+  // cannot go now (why, as ugOut has it; else who is on a Candy Factory run), all of it and its level on hover
+  function ugTeamHTML(mons, twins, why = null) {
     const t = T(), S = NS.Game.S, party = new Set(S.team || []), buddy = S.buddy?.uid, candy = ugCandy();
     return `<div class="cc-ugmems">${mons.map((m) => {
       const tag = m.lent ? lentBy(m) : candy.has(m.uid) ? t.ugInCandy : party.has(m.uid) ? t.ugInParty : buddy && m.uid === buddy ? t.ugBuddy : '', tw = twins?.get(m.uid), r = rankOf(m);
       const out = why ? why(m) : candy.has(m.uid) ? tag : '';
       const tip = [rawName(m.id), tw || `Lv.${+m.level || 1}`, m.shiny && t.monShiny, r && t.rankTip(RANKS[r] || r), out || (m.lent ? t.btLentTag(tag) : tag)].filter(Boolean).join(' · ');
-      const sub = `${slim ? '' : `Lv.${+m.level || 1}`}${tag ? `<em>${esc(tag)}</em>` : ''}`;
-      return `<span class="cc-ugmem${out ? ' cc-ugout' : ''}" title="${esc(tip)}"><span class="cc-pic">${spr(m.id, 30, 26, !!m.shiny)}${shinyBadge(m)}${lentBadge(m)}${rankBadge(r)}</span><span><b>${nameOf(m.id)}</b>${sub ? `<small>${sub}</small>` : ''}</span></span>`;
+      const [, name, form] = /^(.*?)(?: \((.*)\))?$/.exec(nameOf(m.id)), under = tag ? `<small>${esc(tag)}</small>` : form ? `<small class="cc-dim">${form}</small>` : '';
+      return `<span class="cc-ugmem${out ? ' cc-ugout' : ''}${under ? ' cc-ugtag' : ''}" title="${esc(tip)}"><span class="cc-pic">${spr(m.id, 36, 34, !!m.shiny)}${shinyBadge(m)}${lentBadge(m)}${rankBadge(r)}</span><span><b>${name}</b>${under}</span></span>`;
     }).join('')}</div>`;
   }
-  // Each bay once: a free one as a line, with what its team as it stands gets on known seeds on the run it leaves on
+  // Each bay a card, in its order: a free one with what its team as it stands gets on known seeds on the run it leaves on
   // (ugNextRun: the k-th of the plan's order, else the next); one out with its expedition (where it is, its team, what is
   // still to come, all of it once back), as the game settled it: the floors its result holds as collecting checks them
-  // (ugTop)
+  // (ugTop). One line says which bay and when it is back, a quiet one the rest; then the team, and the loot in its two
+  // rows: with four bays out all of them stand in the panel at its full height on a computer
   function ugTodayHTML(st) {
-    const t = T(), now = NS.Game.time(), name = (key) => (key ? ugThemeText(key) : t.ugUnknownTheme);
+    const t = T(), now = NS.Game.time(), tag = (key) => (key ? ugThemeTag(key) : t.ugUnknownTheme);
+    const card = (head, state, { sub = '', got = '', sum = null, team = '', key = '', at } = {}) => {
+      const loot = sum ? ugLootHTML(sum, { key, at }) : '';
+      const line = sub ? `<div class="cc-ugsub"><span>${sub}</span>${loot ? `<span>${got}${ugMoney(sum)}</span>` : ''}</div>` : '';
+      return `<div class="cc-ugs cc-ugbay"><div><div class="cc-ughd"><b>${head}</b>${state}</div>${line}</div>${team}${loot && `<div class="cc-ugloot">${loot}</div>`}</div>`;
+    };
+    // Free bays with no tunnel yet have nothing more to say: they share one, at the end
+    const bare = [], free = `<b class="cc-ugd cc-okc">${t.ugFree}</b>`;
     // Times on the game's clock, which may run off the device's
     const rows = ugBays(st).map((b) => {
-      const s = b.slot;
+      const s = b.slot, bay = t.ugBay(b.bay + 1), key = `bay${b.bay}`;
       if (!s) {
         const run = ugNextRun(st, b), nth = run ? run.n - ugSeedNext(st) + 1 : 0;
-        return `<div class="cc-kv"><span>${t.ugBay(b.bay + 1)} · ${name(b.next)}</span><b class="cc-okc">${t.ugFree}</b></div>${run
-          ? `<div class="cc-ugfoot"><span class="cc-ugn" title="${esc(nth > 1 ? t.ugIfNthTip : t.ugIfNextTip)}">${nth > 1 ? t.ugIfNth(nth, run.floors) : t.ugIfNext(run.floors)}</span>${ugChips(run.sum)}</div>` : ''}`;
+        if (!run && !b.next) { bare.push(b.bay + 1); return ''; }
+        const sub = run && `<span title="${esc(nth > 1 ? t.ugIfNthTip : t.ugIfNextTip)}">${nth > 1 ? t.ugIfNth(nth, run.floors) : t.ugIfNext(run.floors)}</span>`;
+        return card(`${bay} · ${tag(b.next)}`, free, run ? { sub, sum: run.sum, key } : {});
       }
-      if (!s.res || !Array.isArray(s.mons)) {
-        const state = b.prog?.done ? `<b class="cc-okc">${t.ugBack}</b>` : `<b>${t.ugIn(ugHM(s.end - now))}</b>`;
-        return `<div class="cc-kv"><span>${t.ugBay(b.bay + 1)} · ${name(s.theme)}<small>${t.ugThen(name(b.next))}</small></span>${state}</div>`;
-      }
-      let p = null, floors = Math.max(0, Math.floor(+s.res.floors || 0));
-      try { p = NS.Underground.progress(s); } catch {}
+      const p = b.prog, head = `${bay} · ${tag(s.theme)}`, then = t.ugThen(b.next ? ugThemeText(b.next) : t.ugUnknownTheme);
+      const state = p?.done ? `<b class="cc-ugd cc-okc">${t.ugBack}</b>` : `<b class="cc-ugd">${t.ugIn(ugHM(s.end - now))}</b>`;
+      if (!s.res || !Array.isArray(s.mons)) return card(head, state, { sub: then });
+      let floors = Math.max(0, Math.floor(+s.res.floors || 0));
       try { const top = ugTop(s); if (Number.isInteger(top)) floors = top; } catch {}
       const at = p ? Math.min(p.floor, floors) : 0, loot = Array.isArray(s.res.loot) ? s.res.loot : [];
-      const state = p?.done ? `<b class="cc-ugd cc-okc">${t.ugBack}</b>` : `<b class="cc-ugd">${t.ugFloor(at, floors)}</b>`;
-      const legend = p?.done ? [] : loot.flatMap((list, i) => (i >= at && i < floors ? list.filter((x) => (x.k === 'geode' || x.k === 'plate') && x.t >= 3).map((x) => ({ f: i + 1, t: x.t })) : []));
-      const sum = ugPaid(s, p?.done ? ugTally(loot, at) : ugTally(loot.map((list, i) => (i >= at ? list : [])), floors));
-      const sub = [!p?.done && t.ugIn(ugHM(s.end - now)), t.ugThen(name(b.next))].filter(Boolean).join(' · ');
-      return `<div class="cc-ugs"><div class="cc-ughd"><b>${t.ugBay(b.bay + 1)} · ${ugThemeTag(s.theme)}</b>${state}</div><small class="cc-ugsub">${sub}</small>${ugTeamHTML(s.mons)}${legend.length ? ugLegendHTML(legend) : ''}
-<div class="cc-ugfoot"><span class="cc-ugn">${p?.done ? t.ugGot : t.ugStill}</span>${ugChips(sum)}</div></div>`;
+      const sub = `${t.ugFloor(at, floors)} · ${then}`, team = ugTeamHTML(s.mons);
+      if (p?.done) return card(head, state, { sub, got: t.ugGot, sum: ugPaid(s, ugTally(loot, at)), team, key });
+      const ahead = loot.slice(0, floors).flatMap((list, i) => (i < at ? [] : list.map((x) => ({ ...x, f: i + 1 }))));
+      const on = (tier) => ahead.filter((x) => x.k === 'geode' && x.t === tier).map((x) => x.f);
+      return card(head, state, { sub, got: t.ugStill, sum: ugPaid(s, ugTally([ahead], 1)), team, key, at: { 4: on(4), 3: on(3) } });
     }).join('');
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugToday}</span><span class="cc-meta">${t.ugLeft(st.left, st.perDay)}</span>${helpBtn('ugToday')}</div>${rows}</div>`;
+    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugToday}</span><span class="cc-meta">${t.ugLeft(st.left, st.perDay)}</span>${helpBtn('ugToday')}</div>${rows}${bare.length ? card(`${t.ugBays(bare)} · ${t.ugUnknownTheme}`, free) : ''}</div>`;
   }
   // What to send (ugPlanHTML): a team for each bay whose next tunnel is known. A Pokémon that cannot go now shows faded,
   // why on hover (ugOut). A bay that has drawn a tunnel since while runs are left today asks to work it out again, as
@@ -137,9 +179,10 @@
       const tag = first ? `<span class="cc-pill cc-gold" title="${esc(t.ugSendTo(bay))}">${t.ugNowTag}</span>`
         : out ? `<span class="cc-pill" title="${esc(t.ugBackTo(bay))}">${t.ugBackTag}</span>` : '';
       const [apply, note] = x.mons ? ugApplyHTML(st, x, out) : ['', ''];
-      const loot = exact && !live.moved && x.sum ? ugChips(x.sum) : '';
+      // What it brings, and at its right the money over Apply
+      const sum = exact && !live.moved ? x.sum : null, loot = sum ? `<div class="cc-ugloot">${ugLootHTML(sum, { max: 5, key: `plan${x.bay}` })}</div>` : '';
       const right = !x.mons || (exact && live.moved) ? '' : exact ? deep(x.start, x.floors, t.ugReachTip) : deep(x.start, x.floors, t.ugReachAboutTip, true);
-      const body = x.mons ? `${ugTeamHTML(x.mons, twins, why, true)}${loot || apply ? `<div class="cc-ugfoot">${loot}${apply}</div>` : ''}${note}` : `<div class="cc-ugn">${t.ugAny}</div>`;
+      const body = x.mons ? `${ugTeamHTML(x.mons, twins, why)}${loot || apply ? `<div class="cc-ugfoot">${loot}<div class="cc-ugact">${sum ? ugMoney(sum) : ''}${apply}</div></div>` : ''}${note}` : `<div class="cc-ugn">${t.ugAny}</div>`;
       return row([exact && t.ugNth(i + 1), bay, ugThemeTag(x.th)].filter(Boolean).join(' · '), tag, body, first, right);
     }).join('');
     // Each round under its line, but the first one left once the plan's bays have all left
@@ -148,14 +191,11 @@
       if (h.round !== round) { round = h.round; html += `<div class="cc-ugh cc-uglater"><b>${t.ugRound}</b></div>`; }
       // A tunnel it surely goes to in the head, as for the plan's bays; else those it may go to on a line of their own
       const sure = h.odds.length === 1 ? h.odds[0][0] : null;
-      html += row([t.ugNth(h.seed - n + 1), h.bay != null && t.ugBay(h.bay + 1), sure && ugThemeTag(sure)].filter(Boolean).join(' · '), '', `${sure ? '' : ugOddsHTML(h.odds)}${ugTeamHTML(h.mons, twins, why, true)}`, false, deep(h.start, h.floors, t.ugReachLaterTip, true));
+      html += row([t.ugNth(h.seed - n + 1), h.bay != null && t.ugBay(h.bay + 1), sure && ugThemeTag(sure)].filter(Boolean).join(' · '), '', `${sure ? '' : ugOddsHTML(h.odds)}${ugTeamHTML(h.mons, twins, why)}`, false, deep(h.start, h.floors, t.ugReachLaterTip, true));
     }
     const more = live.more - later.length, no = ugBest.noLend, line = (s) => `<div class="cc-ugn">${s}</div>`;
     return `<div class="cc-ugs">${no ? line(t.ugLendShut[no] || t.ugLendNone(no)) : ''}${html}${more > 0 ? line(t.ugMore(more)) : ''}</div>`;
   }
-  // The floors of an expedition's legendary and Supreme geodes ({ f, t } each), by the game's icon for each tier
-  const ugLegendHTML = (list) => [4, 3].map((i) => list.filter((x) => x.t === i).map((x) => x.f)).map((fs, j) => (fs.length
-    ? `<div class="cc-ugleg" title="${esc(ugGeodeName(4 - j))}"><img src="${esc(ugGeodeSrc(4 - j))}" alt="">${esc(T().ugFloors(fs.join(lang === 'zh' ? '、' : ', '), fs.length))}</div>` : '')).join('');
   // ---- The runs left today, ahead: the geodes each brings (known seeds) ----
   // Each run left today leaves on its number (the k-th from now on S.under.n + k), which fixes its loot whatever the team
   // and tunnel (the port's ugLoot): its geodes by tier (a plate not had yet comes as the plate, so it is left out), the
@@ -167,8 +207,8 @@
   // so that start is a guess the plan's runs settle.
   const UG_AHEAD = 50;
   let ugAheadMemo = { stamp: '', map: new Map() };
-  // A run's geodes on its number from a start floor to a floor: { g: the count by tier, top: the legendary and Supreme
-  // ones by floor }, null without the port. Cached as ugExpect is.
+  // A run's geodes on its number from a start floor to a floor: { g: the count by tier, at: the floors of the legendary
+  // and Supreme ones by tier }, null without the port. Cached as ugExpect is.
   function ugAheadGeodes(n, start, to) {
     const E = btEngine();
     if (!E?.ugLoot) return null;
@@ -178,9 +218,9 @@
     if (!ugAheadMemo.map.has(key)) {
       let out = null;
       try {
-        const loot = E.ugLoot(to, NS.Underground.themeOf(UGC().THEMES[0].key), start, n), g = [0, 0, 0, 0, 0], top = [];
-        loot.forEach((list, i) => { for (const x of list) if (x.k === 'geode' && g[x.t] != null) { g[x.t]++; if (x.t >= 3) top.push({ f: i + 1, t: x.t }); } });
-        out = { g, top };
+        const loot = E.ugLoot(to, NS.Underground.themeOf(UGC().THEMES[0].key), start, n), g = [0, 0, 0, 0, 0], at = { 3: [], 4: [] };
+        loot.forEach((list, i) => { for (const x of list) if (x.k === 'geode' && g[x.t] != null) { g[x.t]++; at[x.t]?.push(i + 1); } });
+        out = { g, at };
       } catch {}
       ugAheadMemo.map.set(key, out);
     }
@@ -195,7 +235,7 @@
     const W = ugGeodeW();
     const toOf = (s) => Math.min(+st.C.FLOORS || Infinity, Math.max(st.best, s + UG_AHEAD));
     const worth = (geo) => (geo ? geo.g.reduce((sum, c, i) => sum + c * W[i], 0) : -1);
-    let rows = '';
+    const runs = [];
     for (let k = 0; k < st.left; k++) {
       const n = n0 + k, p = by.get(n);
       let s = p ? p.x.start : null;
@@ -203,12 +243,17 @@
         let most = -Infinity;
         for (const a of starts) { const v = worth(ugAheadGeodes(n, a, toOf(a))); if (v > most) { most = v; s = a; } }
       }
-      const f = p ? p.x.floors : toOf(s), geo = f >= s ? ugAheadGeodes(n, s, f) : { g: [0, 0, 0, 0, 0], top: [] };
+      const f = p ? p.x.floors : toOf(s), geo = f >= s ? ugAheadGeodes(n, s, f) : { g: [] };
       if (!geo) return '';
-      const sum = { money: 0, shards: 0, items: {}, fossils: [], plates: [], geodes: geo.g }, best = !p;
-      rows += `<div class="cc-uga"><div class="cc-ugw"><div class="cc-ughd"><b>${t.ugNth(k + 1)}</b>${p?.tag ? `<span class="cc-pill">${esc(p.tag)}</span>` : ''}<b class="cc-ugd"${best ? ` title="${esc(t.ugAheadBestTip(f))}"` : ''}>${best ? t.ugAheadIf(s, f) : t.ugAheadAt(s)}</b></div>${geo.g.some(Boolean) ? ugChips(sum) + ugLegendHTML(geo.top) : `<div class="cc-ugn">${t.ugAheadNone}</div>`}</div></div>`;
+      runs.push({ k, p, s, f, geo });
     }
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugAhead}</span>${helpBtn('ugAhead')}</div>${rows}</div>`;
+    // A row a run: its place in the order, its Supreme and legendary geodes by floor over the count of the others (a run
+    // with only one of the two has one line, in the middle of a row as high as the rest), and from where to where
+    const rows = runs.map(({ k, p, s, f, geo: { g, at } }) => {
+      const lines = ugGeodeRow([0, 0, 0, g[3], g[4]], at) + ugGeodeRow(g.slice(0, 3));
+      return `<div class="cc-ugrun"><b title="${esc(t.ugNth(k + 1))}">${k + 1}</b><div>${lines || `<div class="cc-ugn">${t.ugAheadNone}</div>`}</div><span class="cc-ugd"${p ? '' : ` title="${esc(t.ugAheadBestTip(f))}"`}>${t.ugAheadRun(s, f)}${p?.tag ? `<small>${esc(p.tag)}</small>` : ''}</span></div>`;
+    }).join('');
+    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugAhead}</span>${helpBtn('ugAhead')}</div><div class="cc-ugruns">${rows}</div></div>`;
   }
   // A bay's Apply and what to say under it: the button while the bay is free or back, its three can still go and it is
   // not set as planned (its team, and the start floor the game sends it from, or that floor still to pick once the
@@ -228,31 +273,51 @@
   }
   // A team's names, each kept whole when they wrap
   const ugNames = (mons) => mons.map((m) => `<i>${nameOf(m.id)}</i>`).join(lang === 'zh' ? '、' : ', ');
-  // Geodes by tier as icons, the legendary first, each count past one after its icon
-  const ugGeodeIcons = (g) => g.map((n, i) => [i, n]).filter(([, n]) => n > 0).reverse().map(([i, n]) => `<span class="cc-ugi" title="${esc(ugGeodeName(i))}"><img src="${esc(ugGeodeSrc(i))}" alt="">${n > 1 ? `<small>×${big(n)}</small>` : ''}</span>`).join('');
+  // What some of the record's runs brought in all, with the Mega Stones found, as ugGeodeRow and ugThings show it
+  function ugLogSum(runs, stones = []) {
+    const sum = { money: 0, shards: 0, items: {}, geodes: UG_GEODES.map(() => 0), stones, fossils: [], plates: [] };
+    for (const { g, b } of runs) {
+      g?.forEach((n, i) => (sum.geodes[i] += n));
+      sum.money += b?.m || 0; sum.shards += b?.s || 0;
+      for (const [id, n] of Object.entries(b?.i || {})) sum.items[id] = (sum.items[id] || 0) + n;
+      for (const [id, n] of Object.entries(b?.f || {})) sum.fossils.push(...Array(n).fill(id));
+      for (const [type, t] of Object.entries(b?.p || {})) sum.plates.push({ type, t });
+    }
+    return sum;
+  }
   // This trainer's expeditions on one game day (ugLogDays), the deepest first: the day ugLogAt holds, else the latest.
-  // Times are when each left. Above them, the geodes the day's runs brought, once each of its runs has its geodes (a
-  // run recorded before they were kept has none).
+  // Each is a row of two lines beside its three: the tunnel, the floors it went and when it left, then its geodes with a
+  // button for the rest it brought. Opened (ugLootOpen), its team by name, its money and all else stand under them. One
+  // recorded before the rest was kept has no button, one from before its geodes were only the first line. Above them the
+  // day in all, with the Mega Stones out of its geodes: the geodes alone when a run has no more, and none of it when one
+  // has not even those.
   function ugLogHTML() {
     const t = T(), days = ugLogDays(trainerKey()), loc = lang === 'zh' ? 'zh-CN' : 'en-US';
-    if (!days.length) return `<div class="cc-sec"><div class="cc-label"><span>${t.ugLog}</span></div><div class="cc-empty">${t.ugLogNone}</div></div>`;
-    const i = Math.max(0, days.findIndex((x) => x.d === ugLogAt)), { d, runs } = days[i];
+    if (!days.length) return '';
+    const i = Math.max(0, days.findIndex((x) => x.d === ugLogAt)), { d, runs, stones } = days[i];
     let today = '';
     try { today = NS.Underground.dayKey(); } catch {}
     const [y, m, dd] = d.split('-').map(Number), year = y !== +today.slice(0, 4) ? 'numeric' : undefined;
     const date = Number.isInteger(dd) ? new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString(loc, { year, month: 'short', day: 'numeric', timeZone: 'UTC' }) : d;
     const pager = `<div class="cc-pages cc-ugdays"><button class="cc-radd" type="button" data-uglog-page="1"${i < days.length - 1 ? '' : ' disabled'} aria-label="${t.ugLogPrev}">${ico('left')}</button><span>${t.ugLogDay(date, d === today)}</span><button class="cc-radd" type="button" data-uglog-page="-1"${i ? '' : ' disabled'} aria-label="${t.ugLogNext}">${ico('right')}</button></div>`;
     const time = (ms) => (ms > 0 ? new Date(ms).toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '');
-    const day = runs.every((e) => e.g) ? runs.reduce((sum, e) => sum.map((n, k) => n + e.g[k]), UG_GEODES.map(() => 0)) : null;
-    const total = day ? `<div class="cc-ugtm cc-uglog"><b>${t.ugLogGeodes(day.reduce((a, n) => a + n, 0))}</b>${day.some(Boolean) ? `<span class="cc-ugl cc-uglg">${ugGeodeIcons(day)}</span>` : ''}</div>` : '';
+    const geodes = runs.length > 0 && runs.every((e) => e.g), all = runs.every((e) => e.b);
+    const day = ugLogSum(!geodes ? [] : all ? runs : runs.map(({ g }) => ({ g })), stones);
+    const total = geodes || stones.length ? `<div class="cc-uglog">${geodes ? `<div class="cc-ughd"><b>${t.ugLogGeodes(day.geodes.reduce((a, n) => a + n, 0))}</b>${ugMoney(day)}</div>` : ''}${ugLootHTML(day, { key: `day ${d}` })}</div>` : '';
+    // A sprite says its name, shiny and rank as sprRank's do
+    const pic = (m) => {
+      const tip = esc([rawName(m.id), m.s && t.monShiny, m.r && t.rankTip(RANKS[m.r] || m.r)].filter(Boolean).join(' · '));
+      return `<span class="cc-pic" role="img" aria-label="${tip}" title="${tip}">${spr(m.id, 36, 34, m.s)}${shinyBadge({ shiny: m.s })}${rankBadge(m.r)}</span>`;
+    };
     const rows = runs.map((e) => {
-      // Its tunnel, start floor and time, each kept whole: beside its geodes they wrap between them, the dot ending a line
-      const meta = [e.th && ugThemeText(e.th), e.from > 1 && t.ugStart(e.from), time(e.at)].filter(Boolean).map((s) => `<span>${s}</span>`).join('\u00a0· ');
-      // The geodes it brought; nothing else of its loot
-      const geodes = ugGeodeIcons(e.g || []);
-      return `<div class="cc-ugtm cc-uglog"><span class="cc-ugsp">${e.mons.map((m) => `<span class="cc-pic">${spr(m.id, 30, 26, m.s)}${shinyBadge({ shiny: m.s })}${rankBadge(m.r)}</span>`).join('')}</span><b class="cc-ugd">${t.ugDeep(e.floors)}</b><span class="cc-ugnm">${ugNames(e.mons)}</span>${meta ? `<small class="cc-ugst">${meta}</small>` : ''}${geodes ? `<span class="cc-ugl cc-uglg">${geodes}</span>` : ''}</div>`;
+      const key = `${e.k} ${e.at}`, open = ugLootOpen === key, at = time(e.at), sum = ugLogSum([e]), geo = ugGeodeRow(sum.geodes);
+      const more = (sum.money > 0) + (sum.shards > 0) + sum.plates.length + new Set(sum.fossils).size + Object.keys(sum.items).length, tip = t.ugLootMore(more);
+      const btn = more ? `<button type="button" class="cc-ugi cc-ugmore" data-ug-loot="${esc(key)}" aria-expanded="${open}"${open ? '' : ` title="${tip}" aria-label="${tip}"`}>${open ? t.ugLootLess : `+${more}`}</button>` : '';
+      const lines = `<div class="cc-ughd">${e.th ? ugThemeTag(e.th) : ''}<b>${t.ugAheadRun(e.from, e.floors)}</b>${at ? `<small>${at}</small>` : ''}</div>${geo || btn ? `<div class="cc-ughd">${geo}${btn}</div>` : ''}`;
+      const rest = more && open ? `<div class="cc-ughd"><span class="cc-ugnm">${ugNames(e.mons)}</span>${ugMoney(sum)}</div>${ugThings(sum, { max: Infinity })}` : '';
+      return `<div class="cc-uglog"><span class="cc-ugsp">${e.mons.map(pic).join('')}</span><div>${lines}</div>${rest}</div>`;
     }).join('');
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugLog}</span><span class="cc-meta">${t.ugRuns(runs.length)}</span></div>${pager}${total}${rows}</div>`;
+    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugLog}</span><span class="cc-meta">${runs.length ? t.ugRuns(runs.length) : ''}</span>${helpBtn('ugLog')}</div>${pager}${total}${rows}</div>`;
   }
   // The fossils' next shiny (fossilShiny), the highest rate first, its regions named when the rates differ, and whether
   // the expeditions out bring it back
@@ -282,7 +347,7 @@
         const cls = [k < held && 'cc-have', g.stone ? 'cc-stone' : g.tier > i && 'cc-top'].filter(Boolean).map((c) => ' ' + c).join('');
         return `<span class="cc-cell${cls}" title="${esc(tip)}"><img src="${esc(itemSrc(g.stone ? g.stone.key : `gem-${type}`))}" width="24" height="24" alt=""><small>${k + 1}</small></span>`;
       }).join('');
-      return `<div class="cc-kv"><span>${esc(ugGeodeName(i))}</span>${held ? `<b>${t.ugGeodeHeld(held)}</b>` : ''}</div><div class="cc-grid">${cells}</div>`;
+      return `<div class="cc-kv"><span>${esc(ugGeodeName(i))}</span>${held ? `<b>${t.ugGeodeHeld(held)}</b>` : ''}</div><div class="cc-grid cc-geogrid">${cells}</div>`;
     }).join('');
     return rows ? `<div class="cc-sec"><div class="cc-label"><span>${t.ugGeodeNext}</span>${helpBtn('ugGeode')}</div>${rows}</div>` : '';
   }

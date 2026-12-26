@@ -30,22 +30,22 @@ If PokeCatch Tools helps you, please [give it a star on GitHub](https://github.c
 
 <table>
 <tr>
-<td width="33%" valign="top"><img src="docs/chapter-en.png" width="100%" alt="Chapter tab: the route with the steps where targets can appear framed in gold, the last target's step and the steps to go below it, and two of the chapter's Pokémon set as targets"><p align="center"><b>Chapter</b><br>What spawns, and on which step</p></td>
-<td width="33%" valign="top"><img src="docs/queue-en.png" width="100%" alt="Hunt tab: the Auto card's three modes, Off, Replay chapter and Hunt queue, above a queue of four Pokémon"><p align="center"><b>Hunt</b><br>Auto replays through your queue</p></td>
-<td width="33%" valign="top"><img src="docs/dex-en.png" width="100%" alt="Dex tab: how many you own, and for each Pokémon its chapter, time of day and how often it appears, with a Queue button on the ones you lack"><p align="center"><b>Dex</b><br>How to get each Pokémon</p></td>
+<td width="33%" valign="top"><img src="docs/chapter-en.png" width="100%" alt="Chapter tab: the route with the steps where targets can appear framed in gold, the last target's step and the steps to go below it, and the chapter's Pokémon, which fold away, two of them set as targets"><p align="center"><b>Chapter</b><br>What spawns, and on which step</p></td>
+<td width="33%" valign="top"><img src="docs/queue-en.png" width="100%" alt="Hunt tab: Off, Replay chapter or Hunt queue at the top, above a queue of four Pokémon, each with its place and, at the right, how many battles it takes to meet one"><p align="center"><b>Hunt</b><br>Auto replays through your queue</p></td>
+<td width="33%" valign="top"><img src="docs/dex-en.png" width="100%" alt="Dex tab: how many you have registered, and for each Pokémon its chapter, time of day and how often it appears; at the right end a green ball for those you own, or a + button that queues the ones you lack"><p align="center"><b>Dex</b><br>How to get each Pokémon</p></td>
 </tr>
 <tr>
-<td valign="top"><img src="docs/stones-en.png" width="100%" alt="Mega Stones view: where each stone comes from and the wins its wild drop still needs, with a Queue button"><p align="center"><b>Mega Stones</b><br>Where each stone comes from</p></td>
-<td valign="top"><img src="docs/shiny-en.png" width="100%" alt="Shiny tab: who the next wild shiny can be, by battles to go, each with its chance and a Pick button"><p align="center"><b>Shiny</b><br>Who the next shiny can be</p></td>
+<td valign="top"><img src="docs/stones-en.png" width="100%" alt="Mega Stones view: where each stone comes from and the wins its wild drop still needs, with a + button at the right that queues it"><p align="center"><b>Mega Stones</b><br>Where each stone comes from</p></td>
+<td valign="top"><img src="docs/shiny-en.png" width="100%" alt="Shiny tab: who the next wild shiny can be, by battles to go and by region, each with its chance, where it appears and a Pick button"><p align="center"><b>Shiny</b><br>Who the next shiny can be</p></td>
 <td valign="top"><img src="docs/eggs-en.png" width="100%" alt="Eggs view: the number of the next shiny egg of each kind, the next 16 eggs and who lays them, and the shiny each Battle Tower egg hatches"><p align="center"><b>Eggs</b><br>The next eggs, and which come shiny</p></td>
 </tr>
 <tr>
 <td valign="top"><img src="docs/casino-en.png" width="100%" alt="Slots: one card per bet, with the spins until 777, BAR and the Pokémon trio"><p align="center"><b>Slots</b><br>What they pay, and the best bet for your money</p></td>
 <td valign="top"><img src="docs/pachinko-en.png" width="100%" alt="Pachinko: the prizes won so far, and what each of the next balls into the middle hole gives, the rarer ones framed"><p align="center"><b>Pachinko</b><br>What the middle hole gives next</p></td>
-<td valign="top"><img src="docs/pusher-en.png" width="100%" alt="Coin Pusher: the prizes on the table being pushed or lost, the prizes to come and the jackpots, with Set as goal buttons"><p align="center"><b>Coin Pusher</b><br>Prizes ahead, and Auto drop</p></td>
+<td valign="top"><img src="docs/pusher-en.png" width="100%" alt="Coin Pusher: how each prize on the table stands, the prizes to come and the jackpots, with Set as goal buttons"><p align="center"><b>Coin Pusher</b><br>Prizes ahead, and Auto drop</p></td>
 </tr>
 <tr>
-<td valign="top"><img src="docs/mining-en.png" width="100%" alt="Mining tab: the sends left today, and each run numbered in the order to send, with its bay, its tunnel and the team"><p align="center"><b>Mining</b><br>A team for every bay, in the best order</p></td>
+<td valign="top"><img src="docs/mining-en.png" width="100%" alt="Mining tab: the sends left today, and each run numbered in the order to send, with its bay, tunnel, team and floors, and the geodes, items and money it brings, with an Apply button"><p align="center"><b>Mining</b><br>A team for every bay, in the best order</p></td>
 <td valign="top"><img src="docs/dayplan-en.png" width="100%" alt="Mining, the rounds after the first, sent once every bay is back: each run with its bay, the tunnels it may go to as icons (likeliest first, fainter the less likely) and the team"><p align="center"><b>Day plan</b><br>Every run today, round by round</p></td>
 <td valign="top"><img src="docs/geodes-en.png" width="100%" alt="Mining, Geodes ahead: each run left today with the floor it starts from and the geodes it brings, legendary and Supreme ones by floor"><p align="center"><b>Geodes ahead</b><br>What each run left today brings</p></td>
 </tr>
@@ -77,17 +77,18 @@ A few features are easy to miss:
 | **Trades** | The game's Trade screen | Says how and when each offer ends, and a shiny's chance before you post it |
 | **Rainbow Pokéblocks** | The game's Tastes window | Says which one draws the tastes the [PokeCatch Online guide](https://eeeeeeeedison.github.io/pokecatch-online-guide/) recommends |
 | **Rare Candies** | The game's Candy window, with Rare Candies on | Keeps them for the levels that take the most experience; drag the bar to set from which level |
+| **Mining record** | Mining, at the bottom | Each day's runs: the teams, the floors they went and what they brought; **+N** shows all of it |
 
 Each section's **?** explains it in full.
 
 ## Install
 
-1. Install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/) in Chrome, Edge or another browser of their kind; Tampermonkey in Firefox and browsers built on it. On an Android phone, use Edge or Firefox.
+1. Install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/) in Chrome, Edge or another browser of their kind; Tampermonkey in Firefox and browsers built on it. On an Android phone, use Edge with Tampermonkey; Firefox and Yujian (the blue or the red app) with Tampermonkey should work too. On iPhone and iPad we know of no way that works for now.
 2. Click **[Install PokeCatch Tools](https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js)** and confirm, or install it from [Greasy Fork](https://greasyfork.org/scripts/611549-pokecatch-tools).
 3. Open or refresh [Poke'Catch](https://pokecatch-online.app/) and click the red toolbox in the bottom-right corner.
 
 > [!TIP]
-> On Chrome or Edge, if nothing appears after installing, open the extension's details page and turn on **Allow User Scripts**.
+> On Chrome or Edge, if nothing appears after installing, open the extension's details page and turn on **Allow User Scripts**. In Edge on Android, tap **⋮** next to the manager in the list of extensions and turn it on there; if it isn't there, turn on developer mode with the settings button at the top of that page. Then restart the browser.
 
 > [!IMPORTANT]
 > On Firefox the game's page loads twice each time you open it: since late December 2026 the site has a security policy, and Tampermonkey can only start the script in a page fresh from the network, so the script asks for one. Violentmonkey can't start it there at all; on a computer, [ScriptCat](https://addons.mozilla.org/firefox/addon/scriptcat/) can (Firefox 154 or later; after installing, click ScriptCat's icon, then Request Permission, then Allow, and reload the game).
@@ -96,12 +97,12 @@ Your manager keeps the script up to date; **Settings** shows the version, **Upda
 
 ## Automation
 
-Choose a mode on the **Hunt** tab's **Auto** card. The status bar at the top shows what is running; **Pause** holds everything automatic at once, berries and coin drops too, until **Resume**. Before the first use, select **Got it** in the panel.
+Choose a mode at the top of the **Hunt** tab: **Off**, **Replay chapter** or **Hunt queue**. The status bar at the top shows what is running; **Pause** holds everything automatic at once, berries and coin drops too, until **Resume**. Before the first use, select **Got it** in the panel.
 
 | Feature | Where | What it does |
 | --- | --- | --- |
-| **Replay chapter** | Hunt · Auto | Replays after your targets, after the items or after step N; with several targets, a catch leaves it on the rest |
-| **Hunt queue** | Hunt · Auto | Goes to the best chapter and works through your queue in order |
+| **Replay chapter** | Hunt | Replays after your targets, after the items or after step N; with several targets, a catch leaves it on the rest |
+| **Hunt queue** | Hunt | Goes to the best chapter and works through your queue in order |
 | **Elite ✦** | Battles · Elite | Queues a legend's shiny past Elite V, or a Genesect Drive's shiny raid; the hunt queue puts in the best team and fights until the catch |
 | **Steer to shinies** | Shiny | Lands the next wild shiny on the one you picked; while a shiny is still due on the run, the other modes wait for its battle |
 | **Berries** | Hunt · Berries | Eats rarity berries for the target and keeps buff berries on; one of no use where you are waits |
@@ -114,7 +115,7 @@ Every move waits a random 1.5–4 seconds and uses the game's own controls.
 - **Automation leaves a trail.** The save the game syncs records every run, item and catch.
 - **So do withdrawals.** The save keeps your last trades, withdrawals among them: withdrawing just the offers nobody will take shows there.
 - **It can stand out.** Replaying much faster than by hand shows, and random waits do not hide it; steering restarts chapters many times.
-- **It can be seen.** The script's hook, its panel, what it adds to the game's windows (the button on Pokédex cards, the forecast in the Tastes window, the bar in the Candy window, the market's next 24 hours and the lines under your offers in Trade, the forecast on the title screen), its storage keys, and what the site stops it from doing (looking for a newer version) are visible to any code on the page.
+- **It can be seen.** The script's hook, its panel and fonts, what it adds to the game's windows (the button on Pokédex cards, the forecast in the Tastes window, the bar in the Candy window, the market's next 24 hours and the lines under your offers in Trade, the forecast on the title screen), its storage keys, and what the site stops it from doing (looking for a newer version) are visible to any code on the page.
 - **No guarantees.** What the server checks is not visible from the client; nothing here guarantees against detection or penalties.
 - **Server warnings.** When the game shows a red banner counting down to a ban, the script does not stop on its own; whether to go on is your call.
 
@@ -132,7 +133,7 @@ Every move waits a random 1.5–4 seconds and uses the game's own controls.
 - **Installed while the game was open:** refresh the game.
 - **A notice says it started after the game:** refresh the game. If the notice comes back: in Violentmonkey, turn on **Synchronous page mode** under **Settings** → **Advanced**; in another manager, set it to run as early as possible.
 - **On Firefox a notice says it did not start:** use Tampermonkey, not Violentmonkey, with the options under Security in its Settings at their defaults; see [Install](#install).
-- **No button and no notice:** press F12 and open the **Console**: the line starting with `[PokeCatch Tools` says why it stopped and which version is installed. Include it when you report a problem.
+- **No button and no notice:** on a phone, check that the script is on in your manager and that **Allow User Scripts** is on (see [Install](#install)); XBrowser has to be 5.7.1 or later. On a computer, press F12 and open the **Console**: the line starting with `[PokeCatch Tools` says why it stopped and which version is installed. Include it when you report a problem.
 - **Something looks wrong:** click **Copy details** in **Settings** and paste it into your report: the version, what is switched on and where errors happened, nothing of your save.
 - **The game is open in another tab:** only the tab that has the game runs the tools; the panel in the other tab saves no changes.
 - **Coming from Catch Compass:** nothing to do; the update renames it and keeps your settings, targets and queue.
@@ -147,7 +148,8 @@ The source is in `src/`; `node build.mjs` puts the files together, in the order 
 | --- | --- |
 | `node build.mjs` | Builds the script; with `--check`, only tells whether it matches the source |
 | `node build.mjs --version X.Y.Z --build <build>` | Sets the version and the game build it was checked on |
-| `node --test tests/runtime.test.mjs` | Unit tests |
+| `node --test tests/*.test.mjs` | Unit tests |
+| `python3 tools/fonts.py && node build.mjs` | Writes the panel's fonts, `src/285-fonts.js`, anew and builds the script; when a test finds a character missing. Downloads the original fonts the first time. Takes Python 3 with `fonttools` and `brotli` |
 | `node tests/parity.mjs` | Opens the game in headless Chrome and plays the same fights in the game and in this script's port of its battle code, on a new save with random teams: both must end alike. Sends only GET requests |
 
 ## License
@@ -155,6 +157,8 @@ The source is in `src/`; `node build.mjs` puts the files together, in the order 
 [MIT](LICENSE) © 2026 [SeaL773](https://github.com/SeaL773)
 
 You may use, modify, share or sell PokeCatch Tools. Every copy and every modified version must keep the copyright and license notice; please also credit the original author with a link to this repository.
+
+The panel's fonts are parts of [Fusion Pixel](https://github.com/TakWolf/fusion-pixel-font), [Jersey 10 and Jersey 15](https://github.com/scfried/soft-type-jersey), under the SIL Open Font License 1.1: see [`licenses/fonts`](licenses/fonts).
 
 ---
 

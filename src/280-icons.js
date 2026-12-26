@@ -33,26 +33,62 @@
   // The game's icons for a step's kind: its timeline's grass and Pokémon Center, and its icon set's other kinds
   const STEP_PX = { wild: 'assets/ui/tallgrass-icon.png', heal: 'assets/ui/pokecenter.png', item: 'assets/ui/calcium.png', static: 'assets/ui/shiny-charm.png', berry: 'assets/ui/berry-leppa.png', gift: 'assets/items/premier-ball.png' };
   const TABS = [['chapter', 'tabChapter', PX.map], ['queue', 'tabHunt', PX.ball], ['dex', 'tabDex', PX.dex], ['shiny', 'tabShiny', PX.shiny], ['slots', 'tabSlots', PX.slots], ['mine', 'tabMine', GAME_PX.mine], ['battle', 'tabBattle', PX.battle]];
-  // Control glyphs: 24-unit line drawings in the text colour
-  const SVG = {
-    x: '<path d="M6 6l12 12M18 6 6 18"/>',
-    sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
-    help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.4a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.9"/><path d="M12 17.3v.1"/>',
-    grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
-    plus: '<path d="M12 5v14M5 12h14"/>',
-    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-    star: '<path d="m12 4 2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/>',
-    left: '<path d="m15 18-6-6 6-6"/>',
-    right: '<path d="m9 18 6-6-6-6"/>',
-    down: '<path d="m6 9 6 6 6-6"/>',
-    reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/>',
-    open: '<path d="M14 4h6v6M20 4l-8.5 8.5M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
-    play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
-    ball: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h5.6M14.9 12h5.6"/><circle cx="12" cy="12" r="2.9"/>',
-    medal: '<circle cx="12" cy="9" r="5.5"/><path d="M8.6 13.4 7 21l5-2.6 5 2.6-1.6-7.6"/>',
-    pause: '<path d="M8 5v14M16 5v14"/>',
-  };
-  const ico = (k) => `<svg class="cc-ico" viewBox="0 0 24 24" aria-hidden="true">${SVG[k]}</svg>`;
+  // Control icons, each drawn in 10 by 10 dots (a dot is one pixel beside text, two where the icon stands alone) and
+  // filled in the text colour. Under a row of names their drawings stand side by side
+  const DOTS = `
+    x          plus       check      left       right      down
+    .......... .......... .......... .......... .......... ..........
+    .#......#. ....#..... .......... ......#... ...#...... ..........
+    ..#....#.. ....#..... ........#. .....##... ...##..... ..........
+    ...#..#... ....#..... .......##. ....##.... ....##.... .##....##.
+    ....##.... .#######.. .#....##.. ...##..... .....##... ..##..##..
+    ....##.... ....#..... .##..##... ...##..... .....##... ...####...
+    ...#..#... ....#..... ..####.... ....##.... ....##.... ....##....
+    ..#....#.. ....#..... ...##..... .....##... ...##..... ..........
+    .#......#. .......... .......... ......#... ...#...... ..........
+    .......... .......... .......... .......... .......... ..........
+
+    play       pause      grip       reset      open       star
+    .......... .......... ..##..##.. #...###... ......#### ....##....
+    .##....... ..##..##.. ..##..##.. #.##...##. ........## ....##....
+    .####..... ..##..##.. .......... ##......#. #####..#.# ...####...
+    .######... ..##..##.. .......... ####.....# #.....#..# ##########
+    .########. ..##..##.. ..##..##.. .........# #....#.... .########.
+    .########. ..##..##.. ..##..##.. .........# #...#..... ..######..
+    .######... ..##..##.. .......... #........# #.......#. ..######..
+    .####..... ..##..##.. .......... .#......#. #.......#. .########.
+    .##....... ..##..##.. ..##..##.. .##...##.. #.......#. .###..###.
+    .......... .......... ..##..##.. ...###.... #########. .#......#.
+
+    sliders    help       ball       medal      clear
+    .......... ...####... ...####... ###....### ....##....
+    .....###.. .##....##. .##....##. .###..###. .#..##..#.
+    ########## .#..##..#. .#......#. ..######.. ..#....#..
+    .....###.. #..#..#..# #...##...# ...####... ...####...
+    .......... #.....#..# ####..#### ..#....#.. ##.####.##
+    .......... #....#...# ####..#### .#..##..#. ##.####.##
+    ..###..... #........# #...##...# .#..##..#. ...####...
+    ########## .#...#..#. .#......#. .#..##..#. ..#....#..
+    ..###..... .##....##. .##....##. ..#....#.. .#..##..#.
+    .......... ...####... ...####... ...####... ....##....
+
+    rank1      rank2      rank3      rank4      rank5
+    .......... .......... .......... .......... ..........
+    ....##.... ..##..##.. ##..##..## ##.##...## ##......##
+    ....##.... ..##..##.. ##..##..## ##.##...## ##......##
+    ....##.... ..##..##.. ##..##..## ##.##...## .##....##.
+    ....##.... ..##..##.. ##..##..## ##..##.##. .##....##.
+    ....##.... ..##..##.. ##..##..## ##..##.##. ..##..##..
+    ....##.... ..##..##.. ##..##..## ##..##.##. ..##..##..
+    ....##.... ..##..##.. ##..##..## ##...###.. ...####...
+    ....##.... ..##..##.. ##..##..## ##....#... ....##....
+    .......... .......... .......... .......... ..........`;
+  const SVG = {};
+  for (const sheet of DOTS.trim().split('\n\n')) {
+    const [names, ...rows] = sheet.trim().split('\n').map((r) => r.trim().split(/ +/));
+    names.forEach((k, i) => { SVG[k] = `<path d="${rows.map((r, y) => [...r[i].matchAll(/#+/g)].map((m) => `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`).join('')).join('')}"/>`; });
+  }
+  const ico = (k) => `<svg class="cc-ico" viewBox="-1 -1 12 12" shape-rendering="crispEdges" aria-hidden="true">${SVG[k]}</svg>`;
   // A pixel icon trimmed to its art and grown by whole steps into a box (see paint)
   const pxi = (src, box, cls = '', title = '') => `<img class="cc-px${cls ? ' ' + cls : ''}" data-spr="${esc(src)}" data-w="${box}" data-h="${box}" data-px="1" alt=""${title ? ` title="${esc(title)}"` : ''}>`;
   const spark = () => `<img class="cc-spark" src="${GAME_PX.spark}" alt="">`;
@@ -60,8 +96,8 @@
   // title, and its plain mark
   const shinyHeldTip = (id) => { const held = shinyFamilyHeld(id), t = T(); return held == null ? '' : held === id ? t.shOwned : t.shOwnedFam(rawName(held)); };
   const shinyHeldMark = (id) => { const tip = shinyHeldTip(id); return tip ? `<span class="cc-shown" title="${esc(tip)}">${spark()}${T().shHave}</span>` : ''; };
-  // Daytime and weather by the game's keys; a key without an icon keeps the game's own symbol
-  const condIcon = (k, name, glyph) => (PX[k] ? pxi(PX[k], 16, '', name) : `<span class="cc-glyph" title="${esc(name)}">${esc(glyph || '')}</span>`);
+  // Daytime and weather by the game's keys; a key without an icon keeps the game's own symbol, clear weather has a sun
+  const condIcon = (k, name, glyph) => (PX[k] ? pxi(PX[k], 16, '', name) : `<span class="cc-glyph" title="${esc(name)}">${SVG[k] ? ico(k) : esc(glyph || '')}</span>`);
   const condIcons = (keys) => [...keys].map((k) => { const c = cond(k); return condIcon(k, c.name, c.icon); }).join('');
   // A queue row's grip: dragged by pointer, moved by the arrow keys while focused (wireDrag)
   const gripBtn = (name) => `<button type="button" class="cc-grip" aria-label="${esc(T().qMove(name))}">${ico('grip')}</button>`;
@@ -69,16 +105,17 @@
   const helpBtn = (k, text = '') => `<button class="cc-help" type="button" data-help="${k}"${text ? ` data-text="${esc(text)}"` : ''} aria-label="${esc(T().aHelp)}">${ico('help')}</button>`;
   // A switch row: what it does (its tip on hover), lit while on; its click goes by data-act
   const tog = (act, on, label, tip = '', attrs = '') => `<button class="cc-tog${on ? ' cc-on' : ''}" type="button" data-act="${act}"${attrs} aria-pressed="${on}"${tip ? ` title="${esc(tip)}"` : ''}><span>${label}</span><span class="cc-switch"><i></i></span></button>`;
-  // The one queue button: + 加入, then ✓ 已加入, which takes it out again. Forms use the game's numeric form id; a
-  // Pokédex row can pass its already computed source. Nothing to queue, no button.
+  // The button that adds what its row is about, the same everywhere: a + alone, and once added a ✓ in gold, which takes
+  // it out again. Its words, what it adds to and that it is in there, are its tooltip; attrs says what a press does
+  const addBtn = (attrs, on, add, added = T().dexIn) => `<button type="button" class="cc-radd cc-qadd${on ? ' cc-in' : ''}" ${attrs} aria-pressed="${on}" aria-label="${esc(add)}" title="${esc(on ? T().takeOut(added) : add)}">${ico(on ? 'check' : 'plus')}</button>`;
+  // The one for the queue. Forms use the game's numeric form id; a Pokédex row can pass its already computed source.
+  // Nothing to queue, no button.
   function queueBtn(id, source = dexSource(id, dexStatus(id) === 'owned')) {
     const add = source.add ?? (inQueue(id) ? id : null);
-    if (add == null) return '';
-    const t = T(), on = !!source.queued || inQueue(add);
-    return `<button type="button" class="cc-radd cc-qadd${on ? ' cc-in' : ''}" data-queue-row="${id}" data-queue-id="${add}" aria-pressed="${on}"${on ? ` title="${esc(t.aRemove)}"` : ''}>${ico(on ? 'check' : 'plus')}${on ? t.dexIn : t.dexAdd}</button>`;
+    return add == null ? '' : addBtn(`data-queue-row="${id}" data-queue-id="${add}"`, !!source.queued || inQueue(add), T().cardAdd);
   }
-  // The Hunt tab's first card: off, replay this chapter (by one of three conditions) or hunt the queue. While paused, the
-  // paused choice stays selected in amber, and pressing it resumes
+  // The Hunt tab's first card, with no title over its choice: off, replay this chapter (by one of three conditions) or
+  // hunt the queue. While paused, the paused choice stays selected in amber, and pressing it resumes
   function autoCardHTML() {
     const t = T(), mode = autoMode(), paused = !mode && lastMode?.mode ? lastMode.mode : null, shown = mode || paused;
     const replay = replayModes.includes(shown), cls = `cc-seg cc-wide cc-mode${paused ? ' cc-paused' : ''}`;
@@ -89,5 +126,5 @@
     const sub = replay ? `<div class="${cls}" role="group" aria-label="${esc(t.modes.replay)}">${b('chapter', shown === 'chapter', tip('chapter'))}${b('items', shown === 'items', tip('items'))}`
       + `<div class="cc-stepseg${step ? ' cc-sel' : ''}" role="button" tabindex="0" data-mode="steps" aria-pressed="${step}" title="${esc(tip('steps'))}"><span>${esc(t.modeStepA)}</span>`
       + `<input class="cc-stepin" type="number" min="1" max="99" inputmode="numeric" value="${stepAt}" data-stepat aria-label="${esc(t.stepNum)}"><span>${esc(t.modeStepB)}</span></div></div>` : '';
-    return `<div class="cc-sec cc-autocard"><div class="cc-label"><span>${esc(t.autoLabel)}</span>${helpBtn('auto')}</div>${main}${sub}</div>`;
+    return `<div class="cc-sec cc-autocard"><div class="cc-btviews">${main}${helpBtn('auto')}</div>${sub}</div>`;
   }

@@ -1174,20 +1174,24 @@ test('Pokédex: a trainer Mega challenge without weather names the trainer, the 
   assert.deepEqual(g.touched, []);
 });
 // The one queue button as the panel draws it
-const queueBtnSource = source.slice(source.indexOf('  function queueBtn('), source.indexOf('\n  }\n', source.indexOf('  function queueBtn(')) + 4);
+const queueBtnSource = source.slice(source.indexOf('  const addBtn = '), source.indexOf('\n  }\n', source.indexOf('  function queueBtn(')) + 4);
 // The Pokédex tab as the panel draws it: its Pokémon and its Mega Stones (icons and sprites stubbed; its Pokémon rows
 // too, else only their sources)
 const dexTabSource = source.slice(source.indexOf('  const esc = '), source.indexOf('\n', source.indexOf('  const esc = ')))
   + '\n' + queueBtnSource
+  + '\n' + source.slice(source.indexOf('  const dotted = '), source.indexOf('  // A row\'s source in one line'))
+  + '\n' + ['listTitle', 'ownBall'].map((k) => source.slice(source.indexOf(`  const ${k} = `), source.indexOf('\n', source.indexOf(`  const ${k} = `)))).join('\n')
   + '\n' + source.slice(source.indexOf('  function dexHTML('), source.indexOf('  // The shiny tab: wild shinies, or eggs'));
 const dexRowSource = source.slice(source.indexOf('  function dexRowHTML('), source.indexOf('  function dexHTML('));
 function dexTab(g, rows = false) {
   g.run(`const num = (n) => String(n), ico = (k) => \`<i data-ico="\${k}"></i>\`, spark = () => '<i data-spark></i>', spr = (id, w, h, shiny) => \`<i data-sp="\${id}"\${shiny ? ' data-shiny' : ''}></i>\`,
     itemSrc = (k) => k, helpBtn = () => '', DEX_PAGE = 30;\n${rows
-    ? `const nameOf = (id) => String(id), dexSourceText = () => '', dexMore = () => [];\n${dexRowSource}`
+    ? `const nameOf = (id) => String(id), dexSourceHTML = () => '', dexMore = () => [];\n${dexRowSource}`
     : 'const dexRowHTML = (r) => `<li data-row="${r.id}"></li>`;'}\n${dexTabSource}`);
   return g;
 }
+// What a closed row says of a stone under its name, and that line's tooltip
+const stoneSays = (html, key) => { const [, tip, line] = html.match(new RegExp(`<li [^>]*data-stone="${key}".*?<small class="cc-line" title="([^"]*)">(.*?)</small>`, 's')); return [line, tip].map((x) => x.replace(/<[^>]+>/g, '').replaceAll('\u00a0', ' ')); };
 test('Mega Stones: every stone in its Pokémon\'s order, the normal or the shiny ones counted and marked, with its ways read as the Pokédex reads them', () => {
   const g = dexTab(megaDexGame()), before = JSON.stringify(g.state);
   // Found once held or used (Gengarite held, Metagrossite used); Lucarionite only as the shiny stone
@@ -1197,28 +1201,32 @@ test('Mega Stones: every stone in its Pokémon\'s order, the normal or the shiny
   const html = g.run('stoneHTML()');
   assert.match(html, /<span>已获得<b class="cc-count">2<small>\/11<\/small><\/b><\/span><\/div>/);
   // The Coin Pusher's stone has no table of its own, yet its way is listed
-  assert.match(html, /data-stone="alakazite".*?<small>游戏城推币机：每投 3300 枚/);
-  // Under each name the way to go for first, without the stone's name again; a raid names the stone in its own words.
-  // Lucarionite, found only as the shiny stone, is not marked among the normal ones.
-  assert.match(html, /data-stone="gengarite"[^>]*><span class="cc-sp cc-gemsp"><i data-sp="70941"><\/i><img class="cc-gem" src="gengarite" alt=""><\/span><span class="cc-qn"><b>gengarite<span class="cc-own" title="已获得"><i data-ico="ball"><\/i><\/span><\/b><small>Tour Pokémon的物品点 · 队伍中有94有时会发现/);
-  assert.match(html, /data-stone="lucarionite".*?<img class="cc-gem" src="lucarionite" alt=""><\/span><span class="cc-qn"><b>lucarionite<\/b><small>训练家挑战 · /);
+  assert.equal(stoneSays(html, 'alakazite')[0], '推币机 · 已投 750/3300'); assert.match(stoneSays(html, 'alakazite')[1], /^游戏城推币机：每投 3300 枚/);
+  // Under each name the way to go for first in short, or for one found who takes it; its tooltip has the way in full
+  // without the stone's name again, a raid naming the stone in its own words. Lucarionite, found only as the shiny
+  // stone, is not marked among the normal ones.
+  assert.match(html, /data-stone="gengarite"[^>]*><span class="cc-sp cc-gemsp"><i data-sp="70941"><\/i><img class="cc-gem" src="gengarite" alt=""><\/span><span class="cc-qn"><b>gengarite<\/b><small (?:(?!<li ).)*<span class="cc-end"><span class="cc-own" title="已获得"><i data-ico="ball"><\/i><\/span><\/span><\/li>/s);
+  assert.equal(stoneSays(html, 'gengarite')[0], '还需要一只94'); assert.match(stoneSays(html, 'gengarite')[1], /\nTour Pokémon的物品点 · 队伍中有94有时会发现/);
+  assert.match(html, /data-stone="lucarionite".*?<img class="cc-gem" src="lucarionite" alt=""><\/span><span class="cc-qn"><b>lucarionite<\/b><small /);
+  assert.match(stoneSays(html, 'lucarionite')[1], /^训练家挑战 · /);
   // Charizardite X: its wild drop first, then the story gift that went to another starter, then how its Mega is made.
   // No route here meets its family where it drops, so it cannot be queued.
-  assert.match(html, /data-stone="charizardite-x"[^>]*>.*?<small>打倒野生的4或5或6（Route 3 \/ Route 9），night时有 1% 几率掉落（卡洛斯联盟后）<\/small><\/span><\/li>/);
+  assert.deepEqual(stoneSays(html, 'charizardite-x'), ['野生掉落 · Route 3 / Route 9 · night', '打倒野生的4或5或6（Route 3 / Route 9），night时有 1% 几率掉落（卡洛斯联盟后）']);
   assert.doesNotMatch(html, /data-stone-add/);
   assert.doesNotMatch(html, /cc-dexmore/);
   g.run('stoneOpen = "charizardite-x"');
-  assert.match(g.run('stoneHTML()'), /<div class="cc-dexmore"><span>打倒野生的4或5或6[^<]*<\/span><span>剧情 · [^<]*2 选 1，仅一次 · 初始选择为4时 · 不符合当前初始选择<\/span><span>用charizardite-x让6超级进化<\/span><\/div>/);
+  assert.match(g.run('stoneHTML()').replace(/<span class="cc-bit">([^<]*)<\/span>/g, '$1'), /<div class="cc-dexmore"><span><span class="cc-src"><span class="cc-from">打倒野生的4或5或6[^<]*<\/span><\/span><\/span><span><span class="cc-src cc-gone"><span class="cc-from">剧情\u00a0· [^<]*<\/span><span class="cc-rate">2 选 1，仅一次\u00a0· 初始选择为4时\u00a0· 不符合当前初始选择<\/span><\/span><\/span><span>用charizardite-x让6超级进化<\/span><\/div>/);
   // The shiny stones: their own count, the shiny sprites, the ball the Pokédex marks a held Pokémon with on the one found
   // (a sparkle would read as the stone's colour) and none on the normal ones
   g.run('stoneOpen = null; stoneKind = "shiny"');
   const shiny = g.run('stoneHTML()');
   assert.match(shiny, /<span>已获得异色石<b class="cc-count">1<small>\/11<\/small><\/b><\/span><\/div>/);
-  assert.match(shiny, /data-stone="lucarionite"[^>]*><span class="cc-sp cc-gemsp"><i data-sp="74481" data-shiny><\/i>.*?<b>lucarionite<span class="cc-own" title="已获得异色石"><i data-ico="ball"><\/i><\/span><\/b>/);
+  assert.match(shiny, /data-stone="lucarionite"[^>]*><span class="cc-sp cc-gemsp"><i data-sp="74481" data-shiny><\/i>.*?<b>lucarionite<\/b>(?:(?!<li ).)*<span class="cc-end"><span class="cc-own" title="已获得异色石"><i data-ico="ball"><\/i><\/span><\/span><\/li>/s);
   assert.match(shiny, /<b>gengarite<\/b>/);
   // A story stone is only ever the normal one: said under the shiny ones, not under the normal ones
-  assert.match(shiny, /data-stone="tyranitarite".*?<small>剧情 · [^<]*打倒72481后获得 · 仅一次 · 只给普通石<\/small>/);
-  assert.match(html, /data-stone="tyranitarite".*?<small>剧情 · [^<]*打倒72481后获得 · 仅一次<\/small>/);
+  assert.equal(stoneSays(shiny, 'tyranitarite')[0], '剧情 · 只给普通石');
+  assert.match(stoneSays(shiny, 'tyranitarite')[1], /^剧情 · .*打倒72481后获得 · 仅一次 · 只给普通石$/);
+  assert.match(stoneSays(html, 'tyranitarite')[1], /^剧情 · .*打倒72481后获得 · 仅一次$/);
   assert.deepEqual(g.touched, []); assert.equal(JSON.stringify(g.state), before);
 });
 test('Mega Stones: a way lists the stones it gives, that way under each name, fifteen to a page, the count staying the region\'s', () => {
@@ -1232,8 +1240,8 @@ test('Mega Stones: a way lists the stones it gives, that way under each name, fi
   g.run('stoneWay = "story"');
   const story = g.run('stoneHTML()');
   assert.deepEqual(keys(), ['venusaurite', 'charizardite-x', 'blastoisinite', 'tyranitarite']);
-  assert.match(story, /data-stone="charizardite-x".*?<small>剧情 · [^<]*<\/small>/);
-  assert.match(story, /<span>已获得<b class="cc-count">2<small>\/11<\/small><\/b><\/span><span class="cc-meta">共 4 块<\/span>/);
+  assert.match(stoneSays(story, 'charizardite-x')[0], /^剧情 · /);
+  assert.match(story, /<span>已获得<b class="cc-count">2<small>\/11<\/small><\/b><\/span><span class="cc-meta cc-fit"><span class="cc-bit">共 4 块<\/span><\/span>/);
   assert.doesNotMatch(story, /data-stone-page/);
   // Twenty stones: fifteen, then five; a page past the end comes back to the last one
   g.run('NS.MEGA_GEMS.push(...Array.from({ length: 9 }, (_, i) => ({ key: "stone-" + i, mega: 80001 + i }))); stoneWay = "all"');
@@ -1253,7 +1261,7 @@ test('Mega Stones: laid out as the Pokédex, a region takes its Pokémon\'s ston
   // Kanto, the chapter's region, holds Pokémon 1-151; open adds Johto; Hoenn is not open but can be looked at
   g.run('stoneScope = "current"');
   assert.deepEqual(keys(), ['venusaurite', 'charizardite-x', 'blastoisinite', 'alakazite', 'gengarite', 'kangaskhanite']);
-  assert.match(g.run('stoneHTML()'), /<span>已获得<b class="cc-count">1<small>\/6<\/small><\/b><\/span>(?!<span class="cc-meta">)/);
+  assert.match(g.run('stoneHTML()'), /<span>已获得<b class="cc-count">1<small>\/6<\/small><\/b><\/span>(?!<span class="cc-meta)/);
   g.run('stoneScope = "open"'); assert.equal(keys().length, 9);
   g.run('stoneScope = "hoenn"'); assert.deepEqual(keys(), ['lucarionite', 'audinite']);
   // Found and not found, of the kind shown: the normal stones, then the shiny ones
@@ -1261,7 +1269,7 @@ test('Mega Stones: laid out as the Pokédex, a region takes its Pokémon\'s ston
   g.run('stoneKind = "shiny"'); assert.deepEqual(keys(), ['lucarionite']);
   g.run('stoneFilter = "missing"'); assert.equal(keys().length, 10);
   g.run('stoneKind = "normal"'); assert.equal(keys().length, 9);
-  assert.match(g.run('stoneHTML()'), /<span>已获得<b class="cc-count">2<small>\/11<\/small><\/b><\/span><span class="cc-meta">共 9 块<\/span>/);
+  assert.match(g.run('stoneHTML()'), /<span>已获得<b class="cc-count">2<small>\/11<\/small><\/b><\/span><span class="cc-meta cc-fit"><span class="cc-bit">共 9 块<\/span><\/span>/);
   // A number finds its Pokémon's stones; text the key or the game's name of the stone, case and accents aside
   g.run('stoneFilter = "all"; NS = { ...NS, ITEM_NAMES: { gengarite: "Ectoplasmite", alakazite: "Alakazamite" } }');
   const find = (q) => { g.run(`stoneQuery = ${JSON.stringify(q)}`); return keys(); };
@@ -1270,22 +1278,22 @@ test('Mega Stones: laid out as the Pokédex, a region takes its Pokémon\'s ston
   assert.deepEqual(find('ECTOPLÀS'), ['gengarite']);
   assert.deepEqual(find('kazam'), ['alakazite']);
   assert.deepEqual(find('ite-x'), ['charizardite-x']);
-  assert.match(g.run('stoneHTML()'), /<span class="cc-meta">共 1 块<\/span>/);
+  assert.match(g.run('stoneHTML()'), /<span class="cc-meta cc-fit"><span class="cc-bit">共 1 块<\/span><\/span>/);
   find('zzz'); assert.match(g.run('stoneHTML()'), /<div class="cc-empty">没有符合条件的超级石<\/div>/);
   assert.deepEqual(g.touched, []);
 });
 test('Mega Stones: a stone a wild Pokémon drops in an open region and not yet found is queued, once for each kind, under its Mega', () => {
   const g = dexTab(stoneGame({ queued: false }));
-  assert.match(g.run('stoneHTML()'), /<\/small><\/span><button type="button" class="cc-radd cc-qadd" data-stone-add="charizardite-x" data-stone-shiny="0" aria-pressed="false"><i data-ico="plus"><\/i>加入<\/button><\/li>/);
+  assert.match(g.run('stoneHTML()'), /<button type="button" class="cc-radd cc-qadd" data-stone-add="charizardite-x" data-stone-shiny="0" aria-pressed="false" aria-label="加入队列" title="加入队列"><i data-ico="plus"><\/i><\/button><\/span><\/li>/);
   // Found ones, an unknown key, and Blastoisinite, which drops only in Hoenn, not open
   assert.deepEqual(Array.from(g.run('["gengarite", "metagrossite", "nope", "blastoisinite", "charizardite-x", "charizardite-x"].map((k) => enqueueStone(k))')), [false, false, false, false, true, false]);
   assert.deepEqual(JSON.parse(g.values.get('cc-queue')), [{ id: 70061, reg: 'kanto', gem: 'charizardite-x' }]);
   const html = g.run('stoneHTML()');
-  assert.match(html, /<button type="button" class="cc-radd cc-qadd cc-in" data-stone-add="charizardite-x" data-stone-shiny="0" aria-pressed="true" title="[^"]+"><i data-ico="check"><\/i>已加入<\/button>/);
+  assert.match(html, /<button type="button" class="cc-radd cc-qadd cc-in" data-stone-add="charizardite-x" data-stone-shiny="0" aria-pressed="true" aria-label="加入队列" title="已加入，点按移除"><i data-ico="check"><\/i><\/button>/);
   assert.doesNotMatch(html, /data-stone-add="(?!charizardite-x)/);
   // The shiny one is its own entry, and its own button among the shiny stones
   g.run('stoneKind = "shiny"');
-  assert.match(g.run('stoneHTML()'), /data-stone-add="charizardite-x" data-stone-shiny="1" aria-pressed="false"><i data-ico="plus">/);
+  assert.match(g.run('stoneHTML()'), /data-stone-add="charizardite-x" data-stone-shiny="1" aria-pressed="false" aria-label="加入队列" title="加入队列"><i data-ico="plus">/);
   assert.equal(g.run('enqueueStone("charizardite-x", true)'), true); assert.equal(g.run('enqueueStone("charizardite-x", true)'), false);
   assert.deepEqual(JSON.parse(g.values.get('cc-queue')), [{ id: 70061, reg: 'kanto', gem: 'charizardite-x' }, { id: 70061, reg: 'kanto', gem: 'charizardite-x', shiny: true }]);
   assert.match(g.run('stoneHTML()'), /data-stone-add="charizardite-x" data-stone-shiny="1" aria-pressed="true"/);
@@ -1304,14 +1312,15 @@ test('Mega Stones: a found stone still in the bag says who takes it by the game\
   g.ns.Game.DEX[94] = {};
   const pool = g.ns.Adventure.zonePool;
   g.ns.Adventure.zonePool = (node, ...rest) => (node.name === 'Cave' ? [...pool(node, ...rest), { id: 94, on: true, pct: 0.5 }] : pool(node, ...rest));
-  const row = () => g.run('stoneHTML()').match(/<li [^>]*data-stone="gengarite".*?<\/li>/)[0];
-  const said = () => row().match(/<small class="cc-wrap">([^<]*)<\/small>/)?.[1];
+  const row = () => g.run('stoneHTML()').match(/<li [^>]*data-stone="gengarite".*?<\/li>/s)[0];
+  const said = () => stoneSays(row(), 'gengarite')[0];
   g.run('stoneFilter = "use"');
   assert.deepEqual(JSON.parse(g.run('JSON.stringify(stoneList().map(s => s.key))')), ['gengarite']);
-  // None held: the one to catch, with the queue's button
+  // None held: the one to catch, with the queue's button at the row's right and the ball of the stone behind its name
   assert.equal(said(), '还需要一只94');
   assert.equal('pension' in g.state, false, 'read from the save, never through the game\'s getters that create its parts');
-  assert.match(row(), /data-queue-row="94" data-queue-id="94" aria-pressed="false">/);
+  assert.match(row(), /data-queue-row="94" data-queue-id="94" aria-pressed="false" aria-label="加入队列" title="加入队列">/);
+  assert.match(row(), /<b>gengarite<span class="cc-own"/); assert.doesNotMatch(row(), /<span class="cc-end">.*cc-own/);
   g.run('enqueue([94])');
   assert.match(row(), /data-queue-row="94" data-queue-id="94" aria-pressed="true"/);
   g.run('queue.length = 0');
@@ -1340,9 +1349,9 @@ test('Mega Stones: a found stone still in the bag says who takes it by the game\
   assert.equal(said(), '可以超级进化：94 Lv.90');
   g.state.mons = g.state.mons.filter((m) => m.uid !== 's');
   assert.equal(said(), '还需要一只异色94');
-  assert.match(row(), /data-stone-catch="gengarite" data-stone-shiny="1"><i data-ico="plus"><\/i><span>设为目标<\/span>/);
+  assert.match(row(), /data-stone-catch="gengarite" data-stone-shiny="1" aria-pressed="false" aria-label="设为目标" title="设为目标"><i data-ico="plus">/);
   g.run('shinyPicks.add(94)');
-  assert.match(row(), /data-stone-catch="gengarite" data-stone-shiny="1" disabled><i data-ico="check"><\/i><span>已是目标<\/span>/);
+  assert.match(row(), /data-stone-catch="gengarite" data-stone-shiny="1" aria-pressed="true" aria-label="设为目标" title="已是目标，点按移除"><i data-ico="check">/);
   // Its Mega of that colour held already: the stone has no use
   g.run('stoneKind = "normal"'); g.state.mons.push({ uid: 'm', id: 70941, reg: 'kanto', level: 60 });
   assert.equal(said(), '已有70941');
@@ -1417,7 +1426,7 @@ test('queue Mega Stone: past a run of battles without a stone the chance goes up
 test('queue Mega Stone: queued before the Kalos League, it waits, and is farmed once the League is won', () => {
   const g = dexTab(stoneGame({ kalos: false, queued: false }));
   g.phase('night');
-  assert.match(g.run('stoneHTML()'), /data-stone-add="charizardite-x" data-stone-shiny="0" aria-pressed="false"><i data-ico="plus">/);
+  assert.match(g.run('stoneHTML()'), /data-stone-add="charizardite-x" data-stone-shiny="0" aria-pressed="false" aria-label="加入队列" title="加入队列"><i data-ico="plus">/);
   assert.equal(g.run('enqueueStone("charizardite-x")'), true);
   assert.equal(g.run('stoneSpots("charizardite-x", "kanto").length'), 0); assert.equal(g.run('queuePlan(true).pick'), null);
   g.ns.Game.regionDone = (k) => k === 'kalos';
@@ -1482,7 +1491,7 @@ test('Mega Stones from a horde: since v0.6.33 each of its foes rolls for the sto
   const wins = () => { g.run('dropCache = { stamp: "", map: new Map() }'); return JSON.parse(g.run('JSON.stringify(dropWins("charizardite-x"))')); };
   assert.deepEqual(Array.from(g.run('dropRuns("charizardite-x")')), [3, 4, 3]);
   assert.deepEqual(wins(), { n: 3, about: true });
-  assert.match(stoneRowOf(g, 'charizardite-x'), /还要赢约 3 场/);
+  assert.match(words(stoneRowOf(g, 'charizardite-x')), /再赢约 3 场就掉$/);
   // Half the battles hordes: 1.75, 1.875 and 1.75 wins on average for the 3, 4 and 3 rolls
   g.ns.CONFIG.HORDE.CHANCE = 0.5;
   assert.deepEqual(wins(), { n: 5, about: true });
@@ -1502,7 +1511,7 @@ test('Mega Stones from a horde: since v0.6.33 each of its foes rolls for the sto
   assert.equal(g.run('queuePlan(true).pick.ch'), 0);
   assert.deepEqual(g.touched, []);
 });
-test('Mega Stones: a stone not found has a line of its own with which raid fight drops the kind shown, if won, and the wins still to go where it drops, kept when the row is opened', () => {
+test('Mega Stones: a stone not found has at its right which raid fight drops the kind shown, if won, or the wins still to go where it drops, in words in its tooltip and above every way of the opened row', () => {
   const g = dexTab(stoneGame({ queued: false }));
   // The drop count is 3: the 3rd roll gives Charizardite Y, the 7th the shiny X, the 10th the X (as the queue test's
   // rolls); Lucarionite's raid drops its stone in the 2nd fight from its count
@@ -1510,17 +1519,17 @@ test('Mega Stones: a stone not found has a line of its own with which raid fight
   g.ns.Game.fixedRoll = (key, n, k = 0) => (key === 'gem:charizardite' ? (k === 0 ? (drops[n] ? 0.005 : 0.5) : drops[n][k - 1])
     : key === 'mraid:lucarionite' ? (k === 1 && n === 4 ? 0.5 : 1) : 0.9);
   Object.assign(g.state.mega, { n: { charizardite: 3 }, r: { lucarionite: 3 }, s: {} });
-  const row = (key) => g.run('stoneHTML()').match(new RegExp(`<li [^>]*data-stone="${key}".*?</li>`))[0];
-  assert.match(row('charizardite-x'), /<\/small><small class="cc-wrap cc-wins">野生掉落还要赢 10 场<\/small><\/span>/);
-  // Found, or with neither way: no such line; Lucarionite's raid gives only the shiny stone
-  assert.doesNotMatch(row('gengarite'), /cc-wins/);
-  assert.doesNotMatch(row('lucarionite'), /cc-wins/);
+  const row = (key) => g.run('stoneHTML()').match(new RegExp(`<li [^>]*data-stone="${key}".*?</li>`, 's'))[0];
+  const said = (key) => [words(row(key).match(/<span class="cc-every">.*?<\/small><\/span>/)?.[0] ?? ''), stoneSays(row(key), key)[1].split('\n')[0]];
+  assert.deepEqual(said('charizardite-x'), ['再赢 10 场就掉', '野生掉落还要赢 10 场']);
+  // Found, or with neither way: no such figure; Lucarionite's raid gives only the shiny stone
+  assert.equal(said('gengarite')[0], ''); assert.equal(said('lucarionite')[0], '');
   g.run('stoneKind = "shiny"');
-  assert.match(row('charizardite-x'), /<small class="cc-wrap cc-wins">野生掉落还要赢 7 场<\/small>/);
-  assert.match(row('lucarionite'), /<small class="cc-wrap cc-wins">超级团体战第 2 场打赢就掉（24 小时内不出现）<\/small>/);
-  // Opened, the line stays above every way
+  assert.deepEqual(said('charizardite-x'), ['再赢 7 场就掉', '野生掉落还要赢 7 场']);
+  assert.deepEqual(said('lucarionite'), ['第 2 场打赢就掉', '超级团体战第 2 场打赢就掉（24 小时内不出现）']);
+  assert.equal(stoneSays(row('lucarionite'), 'lucarionite')[0], '团体战 · 24 小时内不出现');
   g.run('stoneOpen = "lucarionite"');
-  assert.match(row('lucarionite'), /<small class="cc-wrap cc-wins">超级团体战第 2 场打赢就掉（24 小时内不出现）<\/small><\/span>.*<div class="cc-dexmore">/);
+  assert.match(row('lucarionite'), /<div class="cc-dexmore"><span>超级团体战第 2 场打赢就掉（24 小时内不出现）<\/span><span><span class="cc-src">/);
   assert.deepEqual(g.touched, []);
 });
 // Gengarite is found at Kanto's Pokémon Tower, a route step of chapter 1 here, with Gengar in the team: its count at
@@ -1540,6 +1549,7 @@ function panelLoad(g, stubs, code) {
   g.run(Object.entries(stubs).filter(([name]) => g.run(`typeof ${name}`) === 'undefined').map(([, line]) => `${line}\n`).join('') + code);
 }
 const escLine = () => source.slice(source.indexOf('  const esc = '), source.indexOf('\n', source.indexOf('  const esc = ')));
+const words = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 // The queue's row for a stone, with the panel's place names; what the harness lacks of the panel stubbed
 function stoneRowOf(g, gem) {
   const cut = (from, to) => source.slice(source.indexOf(from), source.indexOf(to));
@@ -1547,8 +1557,8 @@ function stoneRowOf(g, gem) {
     panelLoad(g, {
       esc: escLine(), num: 'const num = String;', ico: 'const ico = (k) => `<i data-ico="${k}"></i>`;', spr: 'const spr = (id) => `<i data-sp="${id}"></i>`;', gripBtn: "const gripBtn = () => '';",
       itemSrc: 'const itemSrc = (k) => k;', condIcons: "const condIcons = () => '';", offNeed: "const offNeed = (s) => [...s.when].join(' / ');",
-      spotWhere: cut('  const spotWhere = ', '  // What a legend zone waits for'),
-    }, cut('  function stoneRow(', '  const raidWhere = '));
+      spotWhere: cut('  const spotWhere = ', '  // What a legend zone waits for'), tallyHTML: cut('  const tallyHTML = ', '  // The same rate as a closed row'),
+    }, cut('  const partsHTML = ', '  const raidWhere = '));
   }
   return g.run(`(() => { const qi = queue.findIndex((e) => e.gem === ${JSON.stringify(gem)}), plan = queuePlan(true); return stoneRow(queue[qi], qi, plan, stoneDue() ? plan.pick : null); })()`);
 }
@@ -1564,12 +1574,12 @@ test('Mega Stone at an item spot: the tries left follow the game rolls from its 
   rolls[6][1] = 0.05; g.run('spotLeftCache.clear()');
   assert.equal(g.run('spotLeft("gengarite", true)'), 3);
   assert.equal(g.run('spotLeft("gengarite")'), 6);
-  const row = () => g.run('stoneHTML()').match(/<li [^>]*data-stone="gengarite".*?<\/li>/)[0];
-  assert.match(row(), /<small class="cc-wrap cc-wins">物品点还要尝试 6 次<\/small>/);
+  const row = () => g.run('stoneHTML()').match(/<li [^>]*data-stone="gengarite".*?<\/li>/s)[0];
+  assert.match(words(row()), /再试 6 次就有/);
   // The normal one waiting at the Tower: no tries for it, and the shiny one comes with the next find
   g.state.mega.wait = { gengarite: 0 };
   assert.equal(g.run('spotLeft("gengarite")'), 0);
-  assert.doesNotMatch(row(), /cc-wins/);
+  assert.doesNotMatch(row(), /cc-every/); assert.equal(stoneSays(row(), 'gengarite')[0], '物品点 · 已发现，去拿');
   assert.equal(g.run('spotLeft("gengarite", true)'), 3);
   // Found both ways: none left
   Object.assign(g.state.mega, { wait: {}, g: { gengarite: [1, 0] }, s: { gengarite: [1, 0] } });
@@ -1598,7 +1608,7 @@ test('queue Mega Stone at an item spot: tried in its chapter while the team hold
   assert.equal(g.run('enqueueStone("gengarite")'), true);
   assert.deepEqual(JSON.parse(g.values.get('cc-queue')), [{ id: 70941, reg: 'kanto', gem: 'gengarite' }]);
   assert.equal(g.run('JSON.stringify(queuePlan(true).pick)'), JSON.stringify({ id: 70941, reg: 'kanto', ch: 1, ph: null, zone: null, chance: 1, gem: 'gengarite' }));
-  assert.match(stoneRowOf(g, 'gengarite'), /<small class="cc-wrap cc-hunt"><i data-ico="play"><\/i>/);
+  assert.match(stoneRowOf(g, 'gengarite'), /<small class="cc-wrap cc-hunt"><span class="cc-part"><i data-ico="play"><\/i>/);
   g.run('tick()'); assert.match(g.frames.at(-1), /正在刷gengarite · /);
   g.fire(); assert.deepEqual(g.calls, [['go', 1]]);
   // 5 battles to go: the next run built tries once the 5th battle after this step has started
@@ -1613,11 +1623,11 @@ test('queue Mega Stone at an item spot: tried in its chapter while the team hold
   // rising past a run of tries without it, every roll of 0.5 still finds it in the end, 129 tries on
   g.state.team = [];
   assert.equal(g.run('queuePlan(true).pick'), null);
-  assert.match(stoneRowOf(g, 'gengarite'), /<small class="cc-wrap">Tour Pokémon · 队伍里要有94 · 还要尝试 129 次<\/small>/);
+  assert.match(words(stoneRowOf(g, 'gengarite')), / Tour Pokémon · 要带94 再试 129 次就有$/);
   // Found by a try: it waits on its step whatever the team, and a run is played to its item step
   g.state.mega.wait = { gengarite: 0 };
   assert.equal(g.run('queuePlan(true).pick?.ch'), 1);
-  assert.match(stoneRowOf(g, 'gengarite'), / · 已发现，去拿<\/small>/);
+  assert.match(words(stoneRowOf(g, 'gengarite')), / · 已发现，去拿$/);
   g.adv.nodes = [{ type: 'wild', name: 'Tour Pokémon', bg: 'cave' }, { type: 'item', name: 'Tour Pokémon', find: { gem: 'gengarite' } }, { type: 'trainer' }];
   g.adv.node = 0;
   assert.deepEqual(JSON.parse(g.run('JSON.stringify(runInfo(new Set([70941])).hits)')), [[], [70941], []]);
@@ -1635,7 +1645,7 @@ test('queue Mega Stone at an item spot: between tries the queue hunts what comes
   // At the Tower with 5 battles still to start before a run tries again: Pidgey goes first, and the stone's row says why
   g.adv.chapter = 1;
   assert.deepEqual([g.run('stoneDue()'), g.run('moveMode()'), g.run('queuePlan().pick?.ch')], [false, 'queue', 0]);
-  assert.match(stoneRowOf(g, 'gengarite'), /还要尝试 3 次 · 再打 5 场可再试/);
+  assert.match(words(stoneRowOf(g, 'gengarite')), / · 再打 5 场可再试 再试 3 次就有$/);
   g.run('lastSwitch = 0; tick()'); g.fire(); assert.deepEqual(g.calls.at(-1), ['go', 0]);
   // Its run there meets Pidgey on the second step; all 15 battles in before it, the run is played out to it first
   Object.assign(g.adv, { chapter: 0, node: 0, nodes: [{ type: 'trainer' }, { type: 'wild', name: 'Route 9', bg: 'grass' }, ...Array.from({ length: 6 }, () => ({ type: 'trainer' }))] });
@@ -1795,10 +1805,10 @@ test('Pokédex: during a separated expedition a species held only on the other s
 });
 test('Pokédex: its count is the game\'s, registered as its sidebar counts and held now as its Pokédex does, which the status filter follows', () => {
   const g = dexTab(dexGame()), G = g.ns.Game;
-  const sum = () => Array.from(g.run('dexHTML()').match(/<span>(.*?)<b class="cc-count">(\d+)<small>\/(\d+)<\/small><\/b><\/span><span class="cc-meta">(.*?)<\/span>/).slice(1));
+  const sum = () => Array.from(g.run('dexHTML()').match(/<span>(.*?)<b class="cc-count">(\d+)<small>\/(\d+)<\/small><\/b><\/span><span class="cc-meta cc-fit">(.*?)<\/span><\/span>/).slice(1), (x) => x.replace(/<[^>]+>/g, ''));
   // Bulbasaur registered and gone, Ivysaur held: the list's size shows once a filter narrows it
   assert.deepEqual(sum(), ['已收录', '2', '7', '已拥有 1']);
-  g.run('dexFilter = "missing"'); assert.deepEqual(sum(), ['已收录', '2', '7', '已拥有 1 · 共 6 种']);
+  g.run('dexFilter = "missing"'); assert.deepEqual(sum(), ['已收录', '2', '7', '共 6 种 · 已拥有 1']);
   // A separated expedition: those held only on the other side count as the game counts them (Ivysaur, caught in Kanto, too)
   // and the queue still hunts one here
   g.adv.chapter = 2; g.state.link = { from: 'kanto', to: 'johto', side: 'to' };
@@ -1816,10 +1826,14 @@ test("Pokédex: since v0.6.2 a species held only in another form counts as held,
   // As the game's dexState has them: a form of Squirtle (7) held, a form of Venusaur (3) once held and gone
   G.dexState = (id) => (id === 7 ? 'caught' : id === 3 ? 'lost' : exact(id));
   // Registered and held now match, so the count says both once
-  assert.deepEqual(Array.from(g.run('dexHTML()').match(/<span>(.*?)<b class="cc-count">(\d+)<small>\/(\d+)<\/small><\/b><\/span>(<span class="cc-meta">)?/).slice(1)), ['已收录 · 已拥有', '2', '7', undefined]);
+  assert.deepEqual(Array.from(g.run('dexHTML()').match(/<span>(.*?)<b class="cc-count">(\d+)<small>\/(\d+)<\/small><\/b><\/span>(<span class="cc-meta)?/).slice(1)), ['已收录 · 已拥有', '2', '7', undefined]);
   assert.deepEqual(JSON.parse(g.run('JSON.stringify(dexEntries().filter(r => [3, 7].includes(r.id)).map(r => [r.id, r.owned, r.status]))')), [[3, false, 'lost'], [7, false, 'form']]);
   assert.equal(add(), 7);
-  assert.match(g.run('dexRowHTML(dexEntries().find(r => r.id === 7))'), /<span class="cc-pill">已有其他形态<\/span>/);
+  assert.match(g.run('dexRowHTML(dexEntries().find(r => r.id === 7))'), /<span class="cc-lack">已有其他形态<\/span>/);
+  // At a row's right end one held has its ball; the grey one of one held no more stays behind the name
+  const [held, gone] = [2, 3].map((id) => g.run(`dexRowHTML(dexEntries().find(r => r.id === ${id}))`));
+  assert.match(held, /<span class="cc-end">(<span class="cc-every".*?<\/small><\/span>)?<span class="cc-own" title="已拥有">/); assert.doesNotMatch(held, /cc-qadd/);
+  assert.match(gone, /<\/span><span class="cc-own cc-lost" title="曾有现缺">.*<\/b>/); assert.doesNotMatch(gone, /cc-end/);
   assert.deepEqual(Array.from(g.run('dexFilter = "owned"; dexEntries().map(r => r.id)')), [2, 7]);
   assert.deepEqual(Array.from(g.run('dexFilter = "lost"; dexEntries().map(r => r.id)')), [1, 3]);
   assert.deepEqual(Array.from(g.run('dexFilter = "never"; dexEntries().map(r => r.id)')), [243, 333, 387]);
@@ -3655,7 +3669,7 @@ function drawGame({ have = 1, stored = {} } = {}) {
 }
 test('shiny draw berry: what the shiny is only with a berry in the bag is listed with that berry; Pick for me passes it over', () => {
   const g = drawGame();
-  const rows = () => JSON.parse(g.run('JSON.stringify(shinyRows(101, 1, true).rows.map((r) => [r.id, r.draws || null]))'));
+  const rows = () => JSON.parse(g.run('JSON.stringify(shinyRows(101).rows.map((r) => [r.id, r.draws || null]))'));
   assert.deepEqual(rows(), [[333, null], [1, null], [444, ['enigma']]]);
   g.setHave(0); assert.deepEqual(rows(), [[333, null], [1, null]]);
   // One working until the battle draws it as things are: nothing to eat
@@ -3673,15 +3687,15 @@ const countDraws = (g) => { g.run('var draws = 0; previewWild = ((draw) => (...a
 test('shiny once: within a pass a battle is drawn once whoever asks; the routes keep their draws after it, for as long as what they read stays', () => {
   // 101 falls on this run, 110 past it, so only routes give that one
   const g = shinyGame({ shiny: [101, 110] }), draws = countDraws(g);
-  g.run('withShiny(() => { shinyRows(101, 1, true); landPlan(); })');
+  g.run('withShiny(() => { shinyRows(101); landPlan(); })');
   const once = draws();
   assert.ok(once > 0);
   const h = shinyGame({ shiny: [101, 110] }), again = countDraws(h);
-  h.run('withShiny(() => { shinyRows(101, 1, true); landPlan(); berryCatches(101, 1); shinyRows(101, 1, false); landPlan(); })');
+  h.run('withShiny(() => { shinyRows(101); landPlan(); berryCatches(101, 1); shinyRows(101); landPlan(); })');
   assert.equal(again(), once);
-  h.run('shinyRows(110, 1, true)');
+  h.run('shinyRows(110)');
   const made = again();
-  h.run('shinyRows(110, 1, true); shinyRows(110, 1, false); berryCatches(110, 1)');
+  h.run('shinyRows(110); shinyRows(110); berryCatches(110, 1)');
   assert.equal(again(), made);
 });
 test('shiny once: the battle count, the chapters unlocked, the weather hour, a berry starting, a catch and a pick each give a fresh answer', () => {
@@ -3704,7 +3718,7 @@ test('shiny once: the battle count, the chapters unlocked, the weather hour, a b
   b.state.buffs.dex = { key: 'enigma', until: Date.now() + 3600e3 }; assert.deepEqual(ids(b), [444]);
   b.catchMon(444); assert.deepEqual(ids(b), [1, 333]);
   // A shiny caught, its line after those still lacking
-  const c = shinyGame({ stored: { 'cc-shinyPicks': '[]' } }), rows = () => Array.from(c.run('shinyRows(101, 1, true).rows'), (r) => r.id);
+  const c = shinyGame({ stored: { 'cc-shinyPicks': '[]' } }), rows = () => Array.from(c.run('shinyRows(101).rows'), (r) => r.id);
   c.ns.Game.dexState = () => 'seen'; assert.deepEqual(rows(), [1, 333]);
   c.ns.Game.dexState = (id, shiny) => (shiny && id === 1 ? 'caught' : 'seen'); assert.deepEqual(rows(), [333, 1]);
   // A pick, first in the rows and alone in the plan
@@ -3759,7 +3773,7 @@ function shinyTab(g) {
   return { ...g, html, rows, settle };
 }
 test('shiny tab: the first drawing shows what is known, the rows then those of the next 24 hours joining as they are worked out', () => {
-  const g = shinyTab(laterGame({ 'cc-shinyOptAll': 'true', 'cc-shinyAuto': 'false' }));
+  const g = shinyTab(laterGame({ 'cc-shinyAuto': 'false' }));
   assert.match(g.html(), /正在算这一场能是哪些宝可梦/); assert.deepEqual(g.rows(), []);
   assert.equal(g.timers.size, 1);   // drawn again meanwhile, still one job
   while (g.timers.size) g.fire();
@@ -3768,11 +3782,36 @@ test('shiny tab: the first drawing shows what is known, the rows then those of t
   assert.deepEqual(g.rows(), [333, 1, 60, 41]);
   assert.equal(g.clock(), null); assert.equal(g.timers.size, 0);
   // The game takes its clock over while a job is under way: the job stops, and nothing is drawn ahead
-  const h = shinyTab(laterGame({ 'cc-shinyOptAll': 'true', 'cc-shinyAuto': 'false' }));
+  const h = shinyTab(laterGame({ 'cc-shinyAuto': 'false' }));
   h.html(); while (h.timers.size) h.fire();
   h.html(); assert.equal(h.timers.size, 1);
   h.ns.CatchUp.busy = true; h.fire();
   assert.deepEqual(h.rows(), [333, 1]); assert.equal(h.timers.size, 0); assert.equal(h.clock(), null);
+});
+test('shiny tab: the list shows one region\'s Shiny Pokédex at a time when it holds several; a region kept without a row here shows all, unforgotten', () => {
+  const g = shinyGame({ stored: { 'cc-shinyPicks': '[]', 'cc-shinyAuto': 'false', 'cc-shRegion': '"johto"' } });
+  // The cave meets 1 and 4 of Kanto, the 5 of Hoenn the game ranks Rare, and 150, which counts in no Shiny Pokédex
+  Object.assign(g.ns.Game.DEX, Object.fromEntries([4, 5, 150].map((id) => [id, { captureRate: 255, types: ['water'] }])));
+  g.run('shinyRecs = () => []; previewWild = (node) => ({ kind: "guess", level: 5, entries: (node.species?.[0] ?? 1) === 1 ? [{ id: 1, p: 0.4 }, { id: 4, p: 0.3 }, { id: 5, p: 0.2 }, { id: 150, p: 0.1 }] : [{ id: 1, p: 1 }] })');
+  g.ns.STORY.REGIONS = [...g.ns.STORY.REGIONS, ...['kanto', 'johto', 'hoenn'].map((key) => ({ key, name: key, dex: [1, 2] }))];
+  const lists = { kanto: [1, 4], johto: [152], hoenn: [5] };
+  Object.assign(g.ns.Game, { shinyDex: (k) => lists[k] && { ids: lists[k], n: 0, all: lists[k].length, need: 1 }, shinyGot: () => false, regionOfDex: () => 'kanto', tierOf: (id) => ({ key: id === 5 ? 'rare' : 'common' }) });
+  const s = shinyTab(g);
+  // The buttons as [region, lit], and how many rows stand before the line that opens the others, null with none
+  const regs = () => [...s.html().matchAll(/data-shopt-reg="(\w*)"( class="cc-sel")?/g)].map((m) => [m[1], !!m[2]]);
+  const cut = () => { const h = s.html(), i = h.indexOf('<li class="cc-offlabel">其他<'); return i < 0 ? null : (h.slice(0, i).match(/data-shchoose=/g) || []).length; };
+  s.settle();
+  // Johto, kept from before, has no row: all of them, and the choice stays
+  assert.deepEqual(regs(), [['', true], ['kanto', false], ['hoenn', false]]);
+  assert.deepEqual([s.rows(), cut()], [[5, 1, 4, 150], 1]);
+  assert.equal(JSON.parse(g.values.get('cc-shRegion')), 'johto');
+  // Kanto: its own two, neither recommended, so all of them under the line; Hoenn: its one alone
+  g.run('shRegion = "kanto"'); assert.deepEqual([s.rows(), cut(), regs()[1]], [[1, 4], 0, ['kanto', true]]);
+  g.run('shRegion = "hoenn"'); assert.deepEqual([s.rows(), cut()], [[5], null]);
+  // Steering knows nothing of it: a pick outside the region is named over the list
+  g.run('chooseShiny(4, 101)'); assert.match(s.html(), /已选定4/); assert.deepEqual(s.rows(), [4, 5]);
+  // One region's rows alone need no buttons, whatever is kept
+  lists.hoenn = []; assert.deepEqual([regs(), s.rows()], [[], [4, 5, 1, 150]]);
 });
 test("shiny tab: when to eat a berry reads as battles left and, once the pace is known, about how long; no battle's own number is shown", () => {
   const make = (stored) => {
@@ -3789,14 +3828,14 @@ test("shiny tab: when to eat a berry reads as battles left and, once the pace is
   g.run('berryTick()'); assert.match(text(g), /<small>36 场后使用<\/small>/); assert.match(text(g), /36 场后使用starf/);
   // 60 an hour: as many minutes as battles
   pace(g); g.run('berryTick()');
-  assert.match(text(g), /<small>36 场后（约 36 分钟）使用<\/small>/); assert.match(text(g), /title="41 场后（约 41 分钟）"/);
+  assert.match(text(g), /<small>约 36 分钟后使用<\/small>/); assert.match(text(g), /title="41 场后（约 41 分钟）\n36 场后（约 36 分钟）使用"/);
   // The states the switch reports, for the shiny on now, the next one and one further
   const say = (g, k, n) => { g.run('berryState = { k: ' + JSON.stringify(k) + ', n: ' + n + ' }'); return text(g); };
   assert.match(say(g, 'miss', 5000), /下一场的异色：抓不住/); assert.match(say(g, 'failed', 4999), /这一场的异色：使用starf失败/);
   assert.match(say(g, 'lasts', 5041), /41 场后（约 41 分钟）的异色：当前starf管得到/);
   const en = make({ 'cc-lang': '"en"' });
-  en.run('berryTick()'); assert.match(text(en), /<small>eat one in 36 battles<\/small>/);
-  pace(en); en.run('berryTick()'); assert.match(text(en), /eats a starf in 36 battles \(about 36 min\)/);
+  en.run('berryTick()'); assert.match(text(en), /<small>eat in 36 battles<\/small>/);
+  pace(en); en.run('berryTick()'); assert.match(text(en), /eats a starf in 36 battles \(about 36 min\)/); assert.match(text(en), /<small>eat in 36 min<\/small>/);
   assert.match(say(en, 'soon', 5001), /eating a starf for the shiny in 1 battle \(about 1 min\)/);
   // Steering's own line says how far, not which; its capture berry waits for a stronger one to end
   const far = make({ 'cc-shinyAuto': 'true', 'cc-lang': '"en"', 'cc-berryAuto': 'false' });
@@ -3881,23 +3920,39 @@ test('shiny pick: the next shiny lists every species it can be where steering ca
   g.run('chooseShiny(333, 101)'); g.state.wildN = 102; g.run('tick()');
   assert.equal(g.values.has('cc-shinyChoice'), false); assert.equal(g.run('shinyChoices.length'), 0);
 });
-test('shiny pick: what the next shiny can be comes one row per evolution line, worth catching by default, every line on request', () => {
+test('shiny pick: what the next shiny can be comes one row per evolution line, those worth catching first, then every other line', () => {
   const g = shinyGame();
   // A cave draw is a line in stages, 1 → 2 → 3 at 70/25/5; the forest's 333 stands alone
   g.ns.Game.PREVO = { 2: { from: 1, level: 16 }, 3: { from: 2, level: 36 } };
   Object.assign(g.ns.Game.DEX, { 2: { captureRate: 120, types: ['grass'] }, 3: { captureRate: 45, types: ['grass'] } });
   g.run('previewWild = (node) => ({ kind: "guess", level: 5, entries: (node.species?.[0] ?? 1) === 1 ? [{ id: 1, p: 0.7 }, { id: 2, p: 0.25 }, { id: 3, p: 0.05 }] : [{ id: node.species[0], p: 1 }] })');
   g.run('shinyRecs = () => []');
-  const rows = (all) => JSON.parse(g.run(`JSON.stringify(shinyRows(101, 1, ${all}).rows.map((r) => [r.id, r.base, r.target, r.rec && r.rec.rank]))`));
-  // Only the target's line is worth catching; all adds line 1 as its first stage, the largest share
-  assert.deepEqual(rows(false), [[333, 333, 0, null]]);
-  assert.deepEqual(rows(true), [[333, 333, 0, null], [1, 1, null, null]]);
+  const rows = () => JSON.parse(g.run('(() => { const r = shinyRows(101); return JSON.stringify([r.worth, r.rows.map((x) => [x.id, x.base, x.target, x.rec && x.rec.rank])]); })()'));
+  // Only the target's line is worth catching; line 1 follows as its first stage, the largest share
+  assert.deepEqual(rows(), [1, [[333, 333, 0, null], [1, 1, null, null]]]);
   // A guide recommendation for the line's last stage makes it worth catching, after the targets
   g.run('shinyRecs = () => [{ target: 3, id: 1, rank: 7 }]');
-  assert.deepEqual(rows(false), [[333, 333, 0, null], [1, 1, null, 7]]);
+  assert.deepEqual(rows(), [2, [[333, 333, 0, null], [1, 1, null, 7]]]);
   // A pick comes first
   g.run('chooseShiny(1, 101)');
-  assert.deepEqual(rows(false).map((r) => r[0]), [1, 333]);
+  assert.deepEqual(rows()[1].map((r) => r[0]), [1, 333]);
+});
+test('shiny pick: the lines worth catching come before every other, those owned already last in either part, no line twice, and a pick of any before all', () => {
+  const g = shinyGame({ stored: { 'cc-shinyPicks': '[]' } });
+  // The cave meets 1, 2 and 3 as well as 4, a first stage of the 5 the guide recommends; the forest's 333 is Rare
+  Object.assign(g.ns.Game.DEX, Object.fromEntries([2, 3, 4, 5].map((id) => [id, { captureRate: 255, types: ['water'] }])));
+  g.ns.Game.PREVO = { 5: { from: 4, level: 20 } };
+  g.ns.Game.tierOf = (id) => ({ key: id === 333 ? 'rare' : 'common' });
+  g.run('shinyRecs = () => [{ target: 5, id: 4, rank: 9 }]');
+  g.run('previewWild = (node) => ({ kind: "guess", level: 5, entries: (node.species?.[0] ?? 1) === 1 ? [{ id: 1, p: 0.4 }, { id: 2, p: 0.3 }, { id: 3, p: 0.1 }, { id: 4, p: 0.15 }, { id: 5, p: 0.05 }] : [{ id: node.species[0], p: 1 }] })');
+  const rows = () => JSON.parse(g.run('(() => { const r = shinyRows(101); return JSON.stringify([r.worth, r.rows.map((x) => x.id)]); })()'));
+  assert.deepEqual(rows(), [2, [4, 333, 1, 2, 3]]);
+  // Owned, a recommendation goes behind the Rare one and an other behind the others, each in its own part
+  g.ns.Game.dexState = (id, shiny) => (shiny && (id === 4 || id === 1) ? 'caught' : 'seen');
+  assert.deepEqual(rows(), [2, [333, 4, 2, 3, 1]]);
+  // Picked, one of the others leads them all and stands there alone
+  g.run('chooseShiny(3, 101)');
+  assert.deepEqual(rows(), [3, [3, 333, 4, 2, 1]]);
 });
 test('shiny pick: later shinies can be picked ahead of time, each steered for once it is next', () => {
   const g = shinyGame({ shiny: [101, 120] });
@@ -3961,7 +4016,7 @@ test('shiny pick: a stage the game ranks Rare is worth catching after the guide 
   const g = shinyGame({ stored: { 'cc-shinyPicks': '[]' } });
   g.run('shinyRecs = () => [{ target: 333, id: 333, rank: 9 }]');
   g.ns.Game.tierOf = (id) => ({ key: id === 1 ? 'rare' : 'common' });
-  const rows = () => JSON.parse(g.run('JSON.stringify(shinyRows(101, 1, false).rows.map((r) => [r.id, r.rec ? r.rec.rank : null, r.rare]))'));
+  const rows = () => JSON.parse(g.run('JSON.stringify(shinyRows(101).rows.map((r) => [r.id, r.rec ? r.rec.rank : null, r.rare]))'));
   assert.deepEqual(rows(), [[333, 9, false], [1, null, true]]);
   // Its shiny caught, it stays: a shiny's stats are higher
   g.ns.Game.dexState = (id, shiny) => (shiny && id === 1 ? 'caught' : 'seen');
@@ -3979,19 +4034,21 @@ test('shiny pick: a line that Mega Evolves, as caught or once evolved, is worth 
   g.ns.FORMS.baseOf = (id) => (id === 70031 ? 3 : id);
   g.run('previewWild = (node) => ({ kind: "guess", level: 5, entries: (node.species?.[0] ?? 1) === 1 ? [{ id: 1, p: 0.7 }, { id: 2, p: 0.25 }, { id: 3, p: 0.05 }] : [{ id: node.species[0], p: 1 }] })');
   g.run('shinyRecs = () => []');
-  const rows = () => JSON.parse(g.run('JSON.stringify(shinyRows(101, 1, false).rows.map((r) => [r.id, r.rare, !!r.mega]))'));
+  const rows = () => JSON.parse(g.run('(() => { const r = shinyRows(101); return JSON.stringify(r.rows.slice(0, r.worth).map((x) => [x.id, x.rare, !!x.mega])); })()'));
   assert.deepEqual(rows(), []);
   g.run("NS = { ...NS, MEGA_GEMS: [{ key: 'venusaurite', mega: 70031 }] }");
   assert.deepEqual(rows(), [[1, false, true]]);
-  assert.equal(g.run('megaTip(shinyRows(101, 1, false).rows[0])'), '进化为3后可超级进化：70031');
+  assert.equal(g.run('megaTip(shinyRows(101).rows[0])'), '进化为3后可超级进化：70031');
   // A Rare one comes first
   g.ns.Game.tierOf = (id) => ({ key: id === 333 ? 'rare' : 'common' });
   assert.deepEqual(rows(), [[333, true, false], [1, false, true]]);
-  // With every line, the Mega line comes before the plain 333; once its shiny is owned, after it
+  // Its shiny owned, it stays before a line not worth catching, and goes after another Mega line
+  const all = () => JSON.parse(g.run('JSON.stringify(shinyRows(101).rows.map((r) => r.id))'));
   g.ns.Game.tierOf = () => ({ key: 'common' });
-  const all = () => JSON.parse(g.run('JSON.stringify(shinyRows(101, 1, true).rows.map((r) => r.id))'));
-  assert.deepEqual(all(), [1, 333]);
   g.ns.Game.dexState = (id, shiny) => (shiny && id === 1 ? 'caught' : 'seen');
+  assert.deepEqual(all(), [1, 333]);
+  g.ns.FORMS.baseOf = (id) => ({ 70031: 3, 70333: 333 })[id] ?? id;
+  g.run("NS = { ...NS, MEGA_GEMS: [{ key: 'venusaurite', mega: 70031 }, { key: 'x-ite', mega: 70333 }] }");
   assert.deepEqual(all(), [333, 1]);
 });
 test('shiny pick: a row names the region whose Shiny Pokédex it counts in, a regional form with its species, and whether that Shiny Pokédex has it', () => {
@@ -4037,7 +4094,7 @@ test('shiny pick: a line the wild rarely gives, or a special form, is worth catc
   g.ns.FORMS.LIST = [{ id: 5001, base: 5 }, { id: 5002, base: 5, female: true }, { id: 6001, base: 6 }];
   g.run('previewWild = (node) => ({ kind: "guess", level: 5, entries: (node.species?.[0] ?? 1) === 1 ? [{ id: 1, p: 0.6 }, { id: 4, p: 0.2 }, { id: 5001, p: 0.1 }, { id: 5002, p: 0.05 }, { id: 6001, p: 0.05 }] : [{ id: node.species[0], p: 1 }] })');
   g.run('shinyRecs = () => []');
-  const rows = () => JSON.parse(g.run('JSON.stringify(shinyRows(101, 1, false).rows.map((r) => [r.id, r.rare, r.scarce == null ? null : Math.round(r.scarce * 10) / 10, r.form, !!r.mega]))'));
+  const rows = () => JSON.parse(g.run('(() => { const r = shinyRows(101); return JSON.stringify(r.rows.slice(0, r.worth).map((x) => [x.id, x.rare, x.scarce == null ? null : Math.round(x.scarce * 10) / 10, x.form, !!x.mega])); })()'));
   // With no encounter tables to tell, only the forms count, a female's looks not one
   assert.deepEqual(rows(), [[5001, false, null, 5, false], [6001, false, null, 6, false]]);
   // 4 is 1 of the cave's 99 by day and 3 of 100 at night, the night table laid over the base one; the quest table, where
@@ -4059,11 +4116,11 @@ test('shiny pick: a battle that catches nothing says why: the one ball missing w
   // Every throw at 101 misses: nothing is caught there, and no capture berry would hold
   const g = shinyGame();
   g.rolls.catch = [0.99, 0.99, 0.99, 0.99];
-  assert.equal(g.run('shinyRows(101, 1, true).all'), 0);
-  assert.equal(g.run('shinyNoneWhy(shinyRows(101, 1, true))'), 'ball');
+  assert.equal(g.run('shinyRows(101).rows.length'), 0);
+  assert.equal(g.run('shinyNoneWhy(shinyRows(101))'), 'ball');
   // Battle 101 a shiny nowhere steering goes
   const plain = shinyGame({ shiny: [] });
-  assert.equal(plain.run('shinyNoneWhy(shinyRows(101, 1, true))'), 'none');
+  assert.equal(plain.run('shinyNoneWhy(shinyRows(101))'), 'none');
 });
 // The game's clock as the look ahead moves it: the real clock stays at t0, setClock moves what Game.now(), the time of day
 // and the weather read. Counted in hours from the next whole hour: night from hour 2 to 10 (the cave gives 41 then, 1
@@ -4095,7 +4152,7 @@ test('shiny pick: the options add what the shiny can be at another time of day o
   assert.deepEqual(later, [[41, 0, ['night'], 2, 10, 2], [60, 2, ['rain'], 0, 2, 1]]);
   assert.equal(g.clock(), null);
   // After the lines caught now, those caught later, earliest first; without later, as before
-  const rows = (later) => JSON.parse(g.run(`JSON.stringify(shinyRows(101, 1, true, ${later}).rows.map((r) => [r.id, r.keys || null]))`));
+  const rows = (later) => JSON.parse(g.run(`JSON.stringify(shinyRows(101, 1, ${later}).rows.map((r) => [r.id, r.keys || null]))`));
   assert.deepEqual(rows(true), [[333, null], [1, null], [60, ['rain']], [41, ['night']]]);
   assert.deepEqual(rows(false), [[333, null], [1, null]]);
 });
@@ -4117,7 +4174,7 @@ test('shiny pick: a draw berry working now counts in the next 24 hours only unti
   g.state.buffs.dex = { key: 'enigma', until: g.base + 1.5 * g.H };
   const later = JSON.parse(g.run(`JSON.stringify(shinyLater(101).filter((o) => o.id === 1 || o.id === 60).map((o) => [o.id, (o.at - ${g.base}) / ${g.H}]).sort((a, b) => a[0] - b[0]))`));
   assert.deepEqual(later, [[1, 1.5], [60, 1.5]]);
-  assert.deepEqual(JSON.parse(g.run('JSON.stringify(shinyRows(101, 1, true, false).rows.map((r) => r.id))')), [444]);
+  assert.deepEqual(JSON.parse(g.run('JSON.stringify(shinyRows(101).rows.map((r) => r.id))')), [444]);
 });
 test('shiny pick: ahead, a battle shiny only by the shiny berry working now counts only until it runs out, and a capture berry holds the one ball only while it lasts', () => {
   const make = (buffs) => {
@@ -7130,7 +7187,7 @@ const ugTabSource = source.slice(source.indexOf('  const ugGeodeSrc = '), source
 function ugTab(g) {
   if (g.run('typeof ugTeamsHTML') !== 'function') {
     panelLoad(g, {
-      esc: escLine(), big: 'const big = String;', itemSrc: 'const itemSrc = (k) => k;', nameOf: 'const nameOf = (id) => String(id);',
+      innerWidth: 'const innerWidth = 1280;', esc: escLine(), big: 'const big = String;', itemSrc: 'const itemSrc = (k) => k;', nameOf: 'const nameOf = (id) => String(id);',
       spr: "const spr = (id) => `<i data-sp=\"${id}\"></i>`;", helpBtn: "const helpBtn = () => '';", doneHTML: 'const doneHTML = (s) => s;',
       RANKS: "const RANKS = [''];", rankOf: 'const rankOf = () => 0;', rankBadge: "const rankBadge = () => '';", shinyBadge: "const shinyBadge = () => '';",
       lentBadge: "const lentBadge = () => '';",
@@ -7276,7 +7333,17 @@ test('underground geodes ahead: a run with no team counts from the start whose g
   const t = (k) => g.run(`T().${k}`), view = () => [...g.run('ugAheadHTML(ugState())').matchAll(/class="cc-ugd"[^>]*>([^<]*)</g)].map((m) => m[1]);
   // From floor 25 on 7: 76 rare geodes (25,840 shards) over 100 common ones (10,000); from floor 1 on 8. Both down to
   // your deepest floor, 100, which the row says it counts to
-  assert.deepEqual(view(), [t('ugAheadIf(25, 100)'), t('ugAheadIf(1, 100)')]);
+  assert.deepEqual(view(), [t('ugAheadRun(25, 100)'), t('ugAheadRun(1, 100)')]);
+});
+// Down to floor 60 number 7 brings a Supreme geode on 60, legendary ones on 40 and 52, three rare and one common; number
+// 8 two uncommon ones
+test('underground geodes ahead: a run says each tier it brings once, Supreme and legendary by floor above the counts of the rest, and leaves no place for the others', () => {
+  const g = ugTab(ugGame({ seeded: true, under: { n: 7, best: 60 } }));
+  panelLoad(g, {}, ugAheadSource);
+  g.run('btEng = { ugLoot: (to, theme, start, n) => { const at = n === 7 ? { 1: 0, 2: 2, 3: 2, 4: 2, 40: 3, 52: 3, 60: 4 } : { 5: 1, 6: 1 }; return Array.from({ length: to }, (_, i) => (i + 1 in at ? [{ k: \'geode\', t: at[i + 1] }] : [])); } }');
+  const rows = g.run('ugAheadHTML(ugState())').split('class="cc-ugrun"').slice(1, 3).map((row) => row.split('class="cc-uggs"').slice(1)
+    .map((line) => [...line.split('<span class="cc-ugd"')[0].matchAll(/<img class="cc-geo"[^>]*>(?:<small>|<span>)?(.*?)<\/s/g)].map((m) => m[1].replace(/<[^>]+>/g, ''))));
+  assert.deepEqual(rows, [[['60', g.run('ugList([40, 52])')], ['×3', '']], [['×2']]]);
 });
 test('underground exact runs: one leaving out of the plan’s order changes the runs after it; a free bay shows what its team as it stands gets if sent now', async () => {
   const g = ugExactGame();
@@ -7302,7 +7369,7 @@ test('underground exact runs: one leaving out of the plan’s order changes the 
     for (const [id, x] of [...g.timers]) { g.timers.delete(id); x.fn(); }
   }
   assert.deepEqual([next().floors, next().start, next().sum.money], [30, 1, 3000]);
-  assert.ok(g.run('ugTodayHTML(ugState())').includes(`${t('ugIfNext(30)')}</span>`));
+  assert.ok(g.run('ugTodayHTML(ugState())').includes(`>${t('ugIfNext(30)')}<`));
 });
 test('underground exact runs: a Pokémon of the plan that levelled up or had its moves changed since asks to work it out again; one out of the box says nothing', async () => {
   const g = ugExactGame();
@@ -7390,8 +7457,8 @@ test('underground exact runs: a free bay of the plan’s shows what its team as 
   assert.equal(g.run('ugNextBusy'), true);
   assert.deepEqual([(await run(0)).floors, (await run(0)).floors, plays], [36, 36, ['volcanic:7']]);
   const t = (k) => g.run(`T().${k}`), html = ugTab(g).run('ugTodayHTML(ugState())');
-  assert.ok(html.includes(`${t('ugIfNext(36)')}</span>`));
-  assert.ok(html.includes(`${t('ugIfNth(2, 21)')}</span>`));
+  assert.ok(html.includes(`>${t('ugIfNext(36)')}<`));
+  assert.ok(html.includes(`>${t('ugIfNth(2, 21)')}<`));
 });
 test('underground exact runs: sent in the plan’s order, the round’s other runs stand with no call to work it out again; once the round is out it asks for that when every bay is back, the later round still shown', async () => {
   const g = ugExactGame();
@@ -7512,6 +7579,26 @@ test('underground today: an expedition with a friend\'s Pokémon along brings it
   assert.deepEqual(shown(0.15), [1150, 16, 6, 1, true]);
   assert.deepEqual(shown(0.9), [1000, 14, 5, 1, true]);
 });
+test('underground today: a bay out keeps its geodes to one row, the Supreme and legendary ones still ahead by the next floors that fit, and all else to another, the rest of it behind one button that shows every floor as well; one more than fits needs no button', () => {
+  const g = ugTab(ugGame({ simulate: async () => ({ floors: 0 }) })), items = (n) => Array.from({ length: n }, (_, i) => ({ k: 'item', id: `berry-${i}` }));
+  g.ns.Underground.progress = () => ({ floor: 2, done: false });
+  // Two floors are behind it, with a legendary geode; those ahead lie on the floors given, the lower tiers on the sixth
+  const shown = (n, legend = [3, 5], low = 0) => {
+    const loot = Array.from({ length: 400 }, (_, i) => (i === 0 || legend.includes(i + 1) ? [{ k: 'geode', t: 3 }] : i === 3 ? [{ k: 'geode', t: 4 }, ...items(n)] : i === 1 ? [] : i === 5 ? [0, 1, 2].flatMap((t) => Array.from({ length: low }, () => ({ k: 'geode', t }))) : []));
+    g.state.under.slots = [{ id: 'e1', bay: 0, theme: 'volcanic', from: 1, start: 0, end: 9e15, mons: [{ uid: 'a', id: 289 }], res: { floors: 400, loot, at: loot.map((_, i) => (i + 1) * 20) } }];
+    const html = g.run('ugTodayHTML(ugState())');
+    return [[...html.matchAll(/cc-ugat"[^>]*><img[^>]*geode-(\w+)[^>]*><span>(.*?)<\/span>/g)].map((m) => [m[1], m[2].replace(/<[^>]+>/g, '')]), (html.match(/src="berry-/g) || []).length, /data-ug-loot="(\w+)"[^>]*>([^<]*)</.exec(html)?.slice(1) ?? null];
+  };
+  const mega = ['mega', '4'], floors = [mega, ['legendary', '3、5']];
+  assert.deepEqual(shown(7), [floors, 7, null]);
+  assert.deepEqual(shown(8), [floors, 6, ['bay0', '+2']]);
+  // Six legendary floors beside all other tiers: the next ones that fit, and dots; every one of them once opened, or on hover
+  const six = [144, 191, 211, 270, 310, 312];
+  assert.deepEqual(shown(8, six, 3)[0], [mega, ['legendary', '144、191、211…']]);
+  assert.ok(g.run('ugTodayHTML(ugState())').includes(six.join('、')));
+  g.run("ugLootOpen = 'bay0'");
+  assert.deepEqual(shown(8, six, 3), [[mega, ['legendary', six.join('、')]], 8, ['bay0', '收起']]);
+});
 test('underground exact runs: a free bay whose team holds a friend\'s Pokémon shows no run, as playing one would change the friend\'s', async () => {
   const plays = [], g = ugExactGame(plays), lent = lentMon(300), getMon = g.ns.Game.getMon;
   g.ns.Game.getMon = (uid) => getMon(uid) || (uid === lent.uid ? lent : null);
@@ -7610,7 +7697,7 @@ test('mining record: runs go under the game day they left on, the latest day fir
   assert.deepEqual(log.teams.map((e) => [e.k, e.best]), [['a|b|c', 120], ['p|q|s', 90], ['t|u|v', 70], ['p|q|r', 40], ['x|y|z', 30]]);
   assert.deepEqual(log.seen, ['e0', 'e1', 'e2', 'e3']);
 });
-test('mining record: a run keeps the geodes collecting pays out: of the floors credited, a plate of a kind you have counting as a geode of its tier, Mega ones only while Mega Evolution is open; a run recorded before has none', () => {
+test('mining record: a run keeps the geodes collecting pays out: of the floors credited, a plate of a kind you have counting as a geode of its tier (a new one as a plate), Mega ones only while Mega Evolution is open; a run recorded before has none', () => {
   for (const mega of [false, true]) {
     const g = ugGame({ simulate: async () => ({ floors: 0 }), mega });
     // The Flame Plate held, Arceus's Meadow form owned, the Splash Plate new
@@ -7623,30 +7710,189 @@ test('mining record: a run keeps the geodes collecting pays out: of the floors c
       [{ k: 'geode', t: 4 }, { k: 'plate', type: 'splash', t: 1 }], [{ k: 'geode', t: 3 }]];
     g.state.under.slots = [{ id: 'e1', bay: 0, theme: 'volcanic', from: 1, start: 1000, end: 2000, mons: [{ uid: 'a', id: 289, level: 100 }], res: { floors: 4, at: [20, 40, 60, 80], loot } }];
     g.run('ugRecord()');
-    assert.deepEqual(JSON.parse(g.values.get('cc-ugLog')).runs.map((r) => [r.floors, r.g]), [[3, [1, 1, 1, 1, mega ? 1 : 0]]]);
+    assert.deepEqual(JSON.parse(g.values.get('cc-ugLog')).runs.map((r) => [r.floors, r.g, r.b]), [[3, [1, 1, 1, 1, mega ? 1 : 0], { m: 100, p: { splash: 1 } }]]);
   }
   const g = ugGame({ simulate: async () => ({ floors: 0 }) });
   const run = (k, more) => ({ k, mons: [{ id: 1 }], floors: 3, ...more });
   const kept = JSON.parse(g.run(`JSON.stringify(ugLogOf(${JSON.stringify({ teams: [], seen: [], runs: [run('a'), run('b', { g: [1, 2] }), run('c', { g: [0, 1, 0, 0, -1] }), run('d', { g: [0, 1, 0, 0, 2] })] })}).runs.map((r) => r.g))`));
   assert.deepEqual(kept, [null, null, null, [0, 1, 0, 0, 2]]);
 });
-test("mining record: a day shows the geodes its runs brought, the legendary first, once each of its runs has them", () => {
-  const run = (d, floors, g) => ({ d, k: `${d}-${floors}`, mons: [{ id: 1 }], floors, ...(g ? { g } : {}) });
-  // d3 (the latest) has both runs' geodes; d2 has a run recorded before geodes were kept; d1 brought none
-  const runs = [run('d1', 4, [0, 0, 0, 0, 0]), run('d2', 6, [1, 0, 0, 0, 0]), run('d2', 2), run('d3', 4, [3, 0, 0, 2, 0]), run('d3', 5, [2, 1, 0, 1, 0])];
-  const g = ugTab(ugGame({ simulate: async () => ({ floors: 0 }), stored: { 'cc-ugLog': JSON.stringify({ teams: [], seen: [], runs }) } }));
-  panelLoad(g, { ico: "const ico = (k) => `<i data-ico=\"${k}\"></i>`;" }, source.slice(source.indexOf("  // A team's names, each kept whole"), source.indexOf("  // The fossils' next shiny (fossilShiny)")));
-  const icons = (html) => [...(html || '').matchAll(/geode-(\w+)\.png" alt="">(?:<small>×(\d+)<\/small>)?/g)].map((m) => [m[1], +(m[2] || 1)]);
-  const day = (d) => {
-    g.run(`ugLogAt = ${JSON.stringify(d)}`);
-    const html = g.run('ugLogHTML()'), m = html.match(/<div class="cc-ugtm cc-uglog"><b>([^<]*)<\/b>(?:<span class="cc-ugl cc-uglg">(.*?)<\/span>)?<\/div>/);
-    return { total: m && [m[1], icons(m[2])], rows: html.split('<span class="cc-ugsp">').slice(1).map(icons) };
+// The record's days as { the day in all, its rows }, each with its geodes, the money, the other icons (picture, count) and
+// what its button says; open: the run that shows whole
+function ugLogPage(g) {
+  panelLoad(ugTab(g), { ico: "const ico = (k) => `<i data-ico=\"${k}\"></i>`;" }, source.slice(source.indexOf("  // A team's names, each kept whole"), source.indexOf("  // The fossils' next shiny (fossilShiny)")));
+  const read = (html) => ({
+    text: (/^<div class="cc-ughd"><b>([^<]*)<\/b>/.exec(html) || [])[1] ?? null, money: +(/cc-ugm">([\d.]+) ₽/.exec(html) || [])[1] || 0, more: (/>(\+\d+|收起)<\/button>/.exec(html) || [])[1] ?? null,
+    geodes: [...html.matchAll(/geode-(\w+)\.png" alt="">(?:<small>×(\d+)<\/small>)?/g)].map((m) => [m[1], +(m[2] || 1)]),
+    rest: [...html.matchAll(/<img src="([^"]+)" alt="">(?:<small>×(\d+)<\/small>)?/g)].map((m) => [m[1], +(m[2] || 1)]),
+  });
+  return (d, open = null) => {
+    g.run(`ugLogAt = ${JSON.stringify(d)}; ugLootOpen = ${JSON.stringify(open)}`);
+    const lines = g.run('ugLogHTML()').split('<div class="cc-uglog">').slice(1);
+    return { total: lines.filter((x) => !x.startsWith('<span class="cc-ugsp">')).map(read)[0] || null, rows: lines.filter((x) => x.startsWith('<span class="cc-ugsp">')).map(read) };
   };
-  assert.deepEqual(day('d3'), { total: ['带回 9 个晶洞', [['legendary', 3], ['uncommon', 1], ['common', 5]]], rows: [[['legendary', 1], ['uncommon', 1], ['common', 2]], [['legendary', 2], ['common', 3]]] });
-  assert.deepEqual(day('d2'), { total: null, rows: [[['common', 1]], []] });
-  assert.deepEqual(day('d1'), { total: ['带回 0 个晶洞', []], rows: [[]] });
+}
+test('mining record: a day shows all its runs brought, added up the same way above them; the geodes alone when a run was recorded before the rest was kept, nothing above when one has not even those; a Mega Stone from a geode joins its day; a run says how many kinds more it brought and shows them opened', () => {
+  const run = (d, floors, g, b) => ({ d, k: `${d}-${floors}`, mons: [{ id: 1 }], floors, ...(g ? { g } : {}), ...(b ? { b } : {}) });
+  const runs = [run('d1', 4, [0, 0, 0, 0, 0]), run('d2', 6, [1, 0, 0, 0, 0]), run('d2', 2), run('d3', 4, [3, 0, 0, 2, 0], { m: 100, s: 2, i: { potion: 1 } }), run('d3', 5, [2, 1, 0, 1, 0]),
+    run('d4', 9, [1, 0, 0, 0, 0], { m: 250, s: 3, i: { potion: 2 }, f: { 138: 1 }, p: { fire: 2 } }), run('d4', 8, [0, 0, 1, 0, 0], { m: 50, s: 1, i: { potion: 1, elixir: 1 } })];
+  const stones = [{ d: 'd4', k: 'steelixite', s: false }, { d: 'd5', k: 'sablenite', s: true }];
+  const g = ugGame({ simulate: async () => ({ floors: 0 }), stored: { 'cc-ugLog': JSON.stringify({ teams: [], seen: [], runs, stones }) } }), day = ugLogPage(g);
+  assert.deepEqual(day('d4'), {
+    total: { text: '带回 2 个晶洞', money: 300, more: null, geodes: [['rare', 1], ['common', 1]], rest: [['steelixite', 1], ['plate-fire', 1], ['helix-fossil', 1], ['event-shard', 4], ['potion', 3], ['elixir', 1]] },
+    rows: [{ text: null, money: 0, more: '+5', geodes: [['common', 1]], rest: [] }, { text: null, money: 0, more: '+4', geodes: [['rare', 1]], rest: [] }],
+  });
+  assert.deepEqual(day('d4', 'd4-9 0').rows, [{ text: null, money: 250, more: '收起', geodes: [['common', 1]], rest: [['plate-fire', 1], ['helix-fossil', 1], ['event-shard', 3], ['potion', 2]] },
+    { text: null, money: 0, more: '+4', geodes: [['rare', 1]], rest: [] }]);
+  const d3 = day('d3');
+  assert.deepEqual(d3.total, { text: '带回 9 个晶洞', money: 0, more: null, geodes: [['legendary', 3], ['uncommon', 1], ['common', 5]], rest: [] });
+  assert.deepEqual(d3.rows.map((x) => [x.more, x.geodes.length]), [[null, 3], ['+3', 2]]);
+  const d2 = day('d2');
+  assert.deepEqual([d2.total, d2.rows.map((x) => x.geodes)], [null, [[['common', 1]], []]]);
+  assert.deepEqual(day('d1').total, { text: '带回 0 个晶洞', money: 0, more: null, geodes: [], rest: [] });
+  // A day with a stone and no run
+  assert.deepEqual(day('d5'), { total: { text: null, money: 0, more: null, geodes: [], rest: [['sablenite', 1]] }, rows: [] });
   g.run('lang = "en"');
-  assert.deepEqual(day('d3').total[0], '9 geodes');
+  assert.equal(day('d3').total.text, '9 geodes');
+});
+test('mining record: what a run brought is kept only when well formed, so a tampered record shows its geodes alone', () => {
+  const g = ugGame({ simulate: async () => ({ floors: 0 }) });
+  const good = { m: 5, s: 1, i: { potion: 2 }, f: { 138: 1, '142*': 1 }, p: { fire: 0 } };
+  const bad = [undefined, 5, [], { m: -1 }, { s: 1.5 }, { i: [1] }, { i: { '"><b>': 1 } }, { i: { potion: '2' } }, { f: { helix: 1 } }, { p: { fire: 5 } }];
+  const runs = [good, { m: 0, i: {} }, ...bad].map((b, i) => ({ k: `${i}`, mons: [{ id: 1 }], floors: 3, g: [0, 1, 0, 0, 0], b }));
+  const kept = JSON.parse(g.run(`JSON.stringify(ugLogOf(${JSON.stringify({ teams: [], seen: [], runs, stones: [{ d: 'd1', k: 'sablenite', s: 1 }, { k: 'x' }, null] })}))`));
+  assert.deepEqual(kept.runs.map((r) => r.b), [good, {}, ...bad.map(() => null)]);
+  assert.deepEqual(kept.stones, [{ d: 'd1', who: '', k: 'sablenite', s: false }]);
+});
+// The Underground's payouts as the game makes them (Underground.collect, recycleGems and openGeode, with Game.earn and
+// addItem under them): in its counters, among everything else's. up: how the part of a piece a friend's share leaves is
+// drawn, in the order the game draws them.
+function ugPayGame(stored = {}) {
+  const g = ugGame({ simulate: async () => ({ floors: 0 }), mega: true, stored, under: { gems: {}, geodes: [0, 0, 0, 0, 3], opened: [0, 0, 0, 0, 0], plates: {}, miles: {} } }), S = g.state, C = g.ns.CONFIG;
+  Object.assign(C.UNDERGROUND, { PLACE: 'Souterrains', GEM_SHARDS: [5, 10, 20, 50], MEGA_STONES: { KEYS: ['steelixite', 'sablenite'] }, MILESTONES: [{ floor: 3, geode: 3 }, { floor: 4 }] });
+  Object.assign(S, { stats: { battles: 0, earned: 1000, itemIn: { potion: 4 } }, team: [], mega: { g: {}, s: {} } });
+  g.ns.Game.owns = () => false; g.ns.FORMS.plateForm = (type) => `arceus-${type}`;
+  g.ns.Underground.progress = (s) => ({ floor: s.res.floors, done: true });
+  const earn = (n) => { S.stats.earned += n; }, add = (id, n = 1) => { S.stats.itemIn[id] = (S.stats.itemIn[id] || 0) + n; };
+  const send = (id, loot, more = {}) => S.under.slots.push({ id, bay: 0, theme: 'volcanic', from: 1, start: 1000 + S.under.slots.length, end: 2000, mons: [{ uid: `m${id}`, id: 25, level: 100 }], res: { floors: loot.length, at: loot.map((_, i) => (i + 1) * 20), loot }, ...more });
+  const collect = (id, { up = [], shiny = false } = {}) => {
+    const s = S.under.slots.find((x) => x.id === id), draws = [...up], times = (n) => { const x = n * (1 + (s.fb || 0)); return Math.floor(x) + (x % 1 > 1e-9 && draws.shift() ? 1 : 0); };
+    S.under.slots = S.under.slots.filter((x) => x !== s);
+    S.mons.push(...s.mons);
+    const all = s.res.loot.flat(), of = (k) => all.filter((x) => x.k === k), sum = (k) => of(k).reduce((a, x) => a + x.n, 0), items = {};
+    for (const x of of('item')) items[x.id] = (items[x.id] || 0) + 1;
+    earn(times(sum('money')));
+    if (sum('shards')) add('event-shard', times(sum('shards')));
+    for (const [k, n] of Object.entries(items)) add(k, times(n));
+    for (const x of of('plate')) S.under.plates[x.type] = 1;
+    for (const x of of('fossil')) S.mons.push({ uid: `f${id}${x.id}`, id: x.id, level: 40, shiny, caughtAt: Date.now(), where: 'Souterrains' });
+    if (s.res.floors >= 3) S.under.miles[3] = 1;
+  };
+  const gains = () => { g.run('trackDrops()'); const x = g.run('dropGains()'); return { earned: x.earned, items: Object.fromEntries(Array.from(x.items, (e) => Array.from(e))), megas: Array.from(x.megas, (e) => Array.from(e)), shiny: x.shiny }; };
+  const kept = () => JSON.parse(g.values.get('cc-ugLog')), brought = () => kept().runs.map((r) => ({ g: r.g, ...r.b }));
+  return { g, S, earn, add, send, collect, gains, kept, brought };
+}
+const ugLoot1 = [[{ k: 'money', n: 100 }, { k: 'item', id: 'potion' }], [{ k: 'money', n: 110 }, { k: 'shards', n: 5 }, { k: 'geode', t: 1 }, { k: 'item', id: 'potion' }], [{ k: 'money', n: 90 }, { k: 'fossil', id: 142 }, { k: 'plate', type: 'fire', t: 2 }, { k: 'plate', type: 'fire', t: 2 }]];
+const NO_GAINS = { earned: 0, items: {}, megas: [], shiny: 0 };
+test('drops: an expedition collected between two readings adds nothing to the chapter, whether it came back before the last one or since, and the mining record has it whole; a wild drop of the same item with it counts', () => {
+  const whole = { g: [0, 1, 1, 1, 0], m: 300, s: 5, i: { potion: 2 }, f: { '142*': 1 }, p: { fire: 2 } };
+  for (const back of [true, false]) {
+    const { S, g, send, collect, gains, brought, earn, add } = ugPayGame();
+    if (!back) g.ns.Underground.progress = () => ({ floor: 0, done: false });
+    send('e1', ugLoot1);
+    assert.deepEqual(gains(), NO_GAINS);
+    if (back) assert.deepEqual(brought(), [{ ...whole, f: { 142: 1 } }]);
+    g.ns.Underground.progress = (s) => ({ floor: s.res.floors, done: true });
+    collect('e1', { shiny: true });
+    earn(77); add('potion'); add('berry-oran');
+    S.mons.push({ uid: 'w', id: 1, shiny: true, caughtAt: Date.now(), where: 'Cave' });
+    assert.deepEqual(gains(), { earned: 77, items: { potion: 1, 'berry-oran': 1 }, megas: [], shiny: 1 });
+    assert.deepEqual(gains(), { earned: 77, items: { potion: 1, 'berry-oran': 1 }, megas: [], shiny: 1 });
+    assert.deepEqual(brought(), [whole]);
+  }
+});
+test("drops: a friend's share, its part of a piece drawn by chance, stays out of the chapter however it falls, and the record has what was paid; two expeditions collected at once are each told", () => {
+  // 303 ₽ and 5 shards at 15 % more: 348.45 and 5.75; 3 potions 3.45
+  const loot = [[{ k: 'money', n: 303 }, { k: 'shards', n: 5 }, ...Array.from({ length: 3 }, () => ({ k: 'item', id: 'potion' }))]];
+  for (const up of [[0, 0, 0], [1, 1, 1], [1, 0, 1]]) {
+    const { send, collect, gains, brought } = ugPayGame();
+    send('e1', loot, { fb: 0.15 });
+    gains();
+    collect('e1', { up });
+    assert.deepEqual(gains(), NO_GAINS, `${up}`);
+    assert.deepEqual(brought(), [{ g: [0, 0, 0, 0, 0], m: 348 + up[0], s: 5 + up[1], i: { potion: 3 + up[2] } }]);
+  }
+  // With a wild fight won and two potions dropped in the same second: more than it can have paid, so the likeliest is its
+  const one = ugPayGame();
+  one.send('e1', loot, { fb: 0.15 });
+  one.gains();
+  one.collect('e1');
+  one.earn(500); one.add('potion', 2);
+  assert.deepEqual(one.gains(), { earned: 500, items: { potion: 2 }, megas: [], shiny: 0 });
+  const two = ugPayGame();
+  two.send('e1', loot, { fb: 0.15 }); two.send('e2', ugLoot1);
+  two.gains();
+  two.collect('e1', { up: [1, 0, 0] }); two.collect('e2');
+  two.add('elixir');
+  assert.deepEqual(two.gains(), { earned: 0, items: { elixir: 1 }, megas: [], shiny: 0 });
+  assert.deepEqual(two.brought(), [{ g: [0, 0, 0, 0, 0], m: 349, s: 5, i: { potion: 3 } }, { g: [0, 1, 1, 1, 0], m: 300, s: 5, i: { potion: 2 }, f: { 142: 1 }, p: { fire: 2 } }]);
+});
+test('drops: a bay emptied with nothing paid takes nothing out of the chapter', () => {
+  const { S, send, gains, add, earn, brought } = ugPayGame();
+  send('e1', ugLoot1);
+  gains();
+  S.under.slots = [];
+  add('potion', 2); earn(20);
+  assert.deepEqual(gains(), { earned: 20, items: { potion: 2 }, megas: [], shiny: 0 });
+  assert.equal(brought()[0].m, 300);
+});
+test("drops: shards from recycled gems and a Supreme Geode's Mega Stone are not the chapter's; shards dropped and a stone found meanwhile are; the stone joins the day in the record, the shards do not", () => {
+  const { S, gains, add, kept } = ugPayGame();
+  Object.assign(S.under.gems, { 'fire:0': 6, 'water:2': 3 });
+  gains();
+  // Four common and two rare gems recycled, one common spent, as three shards drop
+  Object.assign(S.under.gems, { 'fire:0': 2, 'water:2': 1 }); S.under.recycled = 6;
+  add('event-shard', 4 * 5 + 2 * 20 + 3);
+  assert.deepEqual(gains(), { ...NO_GAINS, items: { 'event-shard': 3 } });
+  // Two Supreme Geodes opened, the second with a stone, as a raid gives another
+  S.under.opened[4] = 2; S.under.stoneDry = 0;
+  S.mega.s.steelixite = [1, 0]; S.mega.g.venusaurite = [1, 0];
+  assert.deepEqual(gains(), { ...NO_GAINS, items: { 'event-shard': 3 }, megas: [['venusaurite', false, 1]] });
+  assert.deepEqual([kept().runs, kept().stones], [[], [{ d: 'd1', who: '', k: 'steelixite', s: true }]]);
+  // One opened that gave none, as a wild one of the same kind drops
+  S.under.opened[4] = 3; S.under.stoneDry = 1; S.mega.g.steelixite = [1, 0];
+  assert.deepEqual(gains().megas, [['steelixite', false, 1], ['venusaurite', false, 1]]);
+});
+test('drops: the Underground stays out over a record stored before, a reset and its undo, a counter started over and a new chapter', () => {
+  // As stored by a version that counted it in: 200 ₽ and a potion so far
+  const stored = { who: '', ch: 0, at: Date.now() - 60000, base: { battles: 0, caught: 0, hatched: 0, earned: 800, coinIn: 0, items: { potion: 3 }, megas: {} }, xp: 0, team: {}, bought: {} };
+  const { g, S, send, collect, gains, earn, add } = ugPayGame({ 'cc-drops': JSON.stringify(stored) });
+  send('e1', ugLoot1); send('e2', ugLoot1); send('e3', ugLoot1);
+  const was = { ...NO_GAINS, earned: 200, items: { potion: 1 } };
+  assert.deepEqual(gains(), was);
+  collect('e1');
+  assert.deepEqual(gains(), was);
+  g.run('undo = resetDrops()');
+  assert.deepEqual(gains(), NO_GAINS);
+  collect('e2'); earn(30); add('potion');
+  assert.deepEqual(gains(), { ...NO_GAINS, earned: 30, items: { potion: 1 } });
+  g.run('undo()');
+  assert.deepEqual(gains(), { ...NO_GAINS, earned: 230, items: { potion: 2 } });
+  collect('e3'); earn(5);
+  assert.deepEqual(gains(), { ...NO_GAINS, earned: 235, items: { potion: 2 } });
+  // Collected just before the reset, read by it
+  send('e4', ugLoot1); gains();
+  collect('e4'); g.run('undo = resetDrops(); undo()');
+  assert.deepEqual(gains(), { ...NO_GAINS, earned: 235, items: { potion: 2 } });
+  // The game's counters started over: from nought, as before
+  S.stats.earned = 40; S.stats.itemIn = { potion: 1 };
+  assert.deepEqual(gains(), { ...NO_GAINS, earned: 40, items: { potion: 1 } });
+  // A chapter begun in the reading an expedition is collected in
+  send('e5', ugLoot1); gains();
+  collect('e5'); g.adv.chapter = 1;
+  assert.deepEqual(gains(), NO_GAINS);
+  earn(9);
+  assert.deepEqual(gains(), { ...NO_GAINS, earned: 9 });
 });
 test('Underground fossils: the next shiny is the revival the game rolls under the shiny rate of its region, from the save fossil count, for each rate among the regions that give one; what the expeditions out bring back comes first', () => {
   const g = ugGame({ simulate: async () => ({ floors: 0 }) });
@@ -7795,7 +8041,7 @@ async function battleOf(g, kind = null) {
   assert.ok(res, 'the fight was worked out');
   return res;
 }
-// Works a listed fight out as its Work it out button does (btCompute), yielding to the page in between, and gives its
+// Works a listed fight out as its Calc button does (btCompute), yielding to the page in between, and gives its
 // result
 async function computeOf(g, key, use = {}) {
   let done = false;
@@ -7811,8 +8057,11 @@ async function computeOf(g, key, use = {}) {
 // stubbed)
 const btRowSource = source.slice(source.indexOf('  function btCutWhy('), source.indexOf('  // The Battles page: tabs'));
 const escSource = source.slice(source.indexOf('  const esc = '), source.indexOf('\n', source.indexOf('  const esc = ')));
+// A row's line of parts, and the tooltip with all of them
+const lineSource = source.slice(source.indexOf('  const lineBits = '), source.indexOf('  // A source as the rows show it'));
+const tryNumSource = source.slice(source.indexOf('  const tryNum = '), source.indexOf('\n', source.indexOf('  const tryNum = ')));
 function rowOf(g, pick, pic = "() => ''") {
-  if (!g.run('typeof btRowHTML === "function"')) g.run(`${g.run('typeof esc') === 'function' ? '' : escSource}\n${g.run('typeof ico') === 'function' ? '' : "const ico = () => '';"}\n${g.run('typeof queueBtn') === 'function' ? '' : queueBtnSource}\nconst nameOf = (id) => String(id), spr = () => '', sprRank = ${pic}, doneHTML = (s) => s, num = String, ugHM = () => '', condIcon = (k) => \`[\${k}]\`, castRowHTML = () => '', tryHTML = () => '';\n${btRowSource}`);
+  if (!g.run('typeof btRowHTML === "function"')) g.run(`${g.run('typeof esc') === 'function' ? '' : escSource}\n${g.run('typeof ico') === 'function' ? '' : "const ico = () => '';"}\n${g.run('typeof queueBtn') === 'function' ? '' : queueBtnSource}\nconst nameOf = (id) => String(id), spr = () => '', sprRank = ${pic}, doneHTML = (s) => s, num = String, ugHM = () => '', condIcon = (k) => \`[\${k}]\`, castRowHTML = () => '', tryHTML = () => '';\n${g.run('typeof lineBits') === 'function' ? '' : lineSource}\n${tryNumSource}\n${btRowSource}`);
   return g.run(`btRowHTML(btFights().find(${pick}))`);
 }
 // A result of a fight worked out (now or best) as its chance shows on the Battles page, its details in the tip
@@ -8062,12 +8311,12 @@ test('battles: during an expedition a roaming legend on the other side is weighe
 test('battles: a roaming legend\'s row tells its chapter and how long it stays there, or that it is moving, and queues it', () => {
   const { g } = roamBattle({ need: () => 140, mons: fillers() });
   const row = () => rowOf(g, '(x) => x.key === "roam:641"');
-  assert.ok(row().includes(`${g.run('T().roamHere')} · Badge 1<`));
+  assert.ok(words(row()).includes(`${g.run('T().roamHere')} · Badge 1`));
   assert.ok(row().includes(`title="${g.run('T().roamAt("Badge 1", 10)')}"`));
   assert.match(row(), /data-bt-calc="roam:641"/);
   assert.match(row(), /data-queue-row="641" data-queue-id="641" aria-pressed="false"/);
   g.state.roam.at[641].until = Date.now() - 1000;
-  assert.ok(row().includes(`${g.run('T().roamHere')} · ${g.run('T().roamMoving')}<`) && !row().includes('Badge 1'));
+  assert.ok(words(row()).includes(`${g.run('T().roamHere')} · ${g.run('T().roamMoving')}`) && !row().includes('Badge 1'));
 });
 test('battles: when no team wins, the team from the box coming closest is still offered, full, and Apply puts it in', async () => {
   // Every run asks 1000 power, more than any team has: the zone's team, Kyurem alone (100), takes a tenth of the
@@ -8105,7 +8354,7 @@ test('battles: moves set aside for the best team are offered when it wins more w
   assert.deepEqual(JSON.parse(JSON.stringify(r.best.ban)), {
     bans: { fire: { ban: ['will-o-wisp', 'slash'], cut: ['slash'], k: 'd', keep: ['flamethrower'] } }, wins: 120, n: 120,
   });
-  assert.deepEqual(Array.from(rowOf(g, '(x) => x.key === "zone:145"').matchAll(/<small>(\d+\/\d+)<\/small><\/b>/g), (m) => m[1]), ['60/120', '120/120']);
+  assert.deepEqual(Array.from(rowOf(g, '(x) => x.key === "zone:145"').matchAll(/<small class="cc-btof"[^>]*>(\d+\/\d+)</g), (m) => m[1]), ['60/120', '120/120']);
   // Banning slash wins the shown runs (from 1000) by luck, and past them no more than without
   const lucky = await battleOf(banGame((seed) => (seed < 2000 ? 30 : 0)));
   assert.equal(lucky.best.ban, undefined);
@@ -8707,7 +8956,7 @@ function gymGame({ mons, need, chapter = 1, unlocked = 1, johto = false, pow = P
 const spotSource = source.slice(source.indexOf('  const spotWhere = '), source.indexOf('  // What a legend zone waits for'))
   + source.slice(source.indexOf('  const spotText = '), source.indexOf('\n', source.indexOf('  const spotText = ')));
 function gymRowOf(g, key) {
-  if (!g.run('typeof btRowHTML === "function"')) g.run(`${escSource}\nconst nameOf = (id) => String(id), spr = (id) => \`<i data-sp="\${id}"></i>\`, sprRank = (m) => \`<i data-mon="\${m.id}:\${m.level}"></i>\`, condIcon = (k) => \`[\${k}]\`, doneHTML = (s) => s, num = String, ugHM = () => '', itemSrc = (k) => k, shinyBadge = () => '', rankBadge = () => '', rankOf = () => 0, castRowHTML = () => '', tryHTML = () => '';\n${spotSource}\n${btRowSource}`);
+  if (!g.run('typeof btRowHTML === "function"')) g.run(`${escSource}\nconst nameOf = (id) => String(id), spr = (id) => \`<i data-sp="\${id}"></i>\`, sprRank = (m) => \`<i data-mon="\${m.id}:\${m.level}"></i>\`, condIcon = (k) => \`[\${k}]\`, doneHTML = (s) => s, num = String, ugHM = () => '', itemSrc = (k) => k, shinyBadge = () => '', rankBadge = () => '', rankOf = () => 0, ico = () => '', castRowHTML = () => '', tryHTML = () => '';\n${lineSource}\n${tryNumSource}\n${spotSource}\n${btRowSource}`);
   return g.run(`btRowHTML(btFights().find((x) => x.key === ${JSON.stringify(key)}))`);
 }
 // The whole page of its tab
@@ -8854,9 +9103,11 @@ test('gym planner: the trained team, when not the best now, has its own Apply, w
   const labels = () => Array.from(gymRowOf(g, 'gym:2').matchAll(/class="cc-btk"><span class="cc-btl">([^<]*)</g), (m) => m[1]);
   const lineIn = (row, head, label) => { const part = row.slice(row.indexOf(`cc-bthd">${head}<`)); return part.slice(part.indexOf(`cc-btl">${label}<`)).split(/<span class="cc-btk">|<span class="cc-bthd">|<\/div>/)[0]; };
   const line = (head, label) => lineIn(gymRowOf(g, 'gym:2'), head, label);
+  const share = (html) => [html.match(/class="cc-btof"[^>]*>([^<]*)</)[1], html.match(/cc-btpct[^>]*>([^<]*)</)[1]];
   // No team wins now, so there is no best to put in: the team in place, then at the cap it and the trained team
   assert.deepEqual(labels(), ['对手', '当前', '当前', '最佳']);
-  assert.ok(line('练到 Lv.40', '当前').includes('>0%<small>0/60</small></b>') && line('练到 Lv.40', '当前').includes('title="60 Lv.38 → 40"><i data-sp="60"></i><i class="cc-lvb cc-lvup">+2</i>'), 'the team in place at the cap, with the levels to gain');
+  assert.deepEqual(share(line('练到 Lv.40', '当前')), ['0/60', '0%']);
+  assert.ok(line('练到 Lv.40', '当前').includes('title="60 Lv.38 → 40"><i data-sp="60"></i><i class="cc-lvb cc-lvup">+2</i>'), 'the team in place at the cap, with the levels to gain');
   assert.ok(!line('练到 Lv.40', '当前').includes('</button>'), 'nothing to apply: it is in place');
   assert.ok(line('练到 Lv.40', '最佳').includes('>应用</button>'), 'Apply beside the trained team');
   assert.equal(g.run('btApply("gym:2", "trained")'), true);
@@ -8866,7 +9117,8 @@ test('gym planner: the trained team, when not the best now, has its own Apply, w
   assert.deepEqual([Array.from(now.uids), now.wins, now.n], [['b'], 0, 60]);
   assert.ok(line('练到 Lv.40', '最佳').includes('data-bt-which="back"') && !line('练到 Lv.40', '最佳').includes('>应用</button>'), 'put in: the team before can be put back');
   assert.deepEqual(labels(), ['对手', '当前', '当前', '最佳'], 'the card keeps its rows');
-  assert.ok(line('练到 Lv.40', '当前').includes('>100%<small>60/60</small></b>') && line('练到 Lv.40', '当前').includes('data-sp="31"'), 'the team now in place at the cap');
+  assert.deepEqual(share(line('练到 Lv.40', '当前')), ['60/60', '100%']);
+  assert.ok(line('练到 Lv.40', '当前').includes('data-sp="31"'), 'the team now in place at the cap');
   // With a best now to put in (50 at level 39, 156 now, 160 at the cap, against 155), its Apply makes it the team in
   // place, the row then showing it at the cap
   const b2 = gymGame({ mons: [{ uid: 'a', id: 60, level: 38 }, { uid: 'c', id: 50, level: 39 }, { uid: 'b', id: 31, level: 5 }], need: () => 155 });
@@ -8875,7 +9127,8 @@ test('gym planner: the trained team, when not the best now, has its own Apply, w
   assert.deepEqual([Array.from(r2.best.uids), r2.best.wins, Array.from(r2.trained.uids), Object.keys(r2.atCap).sort()], [['c'], 60, ['b'], ['a', 'c']]);
   assert.equal(b2.run('btApply("gym:2")'), true);
   const held = lineIn(gymRowOf(b2, 'gym:2'), '练到 Lv.40', '当前');
-  assert.ok(held.includes('title="50 Lv.39 → 40"') && held.includes('>100%<small>60/60</small></b>'), 'the best put in, at the cap');
+  assert.deepEqual(share(held), ['60/60', '100%'], 'the best put in, at the cap');
+  assert.ok(held.includes('title="50 Lv.39 → 40"'));
 });
 // A main team of 70 and 71 at a gym only 32 beats, one a team: Apply puts 32 in
 const plain0 = (x) => JSON.parse(JSON.stringify(x));
@@ -9183,7 +9436,7 @@ test('gym planner: the team in place trained stands for the trained team when it
   assert.deepEqual([Array.from(r.trained.uids), r.trained.wins, r.trained.n], [['a'], 60, 60]);
   const row = gymRowOf(g, 'gym:2'), trained = row.slice(row.indexOf('cc-bthd">练到 Lv.40<'));
   assert.deepEqual(Array.from(trained.matchAll(/class="cc-btl">([^<]*)</g), (m) => m[1]), ['当前'], 'one row: the team in place');
-  assert.ok(trained.includes('>100%<small>60/60</small></b>') && trained.includes('已是最佳') && !trained.includes('</button>'));
+  assert.ok(/cc-btof"[^>]*>60\/60</.test(trained) && /cc-btpct[^>]*>100%</.test(trained) && trained.includes('已是最佳') && !trained.includes('</button>'));
 });
 test('gym planner: a catch on the way that wins more runs is recommended with where and how often it is met, and a gift\'s options are compared', async () => {
   // Odd runs ask 150, even ones 250: the trained pair (160) wins only the odd. Species 50 (4 × 40) from Route 1 wins
@@ -9280,7 +9533,7 @@ test('gym planner: a chapter with no gym is a fight of its own, from its start t
   assert.deepEqual([boss.now.wins, Array.from(boss.best.uids), boss.best.wins], [0, ['b'], 60]);
   assert.equal((await computeOf(g, 'gym:4')).now.wins, 60, 'Dee\'s run starts in Dee\'s chapter');
   const row = gymRowOf(g, 'gym:3');
-  assert.ok(row.includes('<b>Lair</b><small></small>') && row.includes('<i data-sp="150"></i><i class="cc-lvb">45</i>'), 'named after its chapter, the boss at its level, played from its own chapter');
+  assert.ok(row.includes('<b>Lair</b></span>') && row.includes('<i data-sp="150"></i><i class="cc-lvb">45</i>'), 'named after its chapter, the boss at its level, played from its own chapter');
   // In a region capping every chapter, the chapter's own cap
   g.ns.STORY.REGIONS[0].everyCap = true;
   assert.deepEqual(list(g)[1], ['gym:3', 3, 50]);
@@ -9296,7 +9549,7 @@ test('gym planner: a chapter with no gym is a fight of its own, from its start t
   for (const ch of [2, 3]) ST.CHAPTERS[ch].league = true;
   ST.leagueOf = (ch) => (ST.CHAPTERS[ch]?.league ? [2, 3] : null);
   assert.deepEqual(list(lg), [['gym:2', 2, 40], ['gym:3', 2, 50]]);
-  assert.ok(gymRowOf(lg, 'gym:3').includes('<b>Badge D</b><small>从Badge C打起 · 本章</small>'), 'the chapter, where its run starts, and that you are at it');
+  assert.match(gymRowOf(lg, 'gym:3').replace(/<\/?span[^>]*>/g, ''), /<b>Badge D<\/b><small [^>]*>从Badge C打起 · 本章<\/small>/, 'the chapter, where its run starts, and that you are at it');
 });
 test('gym planner: reached and not beaten, a League lists its fights all and nothing past it, wherever a defeat sent the team; beaten, the next fights again', () => {
   const g = gymGame({ mons: [{ uid: 'a', id: 10, level: 12 }], chapter: 2, unlocked: 2, johto: true });
@@ -9454,10 +9707,10 @@ test('battles: a trainer\'s Mega challenge is listed with the trainer from the g
   assert.deepEqual([f.key, f.id, f.reg, f.foe, f.shiny, f.ch, f.trainer, f.team], ['mch:lucarionite:s', 9074481, 'kalos', 74481, true, 2, 'Cornélia', 'zone:9074481']);
   assert.equal(g.state.mega, undefined);
   const row = rowOf(g, '(x) => x.mch === "lucarionite"');
-  assert.ok(row.includes(g.run('T().btMchTrainer("Cornélia", "Badge Végétal")')), row);
+  assert.match(words(row), /Badge Végétal .*· Cornélia/);
   const plain = rowOf(g, '(x) => x.mch === "slowbronite"');
   assert.equal(g.run('btFights().find((x) => x.mch === "slowbronite").trainer'), null);
-  assert.ok(plain.includes(g.run('T().btMch("Route 12")')) && !plain.includes('Cornélia'), plain);
+  assert.ok(plain.includes('Route 12') && !plain.includes('Cornélia'), plain);
 });
 // The stone hunt and the chapters' Mega Raids on the fake game: Mega Evolution open, the Kalos League won, Kanto open,
 // the clock half an hour into a slot. Slowbro's raid is on in the slots given (on: hours from now, its chance under
@@ -10154,7 +10407,7 @@ test('battles: on the days between, the next Legendary Mega Raid is listed once 
   assert.deepEqual([f.key, f.tier, f.chroma, f.ahead, f.at, f.team], ['mraid:71501:2026-12-08:1:ahead', 1, 0, true, opens, 'zone:71501']);
   // Its card: when the raid opens, then its step; the steps as the game's reward track has them, the game's picked
   const row = rowOf(g, '(x) => x.kind === "mraid"');
-  assert.match(row, /传说超级团体战 · \S+ \d\d:\d\d 开放 · 精英 I</);
+  assert.match(words(row), /传说超级团体战 · \S+ \d\d:\d\d 开放 · 精英 I /);
   assert.deepEqual([...row.matchAll(/data-bt-mstep="71501:(\d)"( class="cc-sel")?/g)].map((m) => [+m[1], !!m[2]]), [[7, false], [1, true], [2, false], [3, false], [4, false], [5, false], [6, false]]);
   // Zones of its region: one over, one shut at that hour, one open; and one of another region
   Object.assign(g.ns.LegendZones, { ZONES: [[144, 'kanto'], [716, 'kalos'], [717, 'kalos'], [718, 'kalos']].map(([id, region]) => ({ id, region, zone: `Z${id}`, level: 70 })), over: (id) => id === 716, shut: (id) => id === 717 });
@@ -11876,14 +12129,14 @@ test("title: a run of the Battle Tower or the Candy Factory says when it is over
   assert.equal(await from(left), null);
   assert.deepEqual([t.asked.length, g.state.tower.run.floor], [n, 5]);
 });
-// The Offline forecast's row on a fight's card: its button (in brackets while off, null for none), then the lines
+// The Offline forecast's row on a fight's card: its button (null for none), then the lines
 const castRowOf = (g, f, r) => {
   const h = g.run(`castRowHTML(${JSON.stringify(f)}, ${JSON.stringify(r)})`), b = h.match(/data-cast-see( disabled)?>(.*?)</);
-  return h && [b && (b[1] ? `(${b[2]})` : b[2]), ...h.match(/<span>.*?<\/span>/g).map((x) => x.replace(/<[^>]*>/g, ''))];
+  return h && [b && (b[1] ? `(${b[2]})` : b[2]), ...h.match(/<span>.*?<\/span>(?=<)/g).map((x) => x.replace(/<[^>]*>/g, ''))];
 };
-test("battles: a ✦'s card says how likely 8 hours away bring the catch with each of its teams and, where the game is at it, has the button that reloads the page for the hour, or what would leave it untold, looked at once for a team; elsewhere the button is off, with why; with the title screen up, what stands there", async () => {
+test("battles: a ✦'s card says how likely 8 hours away bring the catch with each of its teams and, where the game is at it, has the button that reloads the page for the hour, or what would leave it untold, looked at once for a team; elsewhere the chance alone, on one line; with the title screen up, what stands there", async () => {
   const left = Math.floor(Date.now() / MIN) * MIN - 3 * MIN, ends = { 0: { end: null }, [left]: { end: 'caught', steps: 3 } }, t = titleGame(ends);
-  const { g } = t, see = '刷新看时间', off = `(${see})`, how = '刷新后，标题画面写着几点进去一定抓到', later = '你现在不在这一场，进去后才能看时间';
+  const { g } = t, see = '刷新看时间', how = '刷新后，标题画面写着几点进去一定抓到';
   g.ns.CONFIG.ELITE = { CHROMA: { CATCH: 0.01 } };
   const at = { kind: 'elite', tier: 6, id: 145, foe: 145 };
   const row = (r = null, f = at) => castRowOf(g, f, r);
@@ -11901,15 +12154,15 @@ test("battles: a ✦'s card says how likely 8 hours away bring the catch with ea
   // Its week over in 2 hours: 1 - 0.99 ** 75.6. The next one, which opens then, has all 8; and none once it is made
   const shut = Math.floor(Date.now() / MIN) + 120;
   g.ns.MegaRaid.weekEnds = () => shut * MIN;
-  assert.deepEqual(row(sure, cap), [see, `${shut} 关门前抓到的机会：53%`, how]);
-  assert.deepEqual(row(sure, { ...cap, id: 10080, ahead: true }), [off, odds, later]);
+  assert.deepEqual(row(sure, cap), [see, `离线到 ${shut} 关门抓到的机会：53%`, how]);
+  assert.deepEqual(row(sure, { ...cap, id: 10080, ahead: true }), [null, odds]);
   g.ns.MegaRaid.capDone = () => true;
   assert.equal(row(sure, cap), '');
   g.adv.zone = { id: 145, foe: 145, elite: 5 };
   assert.equal(row(sure, { ...at, tier: 5 }), '');
-  // Anywhere else only the chance, once worked out, and the button off
+  // Anywhere else only the chance, once worked out
   assert.equal(row(), '');
-  assert.deepEqual(row(sure), [off, odds, later]);
+  assert.deepEqual(row(sure), [null, odds]);
   g.adv.zone = { id: 145, foe: 145, chroma: 2 };
   // Too many as fast as each other, with another team; then a roaming legend's weather, for which nothing is played
   g.state.mons[0].rank = 5;
@@ -11935,11 +12188,11 @@ test("battles: a ✦'s card says how likely 8 hours away bring the catch with ea
 test("battles: the cards of a legend's zone, Arceus's capture and a raid have that row too, each by its own Ball, a raid's sure once enough are thrown; a chapter's Mega Raid and a run of the Battle Tower or the Candy Factory only where the game is at them, with the button and no odds", () => {
   const t = titleGame({ 0: { end: null } }), { g } = t;
   Object.assign(g.ns.CONFIG, { CAPTURE_MAX: 0.6, LEGENDARY_CAPTURE_RATE: 3, RAID: { CATCH: 0.01, PITY: 150 }, WORLDBOSS: { CATCH: 0.02 } });
-  const row = (f, r = null) => castRowOf(g, f, r), off = '(刷新看时间)';
+  const row = (f, r = null) => castRowOf(g, f, r);
   const at = (adv) => Object.assign(g.adv, { zone: null, event: null, tower: null, ...adv }), team = (wins) => ({ best: { uids: ['a', 'b'], wins, n: 60, all: 84 } });
-  const odds = (p) => `离线 8 小时抓到的机会：${p}%`, later = '你现在不在这一场，进去后才能看时间', how = '刷新后，标题画面写着几点进去一定抓到';
+  const odds = (p) => `离线 8 小时抓到的机会：${p}%`, how = '刷新后，标题画面写着几点进去一定抓到';
   let hours = 24;
-  const m = Math.floor(Date.now() / MIN), ends = () => (m + 60 * hours) * MIN, early = (p) => `${m + 60 * hours} 关门前抓到的机会：${p}%`;
+  const m = Math.floor(Date.now() / MIN), ends = () => (m + 60 * hours) * MIN, early = (p) => `离线到 ${m + 60 * hours} 关门抓到的机会：${p}%`;
   Object.assign(g.ns.Raids, { dateKey: () => 'd', nextDay: ends });
   g.ns.WorldBoss.state = () => ({ phase: 'capture', captureEnd: ends() });
   // 302.5 fights in 8 hours: 1 - (252/255) ** 302.5, 1 - 0.98 ** 100.8; a raid's 100.8 thrown, 150 of them or 60 to go
@@ -11948,7 +12201,7 @@ test("battles: the cards of a legend's zone, Arceus's capture and a raid have th
   const roam = { kind: 'roam', id: 244, foe: 244 };
   assert.deepEqual([row(roam), row(roam, team(30))], ['', [null, '离线时碰不到，开着游戏才会遇到']]);
   assert.deepEqual([row(zone), row(zone, team(60)), row(wbz, team(20)), row(raid, team(20)), row({ ...raid, pity: 90 }, team(20)), row(raid, team(0))],
-    ['', [off, odds(97), later], [off, odds(87), later], [off, odds(64), later], [off, odds(99), later], [off, odds(0), later]]);
+    ['', [null, odds(97)], [null, odds(87)], [null, odds(64)], [null, odds(99)], [null, odds(0)]]);
   // Balls missed before raise the later ones at a legend's zone, by its own foe, over the 100.8 or the 5 thrown; not
   // Arceus's, though the game counts those too
   g.ns.CONFIG.LEGEND_PITY = { FROM: 250, STEP: 0.001 };
@@ -11960,16 +12213,16 @@ test("battles: the cards of a legend's zone, Arceus's capture and a raid have th
   // Shut in 2 hours, a legend's zone with no hours of its own never: 75.6 fights by then, Arceus's won one in three
   hours = 2;
   assert.deepEqual([row(zone, team(60)), row(wbz, team(20)), row(raid, team(60)), row({ ...raid, pity: 90 }, team(60))],
-    [[off, odds(97), later], [off, early(40), later], [off, early(53), later], [off, early(99), later]]);
+    [[null, odds(97)], [null, early(40)], [null, early(53)], [null, early(99)]]);
   assert.equal(row({ ...raid, done: true }, team(60)), '');
   // A zone with its hours: open for 2 more; then shut for 4, and open for 3 from there on, 113.4 fights
   let clock = null, open = [-9, 120];
   Object.assign(g.ns.Game, { now: () => clock ?? Date.now(), setClock: (at) => { clock = at; } });
   Object.assign(g.ns.LegendZones, { get: (id) => ({ id, ...(id === 249 ? { when: 'day' } : {}) }), shut: () => { const at = g.ns.Game.now() / MIN - m; return at < open[0] || at >= open[1]; } });
   const lugia = { kind: 'zone', id: 249, foe: 249 };
-  assert.deepEqual(row(lugia, team(60)), [off, early(59), later]);
+  assert.deepEqual(row(lugia, team(60)), [null, early(59)]);
   open = [240, 420];
-  assert.deepEqual([row(lugia, team(60)), clock], [[off, `${m + 420} 关门前抓到的机会：74%`, later], null]);
+  assert.deepEqual([row(lugia, team(60)), clock], [[null, `离线到 ${m + 420} 关门抓到的机会：74%`], null]);
   // At the zone, but not at its ✦ or an Elite tier; at the raid, today's of that region
   at({ zone: { id: 145, foe: 145 } });
   assert.deepEqual([row(zone), row(wbz)], [['刷新看时间', how], '']);
@@ -12142,4 +12395,52 @@ test('position: elements never dragged keep their default CSS right/bottom ancho
   assert.deepEqual([g.panel.style.left, g.btn.style.left], [undefined, undefined]);
   g.resize(1600, 900);
   assert.deepEqual([g.panel.style.left, g.btn.style.left], [undefined, undefined]);
+});
+
+// ---------- The Chapter tab away from a chapter, and the roaming legendaries' card ----------
+const hunkOf = (name) => source.slice(source.indexOf(`  function ${name}(`), source.indexOf('\n  }\n', source.indexOf(`  function ${name}(`)) + 4);
+function huntCards(g) {
+  g.run(`${escSource}\nconst nameOf = (id) => 'N' + id, itemSrc = (k) => k, helpBtn = () => '', ico = () => '', spr = (id, w, h, shiny) => \`<img data-spr="\${id}\${shiny ? 's' : ''}">\`, BT_TOWER_PIC = 'tower', dotted = (s) => esc(s);
+${queueBtnSource}\n${hunkOf('placeCard')}\n${hunkOf('roamCard')}`);
+  return g;
+}
+test('chapter tab: in a zone, a raid, a league or the Tower it names who is fought, where and at what odds, with a way to that fight', () => {
+  const g = huntCards(game({ more: () => ({ LegendZones: { get: (id) => ({ id, zone: 'Cave', region: 'unova' }) }, Raids: { formOf: (id) => id } }) })), t = (s) => g.run(`T().${s}`), at = (adv) => { Object.assign(g.adv, { zone: null, event: null, league: null, tower: null }, adv); return g.run('placeCard(ADV())'); };
+  Object.assign(g.ns.CONFIG, { CAPTURE_MAX: 0.9, LEGENDARY_CAPTURE_RATE: 3, LEGEND_PITY: { FROM: 10, STEP: 0.01 } });
+  g.state.legTries = { 144: 11 };
+  const zone = at({ zone: { id: 144, foe: 144, level: 70 } });
+  assert.ok(zone.includes('data-spr="144"') && zone.includes('<b>N144</b>') && zone.includes('Cave') && zone.includes('data-gofight="zone unova zone:144"'));
+  assert.ok(zone.includes(t("placeBall('3.2%', 11)")));
+  // A legend caught, or one behind an inscription, takes no Ball
+  assert.ok(!at({ zone: { id: 144, foe: 144, won: true } }).includes(t("placeBall('3.2%', 11)")));
+  g.run("btRes['elite:144:2'] = { now: { wins: 110, n: 500 } }");
+  const elite = at({ zone: { id: 144, foe: 144, elite: 2 } });
+  assert.ok(elite.includes(t("btTier('II')")) && elite.includes(t('placeWins(22)')) && elite.includes('data-gofight="elite unova elite:144:2"'));
+  const star = at({ zone: { id: 144, foe: 144, elite: 5, chroma: 2 } });
+  assert.ok(star.includes('data-spr="144s"') && star.includes('data-gofight="elite unova elite:144:c2"'));
+  assert.match(at({ zone: { id: 9, foe: 445, mch: 'garchompite' } }), /data-gofight="mega unova "/);
+  g.state.tower = { run: { floor: 34 } };
+  assert.ok(at({ tower: { kind: 'tower' } }).includes(t('btTowerAt(34)')));
+  assert.match(at({ event: { raid: true, reg: 'unova', date: 'd', id: 150 } }), /data-spr="150s".*data-gofight="raid {2}raid:unova:d"/);
+  // An event that has no card on Battles gives no button there
+  assert.doesNotMatch(at({ event: { id: 151 } }), /data-goto/);
+});
+test('hunt tab: the roaming legendaries say how long they stay once while it is the same for all, each its own otherwise, and give no card once all are caught', () => {
+  const g = huntCards(game()), now = Date.now(), min = (m) => now + m * 60000 - 1000, card = () => g.run('roamCard()'), count = (s, x) => s.split(x).length - 1;
+  g.ns.Game.time = () => now;
+  g.ns.CONFIG.ROAMING = { GROUPS: [{ regions: ['unova'], unlock: 'B', ids: [641, 642] }] };
+  g.adv.badges.push('B'); g.ns.STORY.CHAPTERS.forEach((c, i) => { c.name = `Badge ${i}`; });
+  const stay = (m) => g.run(`T().roamIn(${m})`), left = (m) => g.run(`T().roamLeft(${m})`);
+  g.state.roam = { at: { 641: { ch: 1, until: min(15) }, 642: { ch: 0, until: min(15) } }, caught: [] };
+  let html = card();
+  assert.equal(count(html, `>${stay(15)}<`), 1); assert.equal(count(html, 'data-queue-row'), 2); assert.equal(count(html, '<small class="cc-ok">'), 2);
+  g.state.roam.at[642].until = min(4);
+  html = card();
+  assert.ok(html.includes(`<small>${left(15)}</small>`) && html.includes(`<small>${left(4)}</small>`));
+  g.state.roam.at[642].until = now - 1000;
+  assert.ok(card().includes(`<small>${g.run('T().roamMoving')}</small>`));
+  g.state.roam.caught = [641, 642];
+  assert.equal(card(), '');
+  g.state.roam.caught = []; g.adv.badges = [];
+  assert.ok(card().includes(g.run('T().roamNone')));
 });

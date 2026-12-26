@@ -18,11 +18,12 @@
     return r.unlocked && !r.caught && r.at && r.at.until > gameNow() && Number.isInteger(ch) && ch >= 0 &&
       ch <= (ADV().unlocked | 0) && regionOpen(regionOfCh(ch)) ? ch : null;
   }
-  // Where a free roamer is and about how long it stays there (at: its S.roam.at), null while it moves
-  function roamStay(at) {
+  // About how many minutes a free roamer stays where it is (at: its S.roam.at), and that with the place; null while it moves
+  function roamMins(at) {
     const ms = Number.isInteger(at?.ch) ? at.until - gameNow() : 0;
-    return ms > 0 ? T().roamAt(placeName(at.ch), Math.ceil(ms / 60000)) : null;
+    return ms > 0 ? Math.ceil(ms / 60000) : null;
   }
+  const roamStay = (at) => { const m = roamMins(at); return m == null ? null : T().roamAt(placeName(at.ch), m); };
   const isRoamer = (id) => !!ROAM()?.GROUPS?.some((g) => g.ids?.includes(id));
   // A roamer has no spawn table. Each run of the chapter the save puts it in meets it once, and a run built
   // before it moved still meets it on the node that holds it.

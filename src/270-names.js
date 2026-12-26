@@ -271,7 +271,7 @@
     return ranks.flat().slice(0, max);
   }
 
-  // ---------- Static sprites: trim transparent padding so they render larger ----------
+  // ---------- Static sprites, trimmed of their transparent margin and brought to one size ----------
   const sprites = new Map(), spriteJobs = new Map();
   // A Pokémon's icon loads as the game's do, with its ICON_REV (since v0.6.291), so a browser holding an older icon
   // fetches the game's current one
@@ -281,23 +281,19 @@
     const job = new Promise((resolve) => {
       const img = new Image();
       img.onload = () => {
+        const w = img.naturalWidth, h = img.naturalHeight, whole = { img, url, x: 0, y: 0, w, h, side: 0, by: {} };
         try {
-          const w = img.naturalWidth, h = img.naturalHeight;
           const c = document.createElement('canvas');
           c.width = w; c.height = h;
           const ctx = c.getContext('2d');
           ctx.drawImage(img, 0, 0);
           const d = ctx.getImageData(0, 0, w, h).data;
-          let x0 = w, y0 = h, x1 = -1, y1 = -1;
+          let x0 = w, y0 = h, x1 = -1, y1 = -1, n = 0;
           for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-            if (d[(y * w + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+            if (d[(y * w + x) * 4 + 3] > 8) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
           }
-          if (x1 < 0) return resolve({ url, w, h });
-          const o = document.createElement('canvas');
-          o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
-          o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
-          resolve({ url: o.toDataURL(), w: o.width, h: o.height });
-        } catch { resolve({ url, w: img.naturalWidth, h: img.naturalHeight }); }
+          resolve(n ? { ...whole, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, side: Math.sqrt(n) } : whole);
+        } catch { resolve(whole); }
       };
       img.onerror = () => resolve(null);
       img.src = url;
@@ -305,24 +301,43 @@
     spriteJobs.set(src, job);
     return job;
   }
-  // Fit the trimmed sprite to its box; a pixel icon (data-px) only grows by whole steps, so its pixels stay square
-  function paint(img, s) {
+  // The trimmed sprite as a picture with each dot n by n
+  function dots(s, n) {
+    if (!s.by[n]) {
+      const c = document.createElement('canvas'), ctx = c.getContext('2d');
+      c.width = s.w * n; c.height = s.h * n;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(s.img, s.x, s.y, s.w, s.h, 0, 0, c.width, c.height);
+      try { s.by[n] = c.toDataURL(); } catch { s.by[n] = s.url; }
+    }
+    return s.by[n];
+  }
+  // The game draws its Pokémon to scale, a Tynamo 14 px wide and a Kyogre 58; here each covers about as much of its box,
+  // so an evolution stands no larger than the rest of the list. A small one grows by a half or to its double, one near
+  // that size stays as drawn, and only a large one shrinks, so most keep whole dots; at a size in between the browser
+  // averages larger dots down, which keeps them even. A pixel icon (data-px) grows by whole steps into its box. On a
+  // phone (z) the panel's pictures are all smaller by the same part, as their boxes are (--pic).
+  function paint(img, s, z = 1) {
     if (!s) { img.style.visibility = 'hidden'; return; }
-    const bw = +img.dataset.w || 30, bh = +img.dataset.h || 26, fit = Math.min(bw / s.w, bh / s.h);
-    const k = img.dataset.px && fit >= 1 ? Math.floor(fit) : fit;
-    img.src = s.url;
+    const w = +img.dataset.w, h = +img.dataset.h, fit = Math.min(w / s.w, h / s.h);
+    const even = Math.min(0.82 * fit, 0.52 * Math.min(w, h) / s.side);
+    const k = z * (img.dataset.px ? (fit > 0.75 ? Math.max(1, Math.floor(fit)) : fit) : [2, 1.5, 1].find((x) => x <= 1.1 * even) ?? even);
+    const n = (img.dataset.px && z === 1) || Number.isInteger(k) ? 1 : k > 1 ? 3 : 2;
+    img.src = dots(s, n);
     img.style.width = Math.round(s.w * k) + 'px';
     img.style.height = Math.round(s.h * k) + 'px';
+    img.style.imageRendering = n > 1 ? 'auto' : '';
   }
   // Paints the sprites drawn anew; one the panel kept from before (see morph) is painted already
   function hydrate(root) {
+    const z = panel?.contains(root) && matchMedia(PHONE).matches ? PHONE_PIC : 1;
     root.querySelectorAll('img[data-spr]:not([src])').forEach((img) => {
       const src = img.dataset.spr;
-      if (sprites.has(src)) paint(img, sprites.get(src));
-      else crop(src).then((s) => paint(img, s));
+      if (sprites.has(src)) paint(img, sprites.get(src), z);
+      else crop(src).then((s) => paint(img, s, z));
     });
   }
-  const spr = (id, w = 30, h = 26, shiny = false) => (Number.isInteger(+id) && +id > 0 ? `<img data-spr="assets/pokemon/${shiny ? 'shiny/' : ''}${+id}.png" data-w="${w}" data-h="${h}" alt="">` : '');
+  const spr = (id, w = 44, h = 42, shiny = false) => (Number.isInteger(+id) && +id > 0 ? `<img data-spr="assets/pokemon/${shiny ? 'shiny/' : ''}${+id}.png" data-w="${w}" data-h="${h}" alt="">` : '');
   // A Pokémon's rank as the game counts it (none, then I to V), from the PC's copy while it is there; and its sprite
   // carrying the rank in a corner as the game's boxes do and a spark in the other when it is shiny, with its name,
   // level, shininess, rank and anything more on hover
@@ -330,13 +345,13 @@
   function rankOf(m) {
     try { return Math.max(0, Math.floor(+NS.Game.rankOf((m?.uid && NS.Game.getMon(m.uid)) || m) || 0)); } catch { return 0; }
   }
-  const rankBadge = (r) => (r > 0 ? `<i class="cc-rn">${RANKS[r] || r}</i>` : '');
+  const rankBadge = (r) => (r > 0 ? `<i class="cc-rn">${SVG[`rank${r}`] ? ico(`rank${r}`) : r}</i>` : '');
   const shinyBadge = (m) => (m?.shiny ? `<img class="cc-shm" src="${GAME_PX.spark}" alt="">` : '');
   // One a friend lends, by the ball the game marks it with
   const lentBadge = (m) => (m?.lent ? `<img class="cc-lentb" src="${esc(itemSrc('friend-ball'))}" alt="">` : '');
   function sprRank(m, cls = '', more = '') {
     const r = rankOf(m), tip = [`${rawName(m.id)} Lv.${+m.level || 1}`, m.shiny && T().monShiny, r && T().rankTip(RANKS[r] || r), more].filter(Boolean).join(' · ');
-    return `<span class="cc-pic${cls ? ` ${cls}` : ''}" title="${esc(tip)}">${spr(m.id, 30, 26, !!m.shiny)}${shinyBadge(m)}${lentBadge(m)}${rankBadge(r)}</span>`;
+    return `<span class="cc-pic${cls ? ` ${cls}` : ''}" title="${esc(tip)}">${spr(m.id, 44, 42, !!m.shiny)}${shinyBadge(m)}${lentBadge(m)}${rankBadge(r)}</span>`;
   }
   // Something done, said with a check: a team applied
   const doneHTML = (text) => `<span class="cc-done">${ico('check')}${text}</span>`;

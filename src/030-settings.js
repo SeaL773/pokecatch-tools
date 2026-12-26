@@ -82,7 +82,9 @@
   let extraMax = clampExtra(store.get('extraMax', 2), 2);
   store.del('previewOpen');   // the encounter preview is gone
   store.del('ugAheadFrom');   // the geodes ahead's start floor pick is gone
-  let dropsOpen = store.get('dropsOpen', true) !== false;
+  store.del('shinyOptAll');   // the shiny list's switch between those worth catching and all is gone
+  // The chapter tab's parts that fold away: its Pokémon, and its drops
+  let monsOpen = store.get('monsOpen', true) !== false, dropsOpen = store.get('dropsOpen', true) !== false;
   // The Pokédex view lives only in this page: the national Pokédex, every status
   let dexScope = 'national', dexFilter = 'all', dexQuery = '', dexForms = false, dexPage = 0, dexOpen = null;
   // Its Pokémon, the regions' Shiny Pokédexes or its Mega Stones
@@ -108,9 +110,9 @@
   // Picks from what a shiny battle can be, one a battle, for the next few shinies: steering goes for a pick alone with
   // that shiny. id 0 is a pick you cancelled, which the automatic pick leaves alone; auto marks one it made; draws keeps
   // the draw berries a pick counts on (drawsOf drops any that is not one once the game's berry table is there, so a start
-  // before the game's modules keeps them). The list shows the lines worth catching, or all of them, for the shiny chosen
-  // above it. hold marks a pick of yours that waits for its time (holdFor). One battle keeps its first pick; the single
-  // pick v3.7 saved is read as a list of one.
+  // before the game's modules keeps them). hold marks a pick of yours that waits for its time (holdFor). One battle keeps
+  // its first pick; the single pick v3.7 saved is read as a list of one. The list to pick from is for the shiny chosen
+  // above it (shinyOptN), of one region's Shiny Pokédex or, with shRegion empty, of all.
   const keyLike = (k) => typeof k === 'string' && /^[\w-]{1,40}$/.test(k);
   function choiceOf(v) {
     if (!v || !Number.isInteger(v.n) || v.n < 0 || !Number.isInteger(v.id) || v.id < 0 || typeof v.who !== 'string') return null;
@@ -118,7 +120,7 @@
     return { n: v.n, id: v.id, who: v.who, ...(v.auto === true && { auto: true }), ...(draws.length && { draws }), ...(v.hold === true && v.id > 0 && v.auto !== true && { hold: true }) };
   }
   let shinyChoices = [store.get('shinyChoice', null)].flat().map(choiceOf).filter((c, i, all) => c && all.findIndex((x) => x && x.n === c.n && x.who === c.who) === i);
-  let shinyAutoPick = store.get('shinyAutoPick', false) === true, shinyOptN = null, shinyOptPage = 0, shinyOptAll = store.get('shinyOptAll', false) === true;
+  let shinyAutoPick = store.get('shinyAutoPick', false) === true, shinyOptN = null, shinyOptPage = 0, shRegion = String(store.get('shRegion', '') || '');
   // The switch that eats a shiny berry for a battle only a berry makes shiny, its pending click, tries and state
   let berryAuto = store.get('berryAuto', false) === true, berryQueued = null, berryRun = { n: -1, tries: 0 }, berryState = null;
   let catchQueued = null, catchRun = { n: -1, tries: 0 }, catchState = null;   // the capture berry steering eats

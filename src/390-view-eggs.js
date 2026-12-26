@@ -10,16 +10,17 @@
     const inc = v.incubator.map((e) => {
       const pill = e.shiny === true ? shinyPill : e.shiny === false ? '' : `<span class="cc-pill">${t.eggPending}</span>`;
       const line = `${e.k === null ? '' : `#${e.k} · `}${e.ready ? `<span class="cc-okc">${t.eggReady}</span>` : hm(e.left)}`;
-      return `<li class="cc-qi cc-ri"><span class="cc-sp">${spr(e.id, 32, 28, e.shiny === true)}</span><span class="cc-qn"><b>${nameOf(e.id)}</b><small>${line}</small>${
-        e.ready ? '' : `<div class="cc-bar"><i style="width:${e.pct}%"></i></div>`}</span>${pill}</li>`;
+      return `<li class="cc-qi cc-ri"><span class="cc-sp">${spr(e.id, 44, 42, e.shiny === true)}</span><span class="cc-qn"><b>${nameOf(e.id)}</b><small>${line}</small></span>${pill}<div class="cc-bar"><i style="width:${e.pct}%"></i></div></li>`;
     }).join('');
-    let h = card(t.eggInc, v.hatched ? t.eggHatched(num(v.hatched)) : '', inc ? `<ol class="cc-q">${inc}</ol>` : `<div class="cc-empty">${t.eggIncEmpty}</div>`, helpBtn('eggs'));
+    // An empty incubator has no card: the page's help goes to the next egg's, its count to the last one drawn here
+    const hatched = v.hatched ? t.eggHatched(num(v.hatched)) : '', help = helpBtn('eggs');
+    let h = inc ? card(t.eggInc, hatched, `<ol class="cc-q">${inc}</ol>`, help) : '';
 
-    if (!v.nextEgg) h += card(t.eggNext, '', `<div class="cc-empty">${t.eggNoParent}</div>`);
+    if (!v.nextEgg) h += card(t.eggNext, inc ? '' : hatched, `<div class="cc-empty">${t.eggNoParent}</div>`, inc ? '' : help);
     else {
       const e = v.nextEgg, meta = [v.gifts ? t.eggGifts(v.gifts) : '', v.charges ? t.eggBerry(v.charges) : ''].filter(Boolean).join(' · ');
       h += card(t.eggNext, meta, `<div class="cc-eggno"><b class="cc-big">#${e.k}</b></div><ol class="cc-q">${
-        row(spr(e.species, 32, 28, !!e.shiny), nameOf(e.species), t.eggFrom(nameOf(e.parent)), e.shiny ? shinyPill : '')}</ol>`);
+        row(spr(e.species, 44, 42, !!e.shiny), nameOf(e.species), t.eggFrom(nameOf(e.parent)), e.shiny ? shinyPill : '')}</ol>`, inc ? '' : help);
       // The next shiny egg of each tier, in its tier's colour, with what it takes in its tooltip
       if (!v.server) {
         const key = v.tiers.map((k, i) => `<div title="${esc(t.eggTierTips[i])}"><span><i class="cc-et${i}"></i>${t.eggTiers[i]}</span><b>${k == null ? '—' : `#${k}`}</b></div>`).join('');
@@ -31,15 +32,15 @@
     if (v.later.length) {
       const cells = v.later.map((e) => {
         const tip = `#${e.k} · ${rawName(e.species)} · ${t.eggFrom(rawName(e.parent))}${e.tier >= 0 ? ` · ${t.eggTierTips[e.tier]}` : ''}`;
-        return `<span class="cc-cell cc-eggcell${e.shiny ? ' cc-eggshiny' : ''}" title="${esc(tip)}">${spr(e.species, 30, 26, !!e.shiny)}${
+        return `<span class="cc-cell cc-eggcell${e.shiny ? ' cc-eggshiny' : ''}" title="${esc(tip)}">${spr(e.species, 40, 36, !!e.shiny)}${
           e.tier >= 0 ? `<i class="cc-eggmark cc-et${e.tier}"></i>` : ''}<small>#${e.k}</small></span>`;
       }).join('');
-      h += card(t.eggLater(v.later.length), '', `<div class="cc-grid cc-egggrid">${cells}</div>`);
+      h += card(t.eggLater(v.later.length), inc ? '' : hatched, `<div class="cc-grid cc-egggrid">${cells}</div>`);
     }
     // Battle Tower eggs: the shiny each hatches, those waiting in the order they open, then this week's still to win
     const tower = towerEggs();
     if (tower?.length) {
-      const rows = tower.map((e) => row(spr(e.id, 32, 28, true), nameOf(e.id), e.won ? t.twEggWaiting : t.twEggAt(e.f), shinyPill)).join('');
+      const rows = tower.map((e) => row(spr(e.id, 44, 42, true), nameOf(e.id), e.won ? t.twEggWaiting : t.twEggAt(e.f), shinyPill)).join('');
       h += card(t.twEggs, '', `<ol class="cc-q">${rows}</ol>`, helpBtn('twEggs'));
     }
     return h;

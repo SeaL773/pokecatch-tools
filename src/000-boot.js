@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.14.20
-// @builds       6.14.20 e2057e16bb
+// @version      6.15.0
+// @builds       6.15.0 e2057e16bb
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -55,14 +55,14 @@
   // the script's long calculations use are taken once, from the world the script runs in. The window's would be the
   // page's, which fail the script where it runs beside the page (on Firefox)
   const { Array, Boolean, Date, Error, Float64Array, Infinity, Int32Array, Intl, JSON, Map, Math, NaN, Number, Object, Promise,
-    Proxy, Reflect, RegExp, Set, String, WeakMap, WeakSet, document, globalThis, parseFloat, parseInt, undefined } = names;
+    Proxy, Reflect, RegExp, Set, String, Uint8Array, WeakMap, WeakSet, document, globalThis, parseFloat, parseInt, undefined } = names;
 
 (function runOnVerifiedBuild(start) {
   // Start only when the game's main script is inserted under a verified build (checked), before it executes; Poke'Catch
   // Keep Alive's copy of it (keptCopy) counts as it. BUILD, the one this version was made for, and URL are deployment
   // identifiers, not a digest of the response bytes.
   const BUILD = 'e2057e16bb';
-  const VERSION = '6.14.20';
+  const VERSION = '6.15.0';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -226,7 +226,10 @@
       box = document.createElement('div');
       const x = document.createElement('button');
       box.setAttribute('role', 'alert');
-      box.style.cssText = `position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;box-sizing:border-box;width:max-content;max-width:min(92vw,560px);padding:10px 40px 10px 14px;border-radius:10px;background:${ready ? '#173b26' : '#3b2c12'};color:${ready ? '#d2f7dc' : '#ffe7b0'};font:14px/1.5 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.45)`;
+      // The game's own type, as the script's faces are not in the page: system type at 14px where even its stylesheet is
+      // missing. A frame of shadows as the toast's: a line, an outline around it and a hard shadow, in dots of 2px
+      const edge = ready ? '#3f9a62' : '#a87a2a', ink = '#1b1b22';
+      box.style.cssText = `position:fixed;top:12px;left:0;right:0;margin:0 auto;z-index:2147483647;box-sizing:border-box;width:fit-content;max-width:min(92vw,560px);padding:10px 44px 10px 14px;background:${ready ? '#173b26' : '#3b2c12'};color:${ready ? '#d2f7dc' : '#ffe7b0'};font:400 var(${zh ? '--fs-caption' : '--fs-sm'},14px)/${zh ? 22 : 24}px var(--font,system-ui,sans-serif);text-align:left;text-wrap:pretty;box-shadow:0 -2px ${edge},0 2px ${edge},-2px 0 ${edge},2px 0 ${edge},-2px -2px ${ink},2px -2px ${ink},-2px 2px ${ink},2px 2px ${ink},0 -4px ${ink},0 4px ${ink},-4px 0 ${ink},4px 0 ${ink},4px 8px rgba(0,0,0,.5)`;
       const line = (...parts) => {
         const p = document.createElement('div');
         p.append(...parts);
@@ -236,7 +239,7 @@
         const a = document.createElement('a');
         a.href = INSTALL_URL; a.target = '_blank'; a.rel = 'noopener noreferrer';
         a.textContent = text;
-        a.style.cssText = `color:${ready ? '#8be8a8' : '#ffd27a'};font-weight:600;text-decoration:underline`;
+        a.style.cssText = `color:${ready ? '#8be8a8' : '#ffcb05'};text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px`;
         return a;
       };
       if (ready === 'same') {
@@ -281,7 +284,7 @@
           : `${other || setup ? '' : 'PokeCatch Tools did not start this time (the game may have updated). '}Game loops it switched for hunting or Wait for its time may still be on: set your loops back in the game, or update the userscript and reload.`);
       }
       x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', zh ? '关闭' : 'Close');
-      x.style.cssText = 'position:absolute;top:4px;right:6px;padding:4px 6px;border:0;background:none;color:inherit;font:20px/1 system-ui,sans-serif;cursor:pointer';
+      x.style.cssText = 'position:absolute;top:4px;right:4px;width:32px;height:32px;padding:0;border:0;background:none;color:inherit;font:400 28px/1 var(--font,system-ui,sans-serif);cursor:pointer';
       x.addEventListener('click', () => box.remove());
       box.append(x);
       document.body.append(box);

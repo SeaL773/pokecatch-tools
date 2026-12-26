@@ -144,11 +144,19 @@
       if (pop.contains(document.activeElement)) els.set.focus({ preventScroll: true });
       pop.hidden = true; els.set.classList.remove('cc-on'); els.set.setAttribute('aria-expanded', false);
     };
+    // Each line of a tip is a paragraph, a short label before its first colon lit
+    const TIP_LABEL = /^(?:[^：，。；]{1,12}(?=：)|[^:,.;]{1,32}(?=: ))/;
+    const tipLine = (line) => {
+      const p = document.createElement('p'), label = line.match(TIP_LABEL)?.[0] || '';
+      if (label) p.appendChild(document.createElement('b')).textContent = label;
+      p.append(line.slice(label.length));
+      return p;
+    };
     const showTip = (el, key, text) => {
       const same = tipKey === key;
       closePop(); closeTip();
       if (same || !text) return;
-      tip.textContent = text; tip.hidden = false; tipKey = key; tipFor = el;
+      tip.replaceChildren(...text.split('\n').filter(Boolean).map(tipLine)); tip.hidden = false; tipKey = key; tipFor = el;
       if (el.matches('.cc-help')) el.classList.add('cc-on');
       // Under what was tapped, or above it when that would run past the panel's bottom
       const pr = panel.getBoundingClientRect(), r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, below = r.bottom - pr.top + 6;
@@ -198,10 +206,12 @@
     const onKey = (e) => { if (e.key === 'Escape') { closeTip(); closePop(); } };
     document.addEventListener('pointerdown', outside, true);
     document.addEventListener('keydown', onKey);
-    // The game's Collect button takes an expedition out of its bay: the mining record reads the bays once more just
-    // before the game's own handler (on the Underground screen's root) acts
-    const onCollect = (e) => { if (e.target instanceof Element && e.target.closest('[data-ug-take]')) { try { ugRecord(); } catch {} } };
+    // The game's Collect button pays an expedition out at once: the drops and the mining record are read just before the
+    // game's own handler (on the Underground screen's root) acts and again just after, so that what came in between is the
+    // expedition's to the last piece
+    const onCollect = (e) => { if (e.target instanceof Element && e.target.closest('[data-ug-take]') && ownsGameLock()) { try { trackDrops(); } catch {} } };
     document.addEventListener('click', onCollect, true);
+    document.addEventListener('click', onCollect);
     const goTab = (k) => { tab = k; store.set('tab', tab); shSearchOpen = false; closeTip(); body.scrollTop = 0; render(true); };
     panel.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => goTab(b.dataset.tab)));
     // The status bar's text opens the tab that owns what it says: steering's shiny tab, the chapter a replay runs in, or
@@ -276,7 +286,16 @@
     document.addEventListener('pointerdown', pushPointer, true);
     body.addEventListener('click', (e) => {
       const go = e.target.closest('[data-goto]');
-      if (go) { if (go.dataset.goview) setDexView(go.dataset.goview); goTab(go.dataset.goto); return; }
+      if (go) {
+        if (go.dataset.goview) setDexView(go.dataset.goview);
+        // To a fight on Battles: its tab, its region, and its card brought into view
+        const [view, reg, fight] = go.dataset.gofight?.split(' ') || [];
+        if (view) { btView = oneOf(view, BT_VIEWS, 'raid'); store.set('btView', btView); }
+        if (reg) { btReg = reg; store.set('btReg', btReg); }
+        goTab(go.dataset.goto);
+        if (fight) body.querySelector(`[data-bt-calc="${CSS.escape(fight)}"]`)?.closest('.cc-bt').scrollIntoView();
+        return;
+      }
       // The 自动 card: 重玩本章 picks the replay condition last used; the paused choice resumes; 关 is a real off
       const mode = e.target.closest('[data-mode]');
       if (mode) {
@@ -318,8 +337,8 @@
       if (choose) { chooseShiny(+choose.dataset.shchoose, +choose.dataset.shn, (choose.dataset.shdraw || '').split(',').filter(Boolean)); return; }
       const optPage = e.target.closest('[data-shopt-page]');
       if (optPage) { shinyOptPage = Math.max(0, shinyOptPage + +optPage.dataset.shoptPage); render(true); return; }
-      const optView = e.target.closest('[data-shopt-view]');
-      if (optView) { shinyOptAll = optView.dataset.shoptView === 'all'; store.set('shinyOptAll', shinyOptAll); shinyOptPage = 0; render(true); return; }
+      const optReg = e.target.closest('[data-shopt-reg]');
+      if (optReg) { shRegion = optReg.dataset.shoptReg; store.set('shRegion', shRegion); shinyOptPage = 0; render(true); return; }
       const optN = e.target.closest('[data-shopt-n]');
       if (optN) { shinyOptN = +optN.dataset.shoptN; shinyOptPage = 0; render(true); return; }
       // Where a held shiny passes battles (Stay put, or a region and then its chapter) and the League it waits in
@@ -331,6 +350,7 @@
         else setIdle('idleLeague', +d.idleLeague);
         return;
       }
+      if (e.target.closest('[data-mons-toggle]')) { monsOpen = !monsOpen; store.set('monsOpen', monsOpen); render(true); return; }
       if (e.target.closest('[data-drops-toggle]')) { dropsOpen = !dropsOpen; store.set('dropsOpen', dropsOpen); render(true); return; }
       // What wipes or reorders can be taken back from its toast; a click without a pointer (detail 0) came from the keys
       const byKey = e.detail === 0;
@@ -343,6 +363,8 @@
         const days = ugLogDays(trainerKey()), i = Math.max(0, days.findIndex((x) => x.d === ugLogAt)), j = Math.min(days.length - 1, Math.max(0, i + +ugp.dataset.uglogPage));
         ugLogAt = j > 0 ? days[j].d : null; render(true); return;
       }
+      const ugo = e.target.closest('[data-ug-loot]');
+      if (ugo) { const key = ugo.dataset.ugLoot; ugLootOpen = ugLootOpen === key ? null : key; render(true); return; }
       const ug = e.target.closest('[data-ug]');
       if (ug) { if (ug.dataset.ug === 'plan') ugFind(); else if (ugJob) ugJob.stop = true; render(true); return; }
       const cxAdd = e.target.closest('[data-cx-add]');
@@ -446,7 +468,11 @@
       panel.style.setProperty('--cc-lift', (phone && !sheetFull ? sheetLift : 0) + 'px');
     };
     applyHeight();
-    phoneQ.addEventListener('change', () => { applyHeight(); keepOnScreen(); });
+    phoneQ.addEventListener('change', () => {
+      applyHeight(); keepOnScreen();
+      for (const img of panel.querySelectorAll('img[data-spr][src]')) img.removeAttribute('src');   // drawn anew at this width's size
+      hydrate(panel);
+    });
     sizer.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       if (phoneQ.matches) { sheetSize(e); return; }

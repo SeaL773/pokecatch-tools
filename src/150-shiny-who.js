@@ -358,17 +358,17 @@
     try { key = NS.Game.regionOfDex(id) || null; } catch {}
     return key && { key, d: null, got: false };
   }
-  // The rows of what battle n can catch: those worth catching (the pick, the targets in order, the guide's
-  // recommendations by rank, then the Rare ones, those the wild rarely gives, special forms, then those that Mega Evolve
-  // as they are or once evolved; on a tie, those needing no berry, then those caught now before those caught later) or,
-  // with all, every line after them; with both counts. Past the pick and the targets, all those whose shiny the save
-  // lacks come before those it holds, its own or its family's: the shiny stat bonus grows with the species of a
-  // region's Shiny Pokédex, so a second one adds nothing. With later, the lines battle n gives in reach only at another
-  // time of day, weather or tide in the next 24 hours join (ahead), each at its earliest moment. Then those only draw
-  // berries in the bag give now (drawWorlds), each with the berries it needs (draws), fewest first. opts holds every
-  // option so found.
-  function shinyRows(n, mult = 1, all = false, later = false) {
-    if (!shinyPass) return withShiny(() => shinyRows(n, mult, all, later));
+  // The rows of what battle n can catch, those worth catching first (worth: how many): the pick, the targets in order,
+  // the guide's recommendations by rank, then the Rare ones, those the wild rarely gives, special forms, then those that
+  // Mega Evolve as they are or once evolved; on a tie, those needing no berry, then those caught now before those caught
+  // later. Every other line follows. Past the pick and the targets, all those whose shiny the save lacks come before
+  // those it holds, its own or its family's, in either part: the shiny stat bonus grows with the species of a region's
+  // Shiny Pokédex, so a second one adds nothing. With later, the lines battle n gives in reach only at another time of
+  // day, weather or tide in the next 24 hours join (ahead), each at its earliest moment. Then those only draw berries in
+  // the bag give now (drawWorlds), each with the berries it needs (draws), fewest first. opts holds every option so
+  // found.
+  function shinyRows(n, mult = 1, later = false) {
+    if (!shinyPass) return withShiny(() => shinyRows(n, mult, later));
     const id = choiceFor(n), pick = id == null ? null : lineBase(id), opts = [], lines = [], seen = new Set();
     const take = (list) => { for (const x of list) if (!seen.has(x.base)) { seen.add(x.base); lines.push(x); } };
     let ahead = [];
@@ -378,15 +378,15 @@
       take(shinyLines(o.filter((x) => x.reach && (x.ok || x.berry))));
       if (later && !draws.length) take(shinyLines(ahead = shinyLater(n, mult).filter((x) => x.ok || x.berry)));
     }
-    const worth = lines.filter((x) => x.target != null || x.rec || x.rare || x.scarce != null || x.form != null || x.mega || x.base === pick);
+    const good = (x) => x.target != null || !!x.rec || x.rare || x.scarce != null || x.form != null || !!x.mega || x.base === pick;
     // Past the pick and the targets, a shiny held, its own or its family's, sorts after every one not held
     const heldMemo = new Map(), held = (x) => { if (!heldMemo.has(x)) heldMemo.set(x, shinyHeld(x) ? 1 : 0); return heldMemo.get(x); };
-    const rows = (all ? lines : worth).sort((a, b) => (b.base === pick) - (a.base === pick)
+    const rows = lines.sort((a, b) => good(b) - good(a) || (b.base === pick) - (a.base === pick)
       || (a.target ?? 1e9) - (b.target ?? 1e9) || held(a.id) - held(b.id) || (a.rec?.rank ?? 1e9) - (b.rec?.rank ?? 1e9) || b.rare - a.rare
       || (b.scarce != null) - (a.scarce != null) || (b.form != null) - (a.form != null) || !!b.mega - !!a.mega
       || (a.draws?.length || 0) - (b.draws?.length || 0) || (a.at ?? 0) - (b.at ?? 0)
       || b.ok - a.ok || b.p - a.p || a.id - b.id);
-    return { rows, opts, ahead, worth: worth.length, all: lines.length, pick };
+    return { rows, opts, ahead, worth: rows.filter(good).length, pick };
   }
   // Why battle n catches nothing where steering can put it, from shinyRows' options: no place makes it shiny ('none'), a
   // restart reaches none in time ('late'), or the one ball misses whatever it can be there, capture berries included ('ball')

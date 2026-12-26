@@ -5,6 +5,11 @@
     const at = (s.at || []).map((n) => tr(n)), shown = at.length === 1 && at[0] === chapterName(s.ch) ? [] : at;
     return placeName(s.ch) + (shown.length ? ' · ' + shown.join(' / ') : '');
   };
+  // The same place for a row that says from when as well: a named step stands for its chapter
+  const spotNear = (s) => {
+    const name = s.st ? `${tr(s.st.name)} · ${T().types.static}` : (s.at || []).map((n) => tr(n)).join(' / '), reg = regionOfCh(s.ch);
+    return !name ? spotWhere(s) : reg && reg !== curRegion() ? `${regionName(reg)} · ${name}` : name;
+  };
   // What a fixed encounter still waits for: items, registrations or an earlier story event
   const reqText = (req) => req.map((q) => (q.item ? T().reqItem(itemName(q.item), q.have, q.need)
     : q.caught ? (q.caught.length === 1 ? T().reqFirst(rawName(q.caught[0])) : T().reqCaught(q.have, q.need)) : T().reqAfter)).join(' · ');
@@ -21,7 +26,7 @@
     if (z.bare && (z.aside || (z.state === 'open' && z.itsWeek))) return t.zoneBare + (z.aside ? t.zoneDropsAside(t.raidWhy(z.aside.why, z.aside.p, raidMin)) : t.zoneDropsFix);
     try {
       if (z.state === 'open') return z.itsWeek ? t.zoneOpen : t.zoneForm(rawName(z.foe));
-      if (z.state === 'closed') return LZ().whenText(z.zone);
+      if (z.state === 'closed') return noEmoji(LZ().whenText(z.zone));
       if (z.state === 'locked') { const p = zoneRead(() => LZ().progress(z.zone)); return p.need > 1 ? `${p.text} ${p.have}/${p.need}` : p.text; }
     } catch {}
     return z.state === 'sealed' ? t.zoneSealed : z.state === 'wait' ? t.zoneWait : t.dexWait;
@@ -66,14 +71,15 @@
       default: return dexMethodText(h) || t.dexNoRoute;
     }
   }
-  // What a species or spot off now waits for: its conditions, and the end of a berry that rules it out (held)
-  const offNeed = (s) => [...[...s.when].map((k) => cond(k).name), ...(s.held ? [T().dexBerryOff(itemName(s.held))] : [])].join(' / ');
+  // What a species or spot off now waits for: its conditions, and the end of a berry that rules it out (held); any of
+  // them will do, so they stay on one line together
+  const offNeed = (s) => [...[...s.when].map((k) => cond(k).name), ...(s.held ? [T().dexBerryOff(itemName(s.held))] : [])].join('\u00a0/\u00a0');
   const monCell = (s, targets) => {
     const t = T(), tgt = targets.has(s.id), got = caughtHere(s.id);
     const w = !s.on && s.when.size ? condIcons(s.when) : '', need = s.on ? '' : offNeed(s);
     const ph = s.ph ? ` · ${t.phenom} · ${t.phKinds[s.ph] || s.ph} · ${t.rare}` : s.st ? ` · ${t.types.static}` : '';
     const tip = `${rawName(s.id)} · ${got ? t.caught : inDex(s.id) ? t.dexApart : t.uncaught}${ph}${need ? ' · ' + need : ''} · ${tgt ? t.monUnset : t.monSet}`;
-    return `<button class="cc-mon${tgt ? ' cc-tgt' : ''}${got ? ' cc-got' : ' cc-new'}" type="button" data-id="${s.id}" title="${esc(tip)}">${spr(s.id, 34, 30)}${phIcon(s.ph, 'cc-ph')}${w ? `<span class="cc-w">${w}</span>` : ''}${tgt ? `<span class="cc-badge">${ico('check')}</span>` : ''}</button>`;
+    return `<button class="cc-mon${tgt ? ' cc-tgt' : ''}${got ? ' cc-got' : ' cc-new'}" type="button" data-id="${s.id}" title="${esc(tip)}">${spr(s.id)}${phIcon(s.ph, 'cc-ph')}${w ? `<span class="cc-w">${w}</span>` : ''}${tgt ? `<span class="cc-badge">${ico('check')}</span>` : ''}</button>`;
   };
 
   // What automation follows in the current chapter; with nothing running, the chapter's targets and the queue's hits
@@ -115,8 +121,8 @@
       g.coinIn ? [pxi(PX.slots, 32), g.coinIn, esc(itemName('coin')), 0, '+'] : null,
     ].filter(Boolean).map(([icon, n, label, r, sign = '', extra = '']) => `<div class="cc-tile"><span class="cc-tico">${icon}</span><span class="cc-tv"><b><span title="${sign}${num(n)}">${sign}${big(n)}</span>${extra}</b><small>${label}</small>${r ? `<small title="${esc(t.dropsRate(num(r)))}">${t.dropsRate(big(r))}</small>` : ''}</span></div>`).join('');
     // Mega Stones first, a shiny one with the shiny mark
-    const megas = g.megas.map(([key, shiny, n]) => `<span title="${esc(`${itemName(key)}${shiny ? ` · ${t.shShiny}` : ''} ×${num(n)}`)}"><img src="${esc(itemSrc(key))}" width="20" height="20" alt="">${shiny ? spark() : ''}×${big(n)}</span>`).join('');
-    const items = megas + g.items.map(([id, n]) => `<span title="${esc(`${itemName(id)} ×${num(n)}`)}"><img src="${esc(itemSrc(id))}" width="20" height="20" alt="">×${big(n)}</span>`).join('');
+    const megas = g.megas.map(([key, shiny, n]) => `<span title="${esc(`${itemName(key)}${shiny ? ` · ${t.shShiny}` : ''} ×${num(n)}`)}"><img src="${esc(itemSrc(key))}" width="24" height="24" alt="">${shiny ? spark() : ''}×${big(n)}</span>`).join('');
+    const items = megas + g.items.map(([id, n]) => `<span title="${esc(`${itemName(id)} ×${num(n)}`)}"><img src="${esc(itemSrc(id))}" width="24" height="24" alt="">×${big(n)}</span>`).join('');
     return `<div class="cc-sec cc-drops">${head}<div class="cc-tiles">${tiles}</div><div class="cc-items" title="${esc(t.dropsItems)}">${pxi(PX.bag, 16)}${items || `<span class="cc-dim">${t.dropsNone}</span>`}</div></div>`;
   }
 
@@ -126,14 +132,58 @@
   const stepIcon = (n, ph) => {
     if (ph) return phIcon(ph, n.type === 'wild' ? 'cc-si' : 'cc-si cc-phx');
     if (n.type === 'gym') { try { const b = NS.STORY.badgeHtml(n.gym?.badge, 1, 'cc-si'); if (b) return b; } catch {} }
-    if (n.type === 'item' && n.find?.item) return `<img class="cc-si" src="${esc(itemSrc(n.find.item))}" alt="">`;
+    if (n.type === 'item' && n.find?.item) return `<img class="cc-si cc-item" src="${esc(itemSrc(n.find.item))}" alt="">`;
     return STEP_PX[n.type] ? `<img class="cc-si" src="${STEP_PX[n.type]}" alt="">` : '<i class="cc-dot"></i>';
   };
+
+  // In a legend's zone, an event, a league or a tower there is no run to show: who is fought there, where, the chance of
+  // a Ball, the team's share of wins once worked out, and a button to its fight on Battles
+  function placeCard(adv) {
+    const t = T(), { zone: z, event: v, league: l, tower } = adv, tierName = (n) => t.btTier(BT_ROMAN[n - 1] || n);
+    let pic = '', name = '', view = '', reg = '', key = '', where = '', how = '', odds = false;
+    if (tower) {
+      const run = tower.kind || 'tower', candy = run === 'candy', floor = +NS.Game.S[run]?.run?.floor || 0;
+      pic = `<img src="${esc(candy ? itemSrc('rare-candy') : BT_TOWER_PIC)}" width="48" height="${candy ? 32 : 48}" alt="">`;
+      name = esc(candy ? t.btCandy : t.btTower); view = 'raid';
+      if (floor) where = esc(t.btTowerAt(floor));
+    } else if (z) {
+      const zone = LZ().get(z.id), id = z.foe ?? z.id, star = z.chroma >= 1, tier = star ? BT_CHROMA : z.mcap ? BT_MCAP : +z.elite || 0;
+      pic = spr(id, 48, 46, star); name = nameOf(id); reg = zone.region || '';
+      view = z.mch ? 'mega' : zone.mega || zone.wb ? 'raid' : tier ? 'elite' : 'zone';
+      if (view === 'elite') key = `elite:${z.id}:${btTierKey(tier, z.chroma)}`;
+      if (view === 'zone') {
+        key = `zone:${z.id}`;
+        odds = !z.won && !z.riddle;
+      }
+      where = dotted(zoneName(zone));
+      how = odds ? t.placeBall(pctText(legendBall(legTries(id))), num(legTries(id))) : star ? t.btChroma(cxPct()) : z.mcap ? t.btMcap(cxPct()) : tier ? tierName(tier) : '';
+    } else if (l) {
+      const last = NS.STORY.chaptersOf(l.reg).filter((ch) => NS.STORY.CHAPTERS[ch]?.league).pop();
+      pic = spr(NS.STORY.CHAPTERS[last]?.steps?.find((s) => s.kind === 'gym')?.team?.at(-1)?.[0], 48, 46);
+      name = esc(t.btLeagueName(regionName(l.reg))); how = tierName(l.tier); view = 'league'; key = `league:${l.reg}:${l.tier}`;
+    } else if (v.raid && !v.fete) {
+      const id = NS.Raids.formOf(v.id, v.reg, v.date), f = btRaidDays().find((x) => x.reg === v.reg && x.date === v.date);
+      pic = spr(id, 48, 46, true); name = nameOf(id); view = 'raid'; key = `raid:${v.reg}:${v.date}`;
+      where = esc(t.btRaid(regionName(v.reg))); how = f?.tries ? t.btRaidTries(f.tries) : '';
+    } else {
+      const id = v.id ?? adv.battle?.enemies?.[0]?.id;
+      if (!id) return '';
+      pic = spr(id, 48, 46); name = nameOf(id); where = t.btTabs.raid;
+    }
+    const x = btRes[key]?.now, wins = x?.n ? t.placeWins(Math.round((100 * x.wins) / x.n)) : '';
+    const lines = (odds ? [[where, wins], [how]] : [[where], [how, wins]]).map((a) => a.filter(Boolean).join('\u00a0· ')).filter(Boolean).map((s) => `<small>${s}</small>`).join('');
+    const go = view ? `<button type="button" class="cc-radd" data-goto="battle" data-gofight="${esc([view, reg, key].join(' '))}">${t.tabBattle}${ico('right')}</button>` : '';
+    return `<div class="cc-sec cc-place"><span class="cc-sp">${pic}</span><span class="cc-qn"><b>${name}</b>${lines}</span>${go}<div class="cc-sub">${t.special}</div></div>`;
+  }
 
   // The run: where you are, its steps with the targets, the wild shiny and the replay point, and one line on the hunt
   function runCard(species, focus) {
     const t = T(), adv = ADV(), ch = adv.chapter;
-    if (special(adv)) return `<div class="cc-sec cc-empty">${t.special}</div>`;
+    if (special(adv)) {
+      let card = '';
+      try { card = placeCard(adv); } catch (e) { fault('place', e); }
+      return card || `<div class="cc-sec cc-empty">${t.special}</div>`;
+    }
     const { kind, targets, active } = focus;
     const r = runInfo(targets);
     const items = kind === 'items' ? itemRun() : null;
@@ -232,8 +282,9 @@
     if (special(ADV())) return card;
     if (!species.length) return card + previewHTML() + dropsHTML();
     const now = species.filter((s) => s.on), off = species.filter((s) => !s.on), n = species.filter((s) => picks.has(s.id)).length;
-    return card + `<div class="cc-sec"><div class="cc-label"><span>${t.secMons}</span>${n ? `<span class="cc-meta">${t.nTargets(n)}</span>` : ''}${helpBtn('mons')}</div>
-<div class="cc-mons">${now.map((s) => monCell(s, picks)).join('')}</div>${off.length ? `<div class="cc-offlabel">${t.other}</div><div class="cc-mons cc-off">${off.map((s) => monCell(s, picks)).join('')}</div>` : ''}</div>` + previewHTML() + dropsHTML();
+    const cells = (list) => list.map((s) => monCell(s, picks)).join('');
+    const mons = monsOpen ? `\n<div class="cc-mons">${cells(now)}</div>${off.length ? `<div class="cc-offlabel">${t.other}</div><div class="cc-mons cc-off">${cells(off)}</div>` : ''}` : '';
+    return card + `<div class="cc-sec"><div class="cc-label"><button class="cc-foldbtn" type="button" data-mons-toggle aria-expanded="${monsOpen}">${ico('down')}<span>${t.secMons}</span>${n ? `<span class="cc-meta">${t.nTargets(n)}</span>` : ''}</button>${helpBtn('mons')}</div>${mons}</div>` + previewHTML() + dropsHTML();
   }
   // The chapters after the furthest reached (chapterPreview), a few lines each: the gym leader and level cap, the
   // leader's team, the species met there first (how often, as the Pokédex says it), gifts and their choices, fixed
@@ -241,8 +292,8 @@
   function previewHTML() {
     const t = T(), list = previewChapters();
     if (!list.length) return '';
-    const pic = (id, tip, extra = '') => `<span class="cc-pic" title="${esc(tip)}">${spr(id, 30, 26)}${extra}</span>`;
-    const img = (k) => `<img src="${esc(itemSrc(k))}" width="20" height="20" alt="" title="${esc(itemName(k))}">`;
+    const pic = (id, tip, extra = '') => `<span class="cc-pic" title="${esc(tip)}">${spr(id)}${extra}</span>`;
+    const img = (k) => `<img src="${esc(itemSrc(k))}" width="24" height="24" alt="" title="${esc(itemName(k))}">`;
     const row = (label, items) => (items.length ? `<div class="cc-pvr"><span class="cc-btl">${label}</span><span class="cc-pvs">${items.join('')}</span></div>` : '');
     const often = (id, s) => {
       const r = s ? shownRate(s) : 0, n = r > 0 ? Math.max(1, Math.round(1 / r)) : 0;
@@ -275,7 +326,7 @@
   function queueCard() {
     const t = T(), left = queue.filter((e) => !isDone(e)).length;
     const sort = left > 1 ? `<button type="button" class="cc-radd" data-qsort title="${esc(t.qSortTip)}">${t.qSort}</button>` : '';
-    const head = `<div class="cc-label"><span>${t.secQueue}</span>${helpBtn('queue')}${sort}</div>`;
+    const head = `<div class="cc-label"><span>${t.secQueue}${left ? `<b class="cc-count">${left}</b>` : ''}</span>${helpBtn('queue')}${sort}</div>`;
     // A caught entry stays in the queue unseen: for good once caught while queued (got), else pending again when that
     // Pokémon is lost
     if (!left) return `<div class="cc-sec">${head}<div class="cc-empty"><span>${queue.length ? t.qCaught : t.qEmpty}</span><button class="cc-link" type="button" data-goto="dex" data-goview="mons">${ico('plus')}${t.qToDex}</button></div></div>`;
@@ -311,9 +362,15 @@
     const note = resting ? t.renewRest : !s ? '' : s.k === 'place' ? t.renewPlace : s.k === 'soon' ? (s.start ? t.keepStart(b) : t.renewSoon(b)) : s.k === 'none' ? t.renewNone(b) : s.k === 'nobag' ? t.renewNoBag(b) : t.renewFailed(b);
     return `<div class="cc-sec"><div class="cc-label"><span>${t.secBerries}</span>${helpBtn('berries')}</div>${huntBerryHTML()}<div class="cc-sub">${t.keepBerries}</div><div class="cc-renew">${chips}</div>${note ? `<div class="cc-sub">${note}</div>` : ''}</div>`;
   }
+  // A row's line, broken between its parts where each fits on one: a mark before the first, after the last the icons of
+  // what it waits for, so every line starts with its words
+  const partsHTML = (text, icons = '', mark = '') => text.split(' · ').map((x, i, all) => `<span class="cc-part">${i ? '' : mark}${esc(x)}${i < all.length - 1 ? ' ·' : icons}</span>`).join(' ');
+  // A row of the queue: its name over one line, where and from when, and the figure at its right
+  const queueLi = (qi, { name, pic, line, tip, cls = '', tally = '' }) => `<li class="cc-qi${cls}" data-qi="${qi}" title="${esc(tip)}">${gripBtn(name)}${pic}
+<span class="cc-qn"><b>${esc(name)}</b>${line}</span><span class="cc-end">${tally}<button class="cc-qx" type="button" data-qdel="${qi}" aria-label="${esc(T().aRemove)}">${ico('x')}</button></span></li>`;
   function queueRow(e, qi, plan, pick) {
     const t = T(), id = e.id, mine = !!pick && pick.id === id && pick.reg === e.reg;
-    let line, cls = '', tip = regionName(e.reg);
+    let line, cls = '', tip = regionName(e.reg), tally = '';
     if (!regionOpen(e.reg)) { line = `<small>${esc(regionName(e.reg))}</small>`; tip = t.qRegionLocked(regionName(e.reg)); }
     else if (zoneFor(id)) {
       // A legend zone: where it is and what the game says it waits for
@@ -330,118 +387,115 @@
       const on = spots.filter((r) => r.on).sort((a, b) => spotRate(b) - spotRate(a));
       if (mine) {
         const sp = spots.find((r) => r.ch === pick.ch), where = pick.ch == null ? t.roamMoving : sp ? spotWhere(sp) : placeName(pick.ch);
-        line = `<small class="cc-hunt">${ico('play')}${phIcon(pick.ph)}${esc(where)}</small>`; cls = ' cc-active';
+        line = `<small class="cc-wrap cc-hunt">${partsHTML(where, phIcon(pick.ph), ico('play'))}</small>`; cls = ' cc-active'; tally = everyHTML(sp);
         tip = (pick.ph ? t.qPhenom(t.phKinds[pick.ph] || pick.ph, where) : pick.ch == null ? t.qRoamMoving(rawName(id)) : t.qActive(where)) + rateText(sp);
       } else if (on.length) {
         const where = spotWhere(on[0]);
-        line = `<small class="cc-ok">${phIcon(on[0].ph)}${esc(where)}</small>`;
+        line = `<small class="cc-wrap cc-ok">${partsHTML(where, phIcon(on[0].ph))}</small>`; tally = everyHTML(on[0]);
         tip = (on[0].ph ? t.qPhenom(t.phKinds[on[0].ph] || on[0].ph, where) : t.qNow(where)) + rateText(on[0]);
       } else if (spots.length) {
         // Not now: the spot where it comes first within 24 hours, and from when; else what a fixed encounter waits for
         const next = entryNext(e, spots), sp = next?.spot || spots.find((s) => !s.req) || spots[0], where = spotWhere(sp), at = next ? fmtAt(next.at) : '';
-        if (!next && sp.req) { const need = reqText(sp.req); line = `<small>${esc(need)} · ${esc(where)}</small>`; tip = `${need} · ${where}`; }
+        if (!next && sp.req) { const need = reqText(sp.req); line = `<small class="cc-wrap">${partsHTML(`${need} · ${where}`)}</small>`; tip = `${need} · ${where}`; }
         else {
           const need = offNeed(sp);
-          line = `<small>${phIcon(sp.ph)}${condIcons(sp.when)}${esc(where)}${at ? ` · ${esc(at)}` : ''}</small>`;
-          tip = next ? t.qNeedAt(need, where, at) : `${t.qNeed(need, where)} · ${t.qNotSoon}`;
+          line = `<small class="cc-wrap">${partsHTML(at ? `${spotNear(sp)} · ${at}` : where, phIcon(sp.ph) + condIcons(sp.when))}</small>`; tally = everyHTML(sp);
+          tip = (next ? t.qNeedAt(need, where, at) : `${t.qNeed(need, where)} · ${t.qNotSoon}`) + rateText(sp);
         }
       } else if (isRoamer(id) && roamInfo(id).unlocked) { line = `<small>${t.roamMoving}</small>`; tip = t.roamMoving; }
       else { line = '<small>—</small>'; tip = t.qNowhere; }
     }
-    return `<li class="cc-qi${cls}" data-qi="${qi}" title="${esc(tip)}">${gripBtn(rawName(id))}<span class="cc-sp">${spr(id, 32, 30)}</span>
-<span class="cc-qn"><b>${nameOf(id)}</b>${line}</span><button class="cc-qx" type="button" data-qdel="${qi}" aria-label="${esc(t.aRemove)}">${ico('x')}</button></li>`;
+    return queueLi(qi, { name: rawName(id), pic: `<span class="cc-sp">${spr(id)}</span>`, line, tip, cls, tally });
   }
-  // A ✦ step in the queue: its zone and stage, with the Balls thrown at stage 2; shut, when it opens; set aside, why
+  // A ✦ step in the queue: its zone and its chance a win, the Balls thrown at stage 2 at its right; shut, when it opens;
+  // set aside, why
   function cxRow(e, qi, pick) {
     const t = T(), id = e.id, z = LZ()?.get(id), where = z ? zoneName(z) : '', name = qName(e);
-    const here = !!zoneRun?.cx && zoneRun.zone === id && ownZone(ADV());
-    const stage = t.cxTries(cxPct(), num(cxTries(id)));
-    let line, cls = '', tip;
+    const here = !!zoneRun?.cx && zoneRun.zone === id && ownZone(ADV()), thrown = num(cxTries(id));
+    let line, cls = '', tip, tally = '';
     if (!regionOpen(e.reg)) { line = `<small>${esc(regionName(e.reg))}</small>`; tip = t.qRegionLocked(regionName(e.reg)); }
-    else if (here || (!!pick?.cx && pick.id === id)) {
-      line = `<small class="cc-wrap cc-hunt">${ico('play')}${esc(`${where} · ${stage}`)}</small>`; cls = ' cc-active';
-      tip = !here ? t.qZoneGo(name, where) : t.cxIn(name, where, cxPct(), num(cxTries(id)));
-    } else {
-      const skip = cxSkipped(id), open = cxOpen(id), next = open ? null : cxNext(id);
+    else {
+      const mine = here || (!!pick?.cx && pick.id === id), skip = !mine && cxSkipped(id), open = mine || cxOpen(id), next = open ? null : cxNext(id);
       const note = skip ? t.zoneDropsAside(t.raidWhy(skip.why, skip.p, raidMin)) : open ? '' : ` · ${next != null ? t.cxOpens(fmtAt(next)) : t.qNotSoon}`;
-      line = `<small class="cc-wrap${open && !skip ? ' cc-ok' : ''}">${esc(`${where} · ${stage}${note}`)}</small>`;
-      tip = `${t.dexZone(where)} · ${stage}${note}`;
+      line = `<small class="cc-wrap${mine ? ' cc-hunt' : open && !skip ? ' cc-ok' : ''}">${partsHTML(`${where} · ${t.btChroma(cxPct())}${note}`, '', mine ? ico('play') : '')}</small>`;
+      tip = mine && !here ? t.qZoneGo(name, where) : t.cxIn(name, where, cxPct(), thrown) + note;
+      if (mine) cls = ' cc-active';
+      tally = tallyHTML(t.cxTries, thrown);
     }
-    return `<li class="cc-qi${cls}" data-qi="${qi}" title="${esc(tip)}">${gripBtn(name)}<span class="cc-sp">${spr(cxFoe(id), 32, 30, true)}</span>
-<span class="cc-qn"><b>${esc(name)}</b>${line}</span><button class="cc-qx" type="button" data-qdel="${qi}" aria-label="${esc(t.aRemove)}">${ico('x')}</button></li>`;
+    return queueLi(qi, { name, pic: `<span class="cc-sp">${spr(cxFoe(id), 44, 42, true)}</span>`, line, tip, cls, tally });
   }
   // The least share of wins a chapter's Mega Raid's best team needs for the queue to go in
   function raidMinHTML() {
     const t = T();
     return `<div class="cc-poprow"><span title="${esc(t.raidMinTip)}">${t.raidMin}</span><span><input class="cc-num cc-pct" type="number" min="5" max="95" step="5" inputmode="numeric" data-raid-min value="${raidMin}" title="${esc(t.raidMinTip)}"><span class="cc-dim">%</span></span></div>`;
   }
-  // A stone in the queue: where and when it drops, and when its chapter's Mega Raid comes up, each with the wins still
-  // to go for it; the one being had marked
+  // A stone in the queue: where and when it drops or is found, or when its chapter's Mega Raid comes up; at its right the
+  // wins or tries still to go for it; the one being had marked. The game gives each stone one of the three ways.
   function stoneRow(e, qi, plan, pick) {
     const t = T(), { id, gem } = e, shiny = !!e.shiny, mine = !!pick && pick.gem === gem && !!pick.shiny === shiny;
-    const lines = [], tips = [];
-    let active = false;
-    const p = spotOf(gem);
-    if (!regionOpen(e.reg)) { lines.push(`<small>${esc(regionName(e.reg))}</small>`); tips.push(t.qRegionLocked(regionName(e.reg))); }
-    else if (!dropsOn()) { const x = p ? t.qSpotLocked : t.qDropLocked; lines.push(`<small>${esc(x)}</small>`); tips.push(x); }
-    else {
+    let line = '<small>—</small>', tip = t.qNowhere, active = false, tally = '';
+    const say = (text, { cls = '', icons = '', mark = '' } = {}) => { line = `<small class="cc-wrap${cls}">${partsHTML(text, icons, mark)}</small>`; };
+    const p = spotOf(gem), r = raidOf(gem), st = r && raidGives(gem, shiny) ? raidState(gem) : null;
+    if (!regionOpen(e.reg)) { say(regionName(e.reg)); tip = t.qRegionLocked(regionName(e.reg)); }
+    else if (!dropsOn()) { tip = p ? t.qSpotLocked : t.qDropLocked; say(tip); }
+    else if (st) {
+      const n = raidLeft(gem, shiny), skip = raidSkipped(gem), here = (mine && !!pick.raid) || (zoneRun?.raid === gem && ownZone(ADV()));
+      const text = `${t.raidShort} · ${raidWhen(st, here, skip)}`;
+      say(text, { cls: here ? ' cc-hunt' : st.k === 'now' && !skip ? ' cc-ok' : '', icons: r.when ? condIcons([r.when]) : '', mark: here ? ico('play') : '' });
+      tip = `${raidWhere(r, st)} · ${text}`; active = here;
+      if (n != null) { tally = tallyHTML(t.raidDrop, num(n)); tip += ` · ${tallyText(t.raidDrop, num(n))}`; }
+    } else {
       const d = dropOf(gem), spots = plan.idx.get(qKey(e)) || [];
       // The wins (a drop, on average where hordes roll more than once) or tries (a spot) still to go; at a spot, one found
       // waits to be picked up
       const win = d ? dropWins(gem, shiny) : null, n = d ? win?.n ?? null : p ? spotLeft(gem, shiny) : null;
       // Between two tries at a spot, the battles still to start before a run built there tries again
-      const gap = p && n ? spotGap(gem) : 0;
-      const left = n == null ? '' : d ? t.qDropLeft(num(n), win.about) : n ? t.qTriesLeft(num(n)) : t.qSpotWaits;
-      const wins = [left, gap ? t.qSpotGap(num(gap)) : ''].filter(Boolean).map((x) => ` · ${x}`).join('');
+      const gap = p && n ? spotGap(gem) : 0, note = p && n === 0 ? ` · ${t.qSpotWaits}` : gap ? ` · ${t.qSpotGap(num(gap))}` : '';
       const winsTip = n == null ? '' : ` · ${d ? t.qDropTip(num(n), d.fam.map((f) => rawName(f)).join(lang === 'zh' ? '或' : ' or '), win.about) : n ? t.qTriesTip(num(n), num(+NS.Mega?.SPOT_GAP || 0)) : t.qSpotWaitsTip(tr(spotStep(p)))}`;
       const rate = (sp) => (d ? rateText(sp) : '');
+      if (n) tally = tallyHTML(d ? t.qDropLeft(win.about) : t.qTriesLeft, num(n));
       if (p && !spots.length && spotWaiting(gem) === undefined && !spotTeamOk(p)) {
         // No run there tries until the team holds what the spot lists
-        const need = t.qSpotTeam(tr(spotStep(p)), p.team.map((x) => rawName(x)).join(lang === 'zh' ? '、' : ' and '));
-        lines.push(`<small class="cc-wrap">${esc(need + wins)}</small>`); tips.push(need + winsTip);
+        const need = t.qSpotTeam(tr(spotStep(p)), p.team.map((x) => rawName(x)).join(t.listSep));
+        say(need + note); tip = need + winsTip;
       } else if ((d || p) && spots.length) {
         const on = spots.filter((r) => r.on).sort((a, b) => spotRate(b) - spotRate(a));
         if (mine && !pick.raid) {
           const sp = spots.find((r) => r.ch === pick.ch), where = sp ? spotWhere(sp) : placeName(pick.ch);
-          lines.push(`<small class="cc-wrap cc-hunt">${ico('play')}${esc(where + wins)}</small>`); tips.push(t.qFarmActive(where) + rate(sp) + winsTip); active = true;
+          say(where + note, { cls: ' cc-hunt', mark: ico('play') }); tip = t.qFarmActive(where) + rate(sp) + winsTip; active = true;
         } else if (on.length) {
           const where = spotWhere(on[0]);
-          lines.push(`<small class="cc-wrap cc-ok">${esc(where + wins)}</small>`); tips.push((d ? t.qFarmNow : t.qTryNow)(where) + rate(on[0]) + winsTip);
+          say(where + note, { cls: ' cc-ok' }); tip = (d ? t.qFarmNow : t.qTryNow)(where) + rate(on[0]) + winsTip;
         } else {
           const next = entryNext(e, spots), sp = next?.spot || spots[0], where = spotWhere(sp), at = next ? fmtAt(next.at) : '', need = offNeed(sp);
-          lines.push(`<small class="cc-wrap">${condIcons(sp.when)}${esc(where)}${at ? ` · ${esc(at)}` : ''}${esc(wins)}</small>`);
-          tips.push((next ? t.qNeedAt(need, where, at) : `${t.qNeed(need, where)} · ${t.qNotSoon}`) + winsTip);
+          say((at ? `${spotNear(sp)} · ${at}` : where) + note, { icons: condIcons(sp.when) });
+          tip = (next ? t.qNeedAt(need, where, at) : `${t.qNeed(need, where)} · ${t.qNotSoon}`) + winsTip;
         }
       }
-      const r = raidOf(gem), st = r && raidGives(gem, shiny) ? raidState(gem) : null;
-      if (st) {
-        const n = raidLeft(gem, shiny), wins = n != null ? ` · ${t.raidDrop(num(n))}` : '', skip = raidSkipped(gem);
-        const here = (mine && !!pick.raid) || (zoneRun?.raid === gem && ownZone(ADV()));
-        const text = `${t.raidShort} · ${raidWhen(st, here, skip)}${wins}`;
-        lines.push(`<small class="cc-wrap${here ? ' cc-hunt' : st.k === 'now' && !skip ? ' cc-ok' : ''}">${here ? ico('play') : ''}${r.when ? condIcons([r.when]) : ''}${esc(text)}</small>`);
-        tips.push(`${raidWhere(r, st)} · ${text}`);
-        active ||= here;
-      }
-      if (!lines.length) { lines.push('<small>—</small>'); tips.push(t.qNowhere); }
     }
-    return `<li class="cc-qi${active ? ' cc-active' : ''}" data-qi="${qi}" title="${esc(tips.join('\n'))}">${gripBtn(qName(e))}<span class="cc-sp cc-gemsp">${spr(id, 32, 30, shiny)}<img class="cc-gem" src="${esc(itemSrc(gem))}" alt=""></span>
-<span class="cc-qn"><b>${esc(qName(e))}</b>${lines.join('')}</span><button class="cc-qx" type="button" data-qdel="${qi}" aria-label="${esc(t.aRemove)}">${ico('x')}</button></li>`;
+    const pic = `<span class="cc-sp cc-gemsp">${spr(id, 44, 42, shiny)}<img class="cc-gem" src="${esc(itemSrc(gem))}" alt=""></span>`;
+    return queueLi(qi, { name: qName(e), pic, line, tip, cls: active ? ' cc-active' : '', tally });
   }
   const raidWhere = (r, st) => [Number.isInteger(st.ch) && st.ch >= 0 ? placeName(st.ch) : '', tr(r.at?.[0] || r.chapter || ''), r.when ? cond(r.when).name : ''].filter(Boolean).join(' · ');
-  // The roaming legendaries still free: where each is, and a button that adds it to the queue, which hunts it. When
-  // every one is between places, the card says so once in its label instead of under each row
+  // The roaming legendaries still free, two to a row (one where English names stand beside a queue button): where each
+  // is, green where you can meet it now, and a button that adds it to the queue, which hunts it. How long they stay is
+  // said once beside the title while it is the same for all, as is that every one is between places. Once all are
+  // caught there is no card
   function roamCard() {
     const t = T(), all = roamList(), list = all.filter((r) => !r.caught);
+    if (all.length && !list.length) return '';
     const label = (meta = '') => `<div class="cc-label"><span>${t.secRoam}</span>${meta ? `<span class="cc-meta">${esc(meta)}</span>` : ''}${helpBtn('roam')}</div>`;
-    if (!list.length) return `<div class="cc-sec">${label()}<div class="cc-empty">${all.length ? t.roamAllCaught : t.roamNone}</div></div>`;
+    if (!list.length) return `<div class="cc-sec">${label()}<div class="cc-empty">${t.roamNone}</div></div>`;
     const hunting = qauto && !stoneDue() ? queuePlan().pick?.id : null;
-    const lines = list.map((r) => roamStay(r.at));
-    const allMoving = lines.every((l) => l == null);
+    const mins = list.map((r) => roamMins(r.at)), times = [...new Set(mins.filter((m) => m != null))];
     const rows = list.map((r, i) => {
-      const active = hunting === r.id, line = allMoving ? '' : lines[i] ?? t.roamMoving;
-      const sub = line || active ? `<small${active ? ' class="cc-hunt"' : ''}>${active ? ico('play') : ''}${esc(line)}</small>` : '';
-      return `<li class="cc-qi cc-ri${active ? ' cc-active' : ''}"><span class="cc-sp">${spr(r.id, 32, 30)}</span><span class="cc-qn"><b>${nameOf(r.id)}</b>${sub}</span>${queueBtn(r.id)}</li>`;
+      const active = hunting === r.id, m = mins[i], cls = active ? ' class="cc-hunt"' : m != null && roamChapter(r.id) != null ? ' class="cc-ok"' : '';
+      // A place in another region has that region beside the name: both on one line are too long; each row as many lines
+      const at = m != null ? placeName(r.at.ch) : '', near = m != null ? chapterName(r.at.ch) : '', apart = at !== near;
+      const reg = apart ? ` <span class="cc-dim">${esc(at.slice(0, -near.length - 3))}</span>` : '', line = m != null ? dotted(apart ? near : at) : times.length ? t.roamMoving : '';
+      const sub = (line || active ? `<small${cls}>${active ? ico('play') : ''}${line}</small>` : '') + (times.length > 1 ? `<small>${m != null ? t.roamLeft(m) : '&nbsp;'}</small>` : '');
+      return `<li class="cc-qi cc-ri${active ? ' cc-active' : ''}" title="${esc(m != null ? t.roamAt(at, m) : t.roamMoving)}"><span class="cc-sp">${spr(r.id)}</span><span class="cc-qn"><b>${nameOf(r.id)}${reg}</b>${sub}</span>${queueBtn(r.id)}</li>`;
     }).join('');
-    return `<div class="cc-sec">${label(allMoving ? t.roamMoving : '')}<ol class="cc-q">${rows}</ol></div>`;
+    return `<div class="cc-sec">${label(!times.length ? t.roamMoving : times.length === 1 ? t.roamIn(times[0]) : '')}<ol class="cc-q cc-roams${lang !== 'zh' ? ' cc-long' : ''}">${rows}</ol></div>`;
   }
 

@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.14.20
-// @builds       6.14.20 e2057e16bb
+// @version      6.15.0
+// @builds       6.15.0 e2057e16bb
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -55,14 +55,14 @@
   // the script's long calculations use are taken once, from the world the script runs in. The window's would be the
   // page's, which fail the script where it runs beside the page (on Firefox)
   const { Array, Boolean, Date, Error, Float64Array, Infinity, Int32Array, Intl, JSON, Map, Math, NaN, Number, Object, Promise,
-    Proxy, Reflect, RegExp, Set, String, WeakMap, WeakSet, document, globalThis, parseFloat, parseInt, undefined } = names;
+    Proxy, Reflect, RegExp, Set, String, Uint8Array, WeakMap, WeakSet, document, globalThis, parseFloat, parseInt, undefined } = names;
 
 (function runOnVerifiedBuild(start) {
   // Start only when the game's main script is inserted under a verified build (checked), before it executes; Poke'Catch
   // Keep Alive's copy of it (keptCopy) counts as it. BUILD, the one this version was made for, and URL are deployment
   // identifiers, not a digest of the response bytes.
   const BUILD = 'e2057e16bb';
-  const VERSION = '6.14.20';
+  const VERSION = '6.15.0';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -226,7 +226,10 @@
       box = document.createElement('div');
       const x = document.createElement('button');
       box.setAttribute('role', 'alert');
-      box.style.cssText = `position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;box-sizing:border-box;width:max-content;max-width:min(92vw,560px);padding:10px 40px 10px 14px;border-radius:10px;background:${ready ? '#173b26' : '#3b2c12'};color:${ready ? '#d2f7dc' : '#ffe7b0'};font:14px/1.5 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.45)`;
+      // The game's own type, as the script's faces are not in the page: system type at 14px where even its stylesheet is
+      // missing. A frame of shadows as the toast's: a line, an outline around it and a hard shadow, in dots of 2px
+      const edge = ready ? '#3f9a62' : '#a87a2a', ink = '#1b1b22';
+      box.style.cssText = `position:fixed;top:12px;left:0;right:0;margin:0 auto;z-index:2147483647;box-sizing:border-box;width:fit-content;max-width:min(92vw,560px);padding:10px 44px 10px 14px;background:${ready ? '#173b26' : '#3b2c12'};color:${ready ? '#d2f7dc' : '#ffe7b0'};font:400 var(${zh ? '--fs-caption' : '--fs-sm'},14px)/${zh ? 22 : 24}px var(--font,system-ui,sans-serif);text-align:left;text-wrap:pretty;box-shadow:0 -2px ${edge},0 2px ${edge},-2px 0 ${edge},2px 0 ${edge},-2px -2px ${ink},2px -2px ${ink},-2px 2px ${ink},2px 2px ${ink},0 -4px ${ink},0 4px ${ink},-4px 0 ${ink},4px 0 ${ink},4px 8px rgba(0,0,0,.5)`;
       const line = (...parts) => {
         const p = document.createElement('div');
         p.append(...parts);
@@ -236,7 +239,7 @@
         const a = document.createElement('a');
         a.href = INSTALL_URL; a.target = '_blank'; a.rel = 'noopener noreferrer';
         a.textContent = text;
-        a.style.cssText = `color:${ready ? '#8be8a8' : '#ffd27a'};font-weight:600;text-decoration:underline`;
+        a.style.cssText = `color:${ready ? '#8be8a8' : '#ffcb05'};text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px`;
         return a;
       };
       if (ready === 'same') {
@@ -281,7 +284,7 @@
           : `${other || setup ? '' : 'PokeCatch Tools did not start this time (the game may have updated). '}Game loops it switched for hunting or Wait for its time may still be on: set your loops back in the game, or update the userscript and reload.`);
       }
       x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', zh ? '关闭' : 'Close');
-      x.style.cssText = 'position:absolute;top:4px;right:6px;padding:4px 6px;border:0;background:none;color:inherit;font:20px/1 system-ui,sans-serif;cursor:pointer';
+      x.style.cssText = 'position:absolute;top:4px;right:4px;width:32px;height:32px;padding:0;border:0;background:none;color:inherit;font:400 28px/1 var(--font,system-ui,sans-serif);cursor:pointer';
       x.addEventListener('click', () => box.remove());
       box.append(x);
       document.body.append(box);
@@ -459,7 +462,7 @@
       updToast: (v) => `PokeCatch 工具箱有新版本 ${v}，点面板顶部的「新版本 ${v}」更新`, updUpToDate: (v) => `已是最新版本 ${v}`, updFail: '检查更新失败，请稍后再试',
       updBlind: '这里查不了新版', updBarred: '游戏网站不让插件联网查新版，点「更新」可以打开最新版',
       willReplay: (s) => `本轮会在第 ${s} 步之后重玩`, itemNext: (s, d) => `下个道具点在第 ${num(s)} 步 · 还剩 ${num(d)} 步`, replayIn: (d) => `还剩 ${num(d)} 步重玩`,
-      special: '活动、联盟、塔和传说区域里不计算', specialWait: '在活动、联盟、塔或传说区里，出来后继续',
+      special: '出来后，这里显示本章的路线', placeBall: (p, n) => `每球 ${p} 抓到 · 已扔 ${n} 球`, placeWins: (p) => `胜率 ${p}%`, specialWait: '在活动、联盟、塔或传说区里，出来后继续',
       loading: '等待游戏加载…', noHook: '未能连接游戏，请刷新页面', paused: '连续几轮路线里都没有目标，已暂停自动重玩',
       tabLost: '游戏已在另一个标签页打开，工具箱在那边运行；这里的改动不会保存',
       gamePaused: '游戏已暂停，自动操作等待恢复',
@@ -479,7 +482,7 @@
       qNow: (c) => `可捕获 · ${c}`, qActive: (c) => `捕捉中 · ${c}`,
       qNeed: (w, c) => `需 ${w} · ${c}`, qNeedAt: (w, c, at) => `需 ${w} · ${c} · 约 ${at} 起`, qNotSoon: '24 小时内条件不满足',
       qNowhere: '已解锁地图中无法捕获', qRegionLocked: (r) => `尚未到达${r}`, tomorrow: '明天',
-      qRate: (n, b) => `约 ${n} 场一遇${b ? '（含果子加成）' : ''}`,
+      qRate: (n, b) => `约 ${n} 场一遇${b ? '（含果子加成）' : ''}`, dexEvery: ['约', '场一遇'],
       qHunting: (n, c) => `正在抓${n} · ${c}`, qWaitFront: (n) => `推图中，这一轮打完再去抓${n}`,
       qEat: '按目标稀有度吃果子', qEatTip: (names) => `队列追捕时，吃最能让目标出现的稀有度果子（${names}）`,
       qEatSoon: (b, a, c) => `即将使用${b}：${a} → ${c}`, qEatNever: '遇不到', qEatRenew: (b) => `即将再吃一颗${b}续上`,
@@ -489,10 +492,10 @@
       qPushFront: '推最新章节中', qBackFront: '回去推最新章节', qStayLoop: '这一章开着循环，留在这里',
       qCaptureOff: '游戏的自动捕捉没开，抓不到', qGot: (n, k) => `抓到了${n}！队列还剩 ${k} 只`,
       qGotAll: (n, w) => `抓到了${n}！队列都抓完了，${w}`,
-      qFarm: (n, c) => `正在刷${n} · ${c}`, qFarmNow: (c) => `可刷 · ${c}`, qFarmActive: (c) => `刷取中 · ${c}`, qDropLeft: (n, about) => `还要赢${about ? '约' : ''} ${n} 场`,
+      qFarm: (n, c) => `正在刷${n} · ${c}`, qFarmNow: (c) => `可刷 · ${c}`, qFarmActive: (c) => `刷取中 · ${c}`, qDropLeft: (about) => [about ? '再赢约' : '再赢', '场就掉'],
       qDropTip: (n, fam, about) => `在掉落的地点和时段再打赢${about ? '约' : ''} ${n} 场野生的${fam}就会掉落${about ? '，成群时每只各算一次' : ''}`, qDropLocked: '卡洛斯联盟后才会掉落',
-      qTriesLeft: (n) => `还要尝试 ${n} 次`, qTriesTip: (n, g) => `按游戏定好的结果，再尝试 ${n} 次就会发现：在那一章每开始一轮算一次，两次之间至少打 ${g} 场`, qTryNow: (c) => `可尝试 · ${c}`, qSpotGap: (n) => `再打 ${n} 场可再试`,
-      qSpotWaits: '已发现，去拿', qSpotWaitsTip: (p) => `已发现，在${p}等你去拿`, qSpotTeam: (p, team) => `${p} · 队伍里要有${team}`, qSpotLocked: '卡洛斯联盟后才会发现',
+      qTriesLeft: ['再试', '次就有'], qTriesTip: (n, g) => `按游戏定好的结果，再尝试 ${n} 次就会发现：在那一章每开始一轮算一次，两次之间至少打 ${g} 场`, qTryNow: (c) => `可尝试 · ${c}`, qSpotGap: (n) => `再打 ${n} 场可再试`,
+      qSpotWaits: '已发现，去拿', qSpotWaitsTip: (p) => `已发现，在${p}等你去拿`, qSpotTeam: (p, team) => `${p} · 要带${team}`, qSpotLocked: '卡洛斯联盟后才会发现',
       qGotStone: (n, k) => `拿到了${n}！超级石还剩 ${k} 块`, qGotStoneAll: (n) => `拿到了${n}！队列里的超级石都拿到了`,
       stoneShinyName: (n) => `异色${n}`,
       raidMin: '队列只打胜率不低于', raidMinTip: '去打超级团体战或传说区域前先模拟，最佳队伍胜率低于这个值就跳过',
@@ -504,20 +507,20 @@
       zoneSim: (n) => `${n}：队伍里有上不了场的，正在模拟能上场的最佳队伍…`, zoneSimBare: (n) => `${n}：传说区域没单独配队，正在模拟最佳队伍…`,
       zoneTeamSet: (n, p) => `${n}：能上场的最佳队伍胜率 ${p}%，已换上传说区域的队伍`,
       zoneAside: (n, why) => `${n}：${why}，传说区域这一小时不去`,
-      raidIn: (w, list) => `超级团体战 · ${w} · ${list}`, raidDrop: (n) => `第 ${n} 场打赢就掉`, raidDropK: (k, n) => `${k}第 ${n} 场打赢就掉`,
+      raidIn: (w, list) => `超级团体战 · ${w} · ${list}`, raidDrop: ['第', '场打赢就掉'], raidDropK: (k, n) => `${k}第 ${n} 场打赢就掉`,
       raidOut: (n, k) => `${n}的超级团体战连输 ${k} 场，退出，这次不打`, raidLeave: (n) => `${n}的超级团体战没有要拿的了，退出`,
       raidShort: '团体战', raidOff: '超级进化开放并打败卡洛斯联盟后出现', raidHere: (n, w) => `本章超级团体战（${n}）：${w}`, listSep: '、',
       raidNow: (at) => `进行中 · 到 ${at}`, raidNext: (at) => `下次 ${at}`, raidNone: '24 小时内不出现', raidLocked: (c) => `到达${c}后出现`, raidGone: '已结束（异色石已获得）',
       raidFighting: '正在打', raidSkipped: (why) => `这次不打：${why}`, winsLeftK: (k, n, about) => `${k}还要赢${about ? '约' : ''} ${n} 场`, triesLeftK: (k, n) => `${k}还要尝试 ${n} 次`, raidAt: (w, when) => `${w}（${when}）`,
       stoneKind: { normal: '普通石', shiny: '异色石' },
-      dexAdd: '加入', dexIn: '已加入', cardAdd: '加入队列', cardIn: '已在队列',
+      dexIn: '已加入', takeOut: (s) => `${s}，点按移除`, cardAdd: '加入队列', cardIn: '已在队列',
       dexScope: '图鉴范围', dexNational: '全国图鉴', dexCurrent: '当前地区', dexOpen: '已开放地区', dexLocked: '未开放', dexFilter: '收录状态',
       dexAll: '全部状态', dexMissing: '缺失', dexHeld: '已拥有', dexLost: '曾有现缺', dexNever: '从未收录', dexApart: '在另一台电脑', dexOtherForm: '已有其他形态',
       dexForms: '形态', dexFormsTip: '包含其他形态', dexSearch: '搜索名称或编号', dexFilters: '筛选',
       dexReg: '已收录', dexRegHeld: '已收录 · 已拥有', dexHeldN: (n) => `已拥有 ${n}`, dexListed: (n) => `共 ${n} 种`, dexMons: '宝可梦', dexStones: '超级石',
       dexShinies: '异色图鉴', sdGot: '已收集', sdNeed: (n) => `再 ${n} 种`, sdNext: (n, p) => `再收 ${n} 种，加成升到 +${p}`, sdFull: '已集满',
       sdTip: (per, max) => `每集满一个地区异色图鉴的十分之一，那个地区所有异色宝可梦的能力 +${per}，最多 +${max}。得到过就算，进化或换走也不会少；传说、幻之宝可梦和交换任务的宝可梦不计入。\n+3 表示这样一只异色一路进化，能补上 3 种。`,
-      sdLeft: (reg) => `${reg}还缺`, sdKinds: (n) => `${n} 种`, sdToGet: (n) => `再得 ${n} 只异色就能集满`, sdDone: (reg) => `${reg}异色图鉴已集满`, sdSteer: '去异色页打开',
+      sdLeft: (reg) => `${reg}还缺`, sdKinds: (n) => `${n} 种`, sdToGet: (n) => `再得 ${n} 只异色就能集满`, sdSteer: '去异色页打开',
       sdWays: { evolve: '进化手上的异色', wild: '野外抓', egg: '孵蛋', other: '其他途径' },
       sdEvolve: (n, how) => `进化你的异色${n}${how ? `（${how}）` : ''}`, sdCatch: (p) => `捕获率 ${p}`, sdTimes: (k) => `要 ${k} 只`,
       sdEgg: (n, k, shiny) => `培育屋：${shiny ? '异色' : ''}${n}产的蛋，约 ${k} 个出 1 只异色`, sdGain: (k) => `一只就能补上 ${k} 种`,
@@ -526,7 +529,8 @@
       stoneAway: { daycare: (n) => `${n}在培育屋，取回后就能超级进化`, under: (n) => `${n}在地下大洞穴，回来后就能超级进化`, trade: (n) => `${n}在交换中，取消交换后就能超级进化` },
       stoneNeed: (n, shiny) => `还需要一只${shiny ? '异色' : ''}${n}`, stonePick: '设为目标', stonePicked: '已是目标',
       stoneWays: { all: '全部途径', drop: '野生掉落', spot: '物品点', raid: '超级团体战', story: '剧情', under: '地下大洞穴', tower: '对战塔', nurse: '培育屋', push: '推币机' },
-      dexVia: (n, how, own) => `由${n}进化（${how}）${own ? ` · 已有${own}` : ''}`,
+      stoneBy: { under: '至尊晶洞', rank: (n, r) => `${n}提升到 ${r} 阶`, tower: (n) => `第 ${n} 层`, nurse: (n, k) => `已孵 ${n}/${k} 个蛋`, hatch: (n) => `孵化${n}的蛋`, push: (n, k) => `已投 ${n}/${k}` },
+      dexVia: (n, how, own) => `${own ? `进化已有的${n}` : `由${n}进化`}（${how}）`,
       dexNone: '没有符合条件的宝可梦', dexNoRoute: '暂无捕捉来源，特殊途径见游戏图鉴',
       dexEvolve: (n) => `由${n}进化（手动）`,
       dexRoamDone: '已捕获，无法再次追捕', dexWait: '等待条件', qNoHunt: '野外遇不到', qEvolveHeld: (n) => `进化已有的${n}`, dexBerryOff: (b) => `${b}生效时遇不到，结束后恢复`,
@@ -535,7 +539,7 @@
       megaNames: { M: '超级{name}', XY: '超级{name}{xy}', P: '原始{name}' },
       phenom: '现象', rare: '稀有', phKinds: { grass: '摇晃的草丛', dust: '尘土飞扬', shadow: '掠过的影子', ripple: '水面涟漪' },
       noPhenom: '本轮没有能出目标的野生现象', qPhenom: (k, c) => `现象 · ${k} · ${c}`,
-      secRoam: '游荡神兽', roamNone: '击败地区冠军后出现', roamAllCaught: '已全部捕获',
+      secRoam: '游荡神兽', roamNone: '击败地区冠军后出现', roamIn: (m) => `约 ${m} 分钟后移动`, roamLeft: (m) => `还剩 ${m} 分钟`,
       roamAt: (c, m) => `${c} · 约 ${m} 分钟后移动`, roamMoving: '正在换地方…', roamHere: '游荡',
       qRoamMoving: (n) => `${n}正在换地方，等它落脚`,
       roamAway: (n, c) => `${n}在${c}`, roamNotRun: (n) => `本轮路线没有${n}`,
@@ -556,7 +560,7 @@
       cxTeamSet: (n, p) => `${n}：精英 ✦ 的最佳队伍胜率 ${p}%，已换上传说区域的队伍`,
       cxIn: (n, z, p, k) => `精英 ✦ · ${n} · ${z} · 每胜 ${p}% · 已投 ${k} 球`,
       cxOut: (n, k) => `${n}的精英 ✦ 连输 ${k} 场，退出，这一小时不打`,
-      cxTries: (p, k) => `精英 ✦ · 每胜 ${p}% · 已投 ${k} 球`, cxOpens: (at) => `${at} 开放`,
+      cxTries: ['已投', '球'], cxOpens: (at) => `${at} 开放`,
       cxAdd: '加入追捕队列：换上胜率最高的队伍反复打，直到抓到',
       zoneDrops: (names, n) => `${names ? `队伍里的${names}` : `队伍里有 ${n} 只`}现在上不了场（不在电脑里，或这个地区不让上），一进区域游戏就会把它们移出队伍`,
       zoneBare: '区域没单独配队，进去会用主队伍', zoneDropsFix: '；队列会先模拟，胜率够就换上能上场的最佳队伍再进', zoneDropsAside: (why) => `；${why}，这一小时先不去`,
@@ -591,9 +595,9 @@
       howSpiky: (a, p) => `培育屋：${a}产下的皮丘蛋 · ${p}% 几率 · 同色只能有一只，再孵出的转为经验`, howHorde: '总是成群出现（一次 5 只）', howFlip: '升级后把它的卡片倒过来',
       shNextLabel: '下一只野生异色', shToGo: (k) => `还要 ${k} 场`, shOn: '异色正在进行', shNone: (k) => `之后 ${k} 场野生内没有异色`,
       shEta: (s) => `约 ${s}后`, shPace: (n) => `每小时 ${n} 场`,
-      shHM: (h, m) => (h ? `${h} 小时 ${m} 分钟` : `${m} 分钟`),
+      shHM: (h, m) => (h ? `${h} 小时 ${m} 分钟` : `${m} 分钟`), shH: (h) => `${h} 小时`,
       shBerryOn: (b, m) => `${b}生效中 · 剩 ${m} 分钟`,
-      shBerryNow: '现在使用即可', shBerryAt: (when) => `${when}使用`, shBerryLasts: '当前效果可持续到此', shBerryMiss: '抓不住，不用吃',
+      shBerryNow: '现在使用即可', shBerryAt: (when) => `${when}使用`, shBerryIn: (s) => `约 ${s}后使用`, shBerryLasts: '当前这颗够用', shBerryMiss: '抓不住，不用吃',
       shOnlyBerry: (b) => `需${b}生效`, shBerryHave: (b, n) => `${b} ×${n}`,
       shOnlyIn: (regs) => `仅在${regs.join('、')}为异色`, shWhenAway: (regs) => `（仅在${regs.join('、')}为异色）`,
       shAwayFirst: (k, regs) => `更早一只还要 ${k} 场，仅在${regs.join('、')}为异色`,
@@ -607,10 +611,10 @@
       shStepHere: (s, k) => (k > 0 ? `第 ${s} 步，还剩 ${k} 步` : '就在本步'), shNotRun: '这一轮遇不到', shShiny: '异色',
       shTargets: '异色目标', shSearch: '搜索宝可梦，设为异色目标', shOwned: '已有异色', shHave: '已有', shOwnedFam: (n) => `已有异色${n}（同一进化链，进化或孵蛋就有）`, shAdd: '添加',
       shAuto: '异色定位', shAutoTip: (a) => `异色定位：下一只异色还有 ${a} 场以内时，换到能让它落在目标上的章节，在合适的时候重开（需打开游戏的自动捕捉）。要吃果子才抓得住或才出现时，到时替你吃一颗。选定后打开「等条件再抓」，这一场异色就只留给它：没到它的时段或天气时，先去联盟挂机等着。这一轮里还有异色要打（在前面或正在打）时，追捕队列和其他自动先等这一场打完。`,
-      shAutoPick: '自动选定', shAutoPickTip: (a) => `自动选定：下一只异色还有 ${a} 场以内、你没选、目标也落不到时，从「推荐」里选攻略名次最高、抓得住的那只（不选要吃樱子果、墨莓果、蕉香果或谜芝果的）。可以改选或取消。`,
+      shAutoPick: '自动选定', shAutoPickTip: (a) => `自动选定：下一只异色还有 ${a} 场以内、你没选、目标也落不到时，从攻略推荐里选名次最高、抓得住的那只（不选要吃樱子果、墨莓果、蕉香果或谜芝果的）。可以改选或取消。`,
       shCanBe: '可以是哪只', shCanBeNone: '这一场抓不到', shIn: (k, s) => `${num(k)} 场后${s ? `（约 ${s}）` : ''}`, shInNext: '下一场', shInNow: '这一场', shWorking: '正在算这一场能是哪些宝可梦…', shLaterWorking: '正在算之后 24 小时…', shNoCatch: '抓不到', shNoCatchTip: '能安排到的地方现在都抓不住这只异色',
       shNoneWhy: (k) => ({ none: '能去的章节里都不是异色', late: '太近了，重开也赶不上', ball: '投球抓不住，吃捕获果子也不行' })[k],
-      shOptWorth: (k) => `推荐 ${k}`, shOptAll: (k) => `全部 ${k}`, shOptNoWorth: (k) => `本场没有目标或推荐的宝可梦；「全部」中有 ${k} 种`,
+      shOptAll: '全部', shOptRegs: '地区', shOptOthers: '其他',
       shOptRec: (k, to) => `攻略推荐第 ${k} 名${to ? `，进化为${to}` : ''}`,
       shOptMega: (to, m) => `${to ? `进化为${to}后` : ''}可超级进化：${m}`,
       shDexNew: (reg, n, all, need) => `${reg}异色图鉴还没有它：已收集 ${num(n)}/${num(all)}${need > 0 ? `，再收 ${num(need)} 只加成升一档` : ''}`,
@@ -622,7 +626,7 @@
       shMissDraw: (names) => `${names.join('、')}：这一场在其出没处都是别的宝可梦`, shMissRate: (names) => `${names.join('、')}：这一场在其地区不是异色`,
       shMissRoam: (names) => `${names.join('、')}：所在章节有游荡宝可梦，无法安排`, shMissNone: (names) => `${names.join('、')}：当前没有道路能遇到`,
       shMissBall: (names) => `${names.join('、')}：这一场投球无法捕获`, shMissLate: (names) => `${names.join('、')}：这一场已来不及安排`,
-      shMissLater: (names) => `${names.join('、')}：这一场现在落不到，要等它那一行标的时段或天气`, shPickWait: '待条件', shClear: '无天气', shLaterFrom: (a) => `${a} 起`, shLaterSpan: (a, b) => `${a}–${b}`,
+      shMissLater: (names) => `${names.join('、')}：这一场现在落不到，要等它那一行标的时段或天气`, shPickWait: '待条件', shClear: '无天气', shDay: () => '明天', shLaterFrom: (a) => `${a} 起`, shLaterSpan: (a, b) => `${a}–${b}`,
       shFresh: (a, b) => (a === b ? `重开后第 ${a} 场` : `重开后第 ${a}–${b} 场`), shFreshNow: '立即重开即可',
       shFar: (k, then) => `异色还要 ${num(k)} 场；${then}`, shFarBerry: (k, b, then) => `吃了${b}才有的异色还要 ${num(k)} 场；${then}`,
       shFarAt: (a) => `剩 ${a} 场以内才开始安排`, shFarGo: (a, to) => `剩 ${a} 场时去${to}守着`, shFarPark: (a, place, at) => `剩 ${a} 场时去${place}挂机，等到 ${at}`,
@@ -642,11 +646,11 @@
       shGot: (n) => `抓到了异色${n}！已从异色目标里移除`, shCapOff: '游戏的自动捕捉没开，异色出现了也不会抓',
       shRecSrc: '「攻略推荐」的名次来自 PokeCatch Online 攻略站「异色推荐」的「全部终局」排名（作者 EEEEEEEEdison）',
       shinyWild: '野生', shinyEggs: '孵蛋',
-      slWallet: (m, c) => `${m} ₽ · ${c} 币`, slCost: (c) => `每转 ${c} ₽`, slTabCost: (c) => `每转 ${c} ₽ × 倍率`, slSpins: () => '转', slSmall: '小奖', slAfford: (n, c) => `可转 ${n} 次${c == null ? '' : ` · ${c} 币`}`, slAffordH: '可转', slPaysH: '产出',
+      slWallet: (m, c) => `${m} ₽ · ${c} 币`, slCost: (c) => `每转 ${c} ₽`, slTabCost: (c) => `每转 ${c} ₽ × 倍率`, slSpins: () => '转', slSmall: '小奖', slTimes: (n) => `${n} 次`, slCoins: (c) => `${c} 币`, slAffordH: '可转', slPaysH: '产出',
       slBest: (k, c, w) => `按现在的钱得币最多：转到第 ${k} 次（最后一次中奖）就停，花 ${c} ₽，得 ${w} 币`,
       slPaysTip: (n, c, scan) => (scan ? `钱够转 ${n} 次；只算前 ${scan} 次，至少得 ${c} 币` : `钱够转 ${n} 次，转完共得 ${c} 币`),
       csSlots: '老虎机', csPachi: '弹珠台',
-      pcWon: '奖励统计', pcBalls: (n) => `进洞 ${n} 次`, pcWonNone: '还没有拿到奖品', pcNext: '后续进洞',
+      pcWon: '奖励统计', pcBalls: (n) => `进洞 ${n} 次`, pcNext: '后续进洞',
       pcAt: (n) => `第 ${n} 次进洞`, pcStone: '进化石',
       csPush: '推币机', puLocked: '打败卡洛斯联盟后开放推币机。', puClosed: '在游戏城打开推币机',
       puLand: '落点', puExact: '精确', puCal: '校准中', puRough: '不精确', puRecover: '重新校准中',
@@ -657,7 +661,7 @@
       puSync: '投币口没对上：刷新页面再打开推币机', puStopped: (why) => `自动投币已停止：${why}`, puAutoOdds: '先算完概率再投币',
       puWhy: { keep: '代币到了保留数', closed: '推币机没打开', hidden: '页面在后台', rules: '还没确认使用须知', lock: '游戏在别的标签页运行',
         gameauto: '游戏自带的自动投币开着', sync: '投币口的位置没对上', error: '出错了', board: '找不到推币机的画面', miss: '没等到投币时机', goal: '目标都拿到了', goalOne: '拿到一个目标，接着推其余目标' },
-      puOnTable: '台面上的奖品', puNoPrize: '台面上没有奖品', puFate: { win: '肯定能拿到', lose: '拿不到了', push: '正在推它', open: '还没定' },
+      puOnTable: '台面上的奖品', puFate: { win: '肯定能拿到', lose: '拿不到了', push: '正在推它', open: '还没定' },
       puNext: '接下来的奖品', puNextIn: (n) => `下一件还要投 ${n} 枚`, puTop: '大奖', puNoTop: (n) => `接下来 ${n} 件里没有大奖`,
       puAt: (n, m) => `第 ${n} 件 · 还要投 ${m} 枚`, puIn: (m) => `还要投 ${m} 枚`, puShiny: '异色',
       puGoal: '目标', puGoals: '目标', puGoalSet: '设为目标', puGoalClear: '取消目标', puGoalStop: '拿到后停止自动投币', puGoalsStop: '轮流推，全部拿到后停止自动投币', puGoalNone: '接下来没有这件奖品',
@@ -666,7 +670,7 @@
       puChanceIdle: (p) => `不推它时约 ${p}%`, puHopeless: '推进去约 0%，不推它了',
       puTiers: ['常见', '少见', '稀有', '传说', '至尊'], puGem: (type, tier) => `${type}宝石（${TEXT.zh.puTiers[tier] || ''}）`,
       eggNoSave: '尚未读取存档',
-      eggInc: '孵化器', eggIncEmpty: '孵化器为空', eggReady: '可孵化',
+      eggInc: '孵化器', eggReady: '可孵化',
       eggNext: '下一颗', eggNoParent: '培育屋中没有可生蛋的宝可梦', eggFrom: (p) => `亲代 ${p}`, eggBerry: (n) => `靛莓果加成 ${n} 颗`, eggGifts: (n) => `赠送蛋 ${n} 颗排在前面`,
       eggByTier: '各档下一颗异色蛋', eggLater: (n) => `接下来 ${n} 颗`,
       eggTiers: ['必中', '喂果', '异色亲代', '亲代+果'],
@@ -676,8 +680,8 @@
       twEggs: '对战塔的蛋', twEggWaiting: '待打开', twEggAt: (f) => `本周打到第 ${f} 层`,
       ugLocked: (b) => `获得${b}后开放`, ugNoSave: '在游戏里打开地下通道',
       ugToday: '今天', ugLeft: (n, of) => `还能派 ${n}/${of} 次`,
-      ugBay: (b) => `${b} 号栏位`, ugFree: '空闲', ugBack: '已回来，可领取', ugFloor: (f, of) => `第 ${f}/${of} 层`, ugIn: (d) => `${d}后回来`,
-      ugThen: (x) => `之后：${x}`, ugUnknownTheme: '通道未定',
+      ugBay: (b) => `${b} 号栏位`, ugBays: (list) => `${list.join('、')} 号栏位`, ugFree: '空闲', ugBack: '已回来，可领取', ugFloor: (f, of) => `第 ${f}/${of} 层`, ugIn: (d) => `${d}后回来`,
+      ugThen: (x) => `之后 ${x}`, ugUnknownTheme: '通道未定',
       ugPlan: '推荐队伍', ugCalc: '计算', ugRecalc: '重新计算', ugStop: '停止', ugCalcing: (p) => `计算中 ${p}%`,
       ugTeamsNone: '为每个栏位找出要派的队伍',
       ugTeamsStale: '已经过了一天，重新计算一下。', ugPlanFail: '计算失败，请重试。',
@@ -685,8 +689,7 @@
       ugLendNone: (n) => `好友能借的 ${n} 只${n > 1 ? '都' : ''}没有更好`,
       ugLendShut: { league: '打赢神奥联盟后才能借好友的', used: '好友的今天不能再借了', region: '好友的宝可梦来自你还没打赢联盟的地区，还不能借', port: '这次用的是游戏自己的模拟，算不了好友的' },
       ugNoneLeft: '今天的次数用完了。', ugNoTeam: '可派的宝可梦不足 3 只。', ugNoBay: '还没有栏位抽到下一条通道。',
-      ugDeep: (f) => `${f} 层`,
-      ugSendTo: (b) => `${b}现在派`, ugStart: (f) => `${f} 层出发`,
+      ugSendTo: (b) => `${b}现在派`,
       ugReach: (s, f, about) => `${s} → ${about ? '≈' : ''}${f} 层`,
       ugReachTip: '从这一层出发，打到这一层；带回的东西在出发时按编号就定了，照推荐的顺序派出就是这些',
       ugReachAboutTip: '估计：这支队伍几次抽样派遣平均打到的层数；收获由服务器在出发时抽',
@@ -702,14 +705,14 @@
       ugIfNext: (f) => `现在派出：到第 ${f} 层`, ugIfNextTip: '现在这支队伍派出后的结果',
       ugIfNth: (i, f) => `第 ${i} 个派出：到第 ${f} 层`, ugIfNthTip: '按推荐的顺序派出时，现在这支队伍的结果',
       ugInParty: '队伍中', ugBuddy: '伙伴', ugInCandy: '糖果工厂',
-      ugLog: '挖矿记录', ugLogNone: '还没有记录', ugLogDay: (d, today) => (today ? `${d}（今天）` : d), ugRuns: (n) => `共 ${n} 次`, ugLogPrev: '前一天', ugLogNext: '后一天',
+      ugLog: '挖矿记录', ugLogDay: (d, today) => (today ? `${d}（今天）` : d), ugRuns: (n) => `共 ${n} 次`, ugLogPrev: '前一天', ugLogNext: '后一天', ugLootMore: (n) => `还有 ${n} 种，点开看全部`, ugLootLess: '收起',
       ugLogGeodes: (n) => `带回 ${n} 个晶洞`,
       ugFloors: (fs) => `${fs}\u00a0层`,
-      ugStill: '还会拿到', ugGot: '带回',
+      ugStill: '还有', ugGot: '带回',
       ugFossil: '化石', ugFossilN: (n) => `已复活 ${n} 只`, ugFossilNext: '下一只异色', ugFossilAt: (k) => (k === 1 ? '就是下一只' : `往后第 ${k} 只`),
       ugGeodeNext: '晶洞接下来开出', ugGeodeHeld: (n) => `持有 ${n} 个`,
       ugRound: '都回来后再派', ugRoundOut: '这一轮都派出去了：等所有栏位都回来并领取后，再点「重新计算」', ugLaterTip: '估计：按游戏的抽法算出的机会',
-      ugAhead: '接下来的晶洞', ugAheadAt: (s) => `从第 ${s} 层出发`, ugAheadIf: (s, f) => `从第 ${s} 层出发 · 按到 ${f} 层算`, ugAheadNone: '这几层没有晶洞',
+      ugAhead: '接下来的晶洞', ugAheadRun: (s, f) => `${s}→${f} 层`, ugAheadNone: '这几层没有晶洞',
       ugAheadBestTip: (f) => `假定这一次能走到第 ${f} 层，从这层出发晶洞最值钱。队伍实际可能走不到那么深，带回的反而少：派遣以推荐队伍的出发层为准`,
       ugFossilOut: (n) => `探险中的队伍带回的 ${n} 只里就有`,
       btLegends: '传说', btElite: '精英·传说', btLeague: '精英·联盟', btGyms: '接下来要打的', btMega: '超级团体战',
@@ -727,7 +730,7 @@
       btBanSet: '应用禁用', btBanUndo: '还原禁用', btBanMine: '已禁用',
       btOpenNow: '开放中', btSealed: '封印未解', btTier: (r) => `精英 ${r}`, btMcap: (p) => `捕获 · 每胜 ${p}% 抓到`, btLeagueName: (r) => `${r}联盟`,
       btChroma: (p) => `精英 ✦ · 每胜 ${p}% 抓到`,
-      btMegaWeek: '本周传说超级团体战', btMegaNext: (w) => `传说超级团体战 · ${w} 开放`, btMegaCap: '捕获', btMegaPick: '要计算的阶', btMch: (c) => c, btMchTrainer: (who, c) => `训练家挑战 · ${who} · ${c}`, btShinyBoss: '异色',
+      btMegaWeek: '本周传说超级团体战', btMegaNext: (w) => `传说超级团体战 · ${w} 开放`, btMegaCap: '捕获', btMegaPick: '要计算的阶', btMchTrainer: (who) => `${who}的挑战`, btShinyBoss: '异色',
       btHere: '本章', btWayFrom: (c) => `从${c}打起`, btFighting: '这场对战正在进行，打完再应用', btStale: '有队员已不能上场，请重新计算', btMoved: '游戏里的队伍已换过，请重新计算', btChanged: '有队员的等级、等阶或招式变了，请重新计算',
       btSky: (a) => `按${a}计算`, btSkyFrom: (b, a) => `按${a}计算，从现在的章节进去会是${b}`, btSkyNow: (b, a) => `现在是${b}，胜率是按${a}算的，请重新计算`, btSkyThen: (b, a) => `开放时会是${b}，胜率是按${a}算的，请重新计算`,
       btNear: '差不多', btMainBack: '还原原来的队伍', btMainWas: '原来的队伍',
@@ -800,7 +803,7 @@
       castNo: (k) => ({ gem: '算不准什么时候拿到石头', run: '算不准打到第几层' }[k] || '算不准什么时候抓到'), castTill: (at, k) => `${at} 前${{ gem: '拿不到石头', run: '打不完' }[k] || '抓不到'}`, castThen: (why) => `之后算不准：${why}`,
       castTie: (names, swap) => `${names.join('、')}速度一样，${swap ? '换掉一只才能算' : '谁先动是随机的'}`,
       // The same on a fight's card, on Battles
-      castName: '离线预测', castOdds: (h, odds, shut) => `${shut ? `${shut} 关门前` : `离线 ${h} 小时`}抓到的机会：${odds}`, castSee: (k) => (k === 'run' ? '刷新看结果' : '刷新看时间'), castHere: '你现在不在这一场，进去后才能看时间',
+      castName: '离线预测', castOdds: (h, odds, shut) => `${shut ? `离线到 ${shut} 关门` : `离线 ${h} 小时`}抓到的机会：${odds}`, castSee: (k) => (k === 'run' ? '刷新看结果' : '刷新看时间'), castHere: '你现在不在这一场，进去后才能看时间',
       castHow: (k) => ({ gem: '刷新后，标题画面写着几点进去一定拿到石头', run: '刷新后，标题画面写着这一局几点打完、到第几层' }[k] || '刷新后，标题画面写着几点进去一定抓到'), castHalt: (why, k) => `算不准几点${k === 'gem' ? '拿到石头' : '抓到'}：${why}`,
       btCandySub: (type, best) => `今日 ${type}${best ? ` · 记录第 ${best} 层` : ''}`,
       btNoDay: '打开游戏的「活动」页后加载', btRunning: '糖果工厂这一局结束后再计算和应用',
@@ -822,32 +825,33 @@
       btWbNoLeft: '今天的攻击已用完', btWbDmg: (n) => `伤害 ${n}`, btWbTip: (lo, hi, s) => `实际在 ${lo} 到 ${hi} 之间（游戏随机 ±10%）；这支队伍撑 ${s} 秒`,
       btWbGame: '游戏自选', btWbNext: (k) => `第 ${k} 次`, btWbTotal: (k, total) => `今天 ${k} 次合计伤害 ${total}`, btWbGameTotal: (n) => `全按游戏自选是 ${n}`,
       help: {
-        cast: '关掉页面后，游戏会在你回来时补打离开的时间，最多 8 小时，每一场的骰子在你离开那一刻就定好。所以要在那一场里离开，标题画面的「继续」下面才写着几点后进去一定抓到（或拿到石头）、最晚几点，塔和工厂写着这一局几点打完、到第几层；提前进，后面就换成新的骰子。嫌等太久也可以这样换：进一次游戏再退出，时间重新算，可能更早，也可能更晚。',
+        cast: '关掉页面后，游戏会在你回来时补打离开的时间，最多 8 小时，每一场的骰子在你离开那一刻就定好。所以要在那一场里离开，标题画面的「继续」下面才写着几点后进去一定抓到（或拿到石头）、最晚几点，塔和工厂写着这一局几点打完、到第几层；提前进，后面就换成新的骰子。嫌等太久也可以这样换：进一次游戏再退出，时间重新算，可能更早，也可能更晚。\n不在那一场里时，只写抓到的机会；进去后，这里才有「刷新看时间」。',
         try: '自己配一支队打这一场：换人、改等阶和口味，看胜率和时间变多少。全在存档副本上算，存档不会改；升阶按练回 Lv.100 算，口味按喂满算。每只下面写着它的伤害占全队多少、攻击命中多少。\n「找最值得练的」：胜率不到 80% 时，从整个 PC 里找练得最少、又能到 80% 的队伍：先把全部宝可梦当成练满（等阶、等级、推荐口味），找出最强的一队，再换上练好的、少升几阶、少喂口味，只要胜率还保得住。到了 80%，就找单独练哪一只提升最大：同样从整个 PC 里挑，练满后换进队里试，写明换下谁，只列提升明显的。需要的宝石和方块都写在下面，低一级的宝石能合成多少也写上。\n「只用手上的材料」：只找现有的宝石和方块够用的练法，能合成的宝石也算。\n不想练哪只，就点它右边的 ×：它照现在的样子算，重新找别的，每一场都这样。名字列在按钮下面，点一下就算回来。',
         route: '每格是一步，下面是步数。金框是目标，绿线是重玩点，星星是野生异色那一场，白框是当前这一步。',
         mons: '点一下设为目标，再点取消；绿点是还没抓到，变淡是已经有了。自动按目标重玩时，走过最后一个目标就重玩本章。',
-        drops: '从开始挂这一章（或清零）起拿到的，按游戏自己的计数。商店买的道具和喂糖得到的经验不算。',
-        auto: '重玩本章：满足所选条件后重开本章，重玩前多走的步数在设置里调。追捕队列：按队列顺序跨章节去抓宝可梦、拿超级石。',
+        drops: '从开始挂这一章（或清零）起拿到的，按游戏自己的计数。商店买的道具和喂糖得到的经验不算；地下的收获不算在这里（在别的设备上领取的分不出来），看「地下」页的挖矿记录。',
+        auto: '重玩本章：满足所选条件后重开本章，重玩前多走的步数在设置里调。\n追捕队列：按队列顺序跨章节去抓宝可梦、拿超级石。',
         queue: '从上往下追，拖把手调整顺序，「排序」按地点重排。抓到一只，那一项就完成了。对战页「传说」的每一行和「精英 ✦」那一行也能加入：传说等它的区域开放就进去抓；精英 ✦ 换上胜率最高的队伍反复打，直到抓到异色。',
-        berries: '按目标稀有度吃果子：队列追捕时，吃最能让目标出现的那颗。保持生效：点亮的果子快用完时再吃一颗。',
+        berries: '按目标稀有度吃果子：队列追捕时，吃最能让目标出现的那颗。\n保持生效：点亮的果子快用完时再吃一颗。',
         roam: '打败地区冠军后出现，过一阵会换地方；离线时碰不到，开着游戏才会遇到。加入队列就会去追；打赢它的胜率和最佳队伍在「对战」的「传说」里算。',
-        dex: '已收录：得到过的种类，有其他形态（Mega 除外）也算，和游戏侧栏的图鉴数一致。已拥有：现在还留着的，有其他形态（Mega 除外）也算，和游戏图鉴页一致。\n缺的才能加入队列；靠升级进化得到的，会改为抓它的低阶。已有它的低阶、它自己野外又遇不到的，没有加入按钮，进化那只就行。赠送、化石、交换等只列出来。点一行看全部获取途径。\n勾选「形态」会把其他形态也列出来，但它们不单独计数；超级进化开放、卡洛斯解锁后，Mega 排在本体后面，和游戏图鉴一样。\n彩粉蝶每种花纹在图鉴里各占一格，勾选「形态」才全部列出，不勾时那一行是花园花纹。野生遇到和粉蝶蛹进化出的花纹看你所在的地区：遇到第一只彩粉蝶时设备的时区，每 30 天最多换一次；进化抽到已有的花纹时，改为本地区的下一种，都有了才暂停。其他花纹只能交换获得。',
-        stones: '游戏里的每块超级石，上方切换普通/异色，可以搜索，并按地区、获得状态和获得途径筛选；地区按它的宝可梦算。拿到过的，名字后面有绿色的球；下面一行是怎么拿到，点一行看全部途径。\n还没拿到的，再下一行是这一种（普通或异色）怎么掉：超级团体战从现在数起第几场打赢就掉，野生掉落还要赢几场，括号里是团体战什么时候出现。团体战每章一场，不定时出现，每次一小时，那一小时里有雾莲果生效就多留一小时；有的还要特定天气，要下雨或下雪的，当地自然下雨、下雪时也会出现；连着的几小时算同一场。Boss 有时是异色，拿到普通石后就一直是异色；打赢异色 Boss 才掉异色石。团体战输了也算一场，会掉的那一场输了就错过了，要等后面的。连续赢了很多场都没掉，之后每赢一场掉率都会提高一点。场数记在存档里，这次打不完，下次出现接着算。野生的成群出现时，每只各算一次掉落机会，所以还要赢的场数是平均值。\n野生掉落或章节超级团体战给的，可以加入追捕页的队列；卡洛斯联盟前加入的，等打完联盟才开始。\n拿到了还没用掉的（筛选「待使用」），再下一行是谁能用它，按游戏自己的规则：同色（升过阶的也行），不在培育屋、地下大洞穴或交换中。有能超级进化的，写等级最高的那只；只是暂时不在，写它在哪里；已经有这只超级宝可梦（同色），这块就用不上；一只都没有，写还需要哪一只：普通石可以把它（或它的低阶）加入队列，但已有这种宝可梦时队列不会再抓；异色石按「设为目标」，把这只宝可梦设为异色页的目标。',
+        dex: '已收录：得到过的种类，有其他形态（Mega 除外）也算，和游戏侧栏的图鉴数一致。\n已拥有：现在还留着的，有其他形态（Mega 除外）也算，和游戏图鉴页一致。\n缺的才能加入队列；靠升级进化得到的，会改为抓它的低阶。已有它的低阶、它自己野外又遇不到的，没有 + 按钮，进化那只就行。赠送、化石、交换等只列出来。点一行看全部获取途径。\n绿色的球是现在有，灰色的球是得到过、现在没有了。点 + 加入队列，再点一次移除。右边的数字是平均打多少场野生战斗遇到一次。\n勾选「形态」会把其他形态也列出来，但它们不单独计数；超级进化开放、卡洛斯解锁后，Mega 排在本体后面，和游戏图鉴一样。\n彩粉蝶每种花纹在图鉴里各占一格，勾选「形态」才全部列出，不勾时那一行是花园花纹。野生遇到和粉蝶蛹进化出的花纹看你所在的地区：遇到第一只彩粉蝶时设备的时区，每 30 天最多换一次；进化抽到已有的花纹时，改为本地区的下一种，都有了才暂停。其他花纹只能交换获得。',
+        stones: '游戏里的每块超级石，上方切换普通/异色，可以搜索，并按地区、获得状态和获得途径筛选；地区按它的宝可梦算。拿到过的有绿色的球；灰字是怎么拿到，点一行看全部途径。\n还没拿到的，名字下面先写这一种（普通或异色）还差多少：超级团体战从现在数起第几场打赢就掉，野生掉落还要赢几场，括号里是团体战什么时候出现。团体战每章一场，不定时出现，每次一小时，那一小时里有雾莲果生效就多留一小时；有的还要特定天气，要下雨或下雪的，当地自然下雨、下雪时也会出现；连着的几小时算同一场。Boss 有时是异色，拿到普通石后就一直是异色；打赢异色 Boss 才掉异色石。团体战输了也算一场，会掉的那一场输了就错过了，要等后面的。连续赢了很多场都没掉，之后每赢一场掉率都会提高一点。场数记在存档里，这次打不完，下次出现接着算。野生的成群出现时，每只各算一次掉落机会，所以还要赢的场数是平均值。\n野生掉落或章节超级团体战给的，可以加入追捕页的队列；卡洛斯联盟前加入的，等打完联盟才开始。\n拿到了还没用掉的（筛选「待使用」），再下一行是谁能用它，按游戏自己的规则：同色（升过阶的也行），不在培育屋、地下大洞穴或交换中。有能超级进化的，写等级最高的那只；只是暂时不在，写它在哪里；已经有这只超级宝可梦（同色），这块就用不上；一只都没有，写还需要哪一只：普通石可以把它（或它的低阶）加入队列，但已有这种宝可梦时队列不会再抓；异色石点「+」，把这只宝可梦设为异色页的目标。',
         shNext: '每场野生战斗都有编号，编号决定这一场是不是异色、球能不能抓住。战斗打到一半重开或换章，编号不算用掉。',
-        shList: '亮星：异色。暗星：要标题旁那种果子生效才是异色。右边是这一场选定的宝可梦。',
+        shList: '没有果子图标的，到那一场就是异色；有图标的，要那种果子生效才是，旁边写着什么时候用。变暗的在能安排到的地方都抓不到。右边是这一场选定的宝可梦。',
         shTargets: '下一只异色快到时，排在前面的目标优先。下面还可以给某一场单独选一只。添加时打开搜索框右边的「形态」，也能搜到其他形态（比如洛托姆的各种形态）。',
-        shOpts: '选定一只，这一场异色就只为它安排，之后再按目标来。\n「推荐」：异色目标、攻略推荐（奖牌上是攻略名次）、游戏标「稀有」的、野外很难遇到的（「难遇」：哪里都只占不到 5% 的遭遇，悬停看最多占多少）、特殊形态，和能超级进化的宝可梦（Mega 标志：悬停看能变成哪只超级宝可梦，要先进化的也写明）。已有异色的（标着「已有」，同一进化链的也算）排在没有的后面。\n没写条件的现在就能落到；带时段、天气或潮汐图标的，要等到那个时候。选定这样一只再打开「等条件再抓」，会先去联盟挂机，不用掉场次，到时再回来抓。\n「出现」后的百分比：这一场异色是这个形态的机会（每次重开重新抽）。列出的都抓得住。\n第二行开头的地区：这只异色计入哪个地区的异色图鉴（地区形态算它原本的物种）。金色是那里还没有它，抓到能多收一只；灰色是已经有了，或者不计入（传说、幻之宝可梦和交换任务的宝可梦）。悬停看那个地区收集了多少。\n果子图标：要先吃这种果子，灰色表示不会替你吃。樱子果、墨莓果、蕉香果、谜芝果改变出现哪只，不改变是不是异色；包里有的，才会列出吃了它才遇到的宝可梦。',
+        shOpts: '选定一只，这一场异色就只为它安排，之后再按目标来。\n推荐的在前：异色目标、攻略推荐（奖牌上是攻略名次）、游戏标「稀有」的、野外很难遇到的（「难遇」：哪里都只占不到 5% 的遭遇，悬停看最多占多少）、特殊形态，和能超级进化的宝可梦（Mega 标志：悬停看能变成哪只超级宝可梦，要先进化的也写明）。已有异色的（标着「已有」，同一进化链的也算）排在没有的后面。\n其他：这一场还能是的，都在「其他」下面。\n地区：只看计入这个地区异色图鉴的，不计入的只在「全部」里。只筛选这里的列表，异色定位照常。\n没写条件的现在就能落到；带时段、天气或潮汐图标的，要等到那个时候。选定这样一只再打开「等条件再抓」，会先去联盟挂机，不用掉场次，到时再回来抓。\n「出现」后的百分比：这一场异色是这个形态的机会（每次重开重新抽）。列出的都抓得住。\n第二行开头的地区：这只异色计入哪个地区的异色图鉴（地区形态算它原本的物种）。金色是那里还没有它，抓到能多收一只；灰色是已经有了，或者不计入（传说、幻之宝可梦和交换任务的宝可梦）。悬停看那个地区收集了多少。\n果子图标：要先吃这种果子，灰色表示不会替你吃。樱子果、墨莓果、蕉香果、谜芝果改变出现哪只，不改变是不是异色；包里有的，才会列出吃了它才遇到的宝可梦。',
         eggs: '根据存档推算孵化器里的蛋、下一颗蛋和之后的蛋。之后的蛋用档位的颜色标出怎样才是异色，按现在的亲代和靛莓果就是异色的会显示成异色。每颗新蛋用掉一次靛莓果加成，所以「喂果」的蛋等它成为下一颗时喂 1 颗就够。',
         twEggs: '每颗蛋孵出哪只异色已经定好，按打开顺序列出。得到新的异色后可能会变。',
-        slots: '数字是到下一次中奖还要转几次。绿色表示你的钱够转到那一次。卡片底部是钱够转几次 · 转完共得多少币；金框是其中币最多的倍率（悬停看转到第几次就停）。',
+        slots: '数字是到下一次中奖还要转几次。绿色表示你的钱够转到那一次。卡片底部是钱够转几次、转完共得多少币；金框是其中币最多的倍率（悬停看转到第几次就停）。',
         pachi: '中间的洞留住弹珠时会给一件道具，第几颗给什么是定好的。金框是好奖品，「…」后面是更往后的好奖品。',
         push: '游戏用固定的随机数决定接下来的奖品和掉落位置。抽到用不上的宝石时，会尽量换成同一档里能用的。你拥有的阿尔宙斯形态变了，传说宝石的属性也可能跟着变。胡地进化石另算，每计满 3300 枚从正中间掉下。',
-        ugToday: '派遣次数每天巴黎时间午夜恢复，每只宝可梦每天只能去一次。空闲栏位下面是现在的队伍派出后的结果。',
+        ugToday: '派遣次数每天巴黎时间午夜恢复，每只宝可梦每天只能去一次。空闲栏位里是现在的队伍派出后的结果。\n金色数字是传说和至尊晶洞所在的层数。',
         ugAhead: '每次探险掉什么，出发时由它的编号定好，和派谁、去哪条通道都无关，队伍只决定能走多深。这里按顺序列出今天剩下每一次会出的晶洞，传说和至尊晶洞标出层数。有派遣建议的，按建议的出发层，算到那支队伍能到的层数（后面几轮按各条通道的机会平均）。其余的假定能走到你到过的最深层，取晶洞最值钱的出发层；队伍实际可能走不到那么深，带回的反而少。派遣以推荐队伍的出发层为准。',
         ugFossil: '复活的化石是不是异色，由存档里的化石计数事先定好，所以能算出往后第几只是异色。',
-        ugGeode: '晶洞开出哪颗宝石，由存档里这一档已开的数量事先定好，所以能列出接下来每一颗。宝石从你拥有的宝可梦的属性里抽，抓到新属性后可能会变。金框比晶洞高一档，蓝框还会掉超级进化石，绿框是手上的晶洞现在开就会得到的。',
+        ugGeode: '晶洞开出哪颗宝石，由存档里这一档已开的数量事先定好，所以能列出接下来每一颗。宝石从你拥有的宝可梦的属性里抽，抓到新属性后可能会变。金框比晶洞高一档，蓝框还会掉超级进化石。亮着的是手上的晶洞现在开就会得到的，变淡的要等再拿到晶洞。',
+        ugLog: '每次派遣走了哪几层、几点出发、带回多少晶洞，点「+N」看队伍的名字和其他东西；日期下面是这一天的合计。至尊晶洞开出的超级石算在打开的那天。较早的记录只有晶洞。',
         ugPlan: '用照搬游戏代码的模拟（不存档）为每个栏位的下一条通道找出要派的队伍，同一只宝可梦不会派两次。灰色的现在派不出去，鼠标移上去看原因。\n每一次掉什么由编号定好，所以派哪几个栏位、按什么顺序派也一起挑好了：按编号顺序派，并用「应用」设好队伍顺序和出发层，结果才准。\n还会把今天剩下的每一次都排上：一轮派完，等所有栏位都回来再派下一轮，那时每条通道都已知道，重新计算就能挑出最合适的搭配。后面几轮的通道出发时才抽，就按游戏的抽法算出每条通道的机会，按期望安排队伍（晶洞按宝石的碎片标价算，不按分解所得算，传说和至尊另加），强队留给能多拿的那一次。\n每队最多带 1 只好友能借的，下面写着好友的名字：还是优先用自己的，能多带回一个晶洞以上才借。点「应用」才会借，派出后它当天不能再借。',
-        battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍；队伍里有向好友借的宝可梦，也算在内。传说区域、精英、超级团体战和精英联盟，自己的赢不满时还会看好友现在能借的 1 只：明显更好才用，点「应用」才会借。团体战还会从好友能借给你的宝可梦里挑最多 4 只，空位由训练家补上；借来的一开打，当天就不能再借。「应用」像在游戏里选队一样换上它，道馆和游荡神兽换的是主队伍，点「还原原来的队伍」就换回来。胜率旁边是模拟的局数和赢的局数，下面是赢一场的用时（按现在的游戏速度；团体战是打倒首领的回合数），胜率一样时选赢得更快的；写着「差不多」的，不比现在的队伍明显更好。「当前」是游戏现在会派上场的队伍，变灰的按规则不能上。一局都赢不了时，还会写出打得最远的一队，点「怎么练」就找练哪几只能赢。天气和昼夜会影响伤害，卡片上写着胜率按哪种算，变了会提示重新计算。传说区域的天气跟着你进去时所在的章节走；没进去时，按点「计算」那一刻所在的章节算。传说超级团体战在游戏预告下一场后就会列出，按开放时计算；卡片上可以点选要算的阶（捕获、精英 I 到 V、✦），打过的带 ✓。还没抓到的游荡神兽也列在「传说」里：在它现在所在的章节、它带来的天气下，队伍满血时遇到它来算，路上的对战不算在内。传说区域、章节的超级团体战和阿尔宙斯的捕获战要反复打：首领的血量不随上场的数量变，每只宝可梦都要轮流出手，弱的那只只会拖慢，所以推荐的队伍可能不满 6 只。打过的图也一样，挑又稳又快的队伍：全部打通后，「开荒」列出三张适合挂机的图，进入任意一张图后也会列出那张图。传说区域、游荡神兽、精英和超级团体战还会试禁用招式（只留能让对手中毒、灼伤或麻痹的招式），明显更好、另测 120 场仍然更好才列出，胜率按那 120 场算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。对战塔会试让等阶 II 及以下的宝可梦攻击招式只用能让对手中毒或灼伤的，同样的局数平均高 1 层以上才列出；对战塔每一局按开始时的禁用打到底，所以新的一局开始前「应用禁用」，开始后就可以「还原禁用」。追捕队列换队时不设禁用。',
+        battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍；队伍里有向好友借的宝可梦，也算在内。传说区域、精英、超级团体战和精英联盟，自己的赢不满时还会看好友现在能借的 1 只：明显更好才用，点「应用」才会借。团体战还会从好友能借给你的宝可梦里挑最多 4 只，空位由训练家补上；借来的一开打，当天就不能再借。「应用」像在游戏里选队一样换上它，道馆和游荡神兽换的是主队伍，点「还原原来的队伍」就换回来。有了结果后，名字旁的圆箭头是重新计算。胜率上面是赢的局数和模拟的局数，下面是赢一场的用时（按现在的游戏速度；团体战是打倒首领的回合数），胜率一样时选赢得更快的；写着「差不多」的，不比现在的队伍明显更好。「当前」是游戏现在会派上场的队伍，变灰的按规则不能上。一局都赢不了时，还会写出打得最远的一队，点「怎么练」就找练哪几只能赢。天气和昼夜会影响伤害，卡片上写着胜率按哪种算，变了会提示重新计算。传说区域的天气跟着你进去时所在的章节走；没进去时，按点「计算」那一刻所在的章节算。传说超级团体战在游戏预告下一场后就会列出，按开放时计算；卡片上可以点选要算的阶（捕获、精英 I 到 V、✦），打过的带 ✓。还没抓到的游荡神兽也列在「传说」里：在它现在所在的章节、它带来的天气下，队伍满血时遇到它来算，路上的对战不算在内。传说区域、章节的超级团体战和阿尔宙斯的捕获战要反复打：首领的血量不随上场的数量变，每只宝可梦都要轮流出手，弱的那只只会拖慢，所以推荐的队伍可能不满 6 只。打过的图也一样，挑又稳又快的队伍：全部打通后，「开荒」列出三张适合挂机的图，进入任意一张图后也会列出那张图。传说区域、游荡神兽、精英和超级团体战还会试禁用招式（只留能让对手中毒、灼伤或麻痹的招式），明显更好、另测 120 场仍然更好才列出，胜率按那 120 场算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。对战塔会试让等阶 II 及以下的宝可梦攻击招式只用能让对手中毒或灼伤的，同样的局数平均高 1 层以上才列出；对战塔每一局按开始时的禁用打到底，所以新的一局开始前「应用禁用」，开始后就可以「还原禁用」。追捕队列换队时不设禁用。',
       },
     },
     en: {
@@ -858,7 +862,7 @@
       noneAhead: 'No targets ahead', noneChapter: 'No targets here at this time and weather', noPicks: 'No targets yet: tap a Pokémon of this chapter',
       autoLabel: 'Auto', modes: { off: 'Off', replay: 'Replay chapter', chapter: 'After targets', items: 'After items', queue: 'Hunt queue' }, modeShiny: 'Shiny steering',
       modeTips: { chapter: 'Replay after passing the chapter’s last target', items: 'Replay after this run’s items; while the chapter has a special item (such as the Broken Tusks or the Adamant Orb), only its item steps count', steps: (n) => `Replay after step ${num(n)}`, queue: 'Hunt the queue in order, across chapters' },
-      modeStepA: 'Step', modeStepB: '', stepNum: 'Replay after this step', setTitle: 'Settings', setLang: 'Language', extra: 'Extra steps before a replay', extraUnit: '',
+      modeStepA: 'Step', modeStepB: '', stepNum: 'Replay after this step', setTitle: 'Settings', setLang: 'Language', extra: 'Add before replay', extraUnit: 'steps',
       pause: 'Pause', resume: 'Resume', autoOff: 'Auto off', autoPaused: 'Paused', lastRun: (m) => `Last: ${m}`, offHere: 'catchable here',
       extras: { berries: 'Berries kept on', drops: 'Coin drops' }, huntOff: 'No hunt running',
       modeFault: 'Stopped by an error; copy the details in Settings', tabFault: 'This page ran into an error; the others still work. Copy the details in Settings',
@@ -873,7 +877,7 @@
       updToast: (v) => `PokeCatch Tools ${v} is out: click "Update ${v}" at the top of the panel`, updUpToDate: (v) => `Up to date: ${v}`, updFail: 'Could not check for updates; try again later',
       updBlind: "Can't check here", updBarred: "The game's site keeps the script from checking for updates: Update opens the newest version",
       willReplay: (s) => `This run replays after step ${s}`, itemNext: (s, d) => `Next item step ${num(s)} · ${num(d)} to go`, replayIn: (d) => `Replays in ${num(d)} steps`,
-      special: 'Not tracked in events, leagues, the tower or legendary zones', specialWait: 'Goes on once you leave this event, league, tower or zone',
+      special: 'Once you leave, this shows the chapter’s run', placeBall: (p, n) => `${p} per Ball · ${n} thrown`, placeWins: (p) => `wins ${p}%`, specialWait: 'Goes on once you leave this event, league, tower or zone',
       loading: 'Waiting for the game…', noHook: 'Could not attach to the game. Reload the page.', paused: 'No targets for several runs; auto replay paused',
       tabLost: 'Running in another tab; changes made here are not saved',
       gamePaused: 'Game paused; automatic moves wait until it resumes',
@@ -893,7 +897,7 @@
       qNow: (c) => `Catchable now · ${c}`, qActive: (c) => `Hunting · ${c}`,
       qNeed: (w, c) => `Needs ${w} · ${c}`, qNeedAt: (w, c, at) => `Needs ${w} · ${c} · from about ${at}`, qNotSoon: 'Not within the next 24 hours',
       qNowhere: 'Not in any unlocked chapter', qRegionLocked: (r) => `${r} is not open yet; hunted once you get there`, tomorrow: 'tomorrow',
-      qRate: (n, b) => `about once every ${n} battles${b ? ', berries included' : ''}`,
+      qRate: (n, b) => `about once every ${n} battles${b ? ', berries included' : ''}`, dexEvery: ['1 in', 'battles'],
       qHunting: (n, c) => `Hunting ${n} · ${c}`, qWaitFront: (n) => `Finishing this run first, then ${n}`,
       qEat: 'Eat a rarity berry for the target', qEatTip: (names) => `While the queue hunts, eats the rarity berry (${names}) that brings its target most often`,
       qEatSoon: (b, a, c) => `eating a ${b}: ${a} → ${c}`, qEatNever: 'never', qEatRenew: (b) => `eating another ${b} to keep it going`,
@@ -903,13 +907,13 @@
       qPushFront: 'on the newest chapter', qBackFront: 'back to the newest chapter', qStayLoop: 'looping this chapter',
       qCaptureOff: "The game's auto capture is off, so nothing gets caught", qGot: (n, k) => `Caught ${n}! ${k} left in the queue`,
       qGotAll: (n, w) => `Caught ${n}! Queue done, ${w}`,
-      qFarm: (n, c) => `Farming the ${n} · ${c}`, qFarmNow: (c) => `Drops now · ${c}`, qFarmActive: (c) => `Farming · ${c}`, qDropLeft: (n, about) => `${about ? 'about ' : ''}${n} more wins`,
+      qFarm: (n, c) => `Farming the ${n} · ${c}`, qFarmNow: (c) => `Drops now · ${c}`, qFarmActive: (c) => `Farming · ${c}`, qDropLeft: (about) => [about ? 'about' : '', 'more wins'],
       qDropTip: (n, fam, about) => `${about ? 'about ' : ''}${n} more wins against a wild ${fam} where and when it drops${about ? '; each Pokémon of a Horde counts' : ''}`, qDropLocked: 'Drops after the Kalos League',
-      qTriesLeft: (n) => `${n} more tries`, qTriesTip: (n, g) => `Found ${n} tries from now, by the game's fixed rolls: each run started in that chapter is a try, at least ${g} battles apart`, qTryNow: (c) => `Can be tried now · ${c}`, qSpotGap: (n) => `next try in ${n} battles`,
-      qSpotWaits: 'found; go get it', qSpotWaitsTip: (p) => `Found; it waits at ${p}`, qSpotTeam: (p, team) => `${p} · needs ${team} in your team`, qSpotLocked: 'Found after the Kalos League',
+      qTriesLeft: ['', 'more tries'], qTriesTip: (n, g) => `Found ${n} tries from now, by the game's fixed rolls: each run started in that chapter is a try, at least ${g} battles apart`, qTryNow: (c) => `Can be tried now · ${c}`, qSpotGap: (n) => `next try in ${n} battles`,
+      qSpotWaits: 'found; go get it', qSpotWaitsTip: (p) => `Found; it waits at ${p}`, qSpotTeam: (p, team) => `${p} · bring ${team}`, qSpotLocked: 'Found after the Kalos League',
       qGotStone: (n, k) => `Got the ${n}! ${k} stones left`, qGotStoneAll: (n) => `Got the ${n}! Every stone in the queue is found`,
       stoneShinyName: (n) => `shiny ${n}`,
-      raidMin: 'Queue fights only if it wins at least', raidMinTip: 'Before a Mega Raid or a legendary zone, the queue simulates the fight and skips it below this win rate',
+      raidMin: 'Queue fights if it wins at least', raidMinTip: 'Before a Mega Raid or a legendary zone, the queue simulates the fight and skips it below this win rate',
       raidWait: (n) => `${n}: the Mega Raid is not in Battles yet; waiting`,
       raidSim: (n) => `${n}: finding its best Mega Raid team…`, raidSimWait: (n) => `${n}: waiting for the search in Battles`,
       raidGo: (n, p) => `${n}: best team in (${p}%), going there`,
@@ -918,30 +922,31 @@
       zoneSim: (n) => `${n}: finding the best team that can go in…`, zoneSimBare: (n) => `${n}: finding the zone’s best team…`,
       zoneTeamSet: (n, p) => `${n}: best team put in the zone, wins ${p}%`,
       zoneAside: (n, why) => `${n}: ${why}; skipped this hour`,
-      raidIn: (w, list) => `Mega Raid · ${w} · ${list}`, raidDrop: (n) => `drops on fight ${n} if won`, raidDropK: (k, n) => `${k}: drops on fight ${n} if won`,
+      raidIn: (w, list) => `Mega Raid · ${w} · ${list}`, raidDrop: ['fight', 'drops if won'], raidDropK: (k, n) => `${k}: drops on fight ${n} if won`,
       raidOut: (n, k) => `${n}: lost ${k} Mega Raids in a row; out for this time`, raidLeave: (n) => `${n}: Mega Raid done, leaving`,
-      raidShort: 'Mega Raid', raidOff: 'They come up once Mega Evolution is open and the Kalos League won', raidHere: (n, w) => `This chapter’s Mega Raid (${n}): ${w}`, listSep: ', ',
-      raidNow: (at) => `Up now · until ${at}`, raidNext: (at) => `Next ${at}`, raidNone: 'Not in the next 24 hours', raidLocked: (c) => `Comes up once you reach ${c}`, raidGone: 'Over (shiny stone found)',
+      raidShort: 'Raid', raidOff: 'They come up once Mega Evolution is open and the Kalos League won', raidHere: (n, w) => `This chapter’s Mega Raid (${n}): ${w}`, listSep: ', ',
+      raidNow: (at) => `Up now · until ${at}`, raidNext: (at) => (/^\d/.test(at) ? `Next ${at}` : at), raidNone: 'Not for 24 hours', raidLocked: (c) => `Comes up once you reach ${c}`, raidGone: 'Over (shiny stone found)',
       raidFighting: 'Fighting', raidSkipped: (why) => `Skipped this time: ${why}`, winsLeftK: (k, n, about) => `${k}: ${about ? 'about ' : ''}${n} more wins`, triesLeftK: (k, n) => `${k}: ${n} more tries`, raidAt: (w, when) => `${w} (${when})`,
       stoneKind: { normal: 'Normal', shiny: 'Shiny' },
-      dexAdd: 'Queue', dexIn: 'Queued', cardAdd: 'Add to queue', cardIn: 'In queue',
+      dexIn: 'Queued', takeOut: (s) => `${s}; press to remove`, cardAdd: 'Add to queue', cardIn: 'In queue',
       dexScope: 'Pokédex scope', dexNational: 'National', dexCurrent: 'Current region', dexOpen: 'Opened regions', dexLocked: 'not open', dexFilter: 'Status',
       dexAll: 'All statuses', dexMissing: 'Missing', dexHeld: 'Owned', dexLost: 'No longer owned', dexNever: 'Never registered', dexApart: 'In your other PC', dexOtherForm: 'Owned in another form',
       dexForms: 'Forms', dexFormsTip: 'List other forms too', dexSearch: 'Name or number', dexFilters: 'Filter',
       dexReg: 'Registered', dexRegHeld: 'Registered · owned', dexHeldN: (n) => `${n} owned`, dexListed: (n) => `${n} listed`, dexMons: 'Pokémon', dexStones: 'Mega Stones',
       dexShinies: 'Shiny Pokédex', sdGot: 'Registered', sdNeed: (n) => `${n} more`, sdNext: (n, p) => `${n} more raise the bonus to +${p}`, sdFull: 'Complete',
       sdTip: (per, max) => `Each tenth of a region’s Shiny Pokédex gives all that region’s shiny Pokémon +${per} stats, up to +${max}. A shiny counts once it was yours, evolved or traded since or not; legendaries, mythicals and trade-quest Pokémon don’t count.\n+3: one such shiny, evolved all the way, fills 3 of them.`,
-      sdLeft: (reg) => `Missing in ${reg}`, sdKinds: (n) => `${n}`, sdToGet: (n) => `${n} shinies complete it`, sdDone: (reg) => `The ${reg} Shiny Pokédex is complete`, sdSteer: 'Turn it on in Shiny',
+      sdLeft: (reg) => `Missing in ${reg}`, sdKinds: (n) => `${n}`, sdToGet: (n) => `${n} shinies complete it`, sdSteer: 'Turn it on in Shiny',
       sdWays: { evolve: 'Evolve a shiny you have', wild: 'Catch', egg: 'Hatch', other: 'Other ways' },
-      sdEvolve: (n, how) => `Evolve your shiny ${n}${how ? ` (${how})` : ''}`, sdCatch: (p) => `${p} catch rate`, sdTimes: (k) => `takes ${k}`,
-      sdEgg: (n, k, shiny) => `Daycare: eggs laid by a ${shiny ? 'shiny ' : ''}${n}, about 1 in ${k} shiny`, sdGain: (k) => `One fills ${k}`,
+      sdEvolve: (n, how) => `Evolve your shiny ${n}${how ? ` (${how})` : ''}`, sdCatch: (p) => `Catch ${p}`, sdTimes: (k) => `takes ${k}`,
+      sdEgg: (n, k, shiny) => `Daycare: eggs laid by ${shiny ? 'shiny ' : ''}${n} · about 1 in ${k} shiny`, sdGain: (k) => `One fills ${k}`,
       stoneGot: 'Found', stoneShiny: 'Shiny stone found', stoneNoWay: 'No known way yet', stoneWay: 'Way to get it', stoneNone: 'No Mega Stone matches',
       stoneMissing: 'Not found', stoneListed: (n) => `${n} listed`, stoneUnused: 'Unused', stoneCan: (n, lv) => `Can Mega Evolve: ${n} Lv.${lv}`, stoneHeldMega: (n) => `${n} owned already`,
-      stoneAway: { daycare: (n) => `${n} is at the Daycare; taken back, it can Mega Evolve`, under: (n) => `${n} is out in the Underground; back, it can Mega Evolve`, trade: (n) => `${n} is in a trade; with it called off, it can Mega Evolve` },
-      stoneNeed: (n, shiny) => `Needs a ${shiny ? 'shiny ' : ''}${n}`, stonePick: 'Target it', stonePicked: 'Targeted',
+      stoneAway: { daycare: (n) => `${n} is at the Daycare · can Mega Evolve once back`, under: (n) => `${n} is in the Underground · can Mega Evolve once back`, trade: (n) => `${n} is in a trade · can Mega Evolve once it is called off` },
+      stoneNeed: (n, shiny) => `Needs ${shiny ? 'a shiny' : /^[AEIOU]/.test(n) ? 'an' : 'a'} ${n}`, stonePick: 'Target', stonePicked: 'Targeted',
       stoneWays: { all: 'All ways', drop: 'Wild drops', spot: 'Item spots', raid: 'Mega Raids', story: 'Story', under: 'Underground', tower: 'Battle Tower', nurse: 'Daycare', push: 'Coin Pusher' },
-      dexVia: (n, how, own) => `Evolves from ${n} (${how})${own ? ` · own ${own}` : ''}`,
-      dexNone: 'Nothing in this scope matches', dexNoRoute: 'No regular source in opened chapters; check the game Pokédex for special methods',
+      stoneBy: { under: 'Supreme Geode', rank: (n, r) => `a ${n} to rank ${r}`, tower: (n) => `floor ${n}`, nurse: (n, k) => `${n}/${k} eggs`, hatch: (n) => `a ${n} egg`, push: (n, k) => `${n}/${k} dropped` },
+      dexVia: (n, how, own) => `Evolve ${own ? 'your ' : ''}${n} (${how})`,
+      dexNone: 'Nothing in this scope matches', dexNoRoute: 'No regular source in opened chapters (the game Pokédex has the special methods)',
       dexEvolve: (n) => `Evolves from ${n} (by hand)`,
       dexRoamDone: 'Roamer already caught; cannot hunt it again', dexWait: 'Waiting for conditions', qNoHunt: 'Never met in the wild', qEvolveHeld: (n) => `Evolve your ${n}`, dexBerryOff: (b) => `Not while ${b} works; back once it ends`,
       dexPrev: 'Previous', dexNext: 'Next', dexPage: (n, k) => `Page ${n}/${k}`, dexCard: 'Open the game’s Pokédex card',
@@ -949,7 +954,7 @@
       megaNames: { M: 'Mega {name}', XY: 'Mega {name} {xy}', P: 'Primal {name}' },
       phenom: 'Phenomenon', rare: 'Rare', phKinds: { grass: 'Rustling grass', dust: 'Dust cloud', shadow: 'Passing shadow', ripple: 'Rippling water' },
       noPhenom: 'No wild phenomenon in this run can give a target', qPhenom: (k, c) => `Phenomenon · ${k} · ${c}`,
-      secRoam: 'Roaming legendaries', roamNone: 'They appear after a region’s Champion', roamAllCaught: 'All caught',
+      secRoam: 'Roaming legends', roamNone: 'They appear after a region’s Champion', roamIn: (m) => `${m} min left`, roamLeft: (m) => `${m} min left`,
       roamAt: (c, m) => `${c} · moves in about ${m} min`, roamMoving: 'Moving…', roamHere: 'Roaming',
       qRoamMoving: (n) => `${n} is moving; waiting for it to land`,
       roamAway: (n, c) => `${n} is in ${c} now`, roamNotRun: (n) => `${n} is not on this run`,
@@ -970,24 +975,24 @@
       cxTeamSet: (n, p) => `${n}: best Elite ✦ team put in, wins ${p}%`,
       cxIn: (n, z, p, k) => `Elite ✦ · ${n} · ${z} · ${p}% · ${k} Balls`,
       cxOut: (n, k) => `${n}: lost ${k} Elite ✦ fights in a row; out for this hour`,
-      cxTries: (p, k) => `Elite ✦ · ${p}% a win · ${k} Balls thrown`, cxOpens: (at) => `opens ${at}`,
+      cxTries: ['', 'Balls thrown'], cxOpens: (at) => `opens ${at}`,
       cxAdd: 'Add to the hunt queue: it puts in the best team and fights until the catch',
       zoneDrops: (names, n) => `${names || `${n} Pokémon`} in its team can’t go in now (not in your PC, or kept out of this region), and going in would drop them from the team for good`,
       zoneBare: 'The zone has no team of its own, so going in would send your main team', zoneDropsFix: '; the queue first works out the best team that can go in, and puts it in when it wins often enough', zoneDropsAside: (why) => `; ${why}, so not this hour`,
       howGift: (p) => `Story gift · ${p}`, howEgg: (p) => `Story egg · ${p}`, howFossil: (i, p) => `Revive the ${i} · ${p}`,
       howDrop: (p, c) => `Egg found on a route · ${p}${c ? ` · ${c}` : ''}`, howAfter: (b) => `after ${b}`, howEggs: (n) => `hatch ${n} eggs at the daycare`,
       howTrade: (p, n) => `Trade · ${p} · for your ${n}`, howCasino: (c, n) => `${c} · ${n} coins`,
-      howLays: (n) => `Daycare: an egg laid by ${n}`, howFamily: (n) => `Daycare: an egg from the ${n} family`, howHatch: (n, w) => `Hatch a ${n} egg at the daycare · ${w} at the Day-Care Park when you tap to hatch`,
-      howHoney: 'Honey trees · a different place each day', howDaily: 'Appears in a different place each day', howPlate: (p) => `Give an Arceus the ${p} from its page`,
+      howLays: (n) => `Daycare: an egg laid by ${n}`, howFamily: (n) => `Daycare: ${n} family egg`, howHatch: (n, w) => `Hatch a ${n} egg at the daycare · ${w} at the Day-Care Park when you tap to hatch`,
+      howHoney: 'Honey trees · a different place each day', howDaily: 'Appears in a different place each day', howPlate: (p) => `Give an Arceus the ${p} · from its page`,
       howHoneyIn: (w) => `Honey trees · a different place each day · in ${w}`,
       howBoss: 'World boss · every Friday', howUnique: 'Unique Pokémon from events or gifts only', howLater: (p) => `${p} · chapter not unlocked yet`,
       howOnce: 'Once only', howChoice: (n) => `Choose one of ${n}, once only`, howRandom: (n) => `One of ${n} at random, once only`, howDone: 'Already claimed or used; no repeat from this source',
       howGone: 'Your save marks this boss beaten, so it won\'t appear again', howNormalOnly: 'Normal stone only',
       howStarter: (n) => `With ${n} as your starter`, howBlocked: 'Not for your current starter', howLocked: 'Not unlocked yet',
-      howMega: (n, s) => `Mega Evolve ${n} with the ${s}`, howMegaStory: (s, p) => `${s} · story · ${p}`, howMegaBoss: (s, p, n) => `${s} · story · ${p} · for beating ${n}`, howMegaUnder: (s) => `${s} · Supreme Geode in the Underground (after the Kalos League)`,
+      howMega: (n, s) => `Use the ${s} on ${n}`, howMegaStory: (s, p) => `${s} · story · ${p}`, howMegaBoss: (s, p, n) => `${s} · story · ${p} · for beating ${n}`, howMegaUnder: (s) => `${s} · Supreme Geode in the Underground (after the Kalos League)`,
       howMegaRaid: (p, w, s) => `Mega Raid · ${p} · ${w ? `in ${w}` : 'any weather'} · the boss cannot be caught; it may leave the ${s} (after the Kalos League)`,
       howMegaTrainer: (p, w, who, mon, s, shiny, sure) => `Trainer challenge · ${p} · ${who} sends out ${shiny ? 'a shiny ' : ''}${mon}, which cannot be caught · beating it ${sure ? 'gives' : 'may give'} the ${shiny ? 'shiny ' : ''}${s} · ${w ? `in ${w}` : 'any weather, during some weather periods'} (after the Kalos League)`,
-      howMegaDrop: (s, fam, at, w, p, hp, k) => `${s} · ${p} % chance from a wild ${fam} beaten${hp ? `, ${hp} % from a Horde of ${k}` : ''}${at ? ` (${at})` : ''}${w ? `, ${w} only` : ''} (after the Kalos League)`,
+      howMegaDrop: (s, fam, at, w, p, hp, k) => `${s} · ${p}% chance from a wild ${fam} beaten${hp ? `, ${hp}% from a Horde of ${k}` : ''}${at ? ` (${at})` : ''}${w ? `, ${w} only` : ''} (after the Kalos League)`,
       howMegaSpot: (s, p, team, w) => `${s} · item spot of ${p} · sometimes found with ${team} in your team${w ? `, ${w} only` : ''} (after the Kalos League)`, howMegaWaiting: (p) => `found; waiting at the item spot of ${p}`,
       howMegaRank: (s, n, r) => `${s} · Underground: raise a ${n} to rank ${r} (a shiny one gives the shiny stone; after the Kalos League)`,
       howMegaTower: (s, a, b, n) => `${s} · Battle Tower: reach floor ${a}, floor ${b} for the shiny one${n ? ` · best so far: floor ${n}` : ''} (after the Kalos League)`,
@@ -995,19 +1000,19 @@
       howMegaHatch: (s, n) => `${s} · Daycare: hatch a ${n} egg (a shiny one gives the shiny stone; after the Kalos League)`,
       howMegaPush: (s, n, k) => `${s} · Coin Pusher: every ${k} medals, one falls from the top middle slot; push it into a scoring bin (the one you lack first; with neither, 10% shiny) · ${n}/${k} dropped (after the Kalos League)`,
       howMegaLegend: (n, p) => `Legendary Mega Raid · Tuesdays after the Kalos League · while owning ${n}, its first step is the capture: each win has a ${p}% chance to catch it, and it is fought again on a miss; Elites I to V open once it is caught`, howWeek: 'this week’s boss',
-      howChroma: 'Shiny: the ✦ tier after Elite V, a Ball thrown on each win (1 % per Ball, once)', howChromaMega: 'Shiny: caught at the end of its Legendary Mega Raid, after the last tier (once)',
-      howChromaOf: (n) => `Shiny: once the shiny ${n} and this form are caught, catch it in its raid (1 % per Ball, once)`,
+      howChroma: 'Shiny: the ✦ tier after Elite V, a Ball thrown on each win (1% per Ball, once)', howChromaMega: 'Shiny: caught at the end of its Legendary Mega Raid, after the last tier (once)',
+      howChromaOf: (n) => `Shiny: once the shiny ${n} and this form are caught, catch it in its raid (1% per Ball, once)`,
       howCells: (a, n, k) => `Zygarde Cells: once you own ${a}, a wild Pokémon beaten in Kalos sometimes leaves one · ${n}/${k}`,
       howVivHere: (n, p, tier) => `Pattern of your part of the world · drawn for ${p} of those met wild or evolved from ${n} (${tier})`, howVivAway: 'Pattern of another part of the world · by trade only', vivTiers: ['Common', 'Uncommon', 'Rare'],
       howVivLocal: (n, list) => `Patterns of your part of the world, met wild or evolved from ${n}: ${list}`, vivShare: (l, p) => `${l.join(', ')} ${p}${l.length > 1 ? ' each' : ''}`, vivBase: 'Meadow Pattern',
       howRaidForm: (n) => `Shiny raid (Event tab) · on a day ${n} is the boss`,
       howTrim: (like, hate) => `Furfrou’s trim follows its tastes · favorite flavor: ${like} · disliked flavor: ${hate}`,
-      howSpiky: (a, p) => `Daycare: a Pichu egg laid by ${a} · ${p} % chance · one of each colour only; another hatches as XP`, howHorde: 'Always comes as a Horde (5 at once)', howFlip: 'then turn its card upside down',
+      howSpiky: (a, p) => `Daycare: a Pichu egg laid by ${a} · ${p}% chance · one of each colour only; another hatches as XP`, howHorde: 'Always comes as a Horde (5 at once)', howFlip: 'then turn its card upside down',
       shNextLabel: 'Next wild shiny', shToGo: (k) => `${k} to go`, shOn: 'A shiny is on now', shNone: (k) => `No shiny in the next ${k} wild battles`,
       shEta: (s) => `Due in about ${s}`, shPace: (n) => `${n} battles an hour`,
-      shHM: (h, m) => (h ? `${h} h ${m} min` : `${m} min`),
+      shHM: (h, m) => (h ? `${h} h ${m} min` : `${m} min`), shH: (h) => `${h} h`,
       shBerryOn: (b, m) => `${b} active, ${m} min left`,
-      shBerryNow: 'eating one now covers it', shBerryAt: (when) => `eat one ${when}`, shBerryLasts: 'the active one lasts', shBerryMiss: "can't be caught: not worth a berry",
+      shBerryNow: 'eat one now', shBerryAt: (when) => `eat ${when}`, shBerryIn: (s) => `eat in ${s}`, shBerryLasts: 'active one lasts', shBerryMiss: "can't be caught",
       shOnlyBerry: (b) => `shiny only while a ${b} is active`, shBerryHave: (b, n) => `${b} ×${n}`,
       shOnlyIn: (regs) => `shiny only in ${regs.join(', ')}`, shWhenAway: (regs) => ` (shiny only in ${regs.join(', ')})`,
       shAwayFirst: (k, regs) => `An earlier one, ${k} to go, is shiny only in ${regs.join(', ')}`,
@@ -1021,10 +1026,10 @@
       shStepHere: (s, k) => (k > 0 ? `Step ${s}, ${k} steps away` : 'At this step'), shNotRun: 'Not on this run', shShiny: 'Shiny',
       shTargets: 'Shiny targets', shSearch: 'Search a Pokémon to target its shiny', shOwned: 'shiny owned', shHave: 'owned', shOwnedFam: (n) => `Shiny ${n} owned (same family: it evolves or breeds into this one)`, shAdd: 'Add',
       shAuto: 'Steer to shinies', shAutoTip: (a) => `Steer to shinies: when the next shiny is within ${a} wild battles, moves to a chapter where it lands on a target and restarts at the right moment (the game's auto capture must be on). When a berry is needed to catch it or make it appear, eats one in time. Turn on Wait for its time under a pick, and that shiny is kept for it alone, idling in a League until its time of day or weather. A shiny still ahead on this run, or in battle now, is played out before the hunt queue or any other automatic move goes on.`,
-      shAutoPick: 'Pick for me', shAutoPickTip: (a) => `Pick for me: when the next shiny is within ${a} wild battles, has no pick and lands on no target, picks the top-ranked one in Worth it that can be caught (never one needing a Cheri, Bluk, Nanab or Enigma Berry). Change or cancel it anytime.`,
-      shCanBe: 'What it can be', shCanBeNone: 'Nothing can be caught', shIn: (k, s) => `in ${num(k)} battle${k === 1 ? '' : 's'}${s ? ` (about ${s})` : ''}`, shInNext: 'in the next battle', shInNow: 'on now', shWorking: 'Working out what this battle can be…', shLaterWorking: 'Working out the next 24 hours…', shNoCatch: "Can't be caught", shNoCatchTip: "Nothing steering can reach would catch this shiny now",
+      shAutoPick: 'Pick for me', shAutoPickTip: (a) => `Pick for me: when the next shiny is within ${a} wild battles, has no pick and lands on no target, picks the top-ranked guide pick that can be caught (never one needing a Cheri, Bluk, Nanab or Enigma Berry). Change or cancel it anytime.`,
+      shCanBe: 'What it can be', shCanBeNone: 'Nothing can be caught', shIn: (k, s) => `in ${num(k)} battle${k === 1 ? '' : 's'}${s ? ` (about ${s})` : ''}`, shInNext: 'in the next battle', shInNow: 'on now', shWorking: 'Working out what this battle can be…', shLaterWorking: 'Working out the next 24 hours…', shNoCatch: 'No catch', shNoCatchTip: "Nothing steering can reach would catch this shiny now",
       shNoneWhy: (k) => ({ none: 'No chapter in reach makes it a shiny', late: 'Too close for a restart to reach', ball: 'The one ball misses, even with capture berries' })[k],
-      shOptWorth: (k) => `Worth it ${k}`, shOptAll: (k) => `All ${k}`, shOptNoWorth: (k) => `No target or guide pick at this battle; All has ${k}`,
+      shOptAll: 'All', shOptRegs: 'Regions', shOptOthers: 'Others',
       shOptRec: (k, to) => `Guide rank ${k}${to ? `, evolves into ${to}` : ''}`,
       shOptMega: (to, m) => (to ? `Mega Evolves once evolved into ${to}: ${m}` : `Mega Evolves: ${m}`),
       shDexNew: (reg, n, all, need) => `Not yet in the ${reg} Shiny Pokédex: ${num(n)}/${num(all)} so far${need > 0 ? `; ${num(need)} more raise its bonus a step` : ''}`,
@@ -1036,8 +1041,8 @@
       shMissDraw: (names) => `${names.join(', ')}: this battle is another Pokémon wherever it appears`, shMissRate: (names) => `${names.join(', ')}: this battle is no shiny in its region`,
       shMissRoam: (names) => `${names.join(', ')}: a roamer holds its chapters, so it cannot be steered there`, shMissNone: (names) => `${names.join(', ')}: no route gives it now`,
       shMissBall: (names) => `${names.join(', ')}: the one ball does not hold in this battle`, shMissLate: (names) => `${names.join(', ')}: this battle is too close to steer`,
-      shMissLater: (names) => `${names.join(', ')}: this battle cannot be it now, only at the time of day or weather its row shows`, shPickWait: 'waits for its time', shClear: 'No weather', shLaterFrom: (a) => `from ${a}`, shLaterSpan: (a, b) => `${a}–${b}`,
-      shFresh: (a, b) => (a === b ? `battle ${a} after a restart` : `battles ${a}–${b} after a restart`), shFreshNow: 'restart now',
+      shMissLater: (names) => `${names.join(', ')}: this battle cannot be it now, only at the time of day or weather its row shows`, shPickWait: 'waits for its time', shClear: 'No weather', shDay: (at) => new Date(at).toLocaleDateString('en-US', { weekday: 'short' }), shLaterFrom: (a) => `from ${a}`, shLaterSpan: (a, b) => `${a}–${b}`,
+      shFresh: (a, b, inTip) => (a === b ? `battle ${a}` : `battles ${a}–${b}`) + (inTip ? ' after a restart' : ''), shFreshNow: 'restart now',
       shFar: (k, then) => `Next shiny: ${num(k)} to go; ${then}`, shFarBerry: (k, b, then) => `Next shiny, with a ${b}: ${num(k)} to go; ${then}`,
       shFarAt: (a) => `steering starts within ${a}`, shFarGo: (a, to) => `moving to ${to} within ${a}`, shFarPark: (a, place, at) => `idling in the ${place} within ${a} until ${at}`,
       shChoose: 'Pick', shUnchoose: 'Cancel', shChoiceOff: 'Takes effect with Steer to shinies on',
@@ -1056,11 +1061,11 @@
       shGot: (n) => `Caught a shiny ${n}! Removed from the shiny targets`, shCapOff: "The game's auto capture is off; a shiny would be missed",
       shRecSrc: "Guide ranks come from the All Endgame ranking of the PokeCatch Online guide's shiny priority page (by EEEEEEEEdison)",
       shinyWild: 'Wild', shinyEggs: 'Eggs',
-      slWallet: (m, c) => `${m} ₽ · ${c} coins`, slCost: (c) => `${c} ₽/spin`, slTabCost: (c) => `${c} ₽ × bet per spin`, slSpins: (n) => (n === 1 ? 'spin' : 'spins'), slSmall: 'Small', slAfford: (n, c) => `${n} ${n === '1' ? 'spin' : 'spins'}${c == null ? '' : ` · ${c} coins`}`, slAffordH: 'Afford', slPaysH: 'Pays',
+      slWallet: (m, c) => `${m} ₽ · ${c} coins`, slCost: (c) => `${c} ₽/spin`, slTabCost: (c) => `${c} ₽ × bet per spin`, slSpins: (n) => (n === 1 ? 'spin' : 'spins'), slSmall: 'Small', slTimes: (n) => `${n} ${n === '1' ? 'spin' : 'spins'}`, slCoins: (c) => `${c} coins`, slAffordH: 'Afford', slPaysH: 'Pays',
       slBest: (k, c, w) => `Most coins for your money: stop at spin ${k} (its last win), ${c} ₽ for ${w} coins`,
       slPaysTip: (n, c, scan) => (scan ? `Your money affords ${n} spins; counting the first ${scan}, they pay at least ${c} coins` : `Your money affords ${n} spins; they pay ${c} coins in all`),
       csSlots: 'Slots', csPachi: 'Pachinko',
-      pcWon: 'Prizes won', pcBalls: (n) => `${n} kept`, pcWonNone: 'Nothing won yet', pcNext: 'Next kept balls',
+      pcWon: 'Prizes won', pcBalls: (n) => `${n} kept`, pcNext: 'Next kept balls',
       pcAt: (n) => `${ordinal(n)} ball it keeps`, pcStone: 'Evolution stone',
       csPush: 'Coin Pusher', puLocked: 'The Coin Pusher opens once you beat the Kalos League.', puClosed: 'Open the Coin Pusher in the Game Corner',
       puLand: 'Landing', puExact: 'exact', puCal: 'calibrating', puRough: 'not exact', puRecover: 'recalibrating',
@@ -1071,7 +1076,7 @@
       puSync: 'Out of sync: reload the page, then open the Coin Pusher', puStopped: (why) => `Auto drop stopped: ${why}`, puAutoOdds: 'Dropping once the odds are worked out',
       puWhy: { keep: 'coins down to what you keep', closed: 'the Coin Pusher is not open', hidden: 'the page is in the background', rules: 'the rules are not acknowledged yet', lock: 'the game runs in another tab',
         gameauto: 'the game\'s own auto play is on', sync: 'the launcher position is out of sync', error: 'something went wrong', board: 'the Coin Pusher table is not on the page', miss: 'the medal never came to land on its spot', goal: 'every goal is won', goalOne: 'a goal is won; pushing the others' },
-      puOnTable: 'Prizes on the table', puNoPrize: 'No prize on the table', puFate: { win: 'Sure to be won', lose: 'Lost', push: 'Being pushed', open: 'Not settled yet' },
+      puOnTable: 'On the table', puFate: { win: 'Sure to be won', lose: 'Lost', push: 'Being pushed', open: 'Not settled yet' },
       puNext: 'Prizes to come', puNextIn: (n) => `next in ${n} medals`, puTop: 'Jackpots', puNoTop: (n) => `none in the next ${n}`,
       puAt: (n, m) => `${ordinal(n)} · in ${m} medals`, puIn: (m) => `in ${m} medals`, puShiny: 'shiny',
       puGoal: 'Goal', puGoals: 'Goals', puGoalSet: 'Set as goal', puGoalClear: 'Clear goal', puGoalStop: 'Auto drop stops once it is won', puGoalsStop: 'Pushed in turn; Auto drop stops once all are won', puGoalNone: 'Not among the prizes to come',
@@ -1080,7 +1085,7 @@
       puChanceIdle: (p) => `about ${p}% won unpushed`, puHopeless: 'about 0% won, left alone',
       puTiers: ['Common', 'Uncommon', 'Rare', 'Legendary', 'Supreme'], puGem: (type, tier) => `${TEXT.en.puTiers[tier] || ''} ${type} Gem`,
       eggNoSave: 'No save yet',
-      eggInc: 'Incubator', eggIncEmpty: 'Incubator is empty', eggReady: 'Ready',
+      eggInc: 'Incubator', eggReady: 'Ready',
       eggNext: 'Next egg', eggNoParent: 'Nothing here can breed', eggFrom: (p) => `from ${p}`, eggBerry: (n) => `Belue ×2: ${n} left`, eggGifts: (n) => `${n} gift ${n === 1 ? 'egg' : 'eggs'} ahead`,
       eggByTier: 'Next shiny egg by tier', eggLater: (n) => `Next ${n} eggs`,
       eggTiers: ['Sure', 'Berry', 'Shiny parent', 'Both'],
@@ -1090,7 +1095,7 @@
       twEggs: 'Battle Tower eggs', twEggWaiting: 'Unopened', twEggAt: (f) => `At floor ${f} this week`,
       ugLocked: (b) => `Opens after the ${b}`, ugNoSave: 'Open the Underground in the game',
       ugToday: 'Today', ugLeft: (n, of) => `${n} of ${of} left`,
-      ugBay: (b) => `Bay ${b}`, ugFree: 'Free', ugBack: 'Back, ready to collect', ugFloor: (f, of) => `floor ${f}/${of}`, ugIn: (d) => `back in ${d}`,
+      ugBay: (b) => `Bay\u00a0${b}`, ugBays: (list) => `${list.length > 1 ? 'Bays' : 'Bay'} ${list.join(', ')}`, ugFree: 'Free', ugBack: 'Back, ready to collect', ugFloor: (f, of) => `Floor ${f}/${of}`, ugIn: (d) => `Back in ${d}`,
       ugThen: (x) => `then ${x}`, ugUnknownTheme: 'tunnel not drawn yet',
       ugPlan: 'Teams', ugCalc: 'Work it out', ugRecalc: 'Again', ugStop: 'Stop', ugCalcing: (p) => `Working it out ${p}%`,
       ugTeamsNone: 'Finds the team each bay sends',
@@ -1099,9 +1104,8 @@
       ugLendNone: (n) => `Friends’ Pokémon (${n}) would bring no more`,
       ugLendShut: { league: 'Win the Sinnoh League to borrow friends’ Pokémon here', used: 'Friends’ Pokémon can no longer be borrowed today', region: 'Friends’ Pokémon are from regions whose League you have not won', port: 'Worked out by the game’s own simulation, which cannot weigh friends’ Pokémon' },
       ugNoneLeft: 'No expeditions left today.', ugNoTeam: 'Fewer than 3 Pokémon can go.', ugNoBay: 'No bay has drawn its next tunnel yet.',
-      ugDeep: (f) => `floor ${f}`,
-      ugSendTo: (b) => `${b}: send now`, ugStart: (f) => `from floor ${f}`,
-      ugReach: (s, f, about) => `floor ${s} → ${about ? '≈' : ''}${f}`,
+      ugSendTo: (b) => `${b}: send now`,
+      ugReach: (s, f, about) => `${s} → ${about ? '≈' : ''}${f}`,
       ugReachTip: 'From this floor down to that one; what a run brings is set by its number as it leaves, so this is it while sent in the plan’s order',
       ugReachAboutTip: 'Estimate: the floor this team gets to on average over sample runs; the server draws the loot as it leaves',
       ugReachLaterTip: 'Estimate: the floor this team gets to on average, by each tunnel’s chance',
@@ -1112,36 +1116,36 @@
       ugFromPick: (n) => `Pick start floor ${n} on the Underground screen`, ugFromSoon: (n) => `Start floor ${n} is picked once you open the Underground screen`, ugApplyStale: 'One of this team has gone or left the PC: work it out again.',
       ugMore: (n) => `${n} more today: work it out again once a bay leaves`, ugReplan: 'A bay drew a new tunnel: work it out again',
       ugMoved: 'Sent out of order, so the results changed: work it out again', ugChanged: 'A Pokémon in the plan has changed (level, form or moves): work it out again',
-      ugNth: (i) => `Send ${ordinal(i)}`,
+      ugNth: (i) => ordinal(i),
       ugIfNext: (f) => `If sent now: floor ${f}`, ugIfNextTip: 'What the current team gets if sent now',
       ugIfNth: (i, f) => `Sent ${ordinal(i)}: floor ${f}`, ugIfNthTip: 'What the current team gets when the bays go in the plan’s order',
       ugInParty: 'In party', ugBuddy: 'Buddy', ugInCandy: 'Candy run',
-      ugLog: 'Mining record', ugLogNone: 'No record yet', ugLogDay: (d, today) => (today ? `${d} (today)` : d), ugRuns: (n) => `${n} ${n > 1 ? 'runs' : 'run'}`, ugLogPrev: 'Day before', ugLogNext: 'Day after',
+      ugLog: 'Mining record', ugLogDay: (d, today) => (today ? `${d} (today)` : d), ugRuns: (n) => `${n} ${n > 1 ? 'runs' : 'run'}`, ugLogPrev: 'Day before', ugLogNext: 'Day after', ugLootMore: (n) => `${n} more: show all`, ugLootLess: 'less',
       ugLogGeodes: (n) => `${n} ${n === 1 ? 'geode' : 'geodes'}`,
       ugFloors: (fs, n) => `${n > 1 ? 'floors' : 'floor'} ${fs}`,
-      ugStill: 'Still to come', ugGot: 'Bringing back',
+      ugStill: 'To come', ugGot: 'Bringing back',
       ugFossil: 'Fossils', ugFossilN: (n) => `${n} revived`, ugFossilNext: 'Next shiny', ugFossilAt: (k) => (k === 1 ? 'the next one' : `the ${ordinal(k)} from now`),
       ugGeodeNext: 'Next from geodes', ugGeodeHeld: (n) => `${n} held`,
       ugRound: 'Once every bay is back', ugRoundOut: 'This round is out: once every bay is back and collected, work it out again', ugLaterTip: 'Estimate: each tunnel’s chance by how the game draws them',
-      ugAhead: 'Geodes ahead', ugAheadAt: (s) => `from floor ${s}`, ugAheadIf: (s, f) => `from floor ${s} · if down to ${f}`, ugAheadNone: 'No geodes on these floors',
+      ugAhead: 'Geodes ahead', ugAheadRun: (s, f) => `${s}→${f}`, ugAheadNone: 'No geodes on these floors',
       ugAheadBestTip: (f) => `If this run got down to floor ${f}, this start would bring the most in geodes. A team may not get that deep from here and bring less: send from the plan’s start floor`,
       ugFossilOut: (n) => `among the ${n} the expeditions out bring back`,
       btLegends: 'Legends', btElite: 'Elite legends', btLeague: 'Elite leagues', btGyms: 'Next to beat', btMega: 'Mega Raids',
       btLoops: 'Best to play again', btLoopFor: { xp: 'Most experience', both: 'Best overall', money: 'Most money' }, btLoopAny: 'Enter any chapter and it shows here too, to work out.',
       btTabs: { raid: 'Events', zone: 'Legends', elite: 'Elite', mega: 'Mega', league: 'Leagues', gym: 'Gyms' },
-      btCalc: 'Work it out', btRecalc: 'Again', btStop: 'Stop', btApply: 'Apply', btNow: 'Current', btBest: 'Best', btClose: 'Closest', btTrainGo: 'Train',
+      btCalc: 'Calc', btRecalc: 'Work it out again', btStop: 'Stop', btApply: 'Apply', btNow: 'Now', btBest: 'Best', btClose: 'Closest', btTrainGo: 'Train',
       btWorking: (p) => `Playing it out ${p}%`, btWon: (w, n) => `Won ${w} of ${n}`, btWonSecs: (w, n, s) => `Won ${w} of ${n}; a win takes about ${s} s`,
       btSecs: (s) => `~${s < 60 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`}`, btTurns: (n) => `~${n} turns`,
-      btSame: 'Best', btApplied: 'Applied', btNoWin: 'No wins', btAll: 'Work out all', btQueued: 'Queued',
+      btSame: 'Best', btApplied: 'Applied', btNoWin: 'No wins', btAll: 'Calc all', btQueued: 'Queued',
       btAwayIn: (s, d) => `${s} out on an expedition, back in ${d}; Apply once collected`, btAwayBack: (s) => `${s} back from the expedition; Apply once collected`, btAwayTag: 'On an expedition', btLentTag: (n) => (n ? `Borrowed from ${n}` : 'Borrowed from a friend'),
       btLoan: (who, mon, own) => `Borrows ${mon} from ${who || 'a friend'}; your own alone: ${own}`,
       btNoMons: 'No Pokémon can fight here', btFail: 'Could not work it out; try again', btNone: 'No fight to work out right now',
       btUpdWait: 'Reload the game to work it out',
       btBanHead: 'Move bans', btBanWith: 'With', btBanKeep: (m) => `only ${m}`, btBanKeepSt: (m) => `status moves: only ${m}`,
       btBanSet: 'Apply bans', btBanUndo: 'Put back', btBanMine: 'Banned',
-      btOpenNow: 'Open now', btSealed: 'Still sealed', btTier: (r) => `Elite ${r}`, btMcap: (p) => `Capture · ${p}% to catch per win`, btLeagueName: (r) => `${r} League`,
-      btChroma: (p) => `Elite ✦ · ${p}% to catch per win`,
-      btMegaWeek: 'Legendary Mega Raid of the week', btMegaNext: (w) => `Legendary Mega Raid · opens ${w}`, btMegaCap: 'Capture', btMegaPick: 'Step to work out', btMch: (c) => c, btMchTrainer: (who, c) => `Trainer challenge · ${who} · ${c}`, btShinyBoss: 'shiny',
+      btOpenNow: 'Open now', btSealed: 'Still sealed', btTier: (r) => `Elite ${r}`, btMcap: (p) => `Capture · ${p}% catch per win`, btLeagueName: (r) => `${r} League`,
+      btChroma: (p) => `Elite ✦ · ${p}% catch per win`,
+      btMegaWeek: 'Legendary Mega Raid of the week', btMegaNext: (w) => `Legendary Mega Raid · opens ${w}`, btMegaCap: 'Capture', btMegaPick: 'Step to work out', btMchTrainer: (who) => `${who}’s challenge`, btShinyBoss: 'shiny',
       btHere: 'This chapter', btWayFrom: (c) => `from ${c}`, btFighting: 'This fight is under way; apply once it is over', btStale: 'A team member can no longer fight; work it out again', btMoved: 'The team changed in the game; work it out again', btChanged: "A team member's level, rank or moves changed; work it out again",
       btSky: (a) => `Worked out for ${a}`, btSkyFrom: (b, a) => `Worked out for ${a}; going in from here: ${b}`, btSkyNow: (b, a) => `Now ${b}; worked out for ${a}. Work it out again`, btSkyThen: (b, a) => `When it opens: ${b}; worked out for ${a}. Work it out again`,
       btNear: 'About the same', btMainBack: 'Put team back', btMainWas: 'My team before',
@@ -1211,10 +1215,10 @@
       castOver: (k) => ({ gem: 'Closed: no stone', roam: 'Never met while the game is shut', fight: 'This fight is played to its end; no other is met while the game is shut' }[k] || 'Closed: no catch'),
       castNo: (k) => ({ gem: 'No telling when the stone drops', run: 'No telling how far this run goes' }[k] || 'No telling when it is caught'), castTill: (at, k) => `${{ gem: 'No stone', run: 'Not over' }[k] || 'No catch'} before ${at}`, castThen: (why) => `Past that there is no telling: ${why}`,
       castTie: (names, swap) => `${names.join(', ')} are equally fast: ${swap ? 'swap one out' : 'who goes first is random'}`,
-      castName: 'Offline forecast', castOdds: (h, odds, shut) => `Catch ${shut ? `before it closes at ${shut}` : `within ${h} h away`}: ${odds}`, castSee: (k) => (k === 'run' ? 'See how far' : 'See when'), castHere: 'You are not in this fight now; go in to see when',
+      castName: 'Offline forecast', castOdds: (h, odds, shut) => `Offline catch${shut ? `, shuts ${shut}` : ` within ${h} h`}: ${odds}`, castSee: (k) => (k === 'run' ? 'See how far' : 'See when'), castHere: 'You are not in this fight now; go in to see when',
       castHow: (k) => (k === 'run' ? 'Reloads: the title screen says when this run ends, and on which floor' : 'Reloads: the title screen says when to enter'), castHalt: (why, k) => `No telling when ${k === 'gem' ? 'the stone drops' : 'it is caught'}: ${why}`,
       btCandySub: (type, best) => `Today ${type}${best ? ` · record: floor ${best}` : ''}`,
-      btNoDay: 'Loads once you open the game’s Event page', btRunning: 'Work it out and apply once this Candy Factory run ends',
+      btNoDay: 'Open the game’s Event page to load it', btRunning: 'Calc and Apply once this Candy Factory run ends',
       btStep: (lv, r) => (r ? `Rank ${r}` : `Lv.${lv}`), btBar: (p) => `${p}% of its last bar`,
       btFloor: (n) => `Floor ${n}`, btFloors: (mean, top) => `floor ${mean} on average, ${top} at best`,
       btTower: 'Battle Tower', btTowerBest: (n) => `week's record: floor ${n}`, btTowerNone: 'No record this week', btTowerAt: (n) => `this run on floor ${n}`,
@@ -1225,7 +1229,7 @@
       btTowerBanStale: 'The save has changed since it was worked out (a run started, or bans were changed by hand): work it out again',
       btRaid: (r) => `${r} raid`, btRaidTries: (n) => `${n} ${n === 1 ? 'try' : 'tries'} today`, btRaidPityReady: 'ready', btRaidDone: 'Caught today',
       btDraw: 'Today’s draw', btDrawSub: (n) => `1 of ${n} raids`, btDrawTip: 'One raid a day, drawn from the regions whose League you have beaten', btDrawn: 'Drawn', btDrawReroll: '1 reroll left', btDrawRerolled: 'Rerolled today',
-      btRaidsIdle: (n) => `${n} raid${n === 1 ? '' : 's'}`, btRaidsLoad: 'Load once you open the game’s Event page',
+      btRaidsIdle: (n) => `${n} raid${n === 1 ? '' : 's'}`, btRaidsLoad: 'Open the game’s Event page to load them',
       btRaidNoAllies: 'Open this raid in the game once',
       btRaidWon: (w, n, turns) => `Won ${w} of ${n}, the boss down in ${turns} turns on average`, btRaidBusy: 'This raid is under way; apply once you leave it',
       btWbDay: (d, n) => `shield day ${d}/${n}`, btWbBoost: (x) => `×${x}`, btWbLeft: (n) => `${n} left today`, btWbCap: (left) => `catchable for ${left}`,
@@ -1233,32 +1237,33 @@
       btWbNoLeft: 'No attacks left today', btWbDmg: (n) => `${n} damage`, btWbTip: (lo, hi, s) => `${lo} to ${hi} as the game rolls it (±10%); this team holds ${s} s`,
       btWbGame: 'Game’s pick', btWbNext: (k) => `Attack ${k}`, btWbTotal: (k, total) => `Today’s ${k} attacks: ${total} damage`, btWbGameTotal: (n) => `The game’s own picks: ${n}`,
       help: {
-        cast: 'With the page closed, the game plays the time away once you are back, up to 8 hours of it, on dice set the moment you left. So once you have left from the fight itself, the title screen says under Continue from when on entering is a sure catch (or a sure stone), and by when, and, for the Battle Tower and the Candy Factory, when the run ends and on which floor; enter before that and the rest rolls new dice. That is also what to do when the wait is too long: enter once and leave again, and the time is another, sooner or later.',
+        cast: 'With the page closed, the game plays the time away once you are back, up to 8 hours of it, on dice set the moment you left. So once you have left from the fight itself, the title screen says under Continue from when on entering is a sure catch (or a sure stone), and by when, and, for the Battle Tower and the Candy Factory, when the run ends and on which floor; enter before that and the rest rolls new dice. That is also what to do when the wait is too long: enter once and leave again, and the time is another, sooner or later.\nWhile you are not in the fight only the chance is here; See when comes once you are.',
         try: 'Put together your own team for this fight: swap Pokémon, change ranks and tastes, and see what the chance and the time come to. All on a copy of your save, which stays as it is; a rank up counts as levelled back to 100, a taste as fed to the full. Under each Pokémon: its share of the team’s damage, and how many of its attacks hit.\nFind what to train: under 80%, it looks through your whole PC for the team that gets there with the least training. It takes every Pokémon as fully trained (rank, level, best taste), finds the strongest team, then puts in ones trained already and leaves out ranks and tastes for as long as the chance holds. From 80% on, it looks for the one Pokémon whose training helps the most: out of the whole PC too, each fully trained and put in the team, with whom it takes the place of; only those that clearly help are listed. The gems and Pokéblocks each takes are shown, with how many gems you can fuse from the tier below.\nStock only: it finds only training that the gems you hold, fused ones too, and your Pokéblocks are enough for.\nPress × on one you would rather not train: it counts as it is now, in every fight, and what to train is found again. It is listed under the button; press it there to train it again.',
         route: 'Each cell is a step, numbered below. A gold frame is a target, the green line is the replay point, the star is the wild shiny battle and the white frame is where you are.',
         mons: 'Click to target a Pokémon, again to drop it; a green dot is not caught yet, faded means you have it. Replaying on targets, the chapter replays after the last one.',
-        drops: 'What you’ve gained since this chapter started here (or since Reset), by the game’s own counters. Shop items and EXP from candies don’t count.',
-        auto: 'Replay chapter restarts this chapter once the chosen condition is met; set the extra steps before a replay in Settings. Hunt queue works through the queue in order across chapters, Pokémon and Mega Stones alike.',
+        drops: 'What you’ve gained since this chapter started here (or since Reset), by the game’s own counters. Shop items and EXP from candies don’t count, nor what the Underground brings, unless collected on another device: see the Mining record (Mining tab).',
+        auto: 'Replay chapter restarts this chapter once the chosen condition is met; set the extra steps before a replay in Settings.\nHunt queue works through the queue in order across chapters, Pokémon and Mega Stones alike.',
         queue: 'Hunted top to bottom; drag a handle to reorder, or Sort by place. Once one is caught, its entry is done. A Legends row or an Elite ✦ row on Battles can be queued too: a legend is hunted once its zone opens; at Elite ✦ the queue puts in the best team and fights until the shiny is caught.',
-        berries: 'Rarity berry: while the queue hunts, eats the berry that brings its target most often. Keep on: lit berries get another before they run out.',
+        berries: 'Rarity berry: while the queue hunts, eats the berry that brings its target most often.\nKeep on: lit berries get another before they run out.',
         roam: 'They appear after a region’s Champion is beaten and move every so often; none is met while the game is shut. Queue one to chase it. Battles, under Legends, works out your odds against each and the best team.',
-        dex: 'Registered: species you have ever had, in any form but a Mega, as the game’s sidebar counts them. Owned: those you still keep, in any form but a Mega, as the game’s Pokédex counts them.\nOnly missing species can be queued; one you get by levelling up queues its lower form. One a lower form you hold evolves into, never met in the wild itself, has no Queue button: evolve that one. Gifts, fossils and trades are listed only. Click a row for every source.\nForms lists the other forms too, which never count as entries of their own; once Mega Evolution is open and Kalos unlocked, each Mega sits right after its species, as in the game’s Pokédex.\nEach Vivillon pattern has its own Pokédex entry; tick Forms to list them all, otherwise its row is the Meadow Pattern. The patterns met wild or evolved from Spewpa depend on your part of the world: your device’s time zone at your first Vivillon, which can change only once every 30 days. A Spewpa that draws a pattern you already own evolves into the next one of your part of the world, and waits only once you own them all. The others come by trade only.',
-        stones: 'Every Mega Stone in the game, normal or shiny (the switch at the top), with a search and filters for region, status and way; the region is its Pokémon’s. A green ball after the name marks the ones found; the line below says how to get it, and a click on a row shows every way.\nFor one not found yet, the next line says which fight from now drops that kind in its Mega Raid, if you win it, and the wins still to go where wild Pokémon drop it, with when the raid comes up in brackets. There is one raid per chapter; it comes up now and then for an hour, and stays the next hour too if a Rowap Berry works at any time in it. Some need a given weather; those that need rain or snow also come up whenever it rains or snows there. Hours in a row are one raid. Its boss is sometimes shiny, and always once the normal stone is found; only a shiny boss drops the shiny stone. A raid fight counts even when lost: lose the one that would drop the stone and you wait for a later one. After a long run of wins without the stone, each further win raises its chance a little. The count is kept in your save: a raid not finished in time goes on from there the next time it comes up. In a Horde, each wild Pokémon has its own chance to drop the stone, so the wins still to go are an average.\nOne that wild Pokémon drop or a chapter’s Mega Raid gives can be added to the Hunt tab’s queue; added before the Kalos League, it starts once the League is won.\nFor one found and not used yet (the Unused status), the next line says who can take it, by the game’s own rules: its colour, ranked or not, not at the Daycare, out in the Underground or in a trade. Of those that can Mega Evolve now, the highest level; else one only away for now, and where; with that Mega of that colour owned already, the stone has no use; with none at all, the one still needed: for a normal stone it (or its lower form) can be queued, though not while you hold that species, which the queue counts as done; for a shiny stone, Target it makes that Pokémon a target on the Shiny tab.',
+        dex: 'Registered: species you have ever had, in any form but a Mega, as the game’s sidebar counts them.\nOwned: those you still keep, in any form but a Mega, as the game’s Pokédex counts them.\nOnly missing species can be queued; one you get by levelling up queues its lower form. One a lower form you hold evolves into, never met in the wild itself, has no + button: evolve that one. Gifts, fossils and trades are listed only. Click a row for every source.\nA green ball marks one you own, a grey ball one you had and no longer own. + adds one to the queue; press again to remove it. The number on the right: how many wild battles it takes on average to meet one.\nForms lists the other forms too, which never count as entries of their own; once Mega Evolution is open and Kalos unlocked, each Mega sits right after its species, as in the game’s Pokédex.\nEach Vivillon pattern has its own Pokédex entry; tick Forms to list them all, otherwise its row is the Meadow Pattern. The patterns met wild or evolved from Spewpa depend on your part of the world: your device’s time zone at your first Vivillon, which can change only once every 30 days. A Spewpa that draws a pattern you already own evolves into the next one of your part of the world, and waits only once you own them all. The others come by trade only.',
+        stones: 'Every Mega Stone in the game, normal or shiny (the switch at the top), with a search and filters for region, status and way; the region is its Pokémon’s. A green ball marks the ones found; the grey text says how to get it, and a click on a row shows every way.\nFor one not found yet, the line under its name says which fight from now drops that kind in its Mega Raid, if you win it, and the wins still to go where wild Pokémon drop it, with when the raid comes up in brackets. There is one raid per chapter; it comes up now and then for an hour, and stays the next hour too if a Rowap Berry works at any time in it. Some need a given weather; those that need rain or snow also come up whenever it rains or snows there. Hours in a row are one raid. Its boss is sometimes shiny, and always once the normal stone is found; only a shiny boss drops the shiny stone. A raid fight counts even when lost: lose the one that would drop the stone and you wait for a later one. After a long run of wins without the stone, each further win raises its chance a little. The count is kept in your save: a raid not finished in time goes on from there the next time it comes up. In a Horde, each wild Pokémon has its own chance to drop the stone, so the wins still to go are an average.\nOne that wild Pokémon drop or a chapter’s Mega Raid gives can be added to the Hunt tab’s queue; added before the Kalos League, it starts once the League is won.\nFor one found and not used yet (the Unused status), the next line says who can take it, by the game’s own rules: its colour, ranked or not, not at the Daycare, out in the Underground or in a trade. Of those that can Mega Evolve now, the highest level; else one only away for now, and where; with that Mega of that colour owned already, the stone has no use; with none at all, the one still needed: for a normal stone it (or its lower form) can be queued, though not while you hold that species, which the queue counts as done; for a shiny stone, + makes that Pokémon a target on the Shiny tab.',
         shNext: 'Every wild battle gets a number, and the number decides whether it is shiny and whether the ball holds. Leaving mid-battle doesn’t use the number up.',
-        shList: 'Bright star: shiny. Dim star: shiny only with the berry named in the header working. On the right: the Pokémon picked for that battle.',
+        shList: 'No berry icon: shiny as it is. With one: shiny only while that berry works, and the row says when to eat it. Dimmed: nothing in reach would be caught. On the right: the Pokémon picked for that battle.',
         shTargets: 'When a shiny is near, earlier targets go first. Below, you can also pick one for a single battle. To add another form (Rotom’s, say), turn on Forms beside the search.',
-        shOpts: 'Pick one, and that shiny is steered for it alone; then your targets take over again.\nWorth it: your shiny targets, guide picks (the medal is the guide rank), Pokémon the game ranks Rare, those the wild rarely gives (Scarce: under 5% of encounters wherever met; hover it for the most), special forms, and those that Mega Evolve, as they are or once evolved (the Mega symbol: hover it for which Mega). Shinies you already own (marked owned, family included) come after those you don’t.\nA row with no condition can be landed now; one with a time, weather or tide icon needs that condition first. Pick one of those and turn on Wait for its time, and steering idles in a League meanwhile, using up no battles, then comes back for it.\nThe chance after the name: how likely the shiny shows as that form (redrawn on each restart). Every row listed is caught.\nThe region starting the second line: the Shiny Pokédex this shiny counts in (a regional form counts as its species). Gold while that Shiny Pokédex lacks it, so catching it adds one; grey once it has it, or when it counts in none (legendaries, mythicals and trade-quest Pokémon). Hover it for that region’s count.\nA berry icon means eat that berry first; greyed, it won’t be eaten for you. Cheri, Bluk, Nanab and Enigma Berries change which Pokémon appears, not whether it’s shiny; a Pokémon only one of them brings is listed while that berry is in your bag.',
+        shOpts: 'Pick one, and that shiny is steered for it alone; then your targets take over again.\nWorth catching first: your shiny targets, guide picks (the medal is the guide rank), Pokémon the game ranks Rare, those the wild rarely gives (Scarce: under 5% of encounters wherever met; hover it for the most), special forms, and those that Mega Evolve, as they are or once evolved (the Mega symbol: hover it for which Mega). Shinies you already own (marked owned, family included) come after those you don’t.\nOthers: everything else this battle can be.\nRegions: only the shinies that count in that region’s Shiny Pokédex; those that count in none show under All. This filters the list alone; steering goes on as before.\nA row with no condition can be landed now; one with a time, weather or tide icon needs that condition first. Pick one of those and turn on Wait for its time, and steering idles in a League meanwhile, using up no battles, then comes back for it.\nThe chance after the name: how likely the shiny shows as that form (redrawn on each restart). Every row listed is caught.\nThe region starting the second line: the Shiny Pokédex this shiny counts in (a regional form counts as its species). Gold while that Shiny Pokédex lacks it, so catching it adds one; grey once it has it, or when it counts in none (legendaries, mythicals and trade-quest Pokémon). Hover it for that region’s count.\nA berry icon means eat that berry first; greyed, it won’t be eaten for you. Cheri, Bluk, Nanab and Enigma Berries change which Pokémon appears, not whether it’s shiny; a Pokémon only one of them brings is listed while that berry is in your bag.',
         eggs: 'The eggs in the incubator, the next egg and those after it, worked out from your save. Those after it carry the colour of the tier that makes them shiny, and show shiny when the parents and Belue charges in place already do. Each new egg uses up one Belue charge, so for a Berry egg one berry fed once it is the next egg is enough.',
         twEggs: 'Each egg’s shiny is already decided; listed in the order you open them. A new shiny can change them.',
-        slots: 'Numbers are spins until each win. Green: your money lasts that long. Each card ends with the spins your money affords · the coins they pay in all; gold marks the bet that pays the most (hover for the spin to stop at).',
+        slots: 'Numbers are spins until each win. Green: your money lasts that long. Each card ends with the spins your money affords and the coins they pay in all; gold marks the bet that pays the most (hover for the spin to stop at).',
         pachi: 'The middle hole sometimes keeps a ball and gives an item; what each kept ball gives is fixed. Gold marks a good prize; after the “…” come good prizes further on.',
         push: 'The game uses fixed rolls for each prize and where it falls. If a gem has no use, the game picks a usable type of the same tier when it can. Which forms of Arceus you own can change the Legendary Gems to come. Alakazite counts apart and falls from the middle every 3,300 medals.',
-        ugToday: 'Expeditions refill at midnight Paris time; each Pokémon can go once a day. Under a free bay: what its current team gets if sent now.',
+        ugToday: 'Expeditions refill at midnight Paris time; each Pokémon can go once a day. A free bay shows what its current team gets if sent now.\nGold numbers are the floors of Legendary and Supreme Geodes.',
         ugAhead: 'What an expedition brings is fixed by its number as it leaves, whoever goes and whichever tunnel; the team only decides how deep it gets. Listed in order: the geodes of each run left today, Legendary and Supreme ones by floor. A run with a team planned starts where the plan says and counts down to the floor that team gets (in a later round: on its tunnel’s odds). Any other counts as if down to your deepest floor yet, from the start whose geodes are worth the most; a team may not get that deep from there and bring less. Send from the plan’s start floor.',
         ugFossil: 'Whether a revived fossil is shiny is fixed in advance by the fossil count in your save, so the next shiny is known.',
-        ugGeode: 'Which gem a geode gives is fixed in advance by how many of that kind you have opened, so each one to come is listed. Gems are drawn from the types of the Pokémon you own, so a new type caught can change them. Gold: a tier above its geode; blue: a Mega Stone too; green: what the geodes you hold give now.',
+        ugGeode: 'Which gem a geode gives is fixed in advance by how many of that kind you have opened, so each one to come is listed. Gems are drawn from the types of the Pokémon you own, so a new type caught can change them. Gold: a tier above its geode; blue: a Mega Stone too. Bright: what the geodes you hold give now; faded: what later ones will.',
+        ugLog: 'The floors each expedition went, when it left and the geodes it brought back (+N shows its team’s names and the rest), with the day’s total under the date. A Mega Stone from a Supreme Geode counts on the day you open it. Older runs only have their geodes.',
         ugPlan: 'Uses a port of the game’s own simulation (nothing saved) to find the team each bay sends to its next tunnel, no Pokémon going twice. Faded ones cannot go now: hover for why.\nWhat a run brings is fixed by its number, so it also picks which bays send and in what order: send in the numbered order, with Apply setting the team order and start floor, for these results.\nIt also plans every run left today, round by round: once a round is sent, wait till every bay is back before sending the next, so every tunnel is known by then and working it out again finds the best match. The later rounds’ tunnels are drawn as the bays leave, so by how the game draws them each tunnel’s chance is worked out, and the teams are set to bring the most on those odds (each geode by its gem’s price in shards, not what breaking it gives, with extra for legendary and Supreme ones), a strong team waiting for the run it brings the most on.\nA team may take one your friends can lend, the friend’s name under it: your own come first, and it goes only where it brings a geode more. It is borrowed only once you press Apply, and cannot be borrowed again that day once sent.',
-        battle: 'Work it out simulates the fight on a copy of your save and finds the best team in your PC, with a friend’s Pokémon the team has borrowed. In a legend zone, Elite, Mega Raid or Elite League your own do not win every time, it also weighs one your friends can lend now: used only where it clearly does better, and borrowed only once you press Apply. For a raid it also picks up to 4 of those your friends can lend, trainers taking the places left; once the raid starts, the borrowed are used up for the day. Apply puts it in as the game’s team picker does; for a gym or a roaming legendary, as your main team, and Put team back undoes that. Beside each chance are the runs won and played; under it, the time a win takes (at the game speed set; for a raid, the turns to bring the boss down). Of teams winning as often the faster is picked; About the same marks one not clearly better than the team you have. Current is the team the game sends in now, those its rules leave out greyed. When no team wins a run, the one that gets furthest is shown as Closest, and Train looks for which of yours to train to win. Weather and night change some damage: a card says which its chance was worked out for, and when that has changed. A legend’s zone has the weather of the chapter you go in from; until you are in it, it is worked out for the chapter you are in as you press the button. The Legendary Mega Raid is listed once the game names the next one, worked out as when it opens; its card picks the step to work out (Capture, Elite I to V, ✦), those beaten ticked. The roaming legendaries still free are under Legends too: each met by a team at full health in the chapter it is in, in the weather it brings, the fights on the way there left out. Legend zones, the chapters’ Mega Raids and Arceus’s capture fight are played again and again: the boss has the same health however many come and each Pokémon takes its turn, so a much weaker one only slows the win, and the best team may be short of six. A chapter beaten already goes the same way, the surest and fastest team picked: with everything beaten, Gyms lists three to play again and again, and any other once you enter it. For legend zones, roaming legendaries, Elite and Mega Raids it also tries banning moves (keeping only those that can poison, burn or paralyse the foe) and lists the bans when they clearly help and still do on 120 other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). For the Battle Tower it tries cutting the damaging moves of Pokémon of rank II or below to those that can poison or burn, listed when the same runs go a floor higher on average; a Tower run keeps the bans its Pokémon held as it started, to its end, so Apply bans before a run starts, and once it has you can Put back. The hunt queue puts teams in without bans.',
+        battle: 'Calc simulates the fight on a copy of your save and finds the best team in your PC, with a friend’s Pokémon the team has borrowed. In a legend zone, Elite, Mega Raid or Elite League your own do not win every time, it also weighs one your friends can lend now: used only where it clearly does better, and borrowed only once you press Apply. For a raid it also picks up to 4 of those your friends can lend, trainers taking the places left; once the raid starts, the borrowed are used up for the day. Apply puts it in as the game’s team picker does; for a gym or a roaming legendary, as your main team, and Put team back undoes that. Once there is a result, the round arrow beside the name works it out again. Above each chance are the runs won and played; under it, the time a win takes (at the game speed set; for a raid, the turns to bring the boss down). Of teams winning as often the faster is picked; About the same marks one not clearly better than the team you have. Now is the team the game sends in now, those its rules leave out greyed. When no team wins a run, the one that gets furthest is shown as Closest, and Train looks for which of yours to train to win. Weather and night change some damage: a card says which its chance was worked out for, and when that has changed. A legend’s zone has the weather of the chapter you go in from; until you are in it, it is worked out for the chapter you are in as you press the button. The Legendary Mega Raid is listed once the game names the next one, worked out as when it opens; its card picks the step to work out (Capture, Elite I to V, ✦), those beaten ticked. The roaming legendaries still free are under Legends too: each met by a team at full health in the chapter it is in, in the weather it brings, the fights on the way there left out. Legend zones, the chapters’ Mega Raids and Arceus’s capture fight are played again and again: the boss has the same health however many come and each Pokémon takes its turn, so a much weaker one only slows the win, and the best team may be short of six. A chapter beaten already goes the same way, the surest and fastest team picked: with everything beaten, Gyms lists three to play again and again, and any other once you enter it. For legend zones, roaming legendaries, Elite and Mega Raids it also tries banning moves (keeping only those that can poison, burn or paralyse the foe) and lists the bans when they clearly help and still do on 120 other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). For the Battle Tower it tries cutting the damaging moves of Pokémon of rank II or below to those that can poison or burn, listed when the same runs go a floor higher on average; a Tower run keeps the bans its Pokémon held as it started, to its end, so Apply bans before a run starts, and once it has you can Put back. The hunt queue puts teams in without bans.',
       },
     },
   };
@@ -1347,7 +1352,9 @@
   let extraMax = clampExtra(store.get('extraMax', 2), 2);
   store.del('previewOpen');   // the encounter preview is gone
   store.del('ugAheadFrom');   // the geodes ahead's start floor pick is gone
-  let dropsOpen = store.get('dropsOpen', true) !== false;
+  store.del('shinyOptAll');   // the shiny list's switch between those worth catching and all is gone
+  // The chapter tab's parts that fold away: its Pokémon, and its drops
+  let monsOpen = store.get('monsOpen', true) !== false, dropsOpen = store.get('dropsOpen', true) !== false;
   // The Pokédex view lives only in this page: the national Pokédex, every status
   let dexScope = 'national', dexFilter = 'all', dexQuery = '', dexForms = false, dexPage = 0, dexOpen = null;
   // Its Pokémon, the regions' Shiny Pokédexes or its Mega Stones
@@ -1373,9 +1380,9 @@
   // Picks from what a shiny battle can be, one a battle, for the next few shinies: steering goes for a pick alone with
   // that shiny. id 0 is a pick you cancelled, which the automatic pick leaves alone; auto marks one it made; draws keeps
   // the draw berries a pick counts on (drawsOf drops any that is not one once the game's berry table is there, so a start
-  // before the game's modules keeps them). The list shows the lines worth catching, or all of them, for the shiny chosen
-  // above it. hold marks a pick of yours that waits for its time (holdFor). One battle keeps its first pick; the single
-  // pick v3.7 saved is read as a list of one.
+  // before the game's modules keeps them). hold marks a pick of yours that waits for its time (holdFor). One battle keeps
+  // its first pick; the single pick v3.7 saved is read as a list of one. The list to pick from is for the shiny chosen
+  // above it (shinyOptN), of one region's Shiny Pokédex or, with shRegion empty, of all.
   const keyLike = (k) => typeof k === 'string' && /^[\w-]{1,40}$/.test(k);
   function choiceOf(v) {
     if (!v || !Number.isInteger(v.n) || v.n < 0 || !Number.isInteger(v.id) || v.id < 0 || typeof v.who !== 'string') return null;
@@ -1383,7 +1390,7 @@
     return { n: v.n, id: v.id, who: v.who, ...(v.auto === true && { auto: true }), ...(draws.length && { draws }), ...(v.hold === true && v.id > 0 && v.auto !== true && { hold: true }) };
   }
   let shinyChoices = [store.get('shinyChoice', null)].flat().map(choiceOf).filter((c, i, all) => c && all.findIndex((x) => x && x.n === c.n && x.who === c.who) === i);
-  let shinyAutoPick = store.get('shinyAutoPick', false) === true, shinyOptN = null, shinyOptPage = 0, shinyOptAll = store.get('shinyOptAll', false) === true;
+  let shinyAutoPick = store.get('shinyAutoPick', false) === true, shinyOptN = null, shinyOptPage = 0, shRegion = String(store.get('shRegion', '') || '');
   // The switch that eats a shiny berry for a battle only a berry makes shiny, its pending click, tries and state
   let berryAuto = store.get('berryAuto', false) === true, berryQueued = null, berryRun = { n: -1, tries: 0 }, berryState = null;
   let catchQueued = null, catchRun = { n: -1, tries: 0 }, catchState = null;   // the capture berry steering eats
@@ -1938,6 +1945,8 @@
     } catch { return null; }
   }
   const cond = (k) => { try { const c = NS.DAYTIME.cond(k); return { icon: c.icon, name: condName(k, c.name) }; } catch { return { icon: '', name: k }; } };
+  // The game's own text without its emoji, for a line of the panel's pixel type
+  const noEmoji = (s) => s.replace(/\p{Extended_Pictographic}\ufe0f?\s*/gu, '');
   const weatherInfo = (k) => { try { const i = NS.WEATHER.info(k); return { key: k, icon: i.icon, name: condName(k, i.name) }; } catch { return { key: k, ...cond(k) }; } };
 
   // ---------- Phenomena: rustling grass, dust clouds, passing shadows, rippling water ----------
@@ -2433,8 +2442,8 @@
   // device upside down (Malamar, CONFIG.FLIP_EVOLUTIONS)
   const evolveHow = (steps) => steps.map((s) => {
     const time = NS.CONFIG?.TIME_EVOLUTIONS?.[s.to], skies = Array.isArray(s.weather) ? s.weather : [];
-    return (s.item ? itemName(s.item) : `Lv ${s.level}`) + (time ? ' ' + cond(time).icon : '') +
-      (skies.length ? ' ' + skies.map((w) => cond(w).icon).join('/') : '') +
+    return (s.item ? itemName(s.item) : `Lv ${s.level}`) + (time ? ' ' + cond(time).name : '') +
+      (skies.length ? ' ' + skies.map((w) => cond(w).name).join('/') : '') +
       (NS.CONFIG?.FLIP_EVOLUTIONS?.[s.to] ? ' · ' + T().howFlip : '') + (s.party ? ' + ' + rawName(s.party) : '');
   }).join(' → ');
   // The nearest lower form held now on the side of a region, which can evolve before the queue brings another
@@ -2803,20 +2812,21 @@
     } catch {}
     return out;
   }
+  // A place a stone is found at, with its region when that is another; the region alone for anywhere in it
+  const gemPlace = (a) => (a.reg && a.name === '*' ? regionName(a.reg) : a.reg && a.reg !== curRegion() ? `${regionName(a.reg)} · ${tr(a.name)}` : tr(a.name));
   // The text of a source kalosHow adds; howMethodText falls back to it
   function dexMethodText(h) {
     const t = T(), stone = () => tr(itemName(h.gem)), name = (o) => rawName(o), sky = (k) => (k ? cond(k).name : '');
     const or = lang === 'zh' ? '或' : ' or ', and = lang === 'zh' ? '和' : ' and ';
-    const at = (a) => (a.reg && a.name === '*' ? regionName(a.reg) : a.reg && a.reg !== curRegion() ? `${regionName(a.reg)} · ${tr(a.name)}` : tr(a.name));
     switch (h?.k) {
       case 'mega': return t.howMega(name(h.base), stone());
       case 'megaStory': return h.bossId ? t.howMegaBoss(stone(), `${placeName(h.ch)} · ${tr(h.s.name)}`, name(h.bossId)) : t.howMegaStory(stone(), `${placeName(h.ch)} · ${tr(h.s.name)}`);
       case 'megaUnder': return t.howMegaUnder(stone());
       case 'megaDrop': {
         const pct = (p) => Math.round(p * 1000) / 10, horde = hordeOdds(h.rate);
-        return t.howMegaDrop(stone(), h.fam.map(name).join(or), h.at.map(at).join(' / '), sky(h.when), pct(h.rate), horde && pct(horde), hordeSize());
+        return t.howMegaDrop(stone(), h.fam.map(name).join(or), h.at.map(gemPlace).join(' / '), sky(h.when), pct(h.rate), horde && pct(horde), hordeSize());
       }
-      case 'megaSpot': return t.howMegaSpot(stone(), at(h.at), h.team.map(name).join(and), sky(h.when)) + (h.waiting ? ` · ${t.howMegaWaiting(at(h.at))}` : '');
+      case 'megaSpot': return t.howMegaSpot(stone(), gemPlace(h.at), h.team.map(name).join(and), sky(h.when)) + (h.waiting ? ` · ${t.howMegaWaiting(gemPlace(h.at))}` : '');
       case 'megaRank': return t.howMegaRank(stone(), name(h.base), h.rank);
       case 'megaTower': return t.howMegaTower(stone(), h.floor, h.shiny, h.top);
       case 'megaNurse': return t.howMegaNurse(stone(), name(h.base), h.need, h.have, h.shinyHave);
@@ -2855,7 +2865,9 @@
   // For display, a spot that is off gives its rate while its conditions hold; the berry note stays with spots on now,
   // since the game reports the share of an entry it leaves out without the berries
   const shownRate = (s) => (s?.on ? spotRate(s) : s?.offExp > 0 ? s.offExp / runCost(s.offUpto) : 0);
-  const rateText = (s) => { const r = shownRate(s); return r > 0 ? ' · ' + T().qRate(Math.max(1, Math.round(1 / r)), s.on && !s.st && !s.ph && berryOn(regionOfCh(s.ch))) : ''; };
+  // How many battles one comes in, none when it has no rate
+  const rateEvery = (s) => { const r = shownRate(s); return r > 0 ? Math.max(1, Math.round(1 / r)) : null; };
+  const rateText = (s) => { const n = rateEvery(s); return n ? ' · ' + T().qRate(n, s.on && !s.st && !s.ph && berryOn(regionOfCh(s.ch))) : ''; };
   // Of the chapters where a queued Pokémon can be caught now, go where it comes most often per battle played, or for a
   // stone where its drop is rolled most often (rolls, hordes counted).
   // Other queued Pokémon the same runs meet count half, as long as the first one keeps at least half its best
@@ -3485,11 +3497,12 @@
     return r.unlocked && !r.caught && r.at && r.at.until > gameNow() && Number.isInteger(ch) && ch >= 0 &&
       ch <= (ADV().unlocked | 0) && regionOpen(regionOfCh(ch)) ? ch : null;
   }
-  // Where a free roamer is and about how long it stays there (at: its S.roam.at), null while it moves
-  function roamStay(at) {
+  // About how many minutes a free roamer stays where it is (at: its S.roam.at), and that with the place; null while it moves
+  function roamMins(at) {
     const ms = Number.isInteger(at?.ch) ? at.until - gameNow() : 0;
-    return ms > 0 ? T().roamAt(placeName(at.ch), Math.ceil(ms / 60000)) : null;
+    return ms > 0 ? Math.ceil(ms / 60000) : null;
   }
+  const roamStay = (at) => { const m = roamMins(at); return m == null ? null : T().roamAt(placeName(at.ch), m); };
   const isRoamer = (id) => !!ROAM()?.GROUPS?.some((g) => g.ids?.includes(id));
   // A roamer has no spawn table. Each run of the chapter the save puts it in meets it once, and a run built
   // before it moved still meets it on the node that holds it.
@@ -5768,17 +5781,17 @@
     try { key = NS.Game.regionOfDex(id) || null; } catch {}
     return key && { key, d: null, got: false };
   }
-  // The rows of what battle n can catch: those worth catching (the pick, the targets in order, the guide's
-  // recommendations by rank, then the Rare ones, those the wild rarely gives, special forms, then those that Mega Evolve
-  // as they are or once evolved; on a tie, those needing no berry, then those caught now before those caught later) or,
-  // with all, every line after them; with both counts. Past the pick and the targets, all those whose shiny the save
-  // lacks come before those it holds, its own or its family's: the shiny stat bonus grows with the species of a
-  // region's Shiny Pokédex, so a second one adds nothing. With later, the lines battle n gives in reach only at another
-  // time of day, weather or tide in the next 24 hours join (ahead), each at its earliest moment. Then those only draw
-  // berries in the bag give now (drawWorlds), each with the berries it needs (draws), fewest first. opts holds every
-  // option so found.
-  function shinyRows(n, mult = 1, all = false, later = false) {
-    if (!shinyPass) return withShiny(() => shinyRows(n, mult, all, later));
+  // The rows of what battle n can catch, those worth catching first (worth: how many): the pick, the targets in order,
+  // the guide's recommendations by rank, then the Rare ones, those the wild rarely gives, special forms, then those that
+  // Mega Evolve as they are or once evolved; on a tie, those needing no berry, then those caught now before those caught
+  // later. Every other line follows. Past the pick and the targets, all those whose shiny the save lacks come before
+  // those it holds, its own or its family's, in either part: the shiny stat bonus grows with the species of a region's
+  // Shiny Pokédex, so a second one adds nothing. With later, the lines battle n gives in reach only at another time of
+  // day, weather or tide in the next 24 hours join (ahead), each at its earliest moment. Then those only draw berries in
+  // the bag give now (drawWorlds), each with the berries it needs (draws), fewest first. opts holds every option so
+  // found.
+  function shinyRows(n, mult = 1, later = false) {
+    if (!shinyPass) return withShiny(() => shinyRows(n, mult, later));
     const id = choiceFor(n), pick = id == null ? null : lineBase(id), opts = [], lines = [], seen = new Set();
     const take = (list) => { for (const x of list) if (!seen.has(x.base)) { seen.add(x.base); lines.push(x); } };
     let ahead = [];
@@ -5788,15 +5801,15 @@
       take(shinyLines(o.filter((x) => x.reach && (x.ok || x.berry))));
       if (later && !draws.length) take(shinyLines(ahead = shinyLater(n, mult).filter((x) => x.ok || x.berry)));
     }
-    const worth = lines.filter((x) => x.target != null || x.rec || x.rare || x.scarce != null || x.form != null || x.mega || x.base === pick);
+    const good = (x) => x.target != null || !!x.rec || x.rare || x.scarce != null || x.form != null || !!x.mega || x.base === pick;
     // Past the pick and the targets, a shiny held, its own or its family's, sorts after every one not held
     const heldMemo = new Map(), held = (x) => { if (!heldMemo.has(x)) heldMemo.set(x, shinyHeld(x) ? 1 : 0); return heldMemo.get(x); };
-    const rows = (all ? lines : worth).sort((a, b) => (b.base === pick) - (a.base === pick)
+    const rows = lines.sort((a, b) => good(b) - good(a) || (b.base === pick) - (a.base === pick)
       || (a.target ?? 1e9) - (b.target ?? 1e9) || held(a.id) - held(b.id) || (a.rec?.rank ?? 1e9) - (b.rec?.rank ?? 1e9) || b.rare - a.rare
       || (b.scarce != null) - (a.scarce != null) || (b.form != null) - (a.form != null) || !!b.mega - !!a.mega
       || (a.draws?.length || 0) - (b.draws?.length || 0) || (a.at ?? 0) - (b.at ?? 0)
       || b.ok - a.ok || b.p - a.p || a.id - b.id);
-    return { rows, opts, ahead, worth: worth.length, all: lines.length, pick };
+    return { rows, opts, ahead, worth: rows.filter(good).length, pick };
   }
   // Why battle n catches nothing where steering can put it, from shinyRows' options: no place makes it shiny ('none'), a
   // restart reaches none in time ('late'), or the one ball misses whatever it can be there, capture berries included ('ball')
@@ -7019,7 +7032,9 @@
   // reach the bag: the game keeps each one's [held, used] count in S.mega (g normal, s shiny), and their sum only grows.
   // EXP has no counter: each team member's level and progress is read every tick, with xpForNext for the levels in
   // between, so EXP lost at the level cap does not count, nor EXP over a reading candies were fed in (dropFed). Kept in
-  // cc-drops: a reload carries on for the same trainer and chapter.
+  // cc-drops: a reload carries on for the same trainer and chapter. What the Underground brought is no drop of the
+  // chapter's: ugRecord tells it at each reading, and the start of each count moves up by as much, so the record needs
+  // nothing more; the mining record shows it.
   const DROP_COUNTS = ['battles', 'caught', 'hatched', 'earned', 'coinIn'];
   const dropsState = (v) => (v && typeof v === 'object' && typeof v.who === 'string' && Number.isFinite(v.at) && Number.isFinite(v.xp)
     && v.base && typeof v.base === 'object' && v.team && typeof v.team === 'object' ? v : null);
@@ -7045,7 +7060,11 @@
   // rather than the candies counting. One sold does the same.
   const dropCandies = () => Object.fromEntries([...Object.keys(NS.CONFIG?.EXP_CANDIES || {}), 'rare-candy'].map((k) => [k, heldCount(k)]));
   const dropFed = (seen, now, held) => !!seen?.held && Object.entries(held).some(([k, n]) => (seen.held[k] || 0) + (now.items[k] || 0) - (seen.items[k] || 0) > n);
-  let dropSeen = null;
+  let dropSeen = null, dropsWas = null;   // dropsWas: the record a reset put aside, for its undo
+  const dropsLess = (base, took) => {
+    base.earned += took.earned;
+    for (const k of ['items', 'megas']) for (const [id, n] of Object.entries(took[k])) base[k][id] = (base[k][id] || 0) + n;
+  };
   function dropCounts() {
     const S = NS.Game.S, st = S.stats || {}, out = { items: {}, megas: {} };
     for (const k of DROP_COUNTS) out[k] = Math.max(0, Math.floor(+st[k] || 0));
@@ -7068,8 +7087,10 @@
     return Math.max(0, sum);
   }
   function trackDrops() {
-    const adv = ADV(), S = NS.Game.S, who = trainerKey(), before = JSON.stringify(drops);
-    if (!drops || drops.who !== who || (!special(adv) && drops.ch !== dropCh(adv.chapter))) {
+    const adv = ADV(), S = NS.Game.S, who = trainerKey(), before = JSON.stringify(drops), now = dropCounts();
+    const took = part('expedition log', () => ugRecord(now)), fresh = !drops || drops.who !== who || (!special(adv) && drops.ch !== dropCh(adv.chapter));
+    if (took && dropsWas) dropsLess(dropsWas.base, took);
+    if (fresh) {
       dropSeen = null;
       // A fresh start waits until the game has played any time away, which belongs to before it
       if (catchUpOwed()) {
@@ -7080,19 +7101,20 @@
       drops = { who, ch: special(adv) ? null : dropCh(adv.chapter), at: Date.now(), base: dropCounts(), xp: 0, team: {}, bought: {} };
     }
     // A counter the game started over counts again from nought
-    const now = dropCounts(), base = drops.base;
+    const base = drops.base;
     for (const k of DROP_COUNTS) if (!Number.isFinite(base[k])) base[k] = now[k]; else if (now[k] < base[k]) base[k] = 0;
     for (const k of ['items', 'megas']) {
       if (!base[k] || typeof base[k] !== 'object') base[k] = { ...now[k] };
       for (const [id, n] of Object.entries(base[k])) if (!((now[k][id] || 0) >= n)) base[k][id] = 0;
     }
+    if (took && !fresh) dropsLess(base, took);
     // What each shop took since the last reading bought the items that came in with it (dropShops)
     const shops = dropShops(), seen = dropSeen, held = dropCandies();
     const bought = drops.bought && typeof drops.bought === 'object' ? drops.bought : (drops.bought = {});
     dropSeen = { items: now.items, paid: shops.map(([paid]) => paid(S)), held };
     if (seen) {
       const came = {};
-      for (const [id, n] of Object.entries(now.items)) if (n > (seen.items[id] || 0)) came[id] = n - (seen.items[id] || 0);
+      for (const [id, n] of Object.entries(now.items)) if (n > (seen.items[id] || 0)) came[id] = n - (seen.items[id] || 0) - (took?.items[id] || 0);
       shops.forEach(([, list], i) => {
         let left = dropSeen.paid[i] - seen.paid[i];
         for (const e of list.filter((e) => came[e.id] >= e.n).sort((a, b) => b.price - a.price)) {
@@ -7115,7 +7137,7 @@
     if (JSON.stringify(drops) !== before) store.set('drops', drops);
   }
   // What came in so far: the counts, the items not bought and the Mega Stones ([key, shiny, n]) by how many came in, and
-  // the shinies caught or hatched since the start
+  // the shinies caught or hatched since the start (an expedition's fossil is neither)
   function dropGains() {
     if (!drops) return null;
     const now = dropCounts(), base = drops.base, out = { ms: Math.max(0, Date.now() - drops.at), xp: Math.round(drops.xp) };
@@ -7124,15 +7146,16 @@
       .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
     out.items = gained('items', drops.bought);
     out.megas = gained('megas').map(([id, n]) => [id.replace(/\*$/, ''), id.endsWith('*'), n]);
-    out.shiny = (NS.Game.S.mons || []).filter((m) => m.shiny && +m.caughtAt >= drops.at).length;
+    const under = UGC()?.PLACE ?? null;
+    out.shiny = (NS.Game.S.mons || []).filter((m) => m.shiny && +m.caughtAt >= drops.at && m.where !== under).length;
     return out;
   }
   // Starts the record over. Returns its undo: the former record, read up to the reset, goes on with the EXP and purchases
-  // since added; its other counts come from the game's own counters, which never stopped. Nothing once another chapter or
-  // trainer has begun a record of its own.
+  // since added; its other counts come from the game's own counters, which never stopped, less what the Underground
+  // brought meanwhile (dropsWas). Nothing once another chapter or trainer has begun a record of its own.
   function resetDrops() {
     trackDrops();
-    const was = drops;
+    const was = dropsWas = drops;
     drops = null;
     trackDrops();
     return () => {
@@ -7143,7 +7166,7 @@
         was.xp += now.xp; was.team = now.team;
         for (const [id, n] of Object.entries(now.bought)) was.bought[id] = (was.bought[id] || 0) + n;
       }
-      drops = was;
+      drops = was; dropsWas = null;
       store.set('drops', drops);
     };
   }
@@ -7541,12 +7564,14 @@
   }
   // The share more a friend's Pokémon brings on an expedition, by how close you two are
   const ugShare = (m) => { try { return +NS.FriendLend.lootBonus(m) || 0; } catch { return 0; } };
-  // An expedition's loot (ugTally) as the game pays it: with a friend's Pokémon along, that friend's share more money,
-  // shards and items (s.fb, up to a half as collecting checks it), each amount the likeliest, as the part of a piece left
-  // over is drawn on collecting
+  // How many times its money, shards and items an expedition pays: with a friend's Pokémon along, that friend's share more
+  // (s.fb, up to a half as collecting checks it)
+  const ugTimes = (s) => (s.fb > 0 && s.fb <= 0.5 ? 1 + s.fb : 1);
+  // An expedition's loot (ugTally) as the game pays it, each amount the likeliest, as the part of a piece left over is
+  // drawn on collecting
   function ugPaid(s, sum) {
-    if (!(s.fb > 0 && s.fb <= 0.5)) return sum;
-    const more = (n) => Math.round(n * (1 + s.fb));
+    const by = ugTimes(s), more = (n) => Math.round(n * by);
+    if (by === 1) return sum;
     return { ...sum, money: more(sum.money), shards: more(sum.shards), items: Object.fromEntries(Object.entries(sum.items).map(([id, n]) => [id, more(n)])) };
   }
   // The loot of floors from..to added up as the game pays it out
@@ -8310,14 +8335,28 @@
   // An expedition counts once it is over (back, or recalled), by its id, with the floors the game credits it as it is
   // collected (ugSettled). It is kept as a run under the game day it left on (Underground.dayKey: days turn at midnight
   // Paris time, as the day's expeditions do) with its Pokémon (each with the rank it went at), floors, tunnel, start
-  // floor and time, the last UG_LOG_RUNS of them; and its Pokémon as a team (by their uids, in any order, for this
-  // trainer) keep that team's deepest floor, with the tunnel, start floor and day of that run, and how many times the
-  // team went. Collecting takes it out of its bay, so it is read on each look and once more just before the game's
-  // Collect button acts. A record from before runs were kept starts them from each team's deepest run; one from before
-  // ranks were kept has none (0).
+  // floor, time and what it brought, the last UG_LOG_RUNS of them; and its Pokémon as a team (by their uids, in any order,
+  // for this trainer) keep that team's deepest floor, with the tunnel, start floor and day of that run, and how many times
+  // the team went. What it brought is worked out as it comes back and set to what the game paid once it is collected
+  // (ugTook). A Mega Stone from a Supreme Geode goes under the day it was opened. A record from before runs were kept
+  // starts them from each team's deepest run; one from before ranks were kept has none (0).
   const UG_LOG_TEAMS = 40, UG_LOG_SEEN = 50, UG_LOG_RUNS = 300;
   // The game day of a time, '' while the game cannot tell
   const ugDayOf = (ms) => { try { const d = NS.Underground.dayKey(ms); return typeof d === 'string' ? d : ''; } catch { return ''; } };
+  // What a run brought besides its geodes, each left out while there is none: money m, shards s, items i ({ id: n }),
+  // fossils f ({ species: n }, a shiny one's with a trailing *) and the plates new to you p ({ type: tier }). null for a run
+  // recorded before they were kept, or a malformed one.
+  function ugLootOf(v) {
+    const out = {}, plain = (x) => typeof x === 'object' && !Array.isArray(x), ok = (n) => Number.isInteger(n) && n >= 0;
+    if (!v || !plain(v)) return null;
+    for (const k of ['m', 's']) if (v[k]) { if (!ok(v[k])) return null; out[k] = v[k]; }
+    for (const [k, id] of [['i', /^[\w-]+$/], ['f', /^\d+\*?$/], ['p', /^\w+$/]]) {
+      const list = plain(v[k] ?? {}) ? Object.entries(v[k] ?? {}) : [['', -1]];
+      if (!list.every(([x, n]) => id.test(x) && ok(n) && (k !== 'p' || n < UG_GEODES.length))) return null;
+      if (list.length) out[k] = Object.fromEntries(list);
+    }
+    return out;
+  }
   function ugLogOf(v) {
     const ok = !!v && typeof v === 'object' && Array.isArray(v.teams) && Array.isArray(v.seen), int = (x, min) => Number.isInteger(x) && x >= min;
     const str = (x) => (typeof x === 'string' ? x : ''), monsOk = (ms) => Array.isArray(ms) && ms.length > 0 && ms.every((m) => m && int(m.id, 1));
@@ -8332,18 +8371,24 @@
     // A run read before the game is up may have no day yet: ugLogDays asks again
     const runs = !ok ? [] : Array.isArray(v.runs) ? v.runs.filter((r) => r && typeof r.k === 'string' && monsOk(r.mons) && int(r.floors, 0))
       : out.teams.filter((e) => e.at > 0).sort((a, b) => a.at - b.at).map((e) => ({ d: ugDayOf(e.at), who: e.who, k: e.k, mons: e.mons, floors: e.best, th: e.th, from: e.from, at: e.at }));
-    out.runs = runs.slice(-UG_LOG_RUNS).map((r) => ({ d: str(r.d), who: str(r.who), k: r.k, mons: mons(r.mons), floors: r.floors, th: str(r.th), from: from(r.from), at: at(r.at), g: geodes(r.g) }));
+    out.runs = runs.slice(-UG_LOG_RUNS).map((r) => ({ d: str(r.d), who: str(r.who), k: r.k, mons: mons(r.mons), floors: r.floors, th: str(r.th), from: from(r.from), at: at(r.at), g: geodes(r.g), b: ugLootOf(r.b) }));
+    out.stones = (ok && Array.isArray(v.stones) ? v.stones : []).filter((x) => x && typeof x.k === 'string' && typeof x.d === 'string').slice(-UG_LOG_SEEN)
+      .map((x) => ({ d: x.d, who: str(x.who), k: x.k, s: x.s === true }));
     return out;
   }
-  let ugLog = ugLogOf(store.get('ugLog', null)), ugLogAt = null;
-  // A trainer's runs by the game day they left on, the latest day first, each day's deepest first
+  let ugLog = ugLogOf(store.get('ugLog', null)), ugLogAt = null, ugLootOpen = null;   // the day shown, and the bay or run whose loot shows whole
+  // A trainer's runs by the game day they left on, the latest day first, each day's deepest first, with the Mega Stones
+  // found that day
   function ugLogDays(who) {
-    const by = new Map();
+    const by = new Map(), on = (d) => by.get(d) || by.set(d, { d, runs: [], stones: [] }).get(d);
     for (const r of ugLog.runs) {
       const d = r.who === who && (r.d || ugDayOf(r.at));
-      if (d) by.set(d, [...(by.get(d) || []), r]);
+      if (d) on(d).runs.push(r);
     }
-    return [...by].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([d, runs]) => ({ d, runs: runs.sort((a, b) => b.floors - a.floors || a.at - b.at) }));
+    for (const x of ugLog.stones) if (x.who === who && x.d) on(x.d).stones.push(x);
+    const days = [...by.values()].sort((a, b) => (a.d < b.d ? 1 : -1));
+    for (const { runs } of days) runs.sort((a, b) => b.floors - a.floors || a.at - b.at);
+    return days;
   }
   const ugSlotId = (s) => (s && (typeof s.id === 'string' || typeof s.id === 'number') ? String(s.id) : null);
   // How deep an expedition's result goes as Underground.collect checks it: its floors, within FLOORS and the floors it
@@ -8356,16 +8401,19 @@
     return top;
   }
   // The floors the game credits an expedition with as it is collected: those reached by the time it was back or
-  // recalled (Underground.progress), within its checked result (ugTop). null while it is under way, for a void result
-  // (the game hands the day's expedition back) and when one of its Pokémon is in the PC already (collecting gives
-  // nothing then; a friend's borrowed one never is, though Game.getMon finds it).
-  function ugSettled(s) {
+  // recalled (Underground.progress), within its checked result (ugTop). null while it is under way and for a void result
+  // (the game hands the day's expedition back)
+  function ugFloors(s) {
     const r = s?.res;
     if (!r || !Array.isArray(s.mons) || (!r.floors && r.steps > 2e5)) return null;
-    const p = NS.Underground.progress(s);
-    if (!p?.done || s.mons.some((m) => !m?.lent && NS.Game.getMon(m?.uid))) return null;
-    const floors = Math.min(p.floor, ugTop(s));
+    const p = NS.Underground.progress(s), floors = p?.done ? Math.min(p.floor, ugTop(s)) : null;
     return Number.isInteger(floors) && floors >= 0 ? floors : null;
+  }
+  // The same while it is still in its bay: null too when one of its Pokémon is in the PC already (collecting gives
+  // nothing then; a friend's borrowed one never is, though Game.getMon finds it)
+  function ugSettled(s) {
+    const floors = ugFloors(s);
+    return floors == null || s.mons.some((m) => !m?.lent && NS.Game.getMon(m?.uid)) ? null : floors;
   }
   // The fossils' next shiny. An expedition's fossils are revived as it is collected, in the order of its floors, each
   // taking the next number of the save's fossil count (Game.nextFossil, which counts as it reads: S.fossilN from 0).
@@ -8401,51 +8449,137 @@
     }).filter((x) => x.k);
     return groups.length ? { n, out: out.length, groups } : null;
   }
-  // The geodes an expedition pays out as collecting it does (Underground.collect): those of the floors it is credited
-  // with, and each plate of a kind you have already as a geode of its tier; Mega ones only while Mega Evolution is open
-  function ugGeodesOf(s, floors) {
-    const G = NS.Game, U = G.S.under || {}, sum = ugTally(Array.isArray(s.res?.loot) ? s.res.loot : [], floors), g = [...sum.geodes];
-    for (const p of sum.plates) if (U.plates?.[p.type] || G.owns(NS.FORMS?.plateForm(p.type))) g[p.t]++;
+  // What an expedition pays out as collecting it does (Underground.collect): the loot of the floors it is credited with
+  // (sum), each plate of a kind you have already as a geode of its tier and the others yours (p), the geodes with those
+  // and with the ones a floor reached for the first time gives (g); Supreme ones only while Mega Evolution is open. had:
+  // the plates and floors already yours, which this one adds to.
+  function ugBrought(s, floors, had) {
+    const G = NS.Game, sum = ugTally(Array.isArray(s.res?.loot) ? s.res.loot : [], floors), g = [...sum.geodes], p = {};
+    for (const x of sum.plates) if (had.plates[x.type] || G.owns(NS.FORMS?.plateForm(x.type))) g[x.t]++; else had.plates[x.type] = 1, p[x.type] = x.t;
+    for (const x of UGC().MILESTONES || []) if (floors >= x.floor && !had.miles[x.floor]) { had.miles[x.floor] = 1; if (x.geode != null) g[x.geode]++; }
     if (!ugMegaOpen()) g[4] = 0;
-    return g;
+    return { sum, g, p };
   }
-  function ugRecord() {
-    const slots = NS?.Game?.S?.under?.slots;
-    if (!Array.isArray(slots)) return;
-    const over = [];
-    for (const s of slots) {
+  // That as a run keeps it (ugLootOf), shinies: the species of its fossils that came out shiny
+  function ugLoot({ sum, p }, { money, shards, items }, shinies = []) {
+    const f = {};
+    for (const id of sum.fossils) { const i = shinies.indexOf(id), k = i < 0 ? id : `${id}*`; if (i >= 0) shinies.splice(i, 1); f[k] = (f[k] || 0) + 1; }
+    return ugLootOf({ m: money, s: shards, i: items, f, p });
+  }
+  // What of one thing each of some expeditions was paid, by how much of it came in with them: each its amount, the part of
+  // a piece a friend's share leaves drawn up or down as it is collected (ugTimes). When more came than all of them can
+  // have been paid, some of it is from elsewhere, and each counts the likeliest.
+  function ugShares(came, amounts) {
+    const due = amounts.map((n) => (Math.abs(n - Math.round(n)) < 1e-6 ? Math.round(n) : n));
+    let up = came - due.reduce((sum, n) => sum + Math.floor(n), 0);
+    return up > due.filter((n) => n % 1).length ? due.map(Math.round) : due.map((n) => Math.floor(n) + (n % 1 && up-- > 0 ? 1 : 0));
+  }
+  // What the Underground brought into the game's own counters (dropCounts) from one reading to the next, for the drops to
+  // leave out: money, items and Mega Stones, with the expeditions collected (runs) as the game paid them, and the stones
+  // found. The game counts none of it apart, so each is told by what else moved with it:
+  // - gems recycled (S.under.recycled) by those gone from S.under.gems, each worth its tier's shards;
+  // - an expedition gone from its bay by its own loot, once the money that came in covers it (else it was not paid);
+  // - Supreme Geodes opened by the count of them, a stone of MEGA_STONES.KEYS found with them being theirs; how many are
+  //   opened since the last with a stone (stoneDry) leaves out those that gave none.
+  // The rest of what came in is the chapter's.
+  function ugTook(was, now) {
+    const G = NS.Game, C = UGC(), U = G.S.under, took = { earned: 0, items: {}, megas: {}, runs: [], stones: [] };
+    const came = (id) => Math.max(0, (now.items[id] || 0) - (was.now.items[id] || 0) - (took.items[id] || 0));
+    const take = (id, n) => { if (n > 0) took.items[id] = (took.items[id] || 0) + n; };
+    let left = (+U.recycled || 0) - was.recycled, shards = 0;
+    if (left > 0) {
+      const lost = Object.entries(was.gems).map(([k, n]) => [n - (U.gems?.[k] || 0), +C.GEM_SHARDS?.[k.split(':')[1]] || 0]).filter(([n]) => n > 0).sort((a, b) => b[1] - a[1]);
+      for (const [n, worth] of lost) { const k = Math.min(n, left); shards += k * worth; left -= k; }
+      // Some hidden by gems of their kind got meanwhile: all the shards that came
+      take('event-shard', Math.min(came('event-shard'), left > 0 ? Infinity : shards));
+    }
+    const ids = new Set(U.slots.map(ugSlotId)), paid = [];
+    let money = Math.max(0, now.earned - was.now.earned);
+    const earned = money;
+    for (const s of was.slots) {
+      let floors = null;
+      try { if (!ids.has(ugSlotId(s))) floors = ugFloors(s); } catch {}
+      if (floors == null) continue;
+      const got = ugBrought(s, floors, was), by = ugTimes(s), least = Math.floor(got.sum.money * by);
+      if (least > money) continue;
+      money -= least;
+      paid.push({ s, floors, by, ...got });
+    }
+    if (paid.length) {
+      const share = (came, of) => { const got = ugShares(came, paid.map((x) => of(x.sum) * x.by)); return [got, Math.min(came, got.reduce((sum, n) => sum + n, 0))]; };
+      const [monies, all] = share(earned, (sum) => sum.money), items = paid.map(() => ({}));
+      took.earned = all;
+      const [bits, spent] = share(came('event-shard'), (sum) => sum.shards);
+      take('event-shard', spent);
+      for (const id of new Set(paid.flatMap((x) => Object.keys(x.sum.items)))) {
+        const [each, sum] = share(came(id), (x) => x.items[id] || 0);
+        take(id, sum);
+        each.forEach((n, i) => { if (n) items[i][id] = n; });
+      }
+      const shinies = paid.some((x) => x.sum.fossils.length) ? (G.S.mons || []).filter((m) => m.shiny && m.where === C.PLACE && +m.caughtAt >= was.at).map((m) => m.id) : [];
+      took.runs = paid.map((x, i) => ({ s: x.s, floors: x.floors, g: x.g, b: ugLoot(x, { money: monies[i], shards: bits[i], items: items[i] }, shinies) }));
+    }
+    let opened = (+U.opened?.[4] || 0) - was.opened;
+    if (opened > 0) opened -= Math.max(0, +U.stoneDry || 0);
+    for (const [id, n] of Object.entries(now.megas)) {
+      const k = id.replace('*', ''), got = C.MEGA_STONES?.KEYS?.includes(k) ? Math.min(opened, n - (was.now.megas[id] || 0)) : 0;
+      if (!(got > 0)) continue;
+      took.megas[id] = got; opened -= got;
+      for (let i = 0; i < got; i++) took.stones.push({ k, s: k !== id });
+    }
+    return took;
+  }
+  let ugSeen = null;
+  // Reads the bays: puts the expeditions over in the record, and what the ones collected since the last reading and the
+  // geodes opened brought (ugTook, returned; null at the first reading). Each reading of the drops takes one (trackDrops),
+  // and so just before and just after the game's Collect button acts.
+  function ugRecord(now = dropCounts()) {
+    const U = NS.Game.S.under, who = trainerKey(), was = ugSeen?.who === who ? ugSeen : null;
+    ugSeen = null;
+    if (!Array.isArray(U?.slots)) return null;
+    ugSeen = { who, at: Date.now(), now, slots: [...U.slots], plates: { ...U.plates }, miles: { ...U.miles }, gems: { ...U.gems }, recycled: +U.recycled || 0, opened: +U.opened?.[4] || 0 };
+    const took = was && ugTook(was, now), over = [];
+    for (const s of U.slots) {
       const id = ugSlotId(s);
       if (!id || ugLog.seen.includes(id)) continue;
       let floors = null;
       try { floors = ugSettled(s); } catch {}
-      if (floors != null) over.push({ s, id, floors });
+      if (floors != null) over.push({ s, floors });
     }
-    if (!over.length) return;
+    if (!over.length && !took?.runs.length && !took?.stones.length) return took;
     ugLog = ugLogOf(store.get('ugLog', null));   // another tab may have written it since
-    const who = trainerKey();
+    // Those of a reading add up: a plate new in one is not new in the next
+    const had = { plates: { ...U.plates }, miles: { ...U.miles } };
     let changed = false;
-    for (const { s, id, floors } of over) {
-      const mons = s.mons.filter((m) => m && m.uid != null && Number.isInteger(m.id) && m.id > 0).slice(0, 3);
-      if (ugLog.seen.includes(id) || !mons.length) continue;
-      const k = mons.map((m) => String(m.uid)).sort().join('|');
-      let e = ugLog.teams.find((x) => x.k === k && x.who === who);
+    for (const x of [...(took?.runs || []), ...over]) {
+      const { s, floors } = x, id = ugSlotId(s), mons = s.mons.filter((m) => m && m.uid != null && Number.isInteger(m.id) && m.id > 0).slice(0, 3);
+      const k = mons.map((m) => String(m.uid)).sort().join('|'), start = Number.isFinite(+s.start) && +s.start > 0 ? +s.start : 0;
+      if (!id || !mons.length) continue;
+      if (ugLog.seen.includes(id)) {
+        // In the record since it came back: now as it was paid
+        const run = x.g && ugLog.runs.find((r) => r.who === who && r.k === k && r.at === start);
+        if (run) { Object.assign(run, { g: x.g, b: x.b }); changed = true; }
+        continue;
+      }
+      let { g = null, b = null } = x;
+      if (!g) try { const got = ugBrought(s, floors, had); g = got.g; b = ugLoot(got, ugPaid(s, got.sum)); } catch {}
+      let e = ugLog.teams.find((y) => y.k === k && y.who === who);
       if (!e) ugLog.teams.push((e = { k, who, mons: [], best: -1, runs: 0, th: '', from: 1, at: 0 }));
       e.mons = mons.map((m) => ({ id: m.id, s: !!m.shiny, r: +NS.Game.rankOf?.(m) || 0 }));
       e.runs++;
-      const run = { th: typeof s.theme === 'string' ? s.theme : '', from: Math.max(1, Math.floor(+s.from || 1)), at: Number.isFinite(+s.start) && +s.start > 0 ? +s.start : 0 };
+      const run = { th: typeof s.theme === 'string' ? s.theme : '', from: Math.max(1, Math.floor(+s.from || 1)), at: start };
       if (floors > e.best) Object.assign(e, { best: floors, ...run });
-      let g = null;
-      try { g = ugGeodesOf(s, floors); } catch {}
-      ugLog.runs.push({ d: ugDayOf(run.at || undefined), who, k, mons: e.mons, floors, ...run, g });
+      ugLog.runs.push({ d: ugDayOf(start || undefined), who, k, mons: e.mons, floors, ...run, g, b });
       ugLog.seen.push(id);
       changed = true;
     }
-    if (!changed) return;
+    for (const x of took?.stones || []) { ugLog.stones.push({ d: ugDayOf(), who, ...x }); changed = true; }
+    if (!changed) return took;
     ugLog.teams.sort((a, b) => b.best - a.best);
-    ugLog = { teams: ugLog.teams.slice(0, UG_LOG_TEAMS), seen: ugLog.seen.slice(-UG_LOG_SEEN), runs: ugLog.runs.slice(-UG_LOG_RUNS) };
+    ugLog = { teams: ugLog.teams.slice(0, UG_LOG_TEAMS), seen: ugLog.seen.slice(-UG_LOG_SEEN), runs: ugLog.runs.slice(-UG_LOG_RUNS), stones: ugLog.stones.slice(-UG_LOG_SEEN) };
     store.set('ugLog', ugLog);
+    return took;
   }
-
   // ---------- Battles (game v0.6.1): the chance to win a fight, and the best team in the box for it ----------
   // A fight is played by the game's own battle engine on a copy of the save, as the game's Underground planner plays
   // expeditions (Game.sandbox: the game's save does nothing in there, and the real save stays as it was). Each run seeds
@@ -12839,7 +12973,7 @@
   const TRY_RACE = { core: [16, [[24, 100], [12, BT_CORE_FINAL]]], port: [4, [[12, 30], [8, BT_FINAL]]] }, TRY_POOL = 14;
   // The box a place is filled from, a page of it at a time: the strongest in the fight first (here), or one of the orders
   // the game's boxes have; the order chosen is kept in the browser
-  const TRY_PAGE = 25, TRY_SORTS = ['here', 'rank', 'stats', 'level', 'dex', 'recent'];
+  const TRY_PAGE = 24, TRY_SORTS = ['here', 'rank', 'stats', 'level', 'dex', 'recent'];
   let trySort = oneOf(store.get('trySort', 'here'), TRY_SORTS, 'here');
   // The species left as they are by what Find what to train finds, for any fight (a Primal's gems can be too hard to
   // get), by id, kept in the browser; they still go in a team as they are
@@ -13898,7 +14032,7 @@
     return ranks.flat().slice(0, max);
   }
 
-  // ---------- Static sprites: trim transparent padding so they render larger ----------
+  // ---------- Static sprites, trimmed of their transparent margin and brought to one size ----------
   const sprites = new Map(), spriteJobs = new Map();
   // A Pokémon's icon loads as the game's do, with its ICON_REV (since v0.6.291), so a browser holding an older icon
   // fetches the game's current one
@@ -13908,23 +14042,19 @@
     const job = new Promise((resolve) => {
       const img = new Image();
       img.onload = () => {
+        const w = img.naturalWidth, h = img.naturalHeight, whole = { img, url, x: 0, y: 0, w, h, side: 0, by: {} };
         try {
-          const w = img.naturalWidth, h = img.naturalHeight;
           const c = document.createElement('canvas');
           c.width = w; c.height = h;
           const ctx = c.getContext('2d');
           ctx.drawImage(img, 0, 0);
           const d = ctx.getImageData(0, 0, w, h).data;
-          let x0 = w, y0 = h, x1 = -1, y1 = -1;
+          let x0 = w, y0 = h, x1 = -1, y1 = -1, n = 0;
           for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-            if (d[(y * w + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+            if (d[(y * w + x) * 4 + 3] > 8) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
           }
-          if (x1 < 0) return resolve({ url, w, h });
-          const o = document.createElement('canvas');
-          o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
-          o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
-          resolve({ url: o.toDataURL(), w: o.width, h: o.height });
-        } catch { resolve({ url, w: img.naturalWidth, h: img.naturalHeight }); }
+          resolve(n ? { ...whole, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, side: Math.sqrt(n) } : whole);
+        } catch { resolve(whole); }
       };
       img.onerror = () => resolve(null);
       img.src = url;
@@ -13932,24 +14062,43 @@
     spriteJobs.set(src, job);
     return job;
   }
-  // Fit the trimmed sprite to its box; a pixel icon (data-px) only grows by whole steps, so its pixels stay square
-  function paint(img, s) {
+  // The trimmed sprite as a picture with each dot n by n
+  function dots(s, n) {
+    if (!s.by[n]) {
+      const c = document.createElement('canvas'), ctx = c.getContext('2d');
+      c.width = s.w * n; c.height = s.h * n;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(s.img, s.x, s.y, s.w, s.h, 0, 0, c.width, c.height);
+      try { s.by[n] = c.toDataURL(); } catch { s.by[n] = s.url; }
+    }
+    return s.by[n];
+  }
+  // The game draws its Pokémon to scale, a Tynamo 14 px wide and a Kyogre 58; here each covers about as much of its box,
+  // so an evolution stands no larger than the rest of the list. A small one grows by a half or to its double, one near
+  // that size stays as drawn, and only a large one shrinks, so most keep whole dots; at a size in between the browser
+  // averages larger dots down, which keeps them even. A pixel icon (data-px) grows by whole steps into its box. On a
+  // phone (z) the panel's pictures are all smaller by the same part, as their boxes are (--pic).
+  function paint(img, s, z = 1) {
     if (!s) { img.style.visibility = 'hidden'; return; }
-    const bw = +img.dataset.w || 30, bh = +img.dataset.h || 26, fit = Math.min(bw / s.w, bh / s.h);
-    const k = img.dataset.px && fit >= 1 ? Math.floor(fit) : fit;
-    img.src = s.url;
+    const w = +img.dataset.w, h = +img.dataset.h, fit = Math.min(w / s.w, h / s.h);
+    const even = Math.min(0.82 * fit, 0.52 * Math.min(w, h) / s.side);
+    const k = z * (img.dataset.px ? (fit > 0.75 ? Math.max(1, Math.floor(fit)) : fit) : [2, 1.5, 1].find((x) => x <= 1.1 * even) ?? even);
+    const n = (img.dataset.px && z === 1) || Number.isInteger(k) ? 1 : k > 1 ? 3 : 2;
+    img.src = dots(s, n);
     img.style.width = Math.round(s.w * k) + 'px';
     img.style.height = Math.round(s.h * k) + 'px';
+    img.style.imageRendering = n > 1 ? 'auto' : '';
   }
   // Paints the sprites drawn anew; one the panel kept from before (see morph) is painted already
   function hydrate(root) {
+    const z = panel?.contains(root) && matchMedia(PHONE).matches ? PHONE_PIC : 1;
     root.querySelectorAll('img[data-spr]:not([src])').forEach((img) => {
       const src = img.dataset.spr;
-      if (sprites.has(src)) paint(img, sprites.get(src));
-      else crop(src).then((s) => paint(img, s));
+      if (sprites.has(src)) paint(img, sprites.get(src), z);
+      else crop(src).then((s) => paint(img, s, z));
     });
   }
-  const spr = (id, w = 30, h = 26, shiny = false) => (Number.isInteger(+id) && +id > 0 ? `<img data-spr="assets/pokemon/${shiny ? 'shiny/' : ''}${+id}.png" data-w="${w}" data-h="${h}" alt="">` : '');
+  const spr = (id, w = 44, h = 42, shiny = false) => (Number.isInteger(+id) && +id > 0 ? `<img data-spr="assets/pokemon/${shiny ? 'shiny/' : ''}${+id}.png" data-w="${w}" data-h="${h}" alt="">` : '');
   // A Pokémon's rank as the game counts it (none, then I to V), from the PC's copy while it is there; and its sprite
   // carrying the rank in a corner as the game's boxes do and a spark in the other when it is shiny, with its name,
   // level, shininess, rank and anything more on hover
@@ -13957,13 +14106,13 @@
   function rankOf(m) {
     try { return Math.max(0, Math.floor(+NS.Game.rankOf((m?.uid && NS.Game.getMon(m.uid)) || m) || 0)); } catch { return 0; }
   }
-  const rankBadge = (r) => (r > 0 ? `<i class="cc-rn">${RANKS[r] || r}</i>` : '');
+  const rankBadge = (r) => (r > 0 ? `<i class="cc-rn">${SVG[`rank${r}`] ? ico(`rank${r}`) : r}</i>` : '');
   const shinyBadge = (m) => (m?.shiny ? `<img class="cc-shm" src="${GAME_PX.spark}" alt="">` : '');
   // One a friend lends, by the ball the game marks it with
   const lentBadge = (m) => (m?.lent ? `<img class="cc-lentb" src="${esc(itemSrc('friend-ball'))}" alt="">` : '');
   function sprRank(m, cls = '', more = '') {
     const r = rankOf(m), tip = [`${rawName(m.id)} Lv.${+m.level || 1}`, m.shiny && T().monShiny, r && T().rankTip(RANKS[r] || r), more].filter(Boolean).join(' · ');
-    return `<span class="cc-pic${cls ? ` ${cls}` : ''}" title="${esc(tip)}">${spr(m.id, 30, 26, !!m.shiny)}${shinyBadge(m)}${lentBadge(m)}${rankBadge(r)}</span>`;
+    return `<span class="cc-pic${cls ? ` ${cls}` : ''}" title="${esc(tip)}">${spr(m.id, 44, 42, !!m.shiny)}${shinyBadge(m)}${lentBadge(m)}${rankBadge(r)}</span>`;
   }
   // Something done, said with a check: a team applied
   const doneHTML = (text) => `<span class="cc-done">${ico('check')}${text}</span>`;
@@ -14003,26 +14152,62 @@
   // The game's icons for a step's kind: its timeline's grass and Pokémon Center, and its icon set's other kinds
   const STEP_PX = { wild: 'assets/ui/tallgrass-icon.png', heal: 'assets/ui/pokecenter.png', item: 'assets/ui/calcium.png', static: 'assets/ui/shiny-charm.png', berry: 'assets/ui/berry-leppa.png', gift: 'assets/items/premier-ball.png' };
   const TABS = [['chapter', 'tabChapter', PX.map], ['queue', 'tabHunt', PX.ball], ['dex', 'tabDex', PX.dex], ['shiny', 'tabShiny', PX.shiny], ['slots', 'tabSlots', PX.slots], ['mine', 'tabMine', GAME_PX.mine], ['battle', 'tabBattle', PX.battle]];
-  // Control glyphs: 24-unit line drawings in the text colour
-  const SVG = {
-    x: '<path d="M6 6l12 12M18 6 6 18"/>',
-    sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
-    help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.4a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.9"/><path d="M12 17.3v.1"/>',
-    grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
-    plus: '<path d="M12 5v14M5 12h14"/>',
-    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-    star: '<path d="m12 4 2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/>',
-    left: '<path d="m15 18-6-6 6-6"/>',
-    right: '<path d="m9 18 6-6-6-6"/>',
-    down: '<path d="m6 9 6 6 6-6"/>',
-    reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/>',
-    open: '<path d="M14 4h6v6M20 4l-8.5 8.5M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
-    play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
-    ball: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h5.6M14.9 12h5.6"/><circle cx="12" cy="12" r="2.9"/>',
-    medal: '<circle cx="12" cy="9" r="5.5"/><path d="M8.6 13.4 7 21l5-2.6 5 2.6-1.6-7.6"/>',
-    pause: '<path d="M8 5v14M16 5v14"/>',
-  };
-  const ico = (k) => `<svg class="cc-ico" viewBox="0 0 24 24" aria-hidden="true">${SVG[k]}</svg>`;
+  // Control icons, each drawn in 10 by 10 dots (a dot is one pixel beside text, two where the icon stands alone) and
+  // filled in the text colour. Under a row of names their drawings stand side by side
+  const DOTS = `
+    x          plus       check      left       right      down
+    .......... .......... .......... .......... .......... ..........
+    .#......#. ....#..... .......... ......#... ...#...... ..........
+    ..#....#.. ....#..... ........#. .....##... ...##..... ..........
+    ...#..#... ....#..... .......##. ....##.... ....##.... .##....##.
+    ....##.... .#######.. .#....##.. ...##..... .....##... ..##..##..
+    ....##.... ....#..... .##..##... ...##..... .....##... ...####...
+    ...#..#... ....#..... ..####.... ....##.... ....##.... ....##....
+    ..#....#.. ....#..... ...##..... .....##... ...##..... ..........
+    .#......#. .......... .......... ......#... ...#...... ..........
+    .......... .......... .......... .......... .......... ..........
+
+    play       pause      grip       reset      open       star
+    .......... .......... ..##..##.. #...###... ......#### ....##....
+    .##....... ..##..##.. ..##..##.. #.##...##. ........## ....##....
+    .####..... ..##..##.. .......... ##......#. #####..#.# ...####...
+    .######... ..##..##.. .......... ####.....# #.....#..# ##########
+    .########. ..##..##.. ..##..##.. .........# #....#.... .########.
+    .########. ..##..##.. ..##..##.. .........# #...#..... ..######..
+    .######... ..##..##.. .......... #........# #.......#. ..######..
+    .####..... ..##..##.. .......... .#......#. #.......#. .########.
+    .##....... ..##..##.. ..##..##.. .##...##.. #.......#. .###..###.
+    .......... .......... ..##..##.. ...###.... #########. .#......#.
+
+    sliders    help       ball       medal      clear
+    .......... ...####... ...####... ###....### ....##....
+    .....###.. .##....##. .##....##. .###..###. .#..##..#.
+    ########## .#..##..#. .#......#. ..######.. ..#....#..
+    .....###.. #..#..#..# #...##...# ...####... ...####...
+    .......... #.....#..# ####..#### ..#....#.. ##.####.##
+    .......... #....#...# ####..#### .#..##..#. ##.####.##
+    ..###..... #........# #...##...# .#..##..#. ...####...
+    ########## .#...#..#. .#......#. .#..##..#. ..#....#..
+    ..###..... .##....##. .##....##. ..#....#.. .#..##..#.
+    .......... ...####... ...####... ...####... ....##....
+
+    rank1      rank2      rank3      rank4      rank5
+    .......... .......... .......... .......... ..........
+    ....##.... ..##..##.. ##..##..## ##.##...## ##......##
+    ....##.... ..##..##.. ##..##..## ##.##...## ##......##
+    ....##.... ..##..##.. ##..##..## ##.##...## .##....##.
+    ....##.... ..##..##.. ##..##..## ##..##.##. .##....##.
+    ....##.... ..##..##.. ##..##..## ##..##.##. ..##..##..
+    ....##.... ..##..##.. ##..##..## ##..##.##. ..##..##..
+    ....##.... ..##..##.. ##..##..## ##...###.. ...####...
+    ....##.... ..##..##.. ##..##..## ##....#... ....##....
+    .......... .......... .......... .......... ..........`;
+  const SVG = {};
+  for (const sheet of DOTS.trim().split('\n\n')) {
+    const [names, ...rows] = sheet.trim().split('\n').map((r) => r.trim().split(/ +/));
+    names.forEach((k, i) => { SVG[k] = `<path d="${rows.map((r, y) => [...r[i].matchAll(/#+/g)].map((m) => `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`).join('')).join('')}"/>`; });
+  }
+  const ico = (k) => `<svg class="cc-ico" viewBox="-1 -1 12 12" shape-rendering="crispEdges" aria-hidden="true">${SVG[k]}</svg>`;
   // A pixel icon trimmed to its art and grown by whole steps into a box (see paint)
   const pxi = (src, box, cls = '', title = '') => `<img class="cc-px${cls ? ' ' + cls : ''}" data-spr="${esc(src)}" data-w="${box}" data-h="${box}" data-px="1" alt=""${title ? ` title="${esc(title)}"` : ''}>`;
   const spark = () => `<img class="cc-spark" src="${GAME_PX.spark}" alt="">`;
@@ -14030,8 +14215,8 @@
   // title, and its plain mark
   const shinyHeldTip = (id) => { const held = shinyFamilyHeld(id), t = T(); return held == null ? '' : held === id ? t.shOwned : t.shOwnedFam(rawName(held)); };
   const shinyHeldMark = (id) => { const tip = shinyHeldTip(id); return tip ? `<span class="cc-shown" title="${esc(tip)}">${spark()}${T().shHave}</span>` : ''; };
-  // Daytime and weather by the game's keys; a key without an icon keeps the game's own symbol
-  const condIcon = (k, name, glyph) => (PX[k] ? pxi(PX[k], 16, '', name) : `<span class="cc-glyph" title="${esc(name)}">${esc(glyph || '')}</span>`);
+  // Daytime and weather by the game's keys; a key without an icon keeps the game's own symbol, clear weather has a sun
+  const condIcon = (k, name, glyph) => (PX[k] ? pxi(PX[k], 16, '', name) : `<span class="cc-glyph" title="${esc(name)}">${SVG[k] ? ico(k) : esc(glyph || '')}</span>`);
   const condIcons = (keys) => [...keys].map((k) => { const c = cond(k); return condIcon(k, c.name, c.icon); }).join('');
   // A queue row's grip: dragged by pointer, moved by the arrow keys while focused (wireDrag)
   const gripBtn = (name) => `<button type="button" class="cc-grip" aria-label="${esc(T().qMove(name))}">${ico('grip')}</button>`;
@@ -14039,16 +14224,17 @@
   const helpBtn = (k, text = '') => `<button class="cc-help" type="button" data-help="${k}"${text ? ` data-text="${esc(text)}"` : ''} aria-label="${esc(T().aHelp)}">${ico('help')}</button>`;
   // A switch row: what it does (its tip on hover), lit while on; its click goes by data-act
   const tog = (act, on, label, tip = '', attrs = '') => `<button class="cc-tog${on ? ' cc-on' : ''}" type="button" data-act="${act}"${attrs} aria-pressed="${on}"${tip ? ` title="${esc(tip)}"` : ''}><span>${label}</span><span class="cc-switch"><i></i></span></button>`;
-  // The one queue button: + 加入, then ✓ 已加入, which takes it out again. Forms use the game's numeric form id; a
-  // Pokédex row can pass its already computed source. Nothing to queue, no button.
+  // The button that adds what its row is about, the same everywhere: a + alone, and once added a ✓ in gold, which takes
+  // it out again. Its words, what it adds to and that it is in there, are its tooltip; attrs says what a press does
+  const addBtn = (attrs, on, add, added = T().dexIn) => `<button type="button" class="cc-radd cc-qadd${on ? ' cc-in' : ''}" ${attrs} aria-pressed="${on}" aria-label="${esc(add)}" title="${esc(on ? T().takeOut(added) : add)}">${ico(on ? 'check' : 'plus')}</button>`;
+  // The one for the queue. Forms use the game's numeric form id; a Pokédex row can pass its already computed source.
+  // Nothing to queue, no button.
   function queueBtn(id, source = dexSource(id, dexStatus(id) === 'owned')) {
     const add = source.add ?? (inQueue(id) ? id : null);
-    if (add == null) return '';
-    const t = T(), on = !!source.queued || inQueue(add);
-    return `<button type="button" class="cc-radd cc-qadd${on ? ' cc-in' : ''}" data-queue-row="${id}" data-queue-id="${add}" aria-pressed="${on}"${on ? ` title="${esc(t.aRemove)}"` : ''}>${ico(on ? 'check' : 'plus')}${on ? t.dexIn : t.dexAdd}</button>`;
+    return add == null ? '' : addBtn(`data-queue-row="${id}" data-queue-id="${add}"`, !!source.queued || inQueue(add), T().cardAdd);
   }
-  // The Hunt tab's first card: off, replay this chapter (by one of three conditions) or hunt the queue. While paused, the
-  // paused choice stays selected in amber, and pressing it resumes
+  // The Hunt tab's first card, with no title over its choice: off, replay this chapter (by one of three conditions) or
+  // hunt the queue. While paused, the paused choice stays selected in amber, and pressing it resumes
   function autoCardHTML() {
     const t = T(), mode = autoMode(), paused = !mode && lastMode?.mode ? lastMode.mode : null, shown = mode || paused;
     const replay = replayModes.includes(shown), cls = `cc-seg cc-wide cc-mode${paused ? ' cc-paused' : ''}`;
@@ -14059,664 +14245,2807 @@
     const sub = replay ? `<div class="${cls}" role="group" aria-label="${esc(t.modes.replay)}">${b('chapter', shown === 'chapter', tip('chapter'))}${b('items', shown === 'items', tip('items'))}`
       + `<div class="cc-stepseg${step ? ' cc-sel' : ''}" role="button" tabindex="0" data-mode="steps" aria-pressed="${step}" title="${esc(tip('steps'))}"><span>${esc(t.modeStepA)}</span>`
       + `<input class="cc-stepin" type="number" min="1" max="99" inputmode="numeric" value="${stepAt}" data-stepat aria-label="${esc(t.stepNum)}"><span>${esc(t.modeStepB)}</span></div></div>` : '';
-    return `<div class="cc-sec cc-autocard"><div class="cc-label"><span>${esc(t.autoLabel)}</span>${helpBtn('auto')}</div>${main}${sub}</div>`;
+    return `<div class="cc-sec cc-autocard"><div class="cc-btviews">${main}${helpBtn('auto')}</div>${sub}</div>`;
   }
+  // ---------- The panel's fonts ----------
+  // Written by tools/fonts.py: change that file, not this one. Four families, each with only the characters this script
+  // and the game's Chinese and English texts use. CC Quiet is Fusion Pixel 12px for everything; CC Words (Jersey 10) and
+  // CC Title (Jersey 15) are Latin and digits alone, the stylesheet names CC Quiet after them for the rest; CC Fig is
+  // Jersey 10 with Fusion Pixel's Chinese. A few missing symbols were drawn for them.
+  //
+  // The font data below is not under this script's MIT License but under the SIL Open Font License, Version 1.1:
+  // Fusion Pixel Font, Copyright (c) 2022, TakWolf (https://takwolf.com), https://github.com/TakWolf/fusion-pixel-font
+  // with parts of: Ark Pixel Font, Copyright (c) 2021, TakWolf (https://takwolf.com)
+  //   Cubic 11; JF Dot M+H 12, Copyright(c) 2005 M+ FONTS PROJECT; M+ BITMAP FONTS, Copyright (C) 2002-2004 COZ
+  // Jersey 10 and Jersey 15, Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jersey)
+  // Each one's own license file: https://github.com/SeaL773/pokecatch-tools/tree/main/licenses/fonts
+  //
+  // -----------------------------------------------------------
+  // SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+  // -----------------------------------------------------------
+  //
+  // PREAMBLE
+  // The goals of the Open Font License (OFL) are to stimulate worldwide
+  // development of collaborative font projects, to support the font creation
+  // efforts of academic and linguistic communities, and to provide a free and
+  // open framework in which fonts may be shared and improved in partnership
+  // with others.
+  //
+  // The OFL allows the licensed fonts to be used, studied, modified and
+  // redistributed freely as long as they are not sold by themselves. The
+  // fonts, including any derivative works, can be bundled, embedded,
+  // redistributed and/or sold with any software provided that any reserved
+  // names are not used by derivative works. The fonts and derivatives,
+  // however, cannot be released under any other type of license. The
+  // requirement for fonts to remain under this license does not apply
+  // to any document created using the fonts or their derivatives.
+  //
+  // DEFINITIONS
+  // "Font Software" refers to the set of files released by the Copyright
+  // Holder(s) under this license and clearly marked as such. This may
+  // include source files, build scripts and documentation.
+  //
+  // "Reserved Font Name" refers to any names specified as such after the
+  // copyright statement(s).
+  //
+  // "Original Version" refers to the collection of Font Software components as
+  // distributed by the Copyright Holder(s).
+  //
+  // "Modified Version" refers to any derivative made by adding to, deleting,
+  // or substituting -- in part or in whole -- any of the components of the
+  // Original Version, by changing formats or by porting the Font Software to a
+  // new environment.
+  //
+  // "Author" refers to any designer, engineer, programmer, technical
+  // writer or other person who contributed to the Font Software.
+  //
+  // PERMISSION & CONDITIONS
+  // Permission is hereby granted, free of charge, to any person obtaining
+  // a copy of the Font Software, to use, study, copy, merge, embed, modify,
+  // redistribute, and sell modified and unmodified copies of the Font
+  // Software, subject to the following conditions:
+  //
+  // 1) Neither the Font Software nor any of its individual components,
+  // in Original or Modified Versions, may be sold by itself.
+  //
+  // 2) Original or Modified Versions of the Font Software may be bundled,
+  // redistributed and/or sold with any software, provided that each copy
+  // contains the above copyright notice and this license. These can be
+  // included either as stand-alone text files, human-readable headers or
+  // in the appropriate machine-readable metadata fields within text or
+  // binary files as long as those fields can be easily viewed by the user.
+  //
+  // 3) No Modified Version of the Font Software may use the Reserved Font
+  // Name(s) unless explicit written permission is granted by the corresponding
+  // Copyright Holder. This restriction only applies to the primary font name as
+  // presented to the users.
+  //
+  // 4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+  // Software shall not be used to promote, endorse or advertise any
+  // Modified Version, except to acknowledge the contribution(s) of the
+  // Copyright Holder(s) and the Author(s) or with their explicit written
+  // permission.
+  //
+  // 5) The Font Software, modified or unmodified, in part or in whole,
+  // must be distributed entirely under this license, and must not be
+  // distributed under any other license. The requirement for fonts to
+  // remain under this license does not apply to any document created
+  // using the Font Software.
+  //
+  // TERMINATION
+  // This license becomes null and void if any of the above conditions are
+  // not met.
+  //
+  // DISCLAIMER
+  // THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+  // EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+  // MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+  // OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+  // COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+  // INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+  // DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+  // FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+  // OTHER DEALINGS IN THE FONT SOFTWARE.
+  const FONT_LATIN = `
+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
+/IHSy/EA`;
+  const FONT_HAN = `
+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
+cZ/2X3EH`;
+  const FONT_FIG = `
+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
+3tD4WQAAAAA=`;
+  const FONT_TITLE = `
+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`;
+  const LATIN_RANGE = 'U+20-7E,U+A0-A3,U+A5,U+A7-AB,U+AE-B1,U+B4,U+B6-B8,U+BA-BB,U+BF-107,U+10A-113,U+116-11B,U+11E-123,U+126-127,U+12A-12B,U+12E-133,U+136-137,U+139-13E,U+141-148,U+14A-14D,U+150-15B,U+15E-161,U+164-165,U+16A-17E,U+2013-2014,U+2018-2019,U+201C-201D,U+2026,U+20BD,U+2212,U+2248,U+2264-2265';
+  const HAN_RANGE = 'U+0-1F,U+7F-9F,U+A4,U+A6,U+AC-AD,U+B2-B3,U+B5,U+B9,U+BC-BE,U+108-109,U+114-115,U+11C-11D,U+124-125,U+128-129,U+12C-12D,U+134-135,U+138,U+13F-140,U+149,U+14E-14F,U+15C-15D,U+162-163,U+166-169,U+17F-2012,U+2015-2017,U+201A-201B,U+201E-2025,U+2027-20BC,U+20BE-2211,U+2213-2247,U+2249-2263,U+2266-10FFFF';
+  // Family, data, which characters it is for (all by default), and how large it is drawn
+  const FONTS = [
+    ['CC Quiet', FONT_HAN],
+    ['CC Words', FONT_LATIN],
+    ['CC Title', FONT_TITLE],
+    ['CC Fig', FONT_HAN, HAN_RANGE, '64.2857%'],
+    ['CC Fig', FONT_FIG, LATIN_RANGE],
+  ];
+  // Read here, before the panel first draws, so it never shows in another font first. What the browser refuses is left to
+  // the system's font.
+  function addFonts() {
+    const read = new Map();   // CC Quiet and CC Fig share the Chinese
+    for (const [family, text, unicodeRange = 'U+0-10FFFF', sizeAdjust = '100%'] of FONTS) {
+      try {
+        if (!read.has(text)) {
+          const raw = atob(text), bytes = new Uint8Array(raw.length);
+          for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+          read.set(text, bytes);
+        }
+        document.fonts.add(new FontFace(family, read.get(text), { unicodeRange, sizeAdjust }));
+      } catch (err) { fault('fonts', err); }
+    }
+  }
+  if (typeof FontFace === 'function') addFonts();
   // The game's own breakpoint: below it, its menu becomes a bar along the bottom
   const PHONE = '(max-width: 640px)';
+  // How large the panel's pictures are there (hydrate): their boxes, --pic and the icons' own, follow in the phone's rules
+  const PHONE_PIC = 0.8;
   const CSS = `
-#cc-btn{position:fixed;right:76px;bottom:18px;z-index:99998;width:48px;height:48px;padding:0;border-radius:14px;border:1px solid #2c3450;background:linear-gradient(180deg,#1d2335,#131826);cursor:pointer;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.45);touch-action:none;user-select:none}
-#cc-btn:hover{border-color:#f6c445}
+/* The game's own quiet button (.px .btn.ghost), drawn anew as its look hangs on classes its scripts act on: in dots of 2px an outline with stepped corners, a light top edge, a dark foot (gone when pressed) and a dithered shadow */
+#cc-btn,.dexcard .cc-dexadd,#cc-toast button{--cc-fill:var(--panel-2,#252a3d);--cc-hi:color-mix(in srgb,var(--cc-fill) 92%,#fff);--cc-lo:color-mix(in srgb,var(--cc-fill) 15%,#000416);--cc-ring:var(--ink,#1b1b22);--cc-sh:rgba(0,0,0,.9);--cc-foot:2px;--cc-so:4px;border:0;border-radius:0;cursor:pointer;transition:translate .08s steps(2);background:linear-gradient(var(--cc-fill) 0 0) 6px 4px/calc(100% - 12px) calc(100% - 8px - var(--cc-foot)) no-repeat,linear-gradient(var(--cc-fill) 0 0) 4px 6px/calc(100% - 8px) calc(100% - 12px - var(--cc-foot)) no-repeat,linear-gradient(var(--cc-fill) 0 0) 2px 8px/calc(100% - 4px) calc(100% - 16px - var(--cc-foot)) no-repeat,linear-gradient(var(--cc-hi) 0 0) 6px 2px/calc(100% - 12px) calc(100% - 8px) no-repeat,linear-gradient(var(--cc-hi) 0 0) 4px 4px/calc(100% - 8px) calc(100% - 12px) no-repeat,linear-gradient(var(--cc-hi) 0 0) 2px 6px/calc(100% - 4px) calc(100% - 16px) no-repeat,linear-gradient(var(--cc-lo) 0 0) 6px 2px/calc(100% - 12px) calc(100% - 4px) no-repeat,linear-gradient(var(--cc-lo) 0 0) 4px 4px/calc(100% - 8px) calc(100% - 8px) no-repeat,linear-gradient(var(--cc-lo) 0 0) 2px 6px/calc(100% - 4px) calc(100% - 12px) no-repeat,linear-gradient(var(--cc-ring) 0 0) 6px 0/calc(100% - 12px) 100% no-repeat,linear-gradient(var(--cc-ring) 0 0) 2px 2px/calc(100% - 4px) calc(100% - 4px) no-repeat,linear-gradient(var(--cc-ring) 0 0) 0 6px/100% calc(100% - 12px) no-repeat}
+:is(#cc-btn,.dexcard .cc-dexadd,#cc-toast button)::before{content:"";position:absolute;inset:var(--cc-so) calc(-1*var(--cc-so)) calc(-1*var(--cc-so)) var(--cc-so);pointer-events:none;background:var(--cc-sh);clip-path:polygon(0 calc(100% - var(--cc-so)),calc(100% - var(--cc-so) - 6px) calc(100% - var(--cc-so)),calc(100% - var(--cc-so) - 6px) calc(100% - var(--cc-so) - 2px),calc(100% - var(--cc-so) - 2px) calc(100% - var(--cc-so) - 2px),calc(100% - var(--cc-so) - 2px) calc(100% - var(--cc-so) - 6px),calc(100% - var(--cc-so)) calc(100% - var(--cc-so) - 6px),calc(100% - var(--cc-so)) 0,100% 0,100% 100%,0 100%);mask:repeating-conic-gradient(#000 0 25%,transparent 0 50%) 0 0/4px 4px,linear-gradient(#000 0 0) 6px 0/calc(100% - 12px) 100% no-repeat,linear-gradient(#000 0 0) 2px 2px/calc(100% - 4px) calc(100% - 4px) no-repeat,linear-gradient(#000 0 0) 0 6px/100% calc(100% - 12px) no-repeat;mask-composite:intersect,add,add,add}
+:is(#cc-btn,.dexcard .cc-dexadd,#cc-toast button):active{--cc-hi:var(--cc-lo);--cc-foot:0px;--cc-so:2px;translate:2px 0}
+[data-theme=light] :is(#cc-btn,.dexcard .cc-dexadd){--cc-lo:color-mix(in srgb,var(--cc-fill) 84%,#000);--cc-sh:rgba(40,60,130,.3)}
+#cc-btn{position:fixed;right:76px;bottom:18px;z-index:99998;width:48px;height:48px;padding:0;display:grid;place-items:center;touch-action:none;user-select:none}
+#cc-btn:hover,.dexcard .cc-dexadd:hover{--cc-fill:color-mix(in srgb,var(--panel-2,#252a3d) 92%,#fff)}
 #cc-btn:focus-visible{outline:2px solid #f6c445;outline-offset:2px}
 #cc-btn>img{width:32px;height:32px;image-rendering:pixelated}
-#cc-btn.cc-on::after{content:"";position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:50%;background:#56d27a;border:2px solid #0f1320;box-shadow:0 0 8px rgba(86,210,122,.6)}
-#cc-panel{--bg:#0e121c;--head:#121726;--card:#161b29;--card2:#1e2436;--line:#262d44;--line2:#363f5f;--text:#eef1f8;--soft:#c9cfe2;--dim:#9aa4bc;--faint:#8d98b3;--acc:#f6c445;--ink:#1a1405;--good:#56d27a;--shiny:#ffb648;--bad:#ff7b7b;position:fixed;right:76px;bottom:76px;z-index:99999;width:400px;height:600px;max-height:calc(100vh - 96px);overflow:hidden;display:none;flex-direction:column;background:var(--bg);color:var(--text);border:1px solid var(--line2);border-radius:14px;box-shadow:0 18px 48px rgba(0,0,0,.55);font:13px/1.45 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;text-align:left;text-autospace:normal}
+#cc-btn.cc-on::after{content:"";position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:var(--green,#4cc96a);box-shadow:0 0 0 2px var(--bg,#141826)}
+#cc-panel{--bg:#0e121c;--head:#121726;--card:#161b29;--card2:#1e2436;--line:#262d44;--line2:#363f5f;--text:#eef1f8;--soft:#c9cfe2;--dim:#9aa4bc;--faint:#8d98b3;--acc:#f6c445;--ink:#1a1405;--good:#56d27a;--shiny:#ffb648;--bad:#ff7b7b;--ring:#0a0d15;--well:#0a0d15;--gold5:rgba(246,196,69,.55);--pic:44px;--cc-fill:#252a3d;--cc-hi:#363b4d;--cc-lo:#060a1c;--gap:12px;position:fixed;right:76px;bottom:76px;z-index:99999;width:400px;height:600px;max-height:calc(100vh - 96px);overflow:hidden;display:none;flex-direction:column;background:var(--bg);color:var(--text);border-radius:2px;box-shadow:0 -2px var(--line2),0 2px var(--line2),-2px 0 var(--line2),2px 0 var(--line2),0 -4px var(--ring),0 4px var(--ring),-4px 0 var(--ring),4px 0 var(--ring),-2px -2px var(--ring),2px -2px var(--ring),-2px 2px var(--ring),2px 2px var(--ring),6px 8px rgba(0,0,0,.4);font:var(--words);font-synthesis:none;text-align:left;text-autospace:normal}
+/* The type, all of it on the pixel grid: Jersey 10 has one dot on one pixel at 18.6667px, the Chinese (285-fonts.js) at
+   12px. words: running text, its Latin and digits in Jersey 10. quiet: small print full of numbers. name: what a row is
+   about. title: a card's. fig: a number that is an answer. hero: the one a page is for */
+#cc-panel,#cc-toast{--words:400 12px/18px "CC Words","CC Quiet",system-ui,sans-serif;--quiet:400 12px/18px "CC Quiet",system-ui,sans-serif;--name:400 12px/18px "CC Words","CC Quiet",system-ui,sans-serif;--title:400 24px/28px "CC Title","CC Quiet",system-ui,sans-serif;--fig:400 18.6667px/18px "CC Fig",system-ui,sans-serif;--hero:400 37.3333px/36px "CC Fig",system-ui,sans-serif}
+/* The edges, in dots of 2px. A corner is border-radius:2px cut square by corner-shape; border, shadow, outline and
+   overflow follow it, so nothing is cut off. Browsers without it (Chrome and Edge have it since 139) show it round.
+   An edge is a 1px border and 1px of inset shadow in one colour, --e: a state sets --e alone, and as it is inherited
+   each edged part sets its own. A button is raised by a light top (--cc-hi) and a dark foot (--cc-lo), in #cc-btn's
+   colours; pressed or chosen, both go. A row or tile on a card has the corner alone, its edge says hovered or chosen */
+#cc-panel,#cc-panel :not(.type),#cc-panel ::before,#cc-panel ::after{corner-shape:notch}
+#cc-panel :is(.cc-sec,.cc-risk,.cc-updchip,.cc-pop,.cc-tip,.cc-sugs,.cc-search,.cc-num,.cc-stepin,.cc-seg,.cc-tog,.cc-qi,.cc-cell,.cc-sdreg,.cc-bet),#cc-panel :is(.cc-dextop,.cc-trybox) select{border:1px solid var(--e);border-radius:2px;box-shadow:inset 0 0 0 1px var(--e)}
+#cc-panel :is(.cc-radd,.cc-dexforms,.cc-ptog,.cc-chip){--e:var(--ring);border:1px solid var(--e);border-radius:2px;background:var(--cc-fill);box-shadow:inset 0 0 0 1px var(--e),inset 0 3px var(--cc-hi),inset 0 -3px var(--cc-lo)}
+#cc-panel :is(.cc-radd,.cc-dexforms,.cc-ptog,.cc-chip):hover:not(:disabled){--cc-fill:#363b4d;--cc-hi:#4b5065}
+#cc-panel :is(.cc-radd,.cc-dexforms,.cc-ptog,.cc-chip):active:not(:disabled){--cc-fill:#1a1e2e;--cc-hi:transparent;--cc-lo:transparent;translate:0 1px}
+#cc-panel :is(.cc-radd.cc-in,.cc-dexforms.cc-on,.cc-dexforms:has(input:checked),.cc-ptog.cc-on,.cc-chip.cc-on){--e:var(--gold5);--cc-hi:transparent;--cc-lo:transparent;background:rgba(246,196,69,.08);color:var(--acc)}
+#cc-panel :is(.cc-radd.cc-in,.cc-dexforms.cc-on,.cc-dexforms:has(input:checked),.cc-ptog.cc-on,.cc-chip.cc-on):hover:not(:disabled){--e:var(--acc);background:rgba(246,196,69,.14)}
+/* The room between things, in steps of 4px: 4 between rows, tiles and lines that belong together; 8 between controls and
+   under a title; --gap around a card, inside it and at the panel's sides: 12, on a phone 8 */
 #cc-panel.cc-open{display:flex}
 #cc-panel *{box-sizing:border-box}
 #cc-panel img{image-rendering:pixelated}
-#cc-panel button{font:inherit;color:inherit}
+#cc-panel :is(button,b,small,i,th){font:inherit}
+#cc-panel button{color:inherit}
 #cc-panel button:focus-visible,#cc-panel select:focus-visible,#cc-panel input:focus-visible,#cc-panel .cc-stepseg:focus-visible,#cc-panel .cc-dexrow:focus-visible,#cc-panel .cc-n:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 #cc-panel [hidden]{display:none!important}
-#cc-panel .cc-ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* 12px beside text, one pixel a dot; 24px alone in a button, two pixels a dot. No other size keeps the dots whole */
+#cc-panel .cc-ico{width:12px;height:12px;flex:none;fill:currentColor}
+#cc-panel :is(.cc-iconbtn,.cc-qadd,.cc-pages .cc-radd,.cc-trym.cc-new) .cc-ico{width:24px;height:24px}
 #cc-panel .cc-px{flex:none}
 #cc-panel .cc-spark{width:14px;height:14px;flex:none;vertical-align:-2px}
-#cc-panel .cc-glyph{font-size:14px;line-height:1}
+#cc-panel .cc-glyph{line-height:16px}
+#cc-panel .cc-glyph .cc-ico{color:var(--acc)}
 #cc-panel .cc-head,#cc-panel .cc-status,#cc-panel .cc-tabs,#cc-panel .cc-qtop,#cc-panel .cc-dextop{flex:none}
-#cc-panel .cc-status{padding:0 8px 8px;background:var(--head)}
-#cc-panel .cc-statebar{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 8px;background:var(--card);border:1px solid rgba(255,255,255,.04);border-radius:12px}
-#cc-panel .cc-state{flex:1;display:flex;align-items:center;gap:10px;min-width:0;padding:2px 4px 2px 2px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+#cc-panel .cc-status{padding:0 var(--gap) 8px;background:var(--head)}
+#cc-panel .cc-statebar{display:flex;align-items:center;gap:8px}
+#cc-panel .cc-state{flex:1;display:flex;align-items:center;gap:8px;min-width:0;margin-left:-4px;padding:2px 4px;border:0;border-radius:2px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 #cc-panel .cc-state:hover{background:rgba(255,255,255,.04)}
 #cc-panel .cc-statei{position:relative;display:grid;place-items:center;flex:none;width:32px;height:32px}
-#cc-panel .cc-statei .cc-dot{position:absolute;right:-2px;bottom:-2px;width:10px;height:10px;border:2px solid var(--card);border-radius:50%;background:var(--faint)}
-#cc-panel .cc-statebar[data-state="good"] .cc-dot{background:var(--good);box-shadow:0 0 6px rgba(86,210,122,.8)}
+#cc-panel .cc-statei .cc-dot{position:absolute;right:0;bottom:0;width:6px;height:6px;border-radius:1px;background:var(--faint);box-shadow:0 0 0 2px var(--head)}
+#cc-panel .cc-statebar[data-state="good"] .cc-dot{background:var(--good)}
 #cc-panel .cc-statebar[data-state="warn"] .cc-dot,#cc-panel .cc-statebar[data-state="paused"] .cc-dot{background:var(--shiny)}
 #cc-panel .cc-statebar[data-state="bad"] .cc-dot{background:var(--bad)}
 #cc-panel .cc-statebar[data-state="off"] .cc-statei .cc-px,#cc-panel .cc-statebar[data-state="paused"] .cc-statei .cc-px{filter:grayscale(.75) brightness(.8);opacity:.85}
-#cc-panel .cc-statet{display:flex;flex-direction:column;justify-content:center;gap:1px;min-width:0;height:50px}
-#cc-panel .cc-statet>b{overflow:hidden;font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;text-overflow:ellipsis}
-#cc-panel .cc-statet .cc-spark{width:12px;height:12px;margin-left:4px;vertical-align:-1px}
+#cc-panel .cc-statet{display:flex;flex-direction:column;justify-content:center;min-width:0;height:46px}
+#cc-panel .cc-statet>b{overflow:hidden;font:var(--name);color:var(--text);white-space:nowrap;text-overflow:ellipsis}
+#cc-panel .cc-statet .cc-spark{margin-left:4px}
 #cc-panel .cc-statebar[data-state="warn"] .cc-stat,#cc-panel .cc-statebar[data-state="paused"] .cc-stat{color:var(--shiny)}
 #cc-panel .cc-statebar[data-state="bad"] .cc-stat{color:var(--bad)}
 #cc-panel .cc-power{flex:none}
-#cc-panel .cc-head{display:flex;align-items:center;gap:8px;height:44px;padding:0 6px 0 10px;background:var(--head);cursor:move;user-select:none;touch-action:none}
-#cc-panel .cc-logo{width:24px;height:24px;flex:none}
-#cc-panel .cc-title{min-width:0;font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#cc-panel .cc-gap{flex:1}
-#cc-panel .cc-updchip{display:inline-flex;align-items:center;gap:5px;flex:none;height:24px;padding:0 9px 0 8px;border:1px solid rgba(246,196,69,.45);border-radius:999px;background:rgba(246,196,69,.12);color:var(--acc);font-size:11.5px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer}
-#cc-panel .cc-updchip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--acc);box-shadow:0 0 6px rgba(246,196,69,.8)}
-#cc-panel .cc-iconbtn{display:grid;place-items:center;flex:none;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:none;color:var(--dim);cursor:pointer}
+#cc-panel .cc-head{display:flex;align-items:center;gap:4px;height:44px;padding:0 calc(var(--gap) - 6px) 0 var(--gap);background:var(--head);cursor:move;user-select:none;touch-action:none}
+#cc-panel .cc-logo{width:32px;height:32px;flex:none;margin-right:4px}
+#cc-panel .cc-title{min-width:0;font:var(--title);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cc-panel .cc-head:has(.cc-updchip:not([hidden])) .cc-title{font:var(--words);white-space:normal;word-break:keep-all}
+#cc-panel .cc-gap{flex:1;margin-left:-4px}
+#cc-panel .cc-updchip{--e:var(--gold5);display:inline-flex;align-items:center;gap:4px;flex:none;height:24px;padding:0 7px 0 6px;background:rgba(246,196,69,.12);color:var(--acc);white-space:nowrap;cursor:pointer}
+#cc-panel .cc-updchip::before{content:"";width:6px;height:6px;border-radius:1px;background:var(--acc)}
+#cc-panel .cc-iconbtn{display:grid;place-items:center;flex:none;width:32px;height:32px;padding:0;border:0;border-radius:2px;background:none;color:var(--dim);cursor:pointer}
 #cc-panel .cc-iconbtn:hover,#cc-panel .cc-iconbtn.cc-on{color:var(--text);background:var(--card2)}
-#cc-panel .cc-iconbtn .cc-ico{width:18px;height:18px}
 #cc-panel .cc-grab{display:none;flex:none;justify-content:center;align-items:center;width:100%;height:16px;padding:0;border:0;background:var(--head);cursor:grab;touch-action:none}
-#cc-panel .cc-grab i{width:38px;height:4px;border-radius:2px;background:var(--line2)}
+#cc-panel .cc-grab i{width:38px;height:2px;background:var(--line2)}
 #cc-panel .cc-resize{position:absolute;left:14px;right:14px;bottom:0;height:7px;padding:0;border:0;background:none;cursor:ns-resize;touch-action:none;z-index:1}
-#cc-panel .cc-resize::after{content:"";position:absolute;left:50%;bottom:2px;width:38px;height:3px;margin-left:-19px;border-radius:2px;background:var(--line2);opacity:0;transition:opacity .15s}
+#cc-panel .cc-resize::after{content:"";position:absolute;left:50%;bottom:2px;width:38px;height:2px;margin-left:-19px;background:var(--line2);opacity:0;transition:opacity .15s}
 #cc-panel:hover .cc-resize::after{opacity:1}
-#cc-panel .cc-tabs{display:grid;grid-template-columns:repeat(${TABS.length},minmax(0,1fr));gap:4px;padding:0 8px 8px;background:var(--head);border-bottom:1px solid var(--line);user-select:none}
-#cc-panel .cc-tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;height:58px;padding:0;border:0;border-radius:10px;background:none;color:var(--dim);font-size:11.5px;font-weight:500;line-height:1.1;cursor:pointer;transition:background .15s,color .15s}
+#cc-panel .cc-tabs{display:grid;grid-template-columns:repeat(${TABS.length},minmax(min-content,1fr));gap:2px;padding:0 8px 7px;background:var(--head);border-bottom:2px solid var(--line);user-select:none}
+#cc-panel .cc-tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;height:54px;padding:0 2px;border:0;border-radius:2px;background:none;color:var(--dim);line-height:14px;cursor:pointer;transition:background .15s,color .15s}
 #cc-panel .cc-tabi{position:relative;display:grid;place-items:center;width:32px;height:32px;flex:none}
-#cc-panel .cc-qbadge{position:absolute;top:-3px;right:-9px;min-width:16px;height:16px;padding:0 4px;border:2px solid var(--head);border-radius:999px;box-sizing:content-box;background:var(--acc);color:var(--ink);font:600 10.5px/16px system-ui,sans-serif;text-align:center}
-#cc-panel .cc-tabs .cc-px{filter:grayscale(.75) brightness(.8);opacity:.85;transition:filter .15s,opacity .15s}
+#cc-panel .cc-qbadge{position:absolute;top:-1px;right:-7px;min-width:16px;height:16px;padding:0 4px;border-radius:2px;box-shadow:0 0 0 2px var(--head);box-sizing:content-box;background:var(--acc);color:var(--ink);font:var(--fig);line-height:16px;text-align:center}
 #cc-panel .cc-tabs button>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #cc-panel .cc-tabs button:hover{color:var(--text);background:rgba(255,255,255,.04)}
-#cc-panel .cc-tabs button:hover .cc-px,#cc-panel .cc-tabs button.cc-sel .cc-px{filter:none;opacity:1}
 #cc-panel .cc-tabs button.cc-sel{color:var(--acc);background:rgba(246,196,69,.12)}
-#cc-panel .cc-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;padding:10px 4px 12px 10px;display:flex;flex-direction:column;gap:10px}
+#cc-panel .cc-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;padding:var(--gap) 2px 12px var(--gap);display:flex;flex-direction:column;gap:var(--gap)}
 #cc-panel .cc-body>*{flex:none}
-#cc-panel .cc-sec{padding:12px;background:var(--card);border:1px solid rgba(255,255,255,.04);border-radius:12px}
-#cc-panel .cc-label{display:flex;align-items:center;gap:6px;min-height:22px;margin:-2px 0 10px;font-size:12px;font-weight:600;color:var(--dim)}
-#cc-panel .cc-label>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#cc-panel .cc-meta{flex:none;font-weight:500;color:var(--faint);white-space:nowrap}
-#cc-panel .cc-help{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;margin:-2px -5px -2px 0;padding:0;border:0;border-radius:50%;background:none;color:var(--faint);cursor:pointer}
+#cc-panel .cc-sec{--e:#20273a;padding:var(--gap);background:var(--card)}
+/* A list's rows are its cards: no second card around them */
+#cc-panel .cc-sec:has(>.cc-q,>.cc-bt){padding:4px 0 0;border:0;background:none;box-shadow:none}
+#cc-panel .cc-sec:has(>.cc-q,>.cc-bt)>:is(.cc-label,.cc-eggno,.cc-empty){padding:0 calc(var(--gap) + 1px)}
+#cc-panel .cc-label{display:flex;align-items:center;gap:8px;min-height:28px;margin:-4px 0 8px;color:var(--dim)}
+#cc-panel .cc-label>span:first-child{flex:1;min-width:0;font:var(--title);color:var(--text)}
+#cc-panel .cc-label>.cc-radd{margin:-4px 0}
+#cc-panel .cc-meta{flex:none;color:var(--faint);white-space:nowrap}
+/* A title keeps its line, and the parts of its meta (lineBits) take what is left of it: one that does not fit wraps under
+   it, out of sight, so it goes whole. The empty line-high part before them lets the first go too */
+#cc-panel .cc-label:has(>.cc-fit)>span:first-child{flex:none;white-space:nowrap}
+#cc-panel .cc-fit{display:flex;flex:1;flex-wrap:wrap;justify-content:flex-end;min-width:0;height:18px;overflow:hidden}
+#cc-panel .cc-fit::before{content:"";height:18px}
+#cc-panel .cc-fit>.cc-bit{white-space:pre}
+#cc-panel .cc-help{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;margin:-2px -6px -2px 0;padding:0;border:0;border-radius:2px;background:none;color:var(--faint);cursor:pointer}
 #cc-panel .cc-help:hover,#cc-panel .cc-help.cc-on{color:var(--acc);background:rgba(246,196,69,.12)}
-#cc-panel .cc-help .cc-ico{width:15px;height:15px}
-#cc-panel .cc-sub{margin-top:6px;font-size:12px;color:var(--dim)}
-#cc-panel .cc-note{margin:6px 0 0;font-size:11.5px;color:var(--faint)}
-#cc-panel .cc-empty{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--dim)}
+#cc-panel .cc-sub{margin-top:8px;color:var(--dim)}
+#cc-panel .cc-empty{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;color:var(--dim)}
 #cc-panel .cc-dim{color:var(--dim)}
 #cc-panel .cc-okc{color:var(--good)}
 #cc-panel .cc-warn{color:var(--acc)}
-#cc-panel .cc-risk{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:8px 8px 0;padding:10px 12px;border:1px solid rgba(246,196,69,.4);border-radius:10px;background:rgba(246,196,69,.07);font-size:12px;line-height:1.5;color:var(--soft)}
+#cc-panel .cc-risk{--e:rgba(246,196,69,.4);flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:var(--gap) var(--gap) 0;padding:var(--gap);background:rgba(246,196,69,.07);color:var(--soft)}
 #cc-panel .cc-risk[hidden]{display:none}
-#cc-panel .cc-risk b{color:var(--acc);font-size:12.5px}
+#cc-panel .cc-risk b{font:var(--title);color:var(--acc)}
 #cc-panel .cc-risk p{margin:0}
-#cc-panel .cc-big{font:44px/.8 "Jersey 10",system-ui;letter-spacing:.5px;color:var(--text)}
-#cc-panel .cc-kv{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;font-size:12.5px}
+#cc-panel .cc-big{font:var(--hero);line-height:24px;color:var(--text)}
+#cc-panel .cc-kv{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
 #cc-panel .cc-kv>span{color:var(--dim)}
-#cc-panel .cc-kv>b{display:inline-flex;align-items:center;gap:6px;font-weight:600;text-align:right}
-#cc-panel .cc-pill{display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 8px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--dim);font-size:11px;font-weight:600;line-height:1;white-space:nowrap}
+#cc-panel .cc-kv>b{display:inline-flex;align-items:center;gap:6px;text-align:right}
+#cc-panel .cc-pill{display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 8px;border-radius:2px;background:rgba(255,255,255,.07);color:var(--dim);white-space:nowrap}
 #cc-panel .cc-pill.cc-good{background:rgba(86,210,122,.14);color:var(--good)}
 #cc-panel .cc-pill.cc-shiny{background:rgba(255,182,72,.16);color:var(--shiny)}
 #cc-panel .cc-pill.cc-gold{background:rgba(246,196,69,.15);color:var(--acc)}
 #cc-panel .cc-pill.cc-bad{background:rgba(255,123,123,.14);color:var(--bad)}
-#cc-panel .cc-link{display:inline-flex;align-items:center;gap:4px;margin:-4px -6px;padding:4px 6px;border:0;border-radius:6px;background:none;color:var(--acc);font-size:12px;font-weight:600;text-decoration:none;cursor:pointer}
+#cc-panel .cc-link{display:inline-flex;align-items:center;gap:4px;margin:-4px -6px;padding:4px 6px;border:0;border-radius:2px;background:none;color:var(--acc);text-decoration:none;cursor:pointer}
 #cc-panel .cc-link:hover{background:rgba(246,196,69,.1)}
-#cc-panel .cc-link .cc-ico{width:14px;height:14px}
-#cc-panel .cc-prog{height:6px;border-radius:99px;background:var(--card2);overflow:hidden}
-#cc-panel .cc-prog>i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#f6c445,#ffd978)}
-#cc-panel .cc-pop,#cc-panel .cc-tip{position:absolute;z-index:5;border:1px solid var(--line2);border-radius:12px;background:#20263a;box-shadow:0 12px 32px rgba(0,0,0,.6)}
-#cc-panel .cc-pop{top:46px;right:8px;width:270px;max-height:calc(100% - 54px);overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:12px}
-#cc-panel .cc-pop>b{font-size:12px;color:var(--dim)}
-#cc-panel .cc-poprow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--soft)}
+#cc-panel .cc-prog{height:6px;background:var(--well);overflow:hidden}
+#cc-panel :is(.cc-prog>i,.cc-bar>i,.cc-sdbar>span){display:block;height:100%;background:linear-gradient(#ffe48f 2px,var(--acc) 2px)}
+#cc-panel .cc-pop,#cc-panel .cc-tip{--e:var(--line2);position:absolute;z-index:5;background:#20263a;box-shadow:inset 0 0 0 1px var(--e),0 0 0 2px var(--ring),4px 6px rgba(0,0,0,.4)}
+#cc-panel .cc-pop{top:46px;right:8px;width:308px;max-height:calc(100% - 54px);overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:12px}
+#cc-panel .cc-pop>b{font:var(--title);color:var(--text)}
+#cc-panel .cc-poprow{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--soft)}
 #cc-panel .cc-poprow>span:last-child{display:inline-flex;align-items:center;gap:6px}
+#cc-panel .cc-poprow .cc-link+.cc-link{margin-left:0}
 #cc-panel [data-updrow] .cc-link{white-space:nowrap}
-#cc-panel .cc-renew{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}
-#cc-panel .cc-renew>button{position:relative;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer;opacity:.45}
+#cc-panel .cc-renew{display:flex;gap:2px;margin:6px 0 2px}
+#cc-panel .cc-renew>button{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 1 32px;min-width:0;height:30px;padding:0;--e:transparent;border:1px solid var(--e);border-radius:2px;background:var(--card2);box-shadow:inset 0 0 0 1px var(--e);cursor:pointer;opacity:.45}
 #cc-panel .cc-renew>button:hover,#cc-panel .cc-renew>button.cc-on{opacity:.85}
-#cc-panel .cc-renew>button.cc-sel{opacity:1;border-color:rgba(246,196,69,.55);background:rgba(246,196,69,.1)}
-#cc-panel .cc-renew img{width:24px;height:24px}
-#cc-panel .cc-renew i{position:absolute;right:-5px;bottom:-6px;padding:0 3px;border-radius:5px;background:#2f8f57;color:#fff;font-size:9px;font-style:normal;font-weight:700;line-height:13px;pointer-events:none}
+#cc-panel .cc-renew>button.cc-sel{--e:var(--gold5);opacity:1;background:rgba(246,196,69,.1)}
+#cc-panel .cc-renew img{width:24px;height:24px;object-fit:none}
+#cc-panel .cc-renew i{position:absolute;right:-5px;bottom:-6px;padding:0 3px;border-radius:1px;background:#2f8f57;color:#fff;font:var(--quiet);line-height:13px;pointer-events:none}
 #cc-panel .cc-say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#cc-panel .cc-tip{max-width:min(300px,calc(100% - 16px));max-height:calc(100% - 16px);overflow-y:auto;overscroll-behavior:contain;padding:10px 12px;color:var(--soft);font-size:12.5px;line-height:1.55;white-space:pre-line}
+#cc-panel .cc-tip{max-width:min(300px,calc(100% - 16px));max-height:calc(100% - 16px);overflow-y:auto;overscroll-behavior:contain;padding:8px 12px;color:var(--soft)}
+#cc-panel .cc-tip p{margin:0}
+#cc-panel .cc-tip p+p{margin-top:6px}
+#cc-panel .cc-tip b{color:var(--acc)}
 #cc-panel .cc-where{display:flex;align-items:center;gap:8px}
-#cc-panel .cc-ch{flex:1;min-width:0;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cc-panel .cc-ch{flex:1;min-width:0;font:var(--title);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #cc-panel .cc-conds{display:inline-flex;align-items:center;gap:4px;flex:none}
-#cc-panel .cc-stepn{flex:none;font:24px/1 "Jersey 10",system-ui;color:var(--text);white-space:nowrap}
-#cc-panel .cc-stepn small{font-size:16px;color:var(--faint)}
+#cc-panel .cc-stepn{flex:none;font:var(--title);color:var(--text);white-space:nowrap}
+#cc-panel .cc-stepn small{font:var(--fig);line-height:18px;color:var(--faint)}
 #cc-panel .cc-route,#cc-panel .cc-ticks{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:3px}
 #cc-panel .cc-route{margin-top:16px}
-#cc-panel .cc-n{position:relative;display:flex;align-items:center;justify-content:center;height:22px;border-radius:5px;background:var(--card2);cursor:pointer}
+#cc-panel .cc-n{position:relative;display:flex;align-items:center;justify-content:center;height:22px;border-radius:2px;background:var(--card2);cursor:pointer}
 #cc-panel .cc-n.cc-catch{background:#2e375a}
-#cc-panel .cc-n.cc-hit{background:rgba(246,196,69,.3);box-shadow:inset 0 0 0 1.5px var(--acc)}
+#cc-panel .cc-n.cc-hit{background:rgba(246,196,69,.3);box-shadow:inset 0 0 0 2px var(--acc)}
 #cc-panel .cc-n.cc-past{opacity:.3}
-#cc-panel .cc-n.cc-cur{box-shadow:0 0 0 2px var(--card),0 0 0 3.5px var(--text)}
-#cc-panel .cc-n.cc-hit.cc-cur{box-shadow:inset 0 0 0 1.5px var(--acc),0 0 0 2px var(--card),0 0 0 3.5px var(--text)}
-#cc-panel .cc-n.cc-end::after{content:"";position:absolute;left:1px;right:1px;bottom:-6px;height:3px;border-radius:2px;background:var(--good)}
+#cc-panel .cc-n.cc-cur{z-index:1;box-shadow:0 0 0 2px var(--text)}
+#cc-panel .cc-n.cc-hit.cc-cur{box-shadow:inset 0 0 0 2px var(--acc),0 0 0 2px var(--text)}
+#cc-panel .cc-n.cc-end::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:2px;background:var(--good)}
 #cc-panel .cc-n img.cc-si{width:auto;max-width:100%;height:16px;object-fit:contain;image-rendering:pixelated;pointer-events:none}
+#cc-panel .cc-n img.cc-item{width:100%;height:22px;object-fit:none}
 #cc-panel .cc-n .cc-si.cc-phx{opacity:.45}
-#cc-panel .cc-n .cc-dot{width:6px;height:6px;border-radius:2px;background:var(--faint);opacity:.6}
-#cc-panel .cc-n .cc-spark{position:absolute;left:50%;top:-14px;width:12px;height:12px;transform:translateX(-50%);pointer-events:none}
-#cc-panel .cc-ticks{margin-top:9px;font:13px/1 "Jersey 10",system-ui;color:var(--faint)}
+#cc-panel .cc-n .cc-dot{width:6px;height:6px;border-radius:1px;background:var(--faint);opacity:.6}
+#cc-panel .cc-n .cc-spark{position:absolute;left:50%;top:-15px;transform:translateX(-50%);pointer-events:none}
+#cc-panel .cc-ticks{margin-top:8px;font:var(--quiet);line-height:12px;color:var(--faint)}
 #cc-panel .cc-ticks span{text-align:center}
-#cc-panel .cc-sum{margin-top:10px;font-size:12.5px;color:var(--soft)}
-#cc-panel .cc-sum b{color:var(--acc);font-weight:600}
-#cc-panel .cc-mons{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px}
-#cc-panel .cc-mon{position:relative;height:42px;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid transparent;border-radius:10px;background:var(--card2);cursor:pointer;transition:border-color .12s,background .12s}
-#cc-panel .cc-mon:hover{border-color:var(--line2)}
+#cc-panel .cc-sum{margin-top:10px;color:var(--soft)}
+#cc-panel .cc-sum b{color:var(--acc)}
+#cc-panel .cc-mons{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--pic),1fr));gap:4px}
+#cc-panel .cc-mon{position:relative;height:calc(var(--pic) + 2px);display:flex;align-items:center;justify-content:center;padding:0;--e:transparent;border:1px solid var(--e);border-radius:2px;background:var(--card2);box-shadow:inset 0 0 0 1px var(--e);cursor:pointer}
 #cc-panel .cc-mon>img[data-spr]{max-width:none;max-height:none;flex:none}
 #cc-panel .cc-mon.cc-got>img[data-spr]{opacity:.45}
-#cc-panel .cc-mon.cc-new::before{content:"";position:absolute;top:5px;left:5px;width:6px;height:6px;border-radius:50%;background:var(--good)}
-#cc-panel .cc-mon.cc-tgt{border-color:var(--acc);background:rgba(246,196,69,.13)}
+#cc-panel .cc-mon.cc-new::before{content:"";position:absolute;top:5px;left:5px;width:6px;height:6px;border-radius:1px;background:var(--good)}
+#cc-panel .cc-off .cc-mon{--e:var(--line);background:none}
+#cc-panel .cc-mon:hover{--e:var(--line2)}
+#cc-panel .cc-mon.cc-tgt{--e:var(--acc);background:rgba(246,196,69,.13)}
 #cc-panel .cc-mon.cc-tgt>img[data-spr]{opacity:1}
-#cc-panel .cc-badge{position:absolute;top:-6px;right:-6px;display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--acc);color:var(--ink);box-shadow:0 0 0 2px var(--card)}
-#cc-panel .cc-badge .cc-ico{width:11px;height:11px;stroke-width:3.2}
+#cc-panel .cc-badge{position:absolute;top:-6px;right:-6px;display:grid;place-items:center;width:16px;height:16px;border-radius:2px;background:var(--acc);color:var(--ink);box-shadow:0 0 0 2px var(--card)}
+#cc-panel .cc-badge .cc-ico{width:12px;height:12px}
 #cc-panel .cc-mon .cc-w{position:absolute;right:1px;bottom:1px;display:flex}
 #cc-panel .cc-mon .cc-ph{position:absolute;left:3px;bottom:3px;width:12px;height:12px}
-#cc-panel .cc-offlabel{display:flex;align-items:center;gap:8px;margin:14px 0 8px;font-size:11.5px;color:var(--faint)}
+#cc-panel .cc-offlabel{display:flex;align-items:center;gap:8px;margin:12px 0 8px;color:var(--faint)}
 #cc-panel .cc-offlabel::after{content:"";flex:1;height:1px;background:var(--line)}
-#cc-panel .cc-off .cc-mon{background:transparent;border:1px dashed var(--line2)}
-#cc-panel .cc-foldbtn{display:flex;align-items:center;gap:6px;flex:1;min-width:0;padding:0;border:0;background:none;color:var(--dim);font-size:12px;font-weight:600;text-align:left;cursor:pointer}
-#cc-panel .cc-foldbtn>span:nth-child(2){flex:1}
-#cc-panel .cc-foldbtn .cc-ico{width:14px;height:14px;transition:transform .15s}
+#cc-panel .cc-foldbtn{display:flex;align-items:center;gap:6px;flex:1;min-width:0;padding:0;border:0;background:none;color:var(--dim);text-align:left;cursor:pointer}
+#cc-panel .cc-foldbtn>span:nth-child(2){flex:1;font:var(--title);color:var(--text)}
+#cc-panel .cc-foldbtn .cc-ico{transition:transform .15s}
 #cc-panel .cc-foldbtn[aria-expanded="false"] .cc-ico{transform:rotate(-90deg)}
-#cc-panel .cc-drops>.cc-label{margin-bottom:0}
-#cc-panel .cc-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px;margin-top:10px}
-#cc-panel .cc-tile{display:flex;align-items:center;gap:8px;min-width:0;padding:8px 8px 8px 6px;border-radius:10px;background:var(--card2)}
+#cc-panel .cc-drops>.cc-label,#cc-panel .cc-label:last-child{margin-bottom:0}
+#cc-panel .cc-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}
+#cc-panel .cc-tile{display:flex;align-items:center;gap:8px;min-width:0;padding:8px 8px 8px 6px;border-radius:2px;background:var(--card2)}
 #cc-panel .cc-tico{display:grid;place-items:center;flex:none;width:32px;height:32px}
-#cc-panel .cc-tv{display:flex;flex-direction:column;gap:3px;min-width:0}
-#cc-panel .cc-tile b{display:flex;align-items:center;gap:3px;font:20px/1 "Jersey 10",system-ui;color:var(--text);white-space:nowrap}
-#cc-panel .cc-tile small{font-size:11px;line-height:1.2;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#cc-panel .cc-tile small+small{color:var(--dim)}
-#cc-panel .cc-items{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:10px;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
+#cc-panel .cc-tv{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;min-width:0}
+#cc-panel .cc-tile b{display:flex;align-items:center;gap:6px;flex:0 0 100%;font:var(--title);color:var(--text);white-space:nowrap}
+#cc-panel .cc-tile small{line-height:14px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cc-panel .cc-tile small+small{font:var(--quiet);line-height:14px;color:var(--faint)}
+#cc-panel .cc-items{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:10px;color:var(--soft)}
 #cc-panel .cc-items>span{display:inline-flex;align-items:center}
-#cc-panel .cc-drops .cc-link{margin-top:6px}
-#cc-panel .cc-qtop{position:relative;padding:8px 8px 0}
-#cc-panel .cc-dextop{display:flex;flex-direction:column;gap:6px;padding:8px 8px 0}
-#cc-panel .cc-search{width:100%;height:34px;padding:0 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--text);font:13px system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
-#cc-panel .cc-search::placeholder{color:var(--faint)}
-#cc-panel .cc-search:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(246,196,69,.14)}
-#cc-panel .cc-sugs{position:absolute;left:8px;right:8px;top:46px;z-index:4;background:var(--card2);border:1px solid var(--line2);border-radius:10px;box-shadow:0 10px 24px rgba(0,0,0,.5);overflow:hidden}
-#cc-panel .cc-sug{display:flex;align-items:center;gap:8px;width:100%;height:38px;padding:0 10px;background:none;border:0;cursor:pointer;text-align:left}
+#cc-panel :is(.cc-items,.cc-pvs) img[width]{flex:none;object-fit:none}
+#cc-panel .cc-qtop{position:relative;padding:var(--gap) var(--gap) 0}
+#cc-panel .cc-dextop{display:flex;flex-direction:column;gap:8px;padding:var(--gap) var(--gap) 0}
+#cc-panel .cc-search{--e:var(--line);width:100%;height:34px;padding:0 12px;background:var(--well);color:var(--text);font:var(--words)}
+#cc-panel .cc-search::placeholder{color:var(--faint);font:var(--words)}
+#cc-panel .cc-search:focus{--e:var(--acc);outline:none}
+#cc-panel .cc-sugs{--e:var(--line2);position:absolute;left:var(--gap);right:var(--gap);top:calc(var(--gap) + 38px);z-index:4;background:var(--card2);box-shadow:inset 0 0 0 1px var(--e),0 0 0 2px var(--ring),4px 6px rgba(0,0,0,.4);overflow:hidden}
+#cc-panel .cc-sug{display:flex;align-items:center;gap:8px;width:100%;height:44px;padding:0 10px 0 6px;background:none;border:0;cursor:pointer;text-align:left}
 #cc-panel .cc-sug:not(:disabled):hover,#cc-panel .cc-sug:focus-visible{background:rgba(255,255,255,.05);outline:none}
 #cc-panel .cc-sug:disabled{cursor:default;opacity:.55}
-#cc-panel .cc-sug .cc-sp{width:28px}
-#cc-panel .cc-sug small{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-size:11px;color:var(--dim)}
-#cc-panel .cc-sug small .cc-ico{width:13px;height:13px;color:var(--acc)}
-#cc-panel .cc-dexbar{display:flex;align-items:center;gap:6px}
+#cc-panel .cc-sug .cc-sp{width:var(--pic)}
+#cc-panel .cc-sug small{display:inline-flex;align-items:center;gap:4px;margin-left:auto;color:var(--dim)}
+#cc-panel .cc-sug small .cc-ico{color:var(--acc)}
+#cc-panel .cc-dexbar{display:flex;align-items:center;gap:8px}
 #cc-panel .cc-dexbar .cc-search{flex:1;min-width:0}
-#cc-panel :is(.cc-dextop,.cc-trybox) select{flex:1 1 0;width:0;min-width:0;height:34px;padding:0 24px 0 10px;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa4bc' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center/13px 13px;color:var(--text);border:1px solid var(--line);border-radius:10px;font:12.5px system-ui,"PingFang SC","Microsoft YaHei",sans-serif;appearance:none;-webkit-appearance:none;color-scheme:dark;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#cc-panel :is(.cc-dextop,.cc-trybox) select:hover{border-color:var(--line2)}
-#cc-panel :is(.cc-dextop,.cc-trybox) select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(246,196,69,.14)}
+#cc-panel :is(.cc-dextop,.cc-trybox) select{--e:var(--line);flex:1 1 0;width:0;min-width:0;height:34px;padding:0 24px 0 10px;background:var(--well) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 4' fill='%238d98b3' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h7v1H6v1H5v1H4v1H3V3H2V2H1V1H0z'/%3E%3C/svg%3E") no-repeat right 10px center/7px 4px;color:var(--text);font:var(--words);appearance:none;-webkit-appearance:none;color-scheme:dark;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cc-panel :is(.cc-dextop,.cc-trybox) select:hover{--e:var(--line2)}
+#cc-panel :is(.cc-dextop,.cc-trybox) select:focus{--e:var(--acc);outline:none}
 #cc-panel :is(.cc-dextop,.cc-trybox) option{background:var(--card);color:var(--text)}
 /* Where the browser lets a select's list be styled, it matches the panel instead of the system menu. A phone keeps the
    system picker: there the 16px label of a long option would push the styled select's icon out of its box. */
 @media not all and ${PHONE}{@supports (appearance:base-select){
 #cc-panel :is(.cc-dextop,.cc-trybox) select,#cc-panel :is(.cc-dextop,.cc-trybox) select::picker(select){appearance:base-select}
-#cc-panel :is(.cc-dextop,.cc-trybox) select{display:flex;align-items:center;gap:4px;padding:0 8px 0 10px;background-image:none}
-#cc-panel :is(.cc-dextop,.cc-trybox) select::picker-icon{color:var(--faint);transition:rotate .15s}
-#cc-panel :is(.cc-dextop,.cc-trybox) select:open::picker-icon{rotate:180deg}
-#cc-panel :is(.cc-dextop,.cc-trybox) select::picker(select){margin-top:4px;padding:4px;border:1px solid var(--line2);border-radius:10px;background:var(--card);color:var(--text);box-shadow:0 12px 28px rgba(0,0,0,.5);max-height:min(340px,55vh)}
-#cc-panel :is(.cc-dextop,.cc-trybox) option{gap:6px;padding:7px 10px;border-radius:7px;font-size:13px;background:none;cursor:pointer}
+#cc-panel :is(.cc-dextop,.cc-trybox) select{display:flex;align-items:center}
+#cc-panel :is(.cc-dextop,.cc-trybox) select::picker-icon{display:none}
+#cc-panel :is(.cc-dextop,.cc-trybox) select::picker(select){--e:var(--line2);margin-top:4px;padding:4px;border:1px solid var(--e);border-radius:2px;corner-shape:notch;background:var(--card);color:var(--text);box-shadow:inset 0 0 0 1px var(--e),0 0 0 2px var(--ring),4px 6px rgba(0,0,0,.4);max-height:min(340px,55vh)}
+#cc-panel :is(.cc-dextop,.cc-trybox) option{gap:6px;padding:7px 10px;border-radius:2px;background:none;cursor:pointer}
 #cc-panel :is(.cc-dextop,.cc-trybox) option:hover,#cc-panel :is(.cc-dextop,.cc-trybox) option:focus-visible{background:rgba(246,196,69,.1);outline:none}
-#cc-panel :is(.cc-dextop,.cc-trybox) option:checked{color:var(--acc);font-weight:600}
+#cc-panel :is(.cc-dextop,.cc-trybox) option:checked{color:var(--acc)}
 #cc-panel :is(.cc-dextop,.cc-trybox) option::checkmark{color:var(--acc)}
 }}
-#cc-panel .cc-dexforms{position:relative;display:inline-flex;align-items:center;gap:4px;flex:none;height:34px;padding:0 11px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:12.5px;color:var(--soft);cursor:pointer;white-space:nowrap;user-select:none}
-#cc-panel .cc-dexforms:hover{border-color:var(--line2)}
-#cc-panel .cc-dexforms:has(input:checked){border-color:rgba(246,196,69,.55);background:rgba(246,196,69,.08);color:var(--acc)}
+#cc-panel .cc-dexforms{position:relative;display:inline-flex;align-items:center;gap:4px;flex:none;height:34px;padding:0 11px;color:var(--soft);cursor:pointer;white-space:nowrap;user-select:none}
 #cc-panel .cc-dexforms:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:1px}
 #cc-panel .cc-dexforms input{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
-#cc-panel .cc-dexforms .cc-ico{display:none;width:13px;height:13px}
+#cc-panel .cc-dexforms .cc-ico{display:none}
 #cc-panel .cc-dexforms:has(input:checked) .cc-ico{display:block}
 #cc-panel .cc-filterbtn .cc-ico{display:block}
-#cc-panel .cc-filterbtn[aria-expanded="true"]{border-color:var(--line2)}
-#cc-panel .cc-filterbtn.cc-on{border-color:rgba(246,196,69,.55);background:rgba(246,196,69,.08);color:var(--acc)}
+#cc-panel .cc-filterbtn[aria-expanded="true"]{--cc-fill:#363b4d;--cc-hi:#4b5065}
 #cc-panel .cc-filterbtn:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-#cc-panel .cc-q{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-#cc-panel .cc-tog+.cc-q,#cc-panel .cc-sub+.cc-q{margin-top:8px}
-#cc-panel .cc-qi{display:grid;grid-template-columns:22px 36px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:48px;padding:4px 6px 4px 2px;border-radius:10px;background:var(--card2);border:1px solid transparent}
-#cc-panel .cc-qi.cc-ri{grid-template-columns:36px minmax(0,1fr) auto;padding-left:6px}
-#cc-panel .cc-qi.cc-active,#cc-panel .cc-qi.cc-chosen{border-color:rgba(246,196,69,.7);background:rgba(246,196,69,.07)}
-#cc-panel .cc-qi.cc-dragging{position:relative;z-index:2;background:var(--card);box-shadow:0 6px 16px rgba(0,0,0,.45)}
-#cc-panel .cc-qi.cc-before{box-shadow:inset 0 2px 0 var(--acc)}
-#cc-panel .cc-qi.cc-after{box-shadow:inset 0 -2px 0 var(--acc)}
-#cc-panel .cc-grip{align-self:stretch;padding:0;border:0;border-radius:8px;background:none;display:flex;align-items:center;justify-content:center;color:var(--faint);cursor:grab;user-select:none;touch-action:none}
-#cc-panel .cc-grip .cc-ico{stroke-width:3.4}
-@media (pointer:coarse){#cc-panel .cc-qi[data-qi]{grid-template-columns:32px 36px minmax(0,1fr) auto}#cc-panel .cc-grip .cc-ico{width:20px;height:20px}}
+#cc-panel .cc-q{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+#cc-panel .cc-qi{--e:transparent;display:grid;grid-template-columns:22px var(--pic) minmax(0,1fr) auto;align-items:center;gap:8px;min-height:48px;padding:4px 8px 4px 4px;background:var(--card2)}
+#cc-panel .cc-qi.cc-ri{grid-template-columns:var(--pic) minmax(0,1fr) auto;padding-left:8px}
+#cc-panel .cc-ri:has(>.cc-bar){row-gap:4px}
+#cc-panel .cc-ri:has(>.cc-bar)>.cc-sp{grid-row:1/3}
+#cc-panel .cc-ri>.cc-bar{grid-column:2/-1;margin:0}
+#cc-panel .cc-roams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#cc-panel .cc-roams.cc-long:has(.cc-qadd){grid-template-columns:minmax(0,1fr)}
+#cc-panel .cc-roams .cc-qn small{display:block;white-space:nowrap;text-overflow:ellipsis}
+#cc-panel .cc-roams .cc-qi{gap:6px;padding:4px}
+#cc-panel .cc-place{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:8px 10px}
+#cc-panel .cc-place>.cc-sp{min-height:var(--pic)}
+#cc-panel .cc-place>.cc-sp>img[width]{object-fit:none;object-position:50% 0}
+#cc-panel .cc-place>.cc-sub{grid-column:1/-1;margin:0}
+#cc-panel .cc-qi.cc-active,#cc-panel .cc-qi.cc-chosen{--e:rgba(246,196,69,.7);background:rgba(246,196,69,.07)}
+#cc-panel .cc-qi.cc-dragging{--e:var(--line2);position:relative;z-index:2;background:var(--card);box-shadow:inset 0 0 0 1px var(--e),0 4px rgba(0,0,0,.5)}
+#cc-panel .cc-qi.cc-before{box-shadow:inset 0 2px var(--acc)}
+#cc-panel .cc-qi.cc-after{box-shadow:inset 0 -2px var(--acc)}
+#cc-panel .cc-grip{align-self:stretch;padding:0;border:0;border-radius:2px;background:none;display:flex;align-items:center;justify-content:center;color:var(--faint);cursor:grab;user-select:none;touch-action:none}
+#cc-panel .cc-qi[data-qi]{grid-template-columns:18px var(--pic) minmax(0,1fr) auto;gap:6px;padding-right:4px}
+@media (pointer:coarse){#cc-panel .cc-qi[data-qi]{grid-template-columns:32px var(--pic) minmax(0,1fr) auto}}
 #cc-panel .cc-sp{display:flex;align-items:center;justify-content:center}
-#cc-panel .cc-sp>.cc-spark{width:18px;height:18px}
-#cc-panel .cc-optlist{margin-top:10px}
-#cc-panel .cc-label.cc-wrapl>span:first-child{white-space:normal}
+#cc-panel .cc-qi>.cc-sp{height:38px}
+#cc-panel .cc-optlist{margin-top:8px}
+#cc-panel .cc-optlist>.cc-seg{margin-bottom:8px}
+#cc-panel .cc-optlist>.cc-seg.cc-quiet button{padding:0 4px}
+/* A shiny option's three lines, each one line high whatever is on it: what does not fit wraps under it, out of sight, so
+   it goes whole and the last in the markup first. The marks' line shows 2px more above and below, for the berries. In
+   the third, .cc-ospot runs from the right: its last part, the region, stands at the left and goes before the time's end
+   in .cc-oat. */
+#cc-panel .cc-optlist .cc-qn>*,#cc-panel :is(.cc-ospot,.cc-oat){display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;height:16px;overflow:hidden}
+#cc-panel .cc-optlist .cc-qn>b{height:18px}
+#cc-panel .cc-optlist .cc-nm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cc-panel .cc-optlist .cc-omarks{height:20px;margin:-2px 0;padding:2px 0}
+#cc-panel .cc-omarks>*{flex:none;margin:0}
+#cc-panel .cc-optlist .cc-owhere,#cc-panel :is(.cc-ospot,.cc-oat){column-gap:0;min-width:0}
+#cc-panel .cc-ospot{flex-direction:row-reverse;justify-content:flex-end}
+#cc-panel .cc-owhere span:not(.cc-ospot,.cc-oat){flex:none;display:inline-flex;align-items:center;height:16px;white-space:pre}
+#cc-panel .cc-owhere :is(.cc-px,.cc-ico){margin:0}
+#cc-panel .cc-owhere .cc-px+.cc-px{margin-left:2px}
 #cc-panel .cc-sp img[data-spr],#cc-panel .cc-sug img,#cc-panel .cc-chip img{max-width:none;max-height:none;flex:none}
 #cc-panel .cc-qn{min-width:0}
-#cc-panel .cc-qn b{display:block;font-weight:600;overflow-wrap:anywhere}
-#cc-panel .cc-qn b.cc-oname{display:flex;flex-wrap:wrap;align-items:baseline}
-#cc-panel .cc-qn b.cc-oname>*{flex:none}
-#cc-panel .cc-qn b.cc-oname>.cc-nm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-#cc-panel .cc-qn b.cc-oname>.cc-dim{margin-left:4px}
-#cc-panel .cc-sdx{display:inline-flex;align-items:center;height:16px;margin-right:6px;padding:0 5px;border:1px solid var(--line2);border-radius:8px;color:var(--dim);font-size:10.5px;font-weight:700;line-height:1;vertical-align:-3px}
-#cc-panel .cc-sdx.cc-new{border-color:rgba(246,196,69,.55);background:rgba(246,196,69,.12);color:var(--acc)}
-#cc-panel .cc-qn small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;margin-top:1px;font-size:11.5px;color:var(--dim);overflow:hidden}
+#cc-panel .cc-qn b{display:block;font:var(--name);overflow-wrap:anywhere}
+#cc-panel .cc-sdx{display:inline-flex;align-items:center;height:16px;padding:0 6px;border-radius:2px;background:rgba(255,255,255,.07);color:var(--dim);font:var(--quiet);line-height:14px}
+#cc-panel .cc-sdx.cc-new{background:rgba(246,196,69,.15);color:var(--acc)}
+#cc-panel .cc-qn small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:16px;color:var(--dim);overflow:hidden}
 #cc-panel .cc-qn small.cc-ok{color:var(--good)}
 #cc-panel .cc-qn small.cc-hunt{color:var(--acc)}
 #cc-panel .cc-qn small.cc-wrap{display:block}
-#cc-panel .cc-qn small .cc-ico{width:11px;height:11px;vertical-align:-1px;margin-right:2px}
-#cc-panel .cc-qn small .cc-px{vertical-align:-2px;margin-right:2px}
+/* One line of whole parts (lineBits), so the rows of a list stand equally tall: what does not fit is on the line below, unseen */
+#cc-panel .cc-qn .cc-line,#cc-panel .cc-btname .cc-line,#cc-panel :is(.cc-dexrow:not(.cc-open),.cc-roams) .cc-qn>b{display:block;height:1lh;overflow:hidden}
+#cc-panel .cc-line .cc-bit{display:inline-block;max-width:100%;overflow:hidden;white-space:pre;text-overflow:ellipsis;vertical-align:top}
+#cc-panel .cc-line .cc-rate{display:inline}
+#cc-panel .cc-qn small .cc-ico{vertical-align:-2px;margin-right:2px}
+#cc-panel .cc-qn small .cc-px{vertical-align:-3px;margin-right:2px}
+#cc-panel .cc-part{display:inline-block;max-width:100%}
+#cc-panel .cc-qn .cc-part>:is(.cc-px,.cc-phq){margin:0 0 0 4px}
 #cc-panel .cc-qn img.cc-phq{width:11px;height:11px;vertical-align:-1px;margin-right:3px}
-#cc-panel .cc-no{margin-right:4px;font-weight:500;color:var(--faint)}
-#cc-panel .cc-own{display:inline-flex;vertical-align:-2px;margin-left:5px;color:var(--good)}
-#cc-panel .cc-own .cc-ico{width:14px;height:14px}
+/* What a name has in brackets, and a roaming legend's region, go whole when they do not fit beside it */
+#cc-panel :is(.cc-form,.cc-roams .cc-dim){white-space:nowrap}
+#cc-panel .cc-no{display:inline-block;min-width:24px;margin-right:6px;font:var(--quiet);color:var(--faint)}
+#cc-panel .cc-nm:has(+.cc-lack){margin-right:4px}
+#cc-panel .cc-lack{font:var(--quiet);color:var(--dim);white-space:nowrap}
+#cc-panel .cc-own{display:inline-flex;vertical-align:-2px;margin-left:6px;color:var(--good)}
+#cc-panel .cc-own.cc-lost{color:var(--faint)}
+#cc-panel .cc-dexrow:not(.cc-open) .cc-lost+.cc-lack{display:none}
 #cc-panel .cc-gemsp{position:relative}
-#cc-panel .cc-gem{position:absolute;right:-9px;bottom:-9px;width:26px;height:26px;image-rendering:pixelated}
+/* The game's 32px picture of an item has an empty margin (a stone is 14px, a berry 20px): object-fit:none crops that
+   and leaves the art dot for dot, where a smaller box alone would squeeze it */
+#cc-panel .cc-gem{position:absolute;right:-4px;bottom:-4px;width:16px;height:16px;object-fit:none}
 #cc-panel .cc-dexrow.cc-open .cc-qn small:not(.cc-wrap){display:none}
-#cc-panel .cc-qx{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:none;color:var(--faint);cursor:pointer}
+#cc-panel .cc-qx{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:2px;background:none;color:var(--faint);cursor:pointer}
 #cc-panel .cc-qx:hover{color:var(--bad);background:rgba(255,123,123,.1)}
-#cc-panel .cc-radd{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:32px;padding:0 10px;border:1px solid var(--line2);border-radius:9px;background:var(--card);color:var(--text);font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;transition:border-color .15s,background .15s,color .15s,opacity .15s}
-#cc-panel .cc-radd:active:not(:disabled){background:var(--card2)}
-#cc-panel .cc-radd:hover:not(:disabled){border-color:var(--acc)}
-#cc-panel .cc-radd .cc-ico{width:14px;height:14px}
-#cc-panel .cc-radd.cc-in{border-color:rgba(246,196,69,.5);color:var(--acc)}
-#cc-panel .cc-qadd{flex:none}
+#cc-panel .cc-radd{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:32px;padding:0 10px;color:var(--text);white-space:nowrap;cursor:pointer}
+#cc-panel .cc-qadd{flex:none;width:32px;padding:0}
+#cc-panel .cc-qi .cc-qadd{width:28px;height:28px}
 #cc-panel .cc-radd:disabled{opacity:.35;cursor:not-allowed}
-#cc-panel .cc-radd.cc-pick{min-width:76px}
-#cc-panel .cc-dexrow .cc-radd{min-width:80px}
+#cc-panel .cc-radd.cc-pick{min-width:66px;padding:0 2px}
+/* A row's right end: its rate, large over its unit (opened, it stands in the list), then in a column as wide as the
+   button the button that adds it or, held, its ball. A row with neither keeps the column, so the figures stand in one */
+#cc-panel .cc-end{display:flex;align-items:center;gap:8px}
+#cc-panel .cc-qi[data-qi]>.cc-end{gap:2px}
+#cc-panel .cc-end>.cc-own{justify-content:center;width:28px;margin:0}
+#cc-panel .cc-dexrow .cc-every:last-child{margin-right:36px}
+#cc-panel .cc-every{display:grid;justify-items:end;color:var(--dim);white-space:nowrap}
+#cc-panel .cc-every>span{height:24px}
+#cc-panel .cc-every b{font:var(--title);line-height:22px;color:var(--text)}
+#cc-panel .cc-every small{line-height:14px}
+#cc-panel .cc-open .cc-every{display:none}
 #cc-panel .cc-dexrow{cursor:pointer}
-#cc-panel .cc-dexrow:hover,#cc-panel .cc-dexrow.cc-open{border-color:var(--line2)}
-#cc-panel .cc-dexmore{grid-column:1/-1;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:4px 4px 8px;font-size:12px;color:var(--soft);overflow-wrap:anywhere;cursor:auto}
+#cc-panel .cc-dexrow:is(:hover,.cc-open){--e:var(--line2)}
+#cc-panel .cc-dexmore{grid-column:1/-1;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:4px;color:var(--soft);overflow-wrap:anywhere;cursor:auto}
 #cc-panel .cc-dexmore .cc-link{margin:2px 0 0 -6px}
-#cc-panel .cc-pages{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px;font-size:12px;color:var(--dim)}
+/* A source: where it is, then how often it comes or what holds it back, which stays whole and, in an opened row, stands
+   at the right while it fits on the line. One that gives no more is faint throughout. */
+#cc-panel .cc-from{margin-right:8px;color:var(--soft)}
+#cc-panel .cc-rate{display:inline-block;color:var(--dim)}
+#cc-panel .cc-ready>.cc-from{color:var(--good)}
+#cc-panel .cc-dexmore>span{width:100%}
+#cc-panel .cc-dexmore .cc-src{display:flex;flex-wrap:wrap;justify-content:space-between}
+#cc-panel .cc-src.cc-gone>*{color:var(--faint)}
+#cc-panel .cc-pages{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;color:var(--dim)}
 #cc-panel .cc-pages .cc-radd{width:36px;padding:0}
-#cc-panel .cc-count{margin-left:8px;font:22px/1 "Jersey 10",system-ui;color:var(--text)}
-#cc-panel .cc-count small{font-size:15px;color:var(--faint)}
-#cc-panel .cc-dexsum .cc-label{margin-bottom:8px}
-#cc-panel .cc-dexsum .cc-label>span:first-child{overflow:visible}
-#cc-panel .cc-sdgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-#cc-panel .cc-sdreg{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:6px 8px;padding:8px 10px;border:1px solid transparent;border-radius:10px;background:var(--card2);text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
-#cc-panel .cc-sdreg:hover{border-color:var(--line2)}
-#cc-panel .cc-sdreg.cc-sel{border-color:rgba(246,196,69,.7);background:rgba(246,196,69,.07)}
-#cc-panel .cc-sdreg b{overflow:hidden;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
-#cc-panel .cc-sdreg i{justify-self:end;font:20px/1 "Jersey 10",system-ui}
-#cc-panel .cc-sdreg>small{justify-self:end;font-size:11.5px;color:var(--dim)}
-#cc-panel .cc-sdn{font:18px/1 "Jersey 10",system-ui;color:var(--soft)}
-#cc-panel .cc-sdn small{font-size:15px;color:var(--faint)}
-#cc-panel .cc-sdbar{grid-column:1/-1;position:relative;height:6px;border-radius:99px;background:var(--bg);overflow:hidden}
-#cc-panel .cc-sdbar>span{display:block;height:100%;background:linear-gradient(90deg,#f6c445,#ffd978)}
-#cc-panel .cc-sdbar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(var(--st) - 1.5px),var(--card2) calc(var(--st) - 1.5px) var(--st))}
+#cc-panel .cc-count{margin-left:8px;font:var(--hero);line-height:24px;color:var(--text)}
+#cc-panel .cc-count small{margin-left:2px;font:var(--fig);color:var(--faint)}
+#cc-panel .cc-sdgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#cc-panel .cc-sdreg{--e:transparent;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 8px;padding:8px;background:var(--card2);text-align:left;cursor:pointer}
+#cc-panel .cc-sdreg:hover{--e:var(--line2)}
+#cc-panel .cc-sdreg.cc-sel{--e:rgba(246,196,69,.7);background:rgba(246,196,69,.07)}
+#cc-panel .cc-sdreg b{overflow:hidden;font:var(--name);text-overflow:ellipsis;white-space:nowrap}
+#cc-panel .cc-sdreg i{justify-self:end;font:var(--fig);line-height:18px}
+#cc-panel .cc-sdreg>small{justify-self:end;font:var(--words);color:var(--dim)}
+#cc-panel .cc-sdn{font:var(--fig);line-height:18px;color:var(--soft)}
+#cc-panel .cc-sdn small{margin-left:1px;font:var(--quiet);color:var(--faint)}
+#cc-panel .cc-sdbar{grid-column:1/-1;position:relative;height:6px;background:var(--well);overflow:hidden}
+#cc-panel .cc-sdbar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(var(--st) - 2px),var(--card2) calc(var(--st) - 2px) var(--st));clip-path:inset(0 4px 0 0)}
 #cc-panel .cc-sdend{display:flex;align-items:center;gap:8px}
-#cc-panel .cc-sdgain{font:20px/1 "Jersey 10",system-ui;color:var(--good)}
+#cc-panel .cc-sdgain{font:var(--fig);color:var(--good)}
 #cc-panel .cc-q>.cc-offlabel:first-child{margin-top:0}
-#cc-panel .cc-q>.cc-offlabel{margin-bottom:2px}
-#cc-panel .cc-sdlist>.cc-empty{margin:-4px 0 10px}
-#cc-panel .cc-chips{display:flex;flex-wrap:wrap;gap:6px}
-#cc-panel .cc-chip{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 8px 0 4px;border:1px solid var(--line2);border-radius:999px;background:var(--card2);color:var(--text);font-size:12px;cursor:pointer}
-#cc-panel .cc-chip:hover{border-color:var(--acc)}
-#cc-panel .cc-chip>.cc-ico{width:13px;height:13px;color:var(--faint)}
-#cc-panel .cc-chip.cc-add{padding:0 12px 0 9px;border-style:dashed;color:var(--dim)}
-#cc-panel .cc-chip.cc-add.cc-on{border-style:solid;border-color:var(--acc);color:var(--acc)}
-#cc-panel .cc-chip-n{display:inline-grid;place-items:center;min-width:16px;height:16px;margin-left:3px;border-radius:8px;background:var(--line2);font-size:10.5px;font-weight:700}
-#cc-panel .cc-rk{display:inline-flex;align-items:center;gap:2px;height:16px;margin-right:6px;padding:0 5px 0 3px;border:1px solid rgba(246,196,69,.45);border-radius:8px;color:var(--acc);font-size:10.5px;font-weight:700;line-height:1;vertical-align:-3px}
-#cc-panel .cc-rk.cc-rare{padding:0 5px;border-color:rgba(168,85,247,.55);color:#c084fc}
-#cc-panel .cc-rk.cc-scarce{padding:0 5px;border-color:rgba(244,114,182,.55);color:#f9a8d4}
-#cc-panel .cc-rk.cc-form{padding:0 5px;border-color:rgba(56,189,248,.55);color:#7dd3fc}
-#cc-panel .cc-qn small .cc-rk .cc-ico{width:11px;height:11px;margin:0;vertical-align:0}
-#cc-panel .cc-bi{width:16px;height:16px;margin-right:5px;vertical-align:-4px}
+#cc-panel .cc-q>.cc-offlabel{margin-bottom:4px}
+#cc-panel .cc-sdlist>.cc-empty{margin:-4px 0 8px}
+#cc-panel .cc-chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#cc-panel .cc-chip{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 8px 0 4px;color:var(--text);cursor:pointer}
+#cc-panel .cc-chip:has(>.cc-sp){height:40px;padding-left:8px}
+#cc-panel .cc-chip:not(.cc-add)>.cc-ico{color:var(--faint)}
+#cc-panel .cc-chip.cc-add{padding:0 12px 0 9px}
+#cc-panel .cc-chip-n{display:inline-grid;place-items:center;min-width:16px;height:16px;margin-left:3px;border-radius:2px;background:var(--line2);font:var(--quiet);line-height:16px}
+#cc-panel .cc-rk{display:inline-flex;align-items:center;gap:2px;height:16px;padding:0 6px 0 4px;border-radius:2px;background:rgba(246,196,69,.15);color:var(--acc);font:var(--quiet);line-height:14px}
+#cc-panel .cc-rk.cc-rare{padding:0 6px;background:rgba(168,85,247,.2);color:#c084fc}
+#cc-panel .cc-rk.cc-scarce{padding:0 6px;background:rgba(244,114,182,.18);color:#f9a8d4}
+#cc-panel .cc-rk.cc-form{padding:0 6px;background:rgba(56,189,248,.16);color:#7dd3fc}
+#cc-panel .cc-omarks .cc-ico{margin:0}
+#cc-panel .cc-omarks>.cc-bi{width:20px;height:20px;margin:-2px;object-fit:none}
 #cc-panel .cc-bi.cc-need{opacity:.45;filter:grayscale(1)}
-#cc-panel .cc-bi.cc-mega{image-rendering:pixelated}
-#cc-panel .cc-shown{display:inline-flex;align-items:center;gap:2px;margin-right:5px;color:var(--good);font-weight:600}
-#cc-panel .cc-shown .cc-spark{width:12px;height:12px;vertical-align:-2px}
+#cc-panel .cc-omarks>.cc-mega{width:16px;height:16px;margin:0;object-fit:fill}
+#cc-panel .cc-shown{display:inline-flex;align-items:center;gap:2px;margin-right:6px;color:var(--good)}
 #cc-panel .cc-nw{white-space:nowrap}
-#cc-panel .cc-seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
-#cc-panel .cc-seg button,#cc-panel .cc-seg .cc-stepseg{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:28px;padding:0 12px;border:0;border-radius:7px;background:none;color:var(--dim);font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;transition:background .12s,color .12s}
+#cc-panel .cc-seg{--e:var(--line);display:inline-flex;gap:2px;padding:3px;background:var(--well)}
+#cc-panel .cc-seg button,#cc-panel .cc-seg .cc-stepseg{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:28px;padding:0 12px;border:0;border-radius:2px;background:none;color:var(--dim);white-space:nowrap;cursor:pointer}
 #cc-panel .cc-seg button:hover,#cc-panel .cc-seg .cc-stepseg:hover{color:var(--text)}
-#cc-panel .cc-seg button.cc-sel,#cc-panel .cc-seg .cc-stepseg.cc-sel{background:var(--acc);color:var(--ink)}
-#cc-panel .cc-seg.cc-quiet{padding:0;border:0;background:none}
-#cc-panel .cc-seg.cc-quiet button.cc-sel{background:var(--line);color:var(--text)}
-#cc-panel .cc-bt .cc-seg button.cc-sel{background:var(--line2);color:var(--text)}
+#cc-panel .cc-seg button.cc-sel,#cc-panel .cc-seg .cc-stepseg.cc-sel{--cc-hi:#ffe48f;--cc-lo:#b9862a;background:var(--acc);color:var(--ink);box-shadow:inset 0 2px var(--cc-hi),inset 0 -2px var(--cc-lo)}
+#cc-panel .cc-seg.cc-quiet{padding:0;border:0;background:none;box-shadow:none}
+#cc-panel .cc-seg.cc-quiet button.cc-sel,#cc-panel .cc-bt .cc-seg button.cc-sel{--cc-hi:#4b5065;--cc-lo:#1a1e2e;background:#363b4d;color:var(--text)}
 #cc-panel .cc-seg.cc-wide{display:flex}
 #cc-panel .cc-seg.cc-wide button{flex:1 1 0;min-width:0}
 #cc-panel .cc-seg.cc-turns{flex-wrap:wrap}
 #cc-panel .cc-seg.cc-turns button{flex:1 0 auto;padding:0 8px}
-#cc-panel .cc-seg.cc-turns .cc-ico{width:13px;height:13px;stroke-width:3}
 #cc-panel .cc-seg.cc-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 #cc-panel .cc-seg.cc-grid2 button{justify-content:flex-start;gap:3px;padding:0 8px}
 #cc-panel .cc-turns .cc-tl{flex:1;min-width:0;overflow:hidden;text-align:left}
-#cc-panel .cc-turns .cc-ts{flex:none;display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px}
-#cc-panel .cc-turns .cc-ts img{width:14px;height:14px}
-#cc-panel .cc-seg+.cc-seg{margin-top:6px}
+#cc-panel .cc-turns .cc-ts{flex:none;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px}
+#cc-panel .cc-turns .cc-ts img{width:20px;height:20px;object-fit:none}
+#cc-panel :is(.cc-seg,.cc-btviews)+.cc-seg{margin-top:8px}
 #cc-panel .cc-views button{height:32px}
 #cc-panel .cc-dexbar .cc-seg{flex:none;padding:2px}
 #cc-panel .cc-dexbar .cc-seg button{height:28px;padding:0 10px}
-#cc-panel .cc-seg button .cc-spark{width:12px;height:12px}
 #cc-panel .cc-tog+.cc-poprow{margin-top:8px}
 #cc-panel .cc-num.cc-pct{width:52px}
-#cc-panel .cc-mode button{flex:1 1 0;min-width:max-content;padding:0 4px}
-#cc-panel .cc-mode button[data-mode="off"].cc-sel{background:var(--card2);color:var(--text)}
-#cc-panel .cc-mode.cc-paused .cc-sel{background:rgba(255,182,72,.12);color:var(--shiny);box-shadow:inset 0 0 0 1px var(--shiny)}
+#cc-panel .cc-seg.cc-mode button{flex:1 1 0;min-width:max-content;padding:0 4px}
+#cc-panel .cc-autocard .cc-btviews .cc-mode button{flex:1 1 auto;padding:0 6px}
+#cc-panel .cc-mode button[data-mode="off"].cc-sel{--cc-hi:#4b5065;--cc-lo:#1a1e2e;background:#363b4d;color:var(--text)}
+#cc-panel .cc-mode.cc-paused .cc-sel{background:rgba(255,182,72,.12);color:var(--shiny);box-shadow:inset 0 0 0 2px var(--shiny)}
 #cc-panel .cc-mode .cc-stepseg{flex:1 1 0;min-width:0;gap:4px;padding:0 4px}
 #cc-panel .cc-stepseg span:empty{display:none}
-#cc-panel .cc-stepin{flex:none;width:20px;height:20px;padding:0;text-align:center;background:rgba(0,0,0,.2);border:1px solid var(--line);border-radius:5px;color:inherit;font:16px/1 "Jersey 10",system-ui;-moz-appearance:textfield;cursor:text}
+#cc-panel .cc-stepin{--e:var(--line);flex:none;width:20px;height:20px;padding:0;text-align:center;background:rgba(0,0,0,.12);color:inherit;font:var(--fig);line-height:18px;-moz-appearance:textfield;cursor:text}
 #cc-panel .cc-stepin::-webkit-outer-spin-button,#cc-panel .cc-stepin::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-#cc-panel .cc-stepin:focus{outline:none;border-color:var(--acc)}
-#cc-panel .cc-stepseg.cc-sel .cc-stepin{border-color:currentColor}
-#cc-panel .cc-num{width:40px;height:28px;padding:0 4px;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:8px;color:var(--text);font:18px/1 "Jersey 10",system-ui;-moz-appearance:textfield}
+#cc-panel .cc-stepin:focus{--e:var(--acc);outline:none}
+#cc-panel .cc-stepseg.cc-sel .cc-stepin{--e:rgba(26,20,5,.45)}
+#cc-panel .cc-stepseg.cc-sel .cc-stepin:focus{--e:var(--ink)}
+#cc-panel .cc-num{--e:var(--line);width:40px;height:28px;padding:0 4px;text-align:center;background:var(--well);color:var(--text);font:var(--fig);line-height:18px;-moz-appearance:textfield}
 #cc-panel .cc-num::-webkit-outer-spin-button,#cc-panel .cc-num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-#cc-panel .cc-num:focus{outline:none;border-color:var(--acc)}
-#cc-panel .cc-idle{display:grid;gap:6px;margin-top:8px}
-#cc-panel .cc-idle>span{font-size:12.5px;color:var(--soft)}
+#cc-panel .cc-num:focus{--e:var(--acc);outline:none}
+#cc-panel .cc-idle{display:grid;gap:8px;margin-top:8px}
+#cc-panel .cc-idle>span{color:var(--soft)}
 #cc-panel .cc-idle>.cc-seg{margin:0}
-#cc-panel .cc-stat{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:11.5px;line-height:15px;color:var(--dim)}
-#cc-panel .cc-tog{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:6px 10px 6px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card2);text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+#cc-panel .cc-stat{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:14px;color:var(--dim)}
+#cc-panel .cc-tog{--e:transparent;display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:4px 8px 4px 12px;background:var(--card2);text-align:left;cursor:pointer}
 #cc-panel .cc-tog>span:first-child{flex:1;min-width:0}
-#cc-panel .cc-tog:hover{border-color:var(--line2)}
-#cc-panel .cc-tog.cc-on{border-color:rgba(246,196,69,.55);background:rgba(246,196,69,.08)}
-#cc-panel .cc-tog+.cc-tog,#cc-panel .cc-sub+.cc-tog{margin-top:6px}
-#cc-panel .cc-ptogs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-#cc-panel .cc-ptog{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 12px;border:1px solid var(--line2);border-radius:999px;background:var(--card2);color:var(--dim);font:inherit;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
-#cc-panel .cc-ptog:hover:not(:disabled){color:var(--text)}
+#cc-panel .cc-tog:hover{--e:var(--line2)}
+#cc-panel .cc-tog.cc-on{--e:var(--gold5);background:rgba(246,196,69,.08)}
+#cc-panel .cc-tog+.cc-tog,#cc-panel .cc-sub+.cc-tog{margin-top:8px}
+#cc-panel .cc-ptogs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#cc-panel .cc-ptog{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 12px;color:var(--soft);white-space:nowrap;cursor:pointer}
 #cc-panel .cc-ptog:disabled{opacity:.45;cursor:not-allowed}
-#cc-panel .cc-ptog.cc-on{border-color:rgba(246,196,69,.55);background:rgba(246,196,69,.08);color:var(--acc)}
 #cc-panel .cc-ptog:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-#cc-panel .cc-ptog .cc-ico{width:13px;height:13px;stroke-width:3}
-#cc-panel .cc-ptog .cc-hb{width:18px;height:18px;margin-left:-4px;image-rendering:pixelated}
+#cc-panel .cc-ptog .cc-hb{width:20px;height:20px;margin-left:-4px;object-fit:none}
 #cc-panel .cc-switch{position:relative;width:38px;height:22px;flex:none}
-#cc-panel .cc-switch i{position:absolute;inset:0;border-radius:999px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line2);transition:background .15s,box-shadow .15s}
-#cc-panel .cc-switch i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--dim);box-shadow:0 1px 3px rgba(0,0,0,.45);transition:transform .15s,background .15s}
-#cc-panel .cc-on .cc-switch i{background:var(--acc);box-shadow:none}
+#cc-panel .cc-switch i{position:absolute;inset:0;border-radius:2px;background:var(--well);box-shadow:inset 0 0 0 2px var(--line2)}
+#cc-panel .cc-switch i::after{content:"";position:absolute;top:4px;left:4px;width:14px;height:14px;border-radius:2px;background:var(--dim);transition:transform .08s steps(2)}
+#cc-panel .cc-on .cc-switch i{background:var(--acc);box-shadow:inset 0 2px #ffe48f,inset 0 -2px #b9862a}
 #cc-panel .cc-on .cc-switch i::after{transform:translateX(16px);background:var(--ink)}
-#cc-panel .cc-hero{display:flex;align-items:flex-end;flex-wrap:wrap;gap:4px 10px}
-#cc-panel .cc-hero>span{padding-bottom:2px;font-size:12.5px;color:var(--soft)}
-#cc-panel .cc-hero .cc-hb{width:18px;height:18px;margin-right:4px;vertical-align:-4px;image-rendering:pixelated}
-#cc-panel .cc-tail{display:inline-flex;align-items:center;gap:6px}
-#cc-panel .cc-tslot{display:inline-flex;align-items:center;justify-content:center;width:22px;min-height:22px}
-#cc-panel .cc-tslot.cc-tpick{justify-content:flex-end;gap:4px;width:auto;min-width:100px}
-#cc-panel .cc-nocatch{font-size:12px;color:var(--faint);white-space:nowrap}
-#cc-panel .cc-label .cc-hb,#cc-panel .cc-meta .cc-hb,#cc-panel .cc-tslot .cc-hb{width:18px;height:18px;margin-right:4px;vertical-align:-4px;image-rendering:pixelated}
-#cc-panel .cc-tslot .cc-hb{width:22px;height:22px;margin:0}
-#cc-panel .cc-picked{display:grid;place-items:center;width:38px;height:34px;border:1px solid rgba(86,210,122,.45);border-radius:8px;background:rgba(86,210,122,.1)}
-#cc-panel .cc-missline{margin-top:6px;font-size:11.5px;color:var(--faint)}
-#cc-panel .cc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:5px}
-#cc-panel .cc-cell{position:relative;height:38px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:var(--card2);border:1px solid transparent}
+#cc-panel .cc-hero{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
+#cc-panel .cc-hero>span{color:var(--soft)}
+#cc-panel .cc-shsteer{margin-top:12px}
+#cc-panel .cc-shtargets{align-items:center;margin-top:8px}
+#cc-panel .cc-shtargets>span{margin-right:4px;color:var(--dim)}
+/* A shiny ahead in one line: how far, its berry and when to eat it, its pick; dimmed when nothing in reach is caught */
+#cc-panel .cc-shlist{display:grid;grid-template-columns:minmax(96px,auto) 20px minmax(60px,1fr) auto;column-gap:8px}
+#cc-panel .cc-qi.cc-shrow{grid-column:1/-1;grid-template-columns:minmax(96px,auto) 20px minmax(60px,1fr) auto;grid-template-columns:subgrid;gap:8px;min-height:32px;padding:3px 12px}
+#cc-panel .cc-shlist:has(.cc-picked)>.cc-shrow{min-height:46px}
+#cc-panel .cc-shrow>:is(.cc-shk,.cc-shat,.cc-nocatch,.cc-picked){align-self:baseline}
+#cc-panel .cc-shk{color:var(--dim);white-space:nowrap}
+#cc-panel .cc-shk b{font:var(--title);line-height:24px;color:var(--text)}
+#cc-panel .cc-shat small{display:block;font:var(--words);color:var(--dim)}
+#cc-panel .cc-shat small.cc-warn{color:var(--acc)}
+#cc-panel .cc-shlost,#cc-panel .cc-shlost :is(.cc-shk,.cc-shk b,.cc-shat small){color:var(--faint)}
+#cc-panel .cc-shlost .cc-hb{opacity:.45}
+#cc-panel .cc-tslot{display:grid;place-items:center;min-height:20px}
+#cc-panel .cc-nocatch{justify-self:end;display:grid;place-items:center;min-width:var(--pic);color:var(--faint);white-space:nowrap}
+#cc-panel .cc-shlist:has(.cc-picked) .cc-nocatch{height:calc(var(--pic) - 6px)}
+#cc-panel .cc-hero .cc-hb,#cc-panel .cc-label .cc-hb,#cc-panel .cc-meta .cc-hb{width:20px;height:20px;margin:-2px 4px -2px 0;object-fit:none;vertical-align:-3px}
+#cc-panel .cc-tslot .cc-hb{width:20px;height:20px;object-fit:none}
+#cc-panel .cc-picked{justify-self:end;display:grid;grid-template-columns:minmax(0,1fr) var(--pic);align-items:center;gap:8px;height:calc(var(--pic) - 6px);color:var(--good);text-align:right}
+#cc-panel .cc-missline{margin-top:8px;color:var(--faint)}
+#cc-panel .cc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:4px}
+#cc-panel .cc-cell{--e:transparent;position:relative;height:40px;padding-bottom:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--card2)}
 #cc-panel .cc-cell img{max-width:none;max-height:none;flex:none}
-#cc-panel .cc-cell>small{position:absolute;left:4px;bottom:2px;font:11px/1 "Jersey 10",system-ui;color:var(--faint)}
-#cc-panel .cc-cell.cc-top{border-color:rgba(246,196,69,.75);background:rgba(246,196,69,.1)}
+#cc-panel .cc-cell>img[width]{object-fit:none}
+#cc-panel .cc-cell>small{font:var(--quiet);line-height:12px;color:var(--faint)}
+#cc-panel .cc-cell.cc-top{--e:rgba(246,196,69,.7);background:rgba(246,196,69,.1)}
 #cc-panel .cc-cell.cc-top>small{color:var(--acc)}
-#cc-panel .cc-cell.cc-stone{border-color:rgba(140,190,255,.5)}
-#cc-panel .cc-cell.cc-have{border-color:var(--good)}
-#cc-panel .cc-cell.cc-eggcell{height:auto;flex-direction:column;gap:2px;padding:4px 0 3px}
-#cc-panel .cc-cell.cc-eggcell>small{position:static}
-#cc-panel .cc-egggrid{grid-template-columns:repeat(8,minmax(0,1fr))}
-#cc-panel .cc-cellgap{display:flex;align-items:center;justify-content:center;height:38px;font:15px/1 "Jersey 10",system-ui;color:var(--faint)}
+#cc-panel .cc-cell.cc-stone{--e:rgba(140,190,255,.5)}
+#cc-panel .cc-geogrid>.cc-cell:not(.cc-have)>img{opacity:.45}
+#cc-panel .cc-cell.cc-eggcell{height:auto;gap:2px;padding:4px 0 3px;justify-content:flex-end}
+#cc-panel :is(.cc-egggrid,.cc-geogrid){grid-template-columns:repeat(8,minmax(0,1fr))}
+#cc-panel .cc-grid+.cc-kv{margin-top:8px}
+#cc-panel .cc-cellgap{display:flex;align-items:center;justify-content:center;height:40px;color:var(--faint)}
 #cc-panel .cc-pqty{height:28px;min-width:56px}
 #cc-panel .cc-label .cc-podds{margin-left:auto;height:24px;padding:0 8px}
 #cc-panel .cc-pkeeprow{margin-top:8px}
 #cc-panel .cc-num.cc-pkeep{width:84px}
-#cc-panel .cc-prow{display:flex;align-items:center;gap:8px;min-height:36px;padding:3px 0}
+#cc-panel .cc-prow{display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 0}
 #cc-panel .cc-prow+.cc-prow{border-top:1px solid var(--line)}
-#cc-panel .cc-prow>img{flex:none;width:24px;height:24px;object-fit:contain}
+#cc-panel .cc-prow>img{flex:none;width:24px;height:24px;object-fit:none}
 #cc-panel .cc-prow>.cc-radd{flex:none;height:26px;padding:0 8px}
-#cc-panel .cc-prow small>.cc-pill{margin-top:3px}
+#cc-panel .cc-prow small>.cc-pill{height:18px;margin-top:2px}
 #cc-panel .cc-prow.cc-top .cc-btname b{color:var(--acc)}
-#cc-panel .cc-psub{margin:10px 0 2px;font-size:11.5px;font-weight:600;color:var(--soft)}
-#cc-panel .cc-cell.cc-goal{border-color:var(--good);background:rgba(86,210,122,.1)}
+#cc-panel .cc-psub{margin:12px 0 4px;color:var(--soft)}
+#cc-panel .cc-cell.cc-goal{--e:var(--good);background:rgba(86,210,122,.1)}
 #cc-panel .cc-kv img{vertical-align:middle}
-#cc-panel .cc-bar{height:5px;margin-top:6px;border-radius:99px;background:var(--bg);overflow:hidden}
-#cc-panel .cc-bar>i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#f6c445,#ffd978)}
-#cc-panel .cc-eggno{display:flex;align-items:flex-end;gap:10px;margin-bottom:10px}
+#cc-panel .cc-bar{height:6px;margin-top:8px;background:var(--well);overflow:hidden}
+#cc-panel .cc-eggno{display:flex;align-items:flex-end;gap:8px;margin-bottom:8px;padding:0 calc(var(--gap) + 1px)}
 #cc-panel .cc-et0{background:#f4c430}
 #cc-panel .cc-et1{background:#8b7be8}
 #cc-panel .cc-et2{background:#45c4d9}
 #cc-panel .cc-et3{background:linear-gradient(135deg,#8b7be8 50%,#45c4d9 50%)}
-#cc-panel .cc-eggkey{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:6px;margin-top:10px}
-#cc-panel .cc-eggkey span{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--soft);white-space:nowrap}
-#cc-panel .cc-eggkey i{width:9px;height:9px;border-radius:2px;flex:none}
-#cc-panel .cc-eggkey b{display:block;font:24px/1.1 "Jersey 10",system-ui;margin-top:2px}
-#cc-panel .cc-eggmark{position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:2px}
-#cc-panel .cc-cell.cc-eggshiny{border-color:var(--shiny);background:rgba(255,182,72,.1)}
-#cc-panel .cc-ugs{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid transparent;border-radius:10px;background:var(--card2)}
+#cc-panel .cc-eggkey{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px}
+#cc-panel .cc-eggkey span{display:flex;align-items:center;gap:4px;color:var(--dim);white-space:nowrap}
+#cc-panel .cc-eggkey i{width:8px;height:8px;border-radius:1px;flex:none}
+#cc-panel .cc-eggkey b{display:block;font:var(--title);line-height:20px;margin-top:2px}
+#cc-panel .cc-eggmark{position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:1px}
+#cc-panel .cc-cell.cc-eggshiny{--e:var(--shiny);background:rgba(255,182,72,.1)}
+#cc-panel .cc-ugs{display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:2px;background:var(--card2)}
 #cc-panel .cc-ugs+.cc-ugs,#cc-panel .cc-kv+.cc-ugs,#cc-panel .cc-ugs+.cc-kv{margin-top:8px}
+#cc-panel .cc-ugs.cc-ugbay{gap:6px}
+#cc-panel .cc-ugbay+.cc-ugbay{margin-top:4px}
 #cc-panel .cc-ugh{display:flex;align-items:baseline;gap:8px;min-width:0}
-#cc-panel .cc-ugh b{flex:none;font-weight:600}
+#cc-panel .cc-ugh b{flex:none;font:var(--words);color:var(--dim)}
 #cc-panel .cc-pic{position:relative;display:inline-flex;flex:none}
-#cc-panel .cc-rn{position:absolute;right:-2px;bottom:-3px;min-width:13px;padding:0 2px;border-radius:4px;background:rgba(14,18,28,.9);box-shadow:inset 0 0 0 1px rgba(246,196,69,.5);color:var(--acc);font:700 9.5px/13px system-ui,sans-serif;font-style:normal;text-align:center;pointer-events:none}
-#cc-panel .cc-shm{position:absolute;left:-3px;top:-3px;width:11px;height:11px;pointer-events:none;filter:drop-shadow(0 0 1px rgba(14,18,28,.95))}
-#cc-panel .cc-lentb{position:absolute;left:-3px;bottom:-3px;width:12px;height:12px;pointer-events:none;image-rendering:pixelated;filter:drop-shadow(0 0 1px rgba(14,18,28,.95))}
+#cc-panel .cc-rn{position:absolute;right:-2px;bottom:-3px;border-radius:1px;background:#0e121c;color:var(--acc);font:var(--words);line-height:12px;pointer-events:none}
+#cc-panel .cc-rn>.cc-ico{display:block}
+#cc-panel .cc-shm{position:absolute;left:-3px;top:-3px;width:14px;height:14px;pointer-events:none;filter:drop-shadow(0 0 1px rgba(14,18,28,.95))}
+#cc-panel .cc-lentb{position:absolute;left:-3px;bottom:-3px;width:16px;height:16px;pointer-events:none;image-rendering:pixelated;filter:drop-shadow(0 0 1px rgba(14,18,28,.95))}
 #cc-panel .cc-ugsp{display:flex;flex:none;gap:5px}
-#cc-panel .cc-ugmems{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#cc-panel .cc-ugmems{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-columns:repeat(3,round(down,33.33% - 3px,1px));gap:4px}
 #cc-panel .cc-ugmem{display:flex;align-items:center;gap:4px;min-width:0}
-#cc-panel .cc-ugmem>span:last-child{display:flex;flex-direction:column;min-width:0;line-height:1.3}
-#cc-panel .cc-ugmem b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:500}
-#cc-panel .cc-ugmem small{display:flex;flex-wrap:wrap;gap:0 4px;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
-#cc-panel .cc-ugmem em{font-style:normal;color:var(--acc)}
-#cc-panel .cc-ugtm{display:grid;grid-template-columns:minmax(34px,auto) minmax(0,1fr) auto;align-items:center;gap:3px 8px;min-width:0}
-#cc-panel .cc-ugtm+.cc-ugtm{margin-top:4px}
-#cc-panel .cc-ugnm{min-width:0;font-size:12px;color:var(--soft)}
+#cc-panel :is(.cc-ugmem,.cc-uglog) .cc-pic{justify-content:center;align-items:center;width:calc(var(--pic) - 6px);height:calc(var(--pic) - 4px)}
+#cc-panel .cc-ugmem>.cc-pic{width:32px;height:36px}
+#cc-panel .cc-ugmem .cc-rn{right:0}
+#cc-panel .cc-ugmem .cc-shm{left:0;top:-1px;width:11px;height:11px}
+#cc-panel .cc-ugmem .cc-lentb{width:13px;height:13px}
+#cc-panel .cc-ugmem>span:last-child{flex:1;min-width:0;max-height:32px;overflow:hidden}
+#cc-panel .cc-ugmem b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font:var(--name);line-height:16px;text-wrap:balance}
+#cc-panel .cc-ugtag b{-webkit-line-clamp:1}
+#cc-panel .cc-ugmem small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--quiet);line-height:16px;color:var(--acc)}
+#cc-panel .cc-ugmem small.cc-dim{color:var(--dim)}
+#cc-panel .cc-ugnm{min-width:0;color:var(--soft)}
 #cc-panel .cc-ugnm i{font-style:normal;white-space:nowrap}
-#cc-panel .cc-ugst{justify-self:end;font-size:11px;color:var(--faint);white-space:nowrap}
-#cc-panel .cc-ugd{flex:none;justify-self:end;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#cc-panel .cc-ugd{flex:none;justify-self:end;font:var(--words);white-space:nowrap}
 #cc-panel .cc-ugout{opacity:.4}
-#cc-panel .cc-uglog{grid-template-columns:minmax(0,1fr) auto}
-#cc-panel .cc-uglog .cc-ugnm,#cc-panel .cc-uglog .cc-ugst{grid-column:1/-1;justify-self:start}
-#cc-panel .cc-uglog+.cc-uglog{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
-#cc-panel .cc-uglog .cc-ugst:not(:last-child){grid-column:1}
-#cc-panel .cc-uglog .cc-ugst{white-space:normal}
-#cc-panel .cc-uglog .cc-ugst>span{white-space:nowrap}
-#cc-panel .cc-uglog .cc-uglg{grid-column:2;justify-self:end;flex:none;gap:2px 8px}
-#cc-panel .cc-uglg .cc-ugi img{width:18px;height:18px}
-#cc-panel .cc-ugn{font-size:12px;color:var(--dim)}
+/* The mining record: a run's three sprites with two lines beside them, what it opens to under both. Its line of geodes
+   holds five tiers of two digits and the button, so they are the small ones, each in a place of one width */
+#cc-panel .cc-uglog{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 8px;padding:4px 0;border-top:1px solid var(--line)}
+#cc-panel .cc-ugdays+.cc-uglog{border-top-color:transparent}
+#cc-panel .cc-uglog>*{grid-column:1/-1}
+#cc-panel .cc-uglog>.cc-ugsp{grid-column:1;gap:2px}
+#cc-panel .cc-uglog>.cc-ugsp+div{grid-column:2;display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:42px}
+#cc-panel .cc-uglog .cc-pic{width:32px;height:36px}
+#cc-panel .cc-uglog .cc-ughd{min-height:18px}
+#cc-panel .cc-uglog .cc-ughd>:is(small,.cc-ugm,.cc-ugmore){margin-left:auto}
+#cc-panel .cc-uglog>.cc-ugsp+div+.cc-ughd{align-items:flex-start;margin-top:4px}
+#cc-panel .cc-uglog .cc-ughd>small{font:var(--quiet)}
+#cc-panel .cc-uglog .cc-ugth{margin-right:4px;color:var(--soft)}
+#cc-panel .cc-uglog .cc-ugth>i{display:inline-block;width:16px;text-align:center}
+/* The day's geodes stand over its other things, column by column, and every button at the right edge */
+#cc-panel .cc-uglog>.cc-uggs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-columns:repeat(6,round(down,14.28%,1px)) minmax(0,1fr);gap:2px 0}
+#cc-panel .cc-uglog>.cc-ugts{margin-top:4px}
+#cc-panel .cc-uglog>.cc-ugsp+div>.cc-ughd{gap:4px}
+#cc-panel .cc-uglog>.cc-ugsp+div .cc-uggs{flex-wrap:nowrap;gap:0}
+#cc-panel .cc-uglog>.cc-ugsp+div .cc-uggs>.cc-ugi{flex:0 1 42px;gap:0}
+#cc-panel .cc-uglog>.cc-ugsp+div img.cc-geo{width:20px;height:20px;margin:0;image-rendering:auto}
+#cc-panel .cc-ugn{color:var(--dim)}
 #cc-panel .cc-ugy,#cc-panel .cc-ugn.cc-ugy{color:var(--acc)}
-#cc-panel .cc-ugl{display:flex;flex:1;flex-wrap:wrap;align-items:center;gap:4px 10px;min-width:0}
-#cc-panel .cc-ugi{display:inline-flex;align-items:center;gap:1px;font-size:11.5px;font-variant-numeric:tabular-nums}
-#cc-panel .cc-ugi img{width:22px;height:22px;object-fit:contain;image-rendering:pixelated}
-#cc-panel .cc-ugi small{font-size:11px;color:var(--soft)}
-#cc-panel .cc-ugm{font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+#cc-panel .cc-ugl{display:grid;grid-template-columns:repeat(auto-fill,64px);align-items:center;gap:2px 0;min-width:0}
+#cc-panel .cc-uggs{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;min-width:0}
+#cc-panel .cc-ugts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) minmax(0,1fr);grid-template-columns:repeat(6,round(down,14.28%,1px)) minmax(0,1fr);align-items:center;gap:2px 0;min-width:0}
+#cc-panel .cc-ugloot{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}
+#cc-panel .cc-ugi{position:relative;display:inline-flex;align-items:center;gap:1px;height:24px;font:var(--quiet);white-space:nowrap}
+/* Item art is 32px with a margin round at most 23 drawn ones, so 24 of it fit at one to one; a geode's is 50, halved */
+#cc-panel .cc-ugi img{flex:none;width:24px;height:24px;object-fit:none;image-rendering:pixelated}
+#cc-panel .cc-ugi img.cc-geo{flex:none;width:25px;height:25px;margin:-1px -1px 0 0;object-fit:fill;image-rendering:pixelated}
+#cc-panel .cc-ugi>.cc-shm{left:-3px;top:-2px;width:14px;height:14px;object-fit:fill}
+#cc-panel .cc-ugmore{height:22px;padding:0 6px;border:1px solid var(--line2);background:none;color:var(--soft)}
+#cc-panel .cc-ugts>.cc-ugmore{grid-column:-2;justify-self:end}
+#cc-panel .cc-ugi small{font:var(--quiet);color:var(--soft)}
+#cc-panel .cc-ugmany small{margin-left:-4px}
+#cc-panel .cc-ugat{align-items:flex-start;gap:3px;height:auto;font:var(--words);line-height:24px;white-space:normal;color:var(--acc)}
+#cc-panel .cc-ugat i{margin-right:-5px;font-style:normal}
+#cc-panel .cc-ugm{color:var(--soft);white-space:nowrap}
 #cc-panel .cc-ugredo{margin-bottom:8px}
-#cc-panel .cc-kv>span small{display:block;font-size:11px;color:var(--faint)}
+#cc-panel .cc-kv>span small{display:block;font:var(--quiet);line-height:14px;color:var(--dim)}
 #cc-panel .cc-uga{padding:8px 0;border-top:1px solid var(--line)}
-#cc-panel .cc-label+.cc-uga,#cc-panel .cc-ugh+.cc-uga,#cc-panel .cc-ugs>.cc-uga:first-child{border-top:0}
+#cc-panel .cc-ugh+.cc-uga,#cc-panel .cc-ugs>.cc-uga:first-child{border-top:0}
 #cc-panel .cc-ugs>.cc-uga:first-child{padding-top:0}
-#cc-panel .cc-ugw{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:12px}
-#cc-panel .cc-ugsub{margin-top:-4px;font-size:11px;color:var(--faint)}
-#cc-panel .cc-ughd{display:flex;align-items:center;gap:6px;min-width:0;min-height:20px}
-#cc-panel .cc-ughd b{min-width:0;font-weight:600}
+#cc-panel .cc-ugw{display:flex;flex-direction:column;gap:8px;min-width:0}
+#cc-panel .cc-ughd{display:flex;align-items:center;gap:8px;min-width:0;min-height:20px}
+#cc-panel .cc-ughd b{min-width:0;font:var(--name)}
 #cc-panel .cc-ughd .cc-pill{height:18px;padding:0 7px}
 #cc-panel .cc-ughd .cc-ugd{margin-left:auto}
-#cc-panel .cc-ugth{display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 7px 0 5px;border:1px solid var(--th);border-radius:999px;background:rgba(14,18,28,.35);font-weight:600;line-height:1;white-space:nowrap;vertical-align:-1px}
-#cc-panel .cc-ugth i{font-style:normal;font-size:12px}
-#cc-panel .cc-ugodds{display:flex;flex-wrap:wrap;gap:4px}
-#cc-panel .cc-ugodd{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:20px;padding:0 4px;border:1px solid var(--th);border-radius:999px;background:rgba(14,18,28,.35);font-size:12px;line-height:1;white-space:nowrap}
+#cc-panel .cc-ugbay .cc-ughd{min-height:18px}
+#cc-panel .cc-ugsub{display:flex;justify-content:space-between;gap:8px;font:var(--quiet);line-height:16px;color:var(--dim);white-space:nowrap}
+#cc-panel .cc-ugsub>:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#cc-panel .cc-ugsub .cc-ugm{margin-left:4px}
+#cc-panel .cc-ugth{color:var(--th);color:color-mix(in srgb,var(--th) 75%,#fff);white-space:nowrap}
+#cc-panel .cc-ugth i{margin-right:4px;font-style:normal}
+#cc-panel .cc-ugodds{display:flex;flex-wrap:wrap;gap:2px 8px}
+#cc-panel .cc-ugodd{white-space:nowrap}
 #cc-panel .cc-ugnow .cc-ughd>b:first-child{color:var(--acc)}
-#cc-panel .cc-ugfoot>.cc-ugn{flex:none}
-#cc-panel .cc-ugleg{display:flex;align-items:center;gap:4px;color:var(--acc);font-weight:600;font-variant-numeric:tabular-nums}
-#cc-panel .cc-ugleg img{width:20px;height:20px;object-fit:contain;image-rendering:pixelated}
-#cc-panel .cc-ugfoot{display:flex;align-items:center;gap:8px;min-width:0}
-#cc-panel .cc-ugfoot>.cc-radd,#cc-panel .cc-ugfoot>.cc-done{flex:none;margin-left:auto}
-#cc-panel .cc-ugfoot>.cc-radd{height:28px}
+/* The geodes ahead: every row as high as the tallest. Floors too many for a line go on under themselves, no number cut */
+#cc-panel .cc-ugruns{display:grid;grid-auto-rows:1fr}
+#cc-panel .cc-ugrun{display:flex;align-items:center;gap:8px;min-width:0;min-height:36px;padding:2px 0}
+#cc-panel .cc-ugrun+.cc-ugrun{border-top:1px solid var(--line)}
+#cc-panel .cc-ugrun>b{flex:none;width:14px;font:var(--fig)}
+#cc-panel .cc-ugrun>div{flex:1;min-width:0}
+#cc-panel .cc-ugrun .cc-uggs{column-gap:8px}
+#cc-panel .cc-ugrun .cc-ugn{padding-left:4px}
+#cc-panel .cc-ugrun>.cc-ugd{font:var(--quiet);line-height:14px;color:var(--dim);text-align:right}
+#cc-panel .cc-ugrun>.cc-ugd>small{display:block;font:var(--quiet);line-height:14px;color:var(--soft)}
+#cc-panel .cc-ugfoot{display:flex;align-items:center;gap:0 8px;min-width:0}
+#cc-panel .cc-ugfoot .cc-ugts{grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,1fr);grid-template-columns:repeat(5,round(down,16.66%,1px)) minmax(0,1fr)}
+#cc-panel .cc-ugact{display:flex;flex:none;flex-direction:column;align-items:flex-end;gap:6px;margin-left:auto;font:var(--quiet);line-height:16px}
+#cc-panel .cc-ugact>.cc-radd{height:28px}
 #cc-panel .cc-ugdays{margin:0 0 8px}
-#cc-panel .cc-uglater{margin-top:2px;padding-top:10px;border-top:1px solid var(--line)}
-#cc-panel .cc-done{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:600;color:var(--good);white-space:nowrap}
-#cc-panel .cc-done .cc-ico{width:13px;height:13px}
-#cc-panel .cc-bt{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:10px;background:var(--card2)}
+#cc-panel .cc-uglater{padding-top:8px;border-top:1px solid var(--line)}
+#cc-panel .cc-done{display:inline-flex;align-items:center;gap:3px;color:var(--good);white-space:nowrap}
+#cc-panel .cc-bt{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:2px;background:var(--card2)}
 #cc-panel .cc-bt+.cc-bt{margin-top:8px}
 #cc-panel .cc-bth{display:flex;align-items:center;gap:8px;min-width:0}
-#cc-panel .cc-bth>.cc-sp{flex:none;width:32px}
+#cc-panel .cc-bth>.cc-sp{flex:none;align-items:flex-end;width:var(--pic);height:calc(var(--pic) - 2px)}
+#cc-panel .cc-bth>.cc-sp>img:not([data-spr]){align-self:center;width:32px;height:32px}
+#cc-panel .cc-bth>.cc-sp>img.cc-bthead{width:var(--pic);height:calc(var(--pic) - 2px);object-fit:none;object-position:50% 0}
+#cc-panel .cc-bth>.cc-radd:not(.cc-qadd){padding:0 8px}
+#cc-panel .cc-bth>.cc-iconbtn{margin:0 -4px}
+#cc-panel .cc-bth>.cc-iconbtn>.cc-ico{width:12px;height:12px}
+#cc-panel .cc-bth>.cc-iconbtn:disabled{opacity:.35;cursor:not-allowed}
+#cc-panel .cc-bth+.cc-btg{margin-top:2px}
 #cc-panel .cc-btname{display:flex;flex:1;flex-direction:column;min-width:0}
-#cc-panel .cc-btname b{font-weight:600;overflow-wrap:anywhere}
-#cc-panel .cc-btname small{font-size:11.5px;color:var(--dim)}
+#cc-panel .cc-btname b{font:var(--name);overflow-wrap:anywhere}
+#cc-panel .cc-btname small{font:var(--words);line-height:16px;color:var(--dim);word-break:keep-all;overflow-wrap:anywhere}
 #cc-panel .cc-btbar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 #cc-panel .cc-btbar>.cc-seg,#cc-panel .cc-btbar>.cc-poprow{flex:1;min-width:0}
-#cc-panel .cc-btbar>.cc-poprow{justify-content:flex-start;font-size:12px;line-height:1.35}
-#cc-panel .cc-btbar>.cc-radd{flex:none}
+#cc-panel .cc-btbar>.cc-poprow{justify-content:flex-start}
+#cc-panel .cc-btbar>.cc-seg button{padding:0 3px}
+#cc-panel .cc-btbar>.cc-radd{flex:none;padding:0 8px}
 #cc-panel .cc-btviews{display:flex;align-items:center;gap:8px;min-width:0}
 #cc-panel .cc-btviews>.cc-seg{flex:1;min-width:0}
+#cc-panel .cc-btviews>.cc-seg button{padding:0 4px}
 #cc-panel .cc-btviews>.cc-help{margin:0}
-#cc-panel .cc-bttr{width:auto;height:18px;margin:-3px 0;vertical-align:middle;image-rendering:pixelated}
+#cc-panel .cc-btname .cc-bttype{height:16px;vertical-align:top}
 #cc-panel .cc-bttype .type{display:inline-block;min-width:0;margin:0;vertical-align:1px;line-height:15px}
 #cc-panel .cc-btball{display:inline-flex;align-items:center;gap:2px;vertical-align:bottom}
-#cc-panel .cc-btball img{image-rendering:pixelated}
-#cc-panel .cc-btic{vertical-align:-3px;image-rendering:pixelated}
-#cc-panel .cc-btbadge{display:grid;flex:none;place-items:center}
+#cc-panel .cc-btball img,#cc-panel .cc-btic{width:20px;height:20px;margin:-2px 0;object-fit:none}
+#cc-panel .cc-btic{vertical-align:-5px}
+#cc-panel .cc-btbadge{display:inline-grid;place-items:center;margin:-4px 0 -4px 6px;vertical-align:middle}
 #cc-panel .cc-draw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-#cc-panel .cc-draw>span{display:flex;align-items:center;gap:6px;min-width:0;padding:3px 6px 3px 2px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
-#cc-panel .cc-draw>span.cc-sel{border-color:var(--acc)}
-#cc-panel .cc-draw>span>span{display:flex;flex-direction:column;min-width:0}
-#cc-panel .cc-draw b,#cc-panel .cc-draw small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#cc-panel .cc-draw b{font-size:12.5px;font-weight:600}
-#cc-panel .cc-draw small{font-size:11px;color:var(--dim)}
+#cc-panel .cc-draw>span{--e:transparent;display:grid;grid-template-columns:var(--pic) minmax(0,1fr);grid-auto-rows:var(--pic);justify-items:center;align-items:center;gap:6px;min-width:0;padding:3px 6px 3px 2px;border:1px solid var(--e);border-radius:2px;background:var(--card);box-shadow:inset 0 0 0 1px var(--e)}
+#cc-panel .cc-draw>span.cc-sel{--e:var(--acc)}
+#cc-panel .cc-draw>span>img{align-self:end}
+#cc-panel .cc-draw>span>span{display:flex;flex-direction:column;justify-self:stretch;min-width:0}
+#cc-panel .cc-draw b,#cc-panel .cc-draw small{word-break:keep-all;overflow-wrap:anywhere}
+#cc-panel .cc-draw b{font:var(--name);line-height:16px}
+#cc-panel .cc-draw small{font:var(--words);line-height:14px;color:var(--dim)}
 #cc-panel .cc-draw .cc-sel small{color:var(--acc)}
-#cc-panel .cc-btg{display:grid;grid-template-columns:max-content minmax(0,1fr) minmax(56px,max-content);align-items:center;gap:4px 8px;min-width:0;font-size:12px}
-#cc-panel .cc-btk{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:34px;line-height:1.15}
-#cc-panel .cc-bthd{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin-top:4px;font-size:11.5px;font-weight:600;color:var(--soft)}
+/* The first column has one width, so the teams of all cards start at one place */
+#cc-panel .cc-btg{display:grid;grid-template-columns:minmax(86px,max-content) minmax(0,1fr) minmax(44px,max-content);align-items:center;gap:10px 8px;min-width:0;container-type:inline-size}
+#cc-panel .cc-btk{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:baseline;gap:2px 4px;min-height:34px;line-height:14px}
+#cc-panel .cc-btk>*{grid-column:1/-1}
+#cc-panel .cc-btk>.cc-btl{grid-column:1;width:min-content;min-width:100%}
+#cc-panel .cc-btk>.cc-btof{grid-area:1/2;font:var(--quiet);line-height:14px;color:var(--dim)}
+#cc-panel .cc-bthd{grid-column:1/-1;display:flex;align-items:center;gap:8px;color:var(--soft)}
 #cc-panel .cc-bthd::after{content:"";flex:1;height:1px;background:var(--line)}
-#cc-panel .cc-btl{font-size:11.5px;color:var(--dim)}
-#cc-panel .cc-btp{font-size:14px;font-variant-numeric:tabular-nums}
-#cc-panel .cc-btp.cc-btpct{font:20px/1 "Jersey 10",system-ui,sans-serif;letter-spacing:.5px}
-#cc-panel .cc-btp small{margin-left:4px;font:11px/1 system-ui,sans-serif;letter-spacing:0;color:var(--dim)}
+#cc-panel .cc-btl{color:var(--dim)}
+#cc-panel .cc-btp{font:var(--words)}
+#cc-panel .cc-btp:not(.cc-btpct){height:24px}
+#cc-panel .cc-btp i,#cc-panel .cc-btp.cc-btpct{font:var(--title);line-height:22px}
+#cc-panel .cc-btpk .cc-btpct{grid-area:1/1;font:var(--fig);line-height:18px}
 #cc-panel .cc-btsky .cc-px,#cc-panel .cc-btsky .cc-glyph{margin:0 2px;vertical-align:-3px}
-#cc-panel .cc-btt{font-size:11px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
-#cc-panel .cc-btg .cc-ugsp{flex-wrap:wrap;gap:2px;min-width:0}
+#cc-panel .cc-btt{font:var(--quiet);line-height:14px;color:var(--dim);white-space:nowrap}
+/* Six to a line: on a narrow panel a wide one reaches over its neighbour's empty corner, the badges on top */
+#cc-panel .cc-btg .cc-ugsp{flex-wrap:wrap;gap:4px 0;min-width:0;isolation:isolate}
+#cc-panel .cc-btg .cc-pic,#cc-panel .cc-btpk>.cc-pic{justify-content:center;align-items:flex-end;width:var(--pic);height:calc(var(--pic) - 8px)}
+#cc-panel .cc-btg .cc-ugsp>.cc-pic{flex:0 0 min(var(--pic),calc((100% - 8px)/6));min-width:0}
+#cc-panel .cc-btg .cc-ugsp :is(.cc-rn,.cc-shm,.cc-lvb,.cc-lentb){z-index:1}
+@container (max-width:290px){#cc-panel .cc-btg .cc-ugsp{max-width:132px}#cc-panel .cc-btg .cc-ugsp>.cc-pic{flex-basis:calc(100%/3)}}
+#cc-panel .cc-btg .cc-pic>img:first-child,#cc-panel .cc-btpk>.cc-pic>img:first-child{flex:none;max-width:none}
 #cc-panel .cc-btout{opacity:.45}
 #cc-panel .cc-btcut{opacity:.35;filter:grayscale(1)}
 #cc-panel .cc-btsep{margin-left:8px}
-#cc-panel .cc-bte{justify-self:end}
-#cc-panel .cc-seg button[data-busy]::after{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
-#cc-panel .cc-seg+.cc-bt{margin-top:8px}
-#cc-panel .cc-btg>.cc-bte>[data-bt-which="back"]{max-width:92px;height:auto;min-height:32px;padding:4px 10px;line-height:1.2;white-space:normal}
-#cc-panel .cc-btc{font-size:11.5px;color:var(--dim)}
+#cc-panel .cc-bte{display:grid;justify-self:end}
+#cc-panel .cc-seg button[data-busy]::after{content:"";width:6px;height:6px;border-radius:1px;background:currentColor}
+#cc-panel .cc-btg>.cc-bte>[data-bt-which="back"]{max-width:92px;height:auto;min-height:32px;padding:3px 10px;line-height:14px;white-space:normal}
+#cc-panel .cc-btc{color:var(--dim)}
 #cc-panel .cc-btlo{color:var(--bad)}
 #cc-panel .cc-btkeeps{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;min-width:0}
 #cc-panel .cc-btkeep{display:inline-flex;align-items:center;gap:4px;min-width:0}
-#cc-panel .cc-btw{grid-column:2/-1;display:flex;align-items:center;gap:8px;min-width:0}
+#cc-panel .cc-btw{grid-column:2/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+#cc-panel .cc-btw>.cc-ugsp,#cc-panel .cc-btw>.cc-btkeeps{flex:1 1 112px}
 #cc-panel .cc-btw>.cc-bte{flex:none;margin-left:auto}
-#cc-panel .cc-lvb{position:absolute;left:-2px;bottom:-3px;min-width:13px;padding:0 2px;border-radius:4px;background:rgba(14,18,28,.9);color:var(--dim);font:700 9.5px/13px system-ui,sans-serif;font-style:normal;text-align:center;pointer-events:none}
+#cc-panel .cc-lvb{position:absolute;left:-2px;bottom:-3px;min-width:13px;padding:0 1px 0 2px;border-radius:1px;background:rgba(14,18,28,.9);color:var(--soft);font:var(--words);line-height:13px;text-align:center;pointer-events:none}
 #cc-panel .cc-lvb.cc-lvup{color:var(--acc)}
 #cc-panel .cc-try,#cc-panel .cc-btcast{margin-top:2px;padding-top:7px;border-top:1px solid var(--line)}
-#cc-panel .cc-try{display:flex;flex-direction:column;gap:8px}
-#cc-panel .cc-btcast{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:11.5px;color:var(--dim)}
-#cc-panel .cc-btcast>b{font-size:12px;font-weight:600}
+#cc-panel .cc-try{display:flex;flex-direction:column;gap:8px;container-type:inline-size}
+#cc-panel .cc-btcast{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;color:var(--dim)}
+#cc-panel .cc-btcast>b{font:var(--words)}
 #cc-panel .cc-btcast>.cc-help{margin:0}
 #cc-panel .cc-btcast>.cc-radd{margin-left:auto}
 #cc-panel .cc-btcast>span{flex:0 0 100%}
-#cc-panel .cc-btcast i{font:18px/16px "Jersey 10",system-ui,sans-serif;letter-spacing:.5px;color:var(--text)}
+#cc-panel .cc-btcast.cc-btone{flex-wrap:nowrap;justify-content:space-between}
+#cc-panel .cc-btcast.cc-btone>span{flex:0 1 auto}
+#cc-panel .cc-btcast i{font:var(--fig);line-height:16px;color:var(--text)}
 #cc-panel .cc-tryfold{display:flex;align-items:center;gap:6px}
 #cc-panel .cc-tryfold>.cc-help{margin:0}
+#cc-panel .cc-tryfold>.cc-foldbtn>span{font:var(--name);color:var(--soft)}
 #cc-panel .cc-try>.cc-bar{margin:0}
 #cc-panel .cc-try>.cc-bar[hidden]{display:block;visibility:hidden}
-#cc-panel .cc-tryfigs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+#cc-panel .cc-tryfigs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(min-content,1fr);gap:8px}
 #cc-panel .cc-tryfigs>div{display:flex;flex-direction:column;gap:2px;min-width:0;white-space:nowrap}
-#cc-panel .cc-tryfigs small{min-height:16px;font-size:11px;color:var(--dim)}
-#cc-panel .cc-tryfigs b{height:20px;font-size:11.5px;font-weight:600;line-height:20px}
-#cc-panel .cc-tryfigs i{font:22px/20px "Jersey 10",system-ui,sans-serif;letter-spacing:.5px}
-#cc-panel .cc-tryfinds b i{font:18px/18px "Jersey 10",system-ui,sans-serif;letter-spacing:.5px}
-#cc-panel .cc-tryfigs small:last-child{display:flex;flex-wrap:wrap;column-gap:6px;white-space:normal}
+#cc-panel .cc-tryfigs small{min-height:14px;font:var(--words);line-height:14px;color:var(--dim)}
+#cc-panel .cc-tryfigs b{height:22px;font:var(--words);line-height:22px}
+#cc-panel .cc-tryfigs i,#cc-panel .cc-tryfinds b i{font:var(--fig);line-height:18px}
+#cc-panel .cc-tryfigs>div:first-child i{font:var(--title);line-height:22px}
+#cc-panel .cc-tryfigs small:last-child{display:flex;flex-wrap:wrap;column-gap:6px;font:var(--quiet);line-height:14px;white-space:normal}
 #cc-panel .cc-tryfigs em{font-style:normal;color:var(--faint)}
-#cc-panel .cc-trybar,#cc-panel .cc-trydoes,#cc-panel .cc-trygrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+#cc-panel .cc-trybar,#cc-panel .cc-trydoes,#cc-panel .cc-trygrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+#cc-panel .cc-trym>.cc-pic,#cc-panel .cc-tryfinds .cc-pic{justify-content:center;align-items:flex-end;width:min(var(--pic),100%);height:calc(var(--pic) - 8px)}
 #cc-panel .cc-trydoes{margin-top:-4px}
-#cc-panel .cc-trydoes>div{display:flex;flex-direction:column;align-items:center;min-height:33px;font-size:10.5px;line-height:14px;white-space:nowrap}
-#cc-panel .cc-trydoes i{align-self:flex-start;min-width:2px;height:3px;margin-bottom:2px;border-radius:2px;background:var(--acc)}
-#cc-panel .cc-trydoes b{font-weight:500}
-#cc-panel .cc-trydoes small{font-size:inherit;color:var(--dim)}
-#cc-panel .cc-trym{position:relative;display:grid;place-items:center;min-width:0;height:44px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--dim);font:inherit;cursor:pointer}
-#cc-panel .cc-trym:hover{border-color:var(--line2)}
-#cc-panel .cc-trym.cc-new{border-style:dashed;border-color:var(--line2)}
-#cc-panel .cc-trym.cc-sel{border-color:rgba(246,196,69,.7);background:rgba(246,196,69,.07)}
-#cc-panel .cc-trym.cc-mod::after{content:"";position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--good)}
-#cc-panel .cc-trygrid{grid-template-columns:repeat(5,minmax(0,1fr))}
-#cc-panel .cc-trygrid .cc-trym{height:56px;padding:3px 2px 2px;background:var(--card2)}
-#cc-panel .cc-trygrid.cc-tryfull{min-height:300px;align-content:start}
-#cc-panel .cc-trym small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;line-height:14px}
-#cc-panel .cc-tryed{display:flex;flex-direction:column;gap:8px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--card)}
+#cc-panel .cc-trydoes>div{display:flex;flex-direction:column;align-items:center;min-height:33px;font:var(--quiet);line-height:14px;white-space:nowrap}
+#cc-panel .cc-trydoes i{align-self:flex-start;min-width:2px;height:3px;margin-bottom:2px;background:var(--acc)}
+#cc-panel .cc-trydoes b,#cc-panel .cc-trydoes small{font:inherit}
+#cc-panel .cc-trydoes small{color:var(--dim)}
+#cc-panel .cc-trydoes em{margin-right:2px;font-style:normal}
+@container (max-width:300px){#cc-panel .cc-trydoes em{display:block;margin:0;line-height:12px}#cc-panel .cc-trydoes>div{min-height:59px;text-align:center}}
+#cc-panel .cc-trym{--e:transparent;position:relative;display:grid;place-items:center;min-width:0;height:50px;padding:0;border:1px solid var(--e);border-radius:2px;background:var(--card);box-shadow:inset 0 0 0 1px var(--e);color:var(--dim);font:inherit;cursor:pointer}
+#cc-panel .cc-trym:hover{--e:var(--line2)}
+#cc-panel .cc-trym.cc-sel{--e:rgba(246,196,69,.7);background:rgba(246,196,69,.07)}
+#cc-panel .cc-trym.cc-mod::after{content:"";position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:1px;background:var(--good)}
+#cc-panel .cc-trygrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#cc-panel .cc-trygrid .cc-trym{align-content:center;row-gap:4px;height:auto;min-height:76px;background:var(--card2)}
+#cc-panel .cc-trym.cc-new{--e:var(--line);background:none}
+#cc-panel .cc-trygrid.cc-tryfull{min-height:476px;align-content:start}
+#cc-panel .cc-trym small{max-width:100%;overflow-wrap:anywhere;font:var(--quiet);line-height:12px}
+#cc-panel .cc-tryed{--e:var(--line);display:flex;flex-direction:column;gap:8px;padding:8px;border:1px solid var(--e);border-radius:2px;background:var(--card);box-shadow:inset 0 0 0 1px var(--e)}
 #cc-panel .cc-tryed .cc-ptogs,#cc-panel .cc-tryed .cc-pages{margin:0}
 #cc-panel .cc-trybox{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 #cc-panel .cc-trybox .cc-search{flex:1 1 120px;width:120px;height:32px}
-#cc-panel .cc-trybox .cc-radd{flex:none;background:var(--card2)}
+#cc-panel .cc-trybox .cc-radd{flex:none}
 #cc-panel .cc-trybox .cc-ptogs{flex:none;gap:4px}
 #cc-panel .cc-trybox .cc-ptog{gap:3px;padding:0 5px}
-#cc-panel .cc-trybox .cc-ptog .cc-ico{stroke-width:2}
 #cc-panel .cc-trybox .cc-spark{width:12px;height:12px}
-#cc-panel .cc-trybox select{flex:1 1 76px;width:76px;height:30px;font-size:12px}
+#cc-panel .cc-trybox select{flex:1 1 76px;width:76px;height:30px;font:var(--words)}
 #cc-panel .cc-trybox .cc-search+select{flex:none;width:94px;height:32px}
 #cc-panel .cc-tryh{display:flex;align-items:center;gap:6px;min-width:0}
-#cc-panel .cc-tryh>b{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
-#cc-panel .cc-tryed>small{margin-top:-6px;font-size:11.5px;color:var(--dim)}
-#cc-panel .cc-tryh>.cc-radd{flex:none;background:var(--card2)}
-#cc-panel .cc-tryrows{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:6px 8px;font-size:12px;color:var(--dim)}
-#cc-panel .cc-tryrows .cc-seg button{gap:3px;padding:0 2px}
-#cc-panel .cc-tryrows img{width:16px;height:16px;image-rendering:pixelated}
+#cc-panel .cc-tryh>b{flex:1;min-width:0;font:var(--name);overflow-wrap:anywhere}
+#cc-panel .cc-tryed>small{margin-top:-6px;font:var(--words);color:var(--dim)}
+#cc-panel .cc-tryh>.cc-radd{flex:none}
+#cc-panel .cc-tryrows{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:6px 8px;color:var(--dim)}
+#cc-panel .cc-tryrows .cc-seg{gap:1px}
+#cc-panel .cc-tryrows .cc-seg button{gap:2px;padding:0}
+#cc-panel .cc-tryrows img{width:16px;height:16px;object-fit:none}
 #cc-panel .cc-tryneed,#cc-panel .cc-tryfinds small{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
-#cc-panel .cc-tryc{display:inline-flex;align-items:center;gap:2px}
-#cc-panel .cc-tryc img{width:16px;height:16px;image-rendering:pixelated}
+#cc-panel .cc-tryc{display:inline-flex;align-items:center;gap:2px;font:var(--quiet);line-height:16px}
+#cc-panel .cc-tryc img{width:16px;height:16px;object-fit:none}
 #cc-panel .cc-tryact{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-#cc-panel .cc-tryfinds{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+#cc-panel .cc-tryfinds{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+/* Each found as tall as the one whose costs take most lines */
+#cc-panel .cc-tryfinds:not(.cc-tryplan){display:grid;grid-auto-rows:1fr}
+#cc-panel .cc-tryfinds:not(.cc-tryplan) li{align-content:start}
 #cc-panel .cc-tryskips{align-items:center}
-#cc-panel .cc-tryfinds li{display:grid;grid-template-columns:34px minmax(0,1fr) max-content 60px 20px;align-items:center;gap:8px;font-size:12px}
+#cc-panel .cc-tryskips>.cc-chip{height:44px}
+#cc-panel .cc-tryskips .cc-sp{width:var(--pic);height:calc(var(--pic) - 8px)}
+#cc-panel .cc-tryfinds li{display:grid;grid-template-columns:var(--pic) minmax(0,1fr) max-content 60px 20px;align-items:center;gap:8px}
 #cc-panel .cc-tryfinds .cc-btname{word-break:keep-all}
 #cc-panel .cc-tryfinds .cc-trytake{grid-area:2/2/auto/-1;margin-top:-4px;color:var(--dim)}
-#cc-panel .cc-tryfinds .cc-btk{align-items:flex-end;font-size:11.5px;font-weight:600}
+#cc-panel .cc-tryfinds .cc-btk{display:flex;flex-direction:column;justify-content:center;align-items:flex-end}
+#cc-panel .cc-tryfinds .cc-btk>b{font:var(--words)}
 #cc-panel .cc-tryfinds .cc-radd{padding:0}
 #cc-panel .cc-tryfinds .cc-qx{margin:0 -6px}
-#cc-panel .cc-tryfinds.cc-tryplan li{grid-template-columns:34px minmax(0,1fr) fit-content(58%) 20px;row-gap:2px}
-#cc-panel .cc-tryplan .cc-sp{grid-area:1/1/3/2}
+#cc-panel .cc-tryfinds.cc-tryplan li{grid-template-columns:var(--pic) minmax(0,1fr) fit-content(58%) 20px;row-gap:2px}
+#cc-panel .cc-tryplan .cc-sp{grid-area:1/1/3/2;align-self:start}
+#cc-panel .cc-tryplan li:not(:has(.cc-trytake))>.cc-sp{grid-row:1/2}
+#cc-panel .cc-tryplan .cc-pic{height:calc(var(--pic) - 4px)}
 #cc-panel .cc-tryplan .cc-qx{grid-area:1/4/3/5}
 #cc-panel .cc-tryfinds.cc-tryplan .cc-trytake{grid-area:2/2/3/4;margin-top:0}
 #cc-panel .cc-tryfinds.cc-tryplan .cc-btk{flex-flow:row wrap;justify-content:flex-end;align-items:baseline;gap:0 6px;min-height:0}
 #cc-panel .cc-tryplan .cc-btk:last-child{grid-column:3/-1}
 #cc-panel .cc-tryfinds.cc-tryplan .cc-tryall{grid-template-columns:minmax(0,1fr) 60px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+/* Narrow, what one brings goes under its name, with Try beside it */
+@container (max-width:300px){
+#cc-panel .cc-trygrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#cc-panel .cc-trygrid.cc-tryfull{min-height:636px}
+#cc-panel .cc-tryrows{grid-template-columns:minmax(0,1fr);gap:4px}
+#cc-panel .cc-tryfinds li{grid-template-columns:var(--pic) minmax(0,1fr) 60px 20px;row-gap:4px}
+#cc-panel .cc-tryfinds .cc-sp{grid-area:1/1/4/2}
+#cc-panel .cc-tryfinds .cc-btname{grid-area:1/2/2/4}
+#cc-panel .cc-tryfinds .cc-qx{grid-area:1/4}
+#cc-panel .cc-tryfinds .cc-btk{grid-area:2/2;align-items:flex-start}
+#cc-panel .cc-tryfinds .cc-radd{grid-area:2/3/3/5}
+#cc-panel .cc-tryfinds .cc-trytake,#cc-panel .cc-tryfinds.cc-tryplan .cc-trytake{grid-area:3/2/4/5;margin-top:0}
+#cc-panel .cc-tryfinds.cc-tryplan li{grid-template-columns:var(--pic) minmax(0,1fr) 60px 20px;align-items:start}
+#cc-panel .cc-tryfinds.cc-tryplan .cc-btk{grid-area:2/2/3/4;justify-content:flex-start}
+#cc-panel .cc-tryplan .cc-qx{grid-area:1/4/3/5}
+#cc-panel .cc-tryplan li:not(:has(.cc-trytake))>.cc-sp{grid-row:1/3}
+#cc-panel .cc-tryfinds.cc-tryplan .cc-tryall{grid-template-columns:minmax(0,1fr) 60px}
+#cc-panel .cc-tryplan .cc-tryall>*{grid-area:auto}
+}
 #cc-panel .cc-btsec{display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px solid var(--line)}
-#cc-panel .cc-btsh{font-size:12px;font-weight:600;color:var(--soft)}
-#cc-panel .cc-btpk{display:grid;grid-template-columns:30px minmax(0,1fr) max-content;align-items:center;gap:6px 10px}
-#cc-panel .cc-btpn{display:flex;flex-direction:column;gap:1px;min-width:0;line-height:1.25}
-#cc-panel .cc-btpn b{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;min-width:0;font-weight:600}
-#cc-panel .cc-btpn small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--dim)}
+#cc-panel .cc-btsh{color:var(--soft)}
+#cc-panel .cc-btpk{display:grid;grid-template-columns:var(--pic) minmax(0,1fr) max-content;align-items:center;gap:6px 10px}
+#cc-panel .cc-btpn{display:flex;flex-direction:column;min-width:0}
+#cc-panel .cc-btpn b{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;min-width:0;font:var(--name)}
+#cc-panel .cc-btpn small{font:var(--words);line-height:16px;color:var(--dim)}
 #cc-panel .cc-pv+.cc-pv{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 #cc-panel .cc-pvh{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;min-width:0;margin-bottom:2px}
-#cc-panel .cc-pvh b{flex:none;font-weight:600}
-#cc-panel .cc-pvh small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--dim)}
-#cc-panel .cc-pvr{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:8px;margin-top:4px;font-size:12px}
+#cc-panel .cc-pvh b{flex:none;font:var(--name)}
+#cc-panel .cc-pvh small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--words);color:var(--dim)}
+#cc-panel .cc-pvr{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:8px;margin-top:4px}
 #cc-panel .cc-pvs{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-width:0}
 #cc-panel .cc-pvm{display:inline-flex;align-items:center;gap:3px}
-#cc-panel .cc-pvm small{font-size:11px;color:var(--dim);white-space:nowrap}
+#cc-panel .cc-pvm small{font:var(--quiet);color:var(--dim);white-space:nowrap}
+#cc-panel .cc-label>.cc-wallet:first-child{font:var(--words);color:var(--soft)}
 #cc-panel .cc-bets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-#cc-panel .cc-bet{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card2);font-variant-numeric:tabular-nums}
+#cc-panel .cc-bet{--e:transparent;display:flex;flex-direction:column;gap:4px;padding:8px;background:var(--card2)}
 #cc-panel .cc-bet.cc-poor .cc-jsym,#cc-panel .cc-bet.cc-poor .cc-jbar,#cc-panel .cc-bet.cc-poor .cc-j7,#cc-panel .cc-btab tr.cc-poor .cc-jsym{opacity:.55}
 #cc-panel .cc-bet.cc-poor b,#cc-panel .cc-btab tr.cc-poor>*{color:var(--faint)}
-#cc-panel .cc-bet.cc-top{border-color:rgba(246,196,69,.75);background:rgba(246,196,69,.1)}
-#cc-panel .cc-bet-h{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin-bottom:2px}
-#cc-panel .cc-bet-h b{font:24px/1 "Jersey 10",system-ui;color:var(--acc)}
-#cc-panel .cc-bet-h span{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--dim);white-space:nowrap}
-#cc-panel .cc-jack{display:flex;flex-wrap:wrap;align-items:center;gap:5px;white-space:nowrap}
-#cc-panel .cc-jack b{margin-left:auto;font:20px/1 "Jersey 10",system-ui;color:var(--text)}
+#cc-panel .cc-bet.cc-top{--e:rgba(246,196,69,.7);background:rgba(246,196,69,.1)}
+#cc-panel .cc-bet-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px}
+#cc-panel .cc-bet-h b{font:var(--title);color:var(--acc)}
+#cc-panel .cc-bet-h span{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--dim);white-space:nowrap}
+#cc-panel .cc-jack{display:flex;flex-wrap:wrap;align-items:center;gap:4px;white-space:nowrap}
+#cc-panel .cc-jack b{margin-left:auto;font:var(--fig);line-height:18px;color:var(--text)}
 #cc-panel .cc-jack b.cc-okc{color:var(--good)}
 #cc-panel .cc-jack b.cc-dim{color:var(--faint)}
-#cc-panel .cc-jack small{font-size:10.5px;color:var(--faint)}
-#cc-panel .cc-jack i{order:1;flex-basis:100%;margin-top:-3px;font-style:normal;font-size:11px;color:var(--acc)}
-#cc-panel .cc-j7{font:18px/1 "Jersey 10",system-ui;color:#ff5d5d;letter-spacing:1px}
-#cc-panel .cc-jbar{padding:2px 4px;border-radius:3px;background:#e8ecf8;color:#151a28;font:800 9.5px/1.1 system-ui,sans-serif;letter-spacing:.5px}
-#cc-panel .cc-jsm{padding:1px 4px;border:1px solid var(--line2);border-radius:3px;color:var(--soft);font:700 10px/1.1 system-ui,sans-serif}
-#cc-panel .cc-jsym{display:inline-flex;align-items:center;gap:1px}
+#cc-panel .cc-jack small{font:var(--words);color:var(--faint)}
+#cc-panel .cc-jack i{order:1;flex-basis:100%;margin-top:-2px;font:var(--words);line-height:14px;color:var(--acc)}
+#cc-panel .cc-j7{font:var(--fig);line-height:18px;color:#ff5d5d;letter-spacing:1px}
+#cc-panel .cc-jbar{display:inline-block;padding:0 3px 0 4px;border-radius:1px;background:#e8ecf8;color:#151a28;font:var(--fig);line-height:14px}
+#cc-panel .cc-jsm{color:var(--soft)}
+#cc-panel .cc-jsym{display:inline-flex;align-items:center;gap:1px;height:18px}
 #cc-panel .cc-jsym img{display:block}
-#cc-panel .cc-btab .cc-jsym{margin-right:4px;vertical-align:-2px}
-#cc-panel .cc-bet-f{margin-top:2px;padding-top:6px;border-top:1px solid var(--line);font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cc-panel .cc-jsym>img[width]{width:20px;height:22px;margin:-2px 0;object-fit:none}
+#cc-panel .cc-btab .cc-jsym{margin-right:4px;vertical-align:top}
+#cc-panel .cc-bet-f{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;margin-top:4px;padding-top:8px;border-top:1px solid var(--line);color:var(--dim);white-space:nowrap}
+#cc-panel .cc-bet-f>:nth-child(even){overflow:hidden;text-align:right;text-overflow:ellipsis}
+#cc-panel .cc-bet-f>b{font:var(--words);color:var(--text)}
 #cc-panel .cc-btab,#cc-panel .cc-btab-cost{display:none}
-#cc-panel .cc-btab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-#cc-panel .cc-btab th,#cc-panel .cc-btab td{padding:6px 3px;text-align:right;white-space:nowrap;border-top:1px solid var(--line);font:18px/1 "Jersey 10",system-ui;color:var(--text)}
-#cc-panel .cc-btab thead th{padding:0 3px 6px;border-top:0;font:600 11px/1.1 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--dim)}
-#cc-panel .cc-btab tbody th{text-align:left;color:var(--acc)}
+#cc-panel .cc-btab{width:100%;border-spacing:0}
+#cc-panel .cc-btab th,#cc-panel .cc-btab td{padding:6px 2px;text-align:right;white-space:nowrap;border-top:1px solid var(--line);font:var(--fig);line-height:18px;color:var(--text)}
+#cc-panel .cc-btab thead th{padding:0 2px 6px;border-top:0;font:var(--words);color:var(--dim)}
+#cc-panel .cc-btab tbody th{padding-left:6px;text-align:left;color:var(--acc)}
 #cc-panel .cc-btab td.cc-okc{color:var(--good)}
 #cc-panel .cc-btab td.cc-dim{color:var(--faint)}
-#cc-panel .cc-btab td i{margin-left:3px;font:normal 11px system-ui,sans-serif;color:var(--acc)}
-#cc-panel .cc-btab td:nth-last-child(-n+2){font:12px/1 system-ui,sans-serif;color:var(--dim)}
+#cc-panel .cc-btab td i{margin-left:3px;font:var(--quiet);color:var(--acc)}
+#cc-panel .cc-btab td:nth-last-child(-n+2){font:var(--quiet);color:var(--dim)}
 #cc-panel .cc-btab tr.cc-top>*{background:rgba(246,196,69,.1)}
 #cc-panel .cc-btab tr.cc-top>th{box-shadow:inset 2px 0 0 rgba(246,196,69,.75)}
-#cc-toast{position:fixed;left:50%;top:18px;z-index:100000;transform:translate(-50%,-12px);opacity:0;pointer-events:none;padding:9px 16px;border-radius:12px;background:#171c2b;border:1px solid #f6c445;color:#eef1f8;font:600 13px/1.4 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;box-shadow:0 10px 28px rgba(0,0,0,.5);visibility:hidden;transition:opacity .2s,transform .2s,visibility 0s .2s}
-#cc-toast.cc-show{opacity:1;transform:translate(-50%,0);visibility:visible;transition:opacity .2s,transform .2s}
-#cc-toast.cc-undo{display:flex;align-items:center;gap:12px;padding:5px 5px 5px 16px}
+/* Centred by its margins: a transform by half its width would blur the type. Its frame is shadows: a gold line, an outline around it, and a hard shadow */
+#cc-toast{position:fixed;left:0;right:0;top:18px;z-index:100000;width:fit-content;max-width:min(480px,calc(100vw - 24px));box-sizing:border-box;margin:0 auto;transform:translateY(-12px);opacity:0;pointer-events:none;padding:9px 16px;background:#171c2b;color:#eef1f8;font:var(--words);font-synthesis:none;text-autospace:normal;box-shadow:0 -2px #f6c445,0 2px #f6c445,-2px 0 #f6c445,2px 0 #f6c445,-2px -2px #1b1b22,2px -2px #1b1b22,-2px 2px #1b1b22,2px 2px #1b1b22,0 -4px #1b1b22,0 4px #1b1b22,-4px 0 #1b1b22,4px 0 #1b1b22,4px 8px rgba(0,0,0,.5);visibility:hidden;transition:opacity .2s,transform .2s,visibility 0s .2s}
+#cc-toast.cc-show{opacity:1;transform:none;visibility:visible;transition:opacity .2s,transform .2s}
+#cc-toast.cc-undo{display:flex;align-items:center;gap:16px;padding:6px 10px 8px 16px}
 #cc-toast.cc-show button{pointer-events:auto}
-#cc-toast button{flex:none;height:32px;padding:0 14px;border:1px solid rgba(246,196,69,.5);border-radius:8px;background:rgba(246,196,69,.12);color:#f6c445;font:inherit;cursor:pointer}
-#cc-toast button:hover{border-color:#f6c445}
+#cc-toast button{--cc-fill:#252a3d;position:relative;flex:none;height:32px;padding:0 14px 2px;color:#f6c445;font:inherit}
+#cc-toast button:hover{--cc-fill:#363b4d}
 #cc-toast button:focus-visible{outline:2px solid #f6c445;outline-offset:1px}
-.dexcard .cc-dexadd{display:inline-flex;align-items:center;gap:4px;margin-right:6px;padding:4px 9px;border:1px solid #353e5d;border-radius:8px;background:#1f2538;color:#eef1f8;font:600 12px/1 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;cursor:pointer;white-space:nowrap}
-.dexcard .cc-dexadd svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.dexcard .cc-dexadd:hover{border-color:#f6c445}
-.dexcard .cc-dexadd.cc-in{border-color:#f6c445;color:#f6c445}
+.dexcard .cc-dexadd{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;color:var(--text,#eef1f8);font:700 var(--fs-caption,16px)/1 var(--font,system-ui,sans-serif);letter-spacing:.02em;text-transform:uppercase;text-shadow:none;white-space:nowrap}
+.dexcard .cc-dexadd svg{width:12px;height:10px;fill:currentColor;shape-rendering:crispEdges}
+.dexcard .cc-dexadd.cc-in{color:var(--yellow-text,#ffcb05)}
 .gt-modal .cc-gt{color:var(--text-2,#c3c9d8);font-size:var(--fs-sm,18px);line-height:1.35}
 .gt-modal .cc-gt-h{display:flex;align-items:center;gap:var(--s2,8px);margin:var(--s4,16px) 0 var(--s2,8px);font:inherit;font-size:var(--fs-caption,16px);color:var(--muted,#9aa3bb);text-transform:uppercase;letter-spacing:.06em}
 .gt-modal .cc-gt-rec{display:flex;align-items:center;gap:var(--s3,12px);padding:var(--s2,8px) var(--s3,12px);border-radius:var(--r-sm,10px);background:var(--sunken,#10131f)}
-.gt-modal .cc-gt-rec>img{flex:0 0 auto;width:40px;height:40px;image-rendering:pixelated}
+.gt-modal .cc-gt-rec>img{flex:0 0 auto;width:32px;height:32px;image-rendering:pixelated}
 .gt-modal .cc-gt-rec span{white-space:nowrap}
 .gt-modal .cc-gt-rec b{color:var(--text,#eef1f8);font-weight:400}
 .gt-modal .cc-gt-rec small{display:block;font-size:var(--fs-caption,16px);color:var(--muted,#9aa3bb)}
 .gt-modal .cc-gt .cc-up{color:var(--green,#4cc96a)}
 .gt-modal .cc-gt .cc-dn{color:var(--danger-text,#ff8a8a)}
-.gt-modal .cc-gt .cc-gt-warn{color:var(--yellow,#ffcb05)}
+.gt-modal .cc-gt .cc-gt-warn{color:var(--yellow-text,#ffcb05)}
 .gt-modal .cc-gt-ds{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s2,8px);margin-top:var(--s2,8px)}
 .gt-modal .cc-gt-d{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:10px 2px 6px;border:2px solid transparent;border-radius:var(--r-sm,10px);background:var(--panel-2,#252a3d);font-size:var(--fs-micro,14px);line-height:1.2;white-space:nowrap;overflow:hidden}
 .gt-modal .cc-gt-d .n{position:absolute;top:4px;left:6px;font-family:var(--font-pixel,inherit);color:var(--muted,#9aa3bb)}
@@ -14726,41 +17055,43 @@
 .gt-modal .cc-gt-d.cc-both{border-color:var(--yellow,#ffcb05);background:var(--panel-3,#2e3550)}
 .gt-modal .cc-gt-sum,.gt-modal .cc-gt-note{margin:var(--s2,8px) 0 0;font-size:var(--fs-caption,16px);color:var(--muted,#9aa3bb);text-align:center}
 .gt-modal .cc-gt-sum span{white-space:nowrap}
-.gt-modal .cc-gt-sum i{display:inline-block;width:10px;height:10px;margin-right:4px;border:2px solid var(--green,#4cc96a);border-radius:3px;vertical-align:-1px}
+.gt-modal .cc-gt-sum i{display:inline-block;width:10px;height:10px;box-sizing:border-box;margin-right:4px;border:2px solid var(--green,#4cc96a);vertical-align:-1px}
 .gt-modal .cc-gt-sum i.cc-best{border-color:var(--yellow,#ffcb05)}
 .cmax-modal .cc-cm{margin-top:var(--s3,12px);padding:var(--s2,8px) var(--s3,12px) var(--s3,12px);border:2px solid var(--line,#333b55);border-radius:var(--r-sm,10px);background:var(--panel-2,#252a3d);color:var(--text,#eef1f8);font-size:var(--fs-sm,18px);line-height:1.35}
 .cmax-modal .cc-cm-h{display:flex;align-items:center;gap:var(--s2,8px)}
 .cmax-modal .cc-cm-h b{font-weight:600}
-.cmax-modal .cc-cm .cc-def{margin-left:auto;font-size:var(--fs-caption,16px);color:var(--yellow,#ffcb05);white-space:nowrap}
+.cmax-modal .cc-cm .cc-def{margin-left:auto;font-size:var(--fs-caption,16px);color:var(--yellow-text,#ffcb05);white-space:nowrap}
 .cmax-modal .cc-cm small{display:block;min-height:2.7em;font-size:var(--fs-caption,16px);color:var(--muted,#9aa3bb)}
-.cmax-modal .cc-cm img{flex:none;width:24px;height:24px;image-rendering:pixelated}
+.cmax-modal .cc-cm img{flex:none;width:24px;height:24px;object-fit:none;image-rendering:pixelated}
 .cmax-modal .cc-cm small img{width:20px;height:20px;vertical-align:-4px}
 .cmax-modal .cc-cm-r{display:flex;align-items:center;gap:var(--s2,8px);margin:10px 0}
 .cmax-modal .cc-cm-r[hidden]{display:none}
 .cmax-modal .cc-cm-t{position:relative;flex:1;height:20px}
-.cmax-modal .cc-cm-t>span{position:absolute;inset:0;border-radius:4px;background:#5a3c17;overflow:hidden}
+.cmax-modal .cc-cm-t>span{position:absolute;inset:2px 0;background:#5a3c17;box-shadow:0 -2px var(--ink,#1b1b22),0 2px var(--ink,#1b1b22),-2px 0 var(--ink,#1b1b22),2px 0 var(--ink,#1b1b22);overflow:hidden}
 .cmax-modal .cc-cm-t i{position:absolute;top:0;bottom:0}
 .cmax-modal .cc-cm-t .cc-rare{left:var(--cc-lo);right:0;background:#2f55d4}
 .cmax-modal .cc-cm-t .cc-pick{left:var(--cc-lo);right:calc(100% - var(--cc-hi));background:repeating-linear-gradient(-45deg,#2f55d4 0 6px,#5a3c17 6px 12px)}
-.cmax-modal .cc-cm-t .cc-best{left:var(--cc-best);width:3px;margin-left:-1.5px;background:var(--yellow,#ffcb05)}
-.cmax-modal .cc-cm-t .cc-at{top:-5px;bottom:-5px;left:var(--cc-at);width:10px;margin-left:-5px;border-radius:4px;background:#fff;box-shadow:0 0 0 2px #0008;pointer-events:none}
+.cmax-modal .cc-cm-t .cc-best{left:var(--cc-best);width:4px;margin-left:-2px;background:var(--yellow,#ffcb05)}
+.cmax-modal .cc-cm-t .cc-at{top:-4px;bottom:-4px;left:var(--cc-at);width:8px;margin-left:-4px;background:linear-gradient(#fff 0 0) 0 0/100% calc(100% - 4px) no-repeat #9aa3bb;box-shadow:0 -2px var(--ink,#1b1b22),0 2px var(--ink,#1b1b22),-2px 0 var(--ink,#1b1b22),2px 0 var(--ink,#1b1b22);pointer-events:none}
 .cmax-modal .cc-cm-t input{position:absolute;inset:-10px -5px;width:calc(100% + 10px);height:40px;margin:0;opacity:0;cursor:pointer;-webkit-appearance:none;appearance:none}
 .cmax-modal .cc-cm-t input::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:40px}
 .cmax-modal .cc-cm-t input::-moz-range-thumb{width:10px;height:40px;border:0}
-.cmax-modal .cc-cm-t input:focus-visible+.cc-at{box-shadow:0 0 0 2px #0008,0 0 0 4px var(--yellow,#ffcb05)}
+.cmax-modal .cc-cm-t input:focus-visible+.cc-at{outline:2px solid var(--yellow,#ffcb05);outline-offset:2px}
 .ot-link:has(>.cc-ot){flex-wrap:wrap}
 .ot-link>.cc-ot{flex:0 0 100%;text-align:center;font-size:var(--fs-caption,16px);line-height:1.35;color:var(--muted,#9aa3bb)}
 .ot-link .cc-ot-done{color:var(--green,#4cc96a)}
-.ot-dlg .cc-otp b{color:var(--yellow,#ffcb05)}
+.ot-dlg .cc-otp b{color:var(--yellow-text,#ffcb05)}
 .ot-dlg .cc-otp b small{color:var(--muted,#9aa3bb)}
 .ti-menu>.cc-cast{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;align-content:center;column-gap:var(--s3,12px);box-sizing:border-box;min-height:96px;padding:var(--s3,12px) var(--s4,16px);border-radius:var(--r-sm,10px);background:var(--panel,#1b2033);font-size:var(--fs-sm,18px);line-height:1.3;color:var(--muted,#9aa3bb)}
 .px .ti-menu>.cc-cast{border-radius:0;clip-path:var(--r3o)}
 .cc-cast>*{grid-column:2}
-.cc-cast>img{grid-area:1/1/span 5;justify-self:center;min-width:56px;object-fit:contain;image-rendering:pixelated}
+.cc-cast>img{grid-area:1/1/span 5;justify-self:center;min-width:56px;object-fit:none;object-position:50% 0;image-rendering:pixelated}
+.cc-cast>img[data-spr]{object-fit:contain}
 .cc-cast>b{font-size:var(--fs-body,20px);color:var(--text,#fff)}
 .cc-cast>small{font-size:var(--fs-caption,16px);font-variant-numeric:tabular-nums}
-.cc-cast em{font-style:normal;font-size:1.25em;line-height:1}
-.cc-cast.cc-wait>b{color:var(--yellow,#ffcb05)}
+.cc-cast em{font-style:normal;font-size:var(--fs-body,20px);line-height:1}
+.cc-cast>b em{font-size:var(--fs-title-sm,24px)}
+.cc-cast.cc-wait>b{color:var(--yellow-text,#ffcb05)}
 .cc-cast.cc-now>b{color:var(--green,#4cc96a)}
 .ot>.cc-mkt{padding:8px}
 .cc-mkt>div{display:flex;flex-wrap:wrap;align-items:center;gap:3px;box-sizing:border-box;width:fit-content;max-width:100%;margin:auto;padding:4px 6px;border:1px solid rgba(255,255,255,.12);border-radius:15px;background:#0c0e1699;color:#fff}
@@ -14783,43 +17114,43 @@
 .cc-mkt .cc-mknow.m3 u{background:#ffcb05}
 /* Phones: a sheet above the game's bottom bar, moved up by its grabber or head (--cc-lift) and sized by its bottom edge; two thirds of the screen high or tall (.cc-full); tabs show only the open one's name. The route strip reaches a little past the text, its steps' touch areas out to their neighbours' */
 @media ${PHONE}{
-#cc-btn{right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px))}
-#cc-panel{left:8px!important;right:8px!important;top:auto!important;bottom:calc(84px + env(safe-area-inset-bottom,0px) + var(--cc-lift,0px))!important;width:auto;height:68vh;height:68dvh;max-height:calc(100vh - 100px - var(--cc-lift,0px));max-height:calc(100dvh - 100px - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px) - var(--cc-lift,0px));border-radius:16px;transition:height .2s ease,bottom .2s ease}
+#cc-btn{right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));width:40px;height:40px}
+#cc-btn>img,#cc-panel .cc-logo{width:24px;height:24px}
+#cc-panel{--pic:36px;--title:400 20px/24px "CC Title","CC Quiet",system-ui,sans-serif}
+#cc-panel :is(.cc-statei,.cc-tabi,.cc-tico){width:26px;height:26px}
+#cc-panel .cc-shm{width:11px;height:11px}
+#cc-panel .cc-lentb{width:13px;height:13px}
+#cc-panel .cc-bth>.cc-sp>img.cc-bthead{width:44px;height:42px;margin:-4px;scale:.8}
+#cc-panel .cc-ugi img.cc-geo{width:20px;height:20px;margin:0;image-rendering:auto}
+#cc-panel .cc-ugat img.cc-geo{margin-top:2px}
+#cc-panel{left:8px!important;right:8px!important;top:auto!important;bottom:calc(84px + env(safe-area-inset-bottom,0px) + var(--cc-lift,0px))!important;width:auto;height:68vh;height:68dvh;max-height:calc(100vh - 100px - var(--cc-lift,0px));max-height:calc(100dvh - 100px - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px) - var(--cc-lift,0px));--gap:8px;transition:height .2s ease,bottom .2s ease}
 #cc-panel.cc-full{height:calc(100vh - 100px);height:calc(100dvh - 100px - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px))}
 #cc-panel.cc-drag{transition:none}
+#cc-panel .cc-updchip::before{display:none}
+#cc-panel .cc-qbadge{top:-5px;right:-8px;min-width:12px;height:14px;padding:0 3px;font-size:14px;line-height:14px}
+#cc-panel .cc-btbar>.cc-seg button{padding:0 1px}
+#cc-panel .cc-btg{grid-template-columns:minmax(78px,max-content) minmax(0,1fr) minmax(44px,max-content);column-gap:6px}
+#cc-panel .cc-btab .cc-jsym>img+img{display:none}
+#cc-panel .cc-btab th+th,#cc-panel .cc-btab td{padding-left:8px}
 #cc-panel .cc-grab{display:flex}
 #cc-panel .cc-resize{position:relative;left:auto;right:auto;bottom:auto;flex:none;height:18px}
 #cc-panel .cc-resize::after{bottom:7px;opacity:1}
 #cc-panel .cc-head{height:38px;cursor:default}
-#cc-panel .cc-logo{width:22px;height:22px}
-#cc-panel .cc-tabs{display:flex;gap:4px;padding:0 6px 6px}
+#cc-panel .cc-tabs{display:flex;gap:4px;padding:0 6px 5px}
 #cc-panel .cc-tabs button{flex:1 1 0;flex-direction:row;gap:6px;height:44px}
 #cc-panel .cc-tabs button>span:last-child{display:none}
-#cc-panel .cc-tabs button.cc-sel{flex:2.5 1 0}
-#cc-panel .cc-tabs button.cc-sel>span:last-child{display:block;font-size:12.5px}
-#cc-panel .cc-qtop{padding:6px 6px 0}
-#cc-panel .cc-sugs{left:6px;right:6px;top:44px}
-#cc-panel .cc-body{padding:8px 2px 10px 8px;gap:8px}
-#cc-panel .cc-sec{padding:10px}
-#cc-panel .cc-status{padding:0 6px 6px}
-#cc-panel .cc-statebar{gap:6px;padding:4px 4px 4px 6px}
-#cc-panel .cc-statet{height:46px}
-#cc-panel .cc-statet>b{line-height:17px}
-#cc-panel .cc-stat{line-height:14px}
+#cc-panel .cc-tabs button.cc-sel{flex:none;gap:10px;padding:0 6px}
+#cc-panel .cc-tabs button.cc-sel>span:last-child{display:block}
+#cc-panel .cc-renew{flex-wrap:wrap;gap:5px}
 #cc-panel .cc-routes{margin:0 -4px}
 #cc-panel .cc-route{margin-top:14px}
 #cc-panel .cc-n::before{content:"";position:absolute;inset:-5px -1.5px}
 #cc-panel .cc-btviews{gap:4px}
-#cc-panel .cc-btviews .cc-seg button{padding:0 3px;font-size:11.5px}
-#cc-panel .cc-bth .cc-qadd{gap:0;width:32px;padding:0;font-size:0}
-#cc-panel .cc-bth .cc-qadd .cc-ico{width:16px;height:16px}
-#cc-panel .cc-statei{width:24px;height:24px}
-#cc-panel .cc-statei .cc-px{transform:scale(.75)}
+#cc-panel .cc-btviews .cc-seg button{padding:0 1px}
 #cc-panel .cc-power{height:32px;padding:0 8px}
 #cc-panel .cc-statebar[data-state="good"] .cc-power{gap:0;width:36px;padding:0;font-size:0}
-#cc-panel .cc-mode button,#cc-panel .cc-mode .cc-stepseg{height:34px}
-#cc-panel .cc-pop{top:40px}
-#cc-panel .cc-search,#cc-panel :is(.cc-dextop,.cc-trybox) select{font-size:16px}
+#cc-panel .cc-seg.cc-mode :is(button,.cc-stepseg){flex:1 1 auto;height:34px}
+#cc-panel .cc-pop{top:56px;max-height:calc(100% - 64px)}
 #cc-panel .cc-trybox .cc-search{order:-2}
 #cc-panel .cc-trybox .cc-radd{order:-1}
 #cc-panel .cc-trybox .cc-ptogs{order:1;flex:1 0 100%;gap:6px}
@@ -14828,9 +17159,21 @@
 #cc-panel .cc-bets{display:none}
 #cc-panel .cc-btab{display:table}
 #cc-panel .cc-btab-cost{display:inline}
-#cc-toast{width:max-content;max-width:calc(100vw - 24px)}
+/* Of three stages, the one between is left out when it fills nothing: the last, which does, needs its room */
+#cc-panel .cc-dexrow .cc-line>.cc-bit:nth-child(2):nth-last-child(2):has(>.cc-dim){display:none}
+#cc-panel .cc-ugmems{grid-template-columns:repeat(3,round(down,33.33% - 1px,1px));gap:2px}
+#cc-panel .cc-ugmem{gap:3px}
+#cc-panel .cc-ugmem>.cc-pic{width:28px;height:32px}
+#cc-panel .cc-uglog .cc-pic{width:28px;height:32px}
+#cc-panel .cc-uglog>.cc-ugsp+div .cc-uggs>.cc-ugi{flex-basis:40px}
 #cc-toast.cc-undo{top:auto;bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 .dexcard .dc-head:has(.cc-dexadd){flex-wrap:wrap;row-gap:6px}
+}
+/* A narrow phone: one roaming legendary to a row, with a queue button or a long place name */
+@media (max-width:380px){
+#cc-panel .cc-roams:is(.cc-long,:has(.cc-qadd)){grid-template-columns:minmax(0,1fr)}
+#cc-panel .cc-tile{gap:4px;padding:8px 2px 8px 4px}
+#cc-panel .cc-tv{column-gap:4px}
 }
 /* A low window, as a phone on its side: the panel takes its height, over the button, and the status one line, so the lists under the search keep a place */
 @media (min-width:641px) and (max-height:430px){
@@ -14839,13 +17182,22 @@
 }
 /* A finger's targets: 32px at least, small ones by an unseen margin around what is drawn, inside the space next to them */
 @media (pointer:coarse){
-#cc-panel .cc-seg button,#cc-panel .cc-dexbar .cc-seg button,#cc-panel .cc-seg .cc-stepseg,#cc-panel .cc-mode button,#cc-panel .cc-mode .cc-stepseg{height:34px}
+/* A finger's scrollbar lies over the page and takes no room */
+#cc-panel .cc-body{padding-right:var(--gap)}
+/* iOS zooms the page into a field set smaller than 16px */
+#cc-panel .cc-search,#cc-panel :is(.cc-dextop,.cc-trybox) select{font-size:16px}
+#cc-panel .cc-dexbar .cc-seg button{position:relative}
+#cc-panel .cc-dexbar .cc-seg button::after{content:"";position:absolute;inset:-3px 0}
+#cc-panel .cc-seg button,#cc-panel .cc-seg .cc-stepseg,#cc-panel .cc-mode button,#cc-panel .cc-mode .cc-stepseg{height:34px}
 #cc-panel .cc-stepseg .cc-stepin{width:32px;height:32px}
 #cc-panel .cc-help{position:relative;width:32px;height:32px}
 #cc-panel .cc-help::after{content:"";position:absolute;inset:-4px}
 #cc-panel .cc-btviews>.cc-help::after{right:-2px}
-#cc-panel .cc-num,#cc-panel .cc-ptog,#cc-panel .cc-pqty,#cc-panel .cc-prow>.cc-radd,#cc-panel .cc-label .cc-podds,#cc-panel .cc-ugfoot>.cc-radd{height:32px}
-#cc-panel .cc-renew>button{width:34px;height:34px}
+#cc-panel .cc-num,#cc-panel .cc-ptog,#cc-panel .cc-pqty,#cc-panel .cc-prow>.cc-radd,#cc-panel .cc-label .cc-podds,#cc-panel .cc-ugact>.cc-radd{height:32px}
+#cc-panel .cc-qi .cc-qadd{width:32px;height:32px}
+#cc-panel .cc-end>.cc-own{width:32px}
+#cc-panel .cc-dexrow .cc-every:last-child{margin-right:40px}
+#cc-panel .cc-renew>button{flex-basis:34px;height:34px}
 #cc-panel .cc-link,#cc-panel .cc-foldbtn,#cc-panel .cc-updchip,#cc-panel .cc-grab{position:relative}
 #cc-panel .cc-link::after{content:"";position:absolute;inset:-4px -2px}
 #cc-panel .cc-foldbtn::after{content:"";position:absolute;inset:-8px -2px}
@@ -15002,11 +17354,19 @@
       if (pop.contains(document.activeElement)) els.set.focus({ preventScroll: true });
       pop.hidden = true; els.set.classList.remove('cc-on'); els.set.setAttribute('aria-expanded', false);
     };
+    // Each line of a tip is a paragraph, a short label before its first colon lit
+    const TIP_LABEL = /^(?:[^：，。；]{1,12}(?=：)|[^:,.;]{1,32}(?=: ))/;
+    const tipLine = (line) => {
+      const p = document.createElement('p'), label = line.match(TIP_LABEL)?.[0] || '';
+      if (label) p.appendChild(document.createElement('b')).textContent = label;
+      p.append(line.slice(label.length));
+      return p;
+    };
     const showTip = (el, key, text) => {
       const same = tipKey === key;
       closePop(); closeTip();
       if (same || !text) return;
-      tip.textContent = text; tip.hidden = false; tipKey = key; tipFor = el;
+      tip.replaceChildren(...text.split('\n').filter(Boolean).map(tipLine)); tip.hidden = false; tipKey = key; tipFor = el;
       if (el.matches('.cc-help')) el.classList.add('cc-on');
       // Under what was tapped, or above it when that would run past the panel's bottom
       const pr = panel.getBoundingClientRect(), r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, below = r.bottom - pr.top + 6;
@@ -15056,10 +17416,12 @@
     const onKey = (e) => { if (e.key === 'Escape') { closeTip(); closePop(); } };
     document.addEventListener('pointerdown', outside, true);
     document.addEventListener('keydown', onKey);
-    // The game's Collect button takes an expedition out of its bay: the mining record reads the bays once more just
-    // before the game's own handler (on the Underground screen's root) acts
-    const onCollect = (e) => { if (e.target instanceof Element && e.target.closest('[data-ug-take]')) { try { ugRecord(); } catch {} } };
+    // The game's Collect button pays an expedition out at once: the drops and the mining record are read just before the
+    // game's own handler (on the Underground screen's root) acts and again just after, so that what came in between is the
+    // expedition's to the last piece
+    const onCollect = (e) => { if (e.target instanceof Element && e.target.closest('[data-ug-take]') && ownsGameLock()) { try { trackDrops(); } catch {} } };
     document.addEventListener('click', onCollect, true);
+    document.addEventListener('click', onCollect);
     const goTab = (k) => { tab = k; store.set('tab', tab); shSearchOpen = false; closeTip(); body.scrollTop = 0; render(true); };
     panel.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => goTab(b.dataset.tab)));
     // The status bar's text opens the tab that owns what it says: steering's shiny tab, the chapter a replay runs in, or
@@ -15134,7 +17496,16 @@
     document.addEventListener('pointerdown', pushPointer, true);
     body.addEventListener('click', (e) => {
       const go = e.target.closest('[data-goto]');
-      if (go) { if (go.dataset.goview) setDexView(go.dataset.goview); goTab(go.dataset.goto); return; }
+      if (go) {
+        if (go.dataset.goview) setDexView(go.dataset.goview);
+        // To a fight on Battles: its tab, its region, and its card brought into view
+        const [view, reg, fight] = go.dataset.gofight?.split(' ') || [];
+        if (view) { btView = oneOf(view, BT_VIEWS, 'raid'); store.set('btView', btView); }
+        if (reg) { btReg = reg; store.set('btReg', btReg); }
+        goTab(go.dataset.goto);
+        if (fight) body.querySelector(`[data-bt-calc="${CSS.escape(fight)}"]`)?.closest('.cc-bt').scrollIntoView();
+        return;
+      }
       // The 自动 card: 重玩本章 picks the replay condition last used; the paused choice resumes; 关 is a real off
       const mode = e.target.closest('[data-mode]');
       if (mode) {
@@ -15176,8 +17547,8 @@
       if (choose) { chooseShiny(+choose.dataset.shchoose, +choose.dataset.shn, (choose.dataset.shdraw || '').split(',').filter(Boolean)); return; }
       const optPage = e.target.closest('[data-shopt-page]');
       if (optPage) { shinyOptPage = Math.max(0, shinyOptPage + +optPage.dataset.shoptPage); render(true); return; }
-      const optView = e.target.closest('[data-shopt-view]');
-      if (optView) { shinyOptAll = optView.dataset.shoptView === 'all'; store.set('shinyOptAll', shinyOptAll); shinyOptPage = 0; render(true); return; }
+      const optReg = e.target.closest('[data-shopt-reg]');
+      if (optReg) { shRegion = optReg.dataset.shoptReg; store.set('shRegion', shRegion); shinyOptPage = 0; render(true); return; }
       const optN = e.target.closest('[data-shopt-n]');
       if (optN) { shinyOptN = +optN.dataset.shoptN; shinyOptPage = 0; render(true); return; }
       // Where a held shiny passes battles (Stay put, or a region and then its chapter) and the League it waits in
@@ -15189,6 +17560,7 @@
         else setIdle('idleLeague', +d.idleLeague);
         return;
       }
+      if (e.target.closest('[data-mons-toggle]')) { monsOpen = !monsOpen; store.set('monsOpen', monsOpen); render(true); return; }
       if (e.target.closest('[data-drops-toggle]')) { dropsOpen = !dropsOpen; store.set('dropsOpen', dropsOpen); render(true); return; }
       // What wipes or reorders can be taken back from its toast; a click without a pointer (detail 0) came from the keys
       const byKey = e.detail === 0;
@@ -15201,6 +17573,8 @@
         const days = ugLogDays(trainerKey()), i = Math.max(0, days.findIndex((x) => x.d === ugLogAt)), j = Math.min(days.length - 1, Math.max(0, i + +ugp.dataset.uglogPage));
         ugLogAt = j > 0 ? days[j].d : null; render(true); return;
       }
+      const ugo = e.target.closest('[data-ug-loot]');
+      if (ugo) { const key = ugo.dataset.ugLoot; ugLootOpen = ugLootOpen === key ? null : key; render(true); return; }
       const ug = e.target.closest('[data-ug]');
       if (ug) { if (ug.dataset.ug === 'plan') ugFind(); else if (ugJob) ugJob.stop = true; render(true); return; }
       const cxAdd = e.target.closest('[data-cx-add]');
@@ -15304,7 +17678,11 @@
       panel.style.setProperty('--cc-lift', (phone && !sheetFull ? sheetLift : 0) + 'px');
     };
     applyHeight();
-    phoneQ.addEventListener('change', () => { applyHeight(); keepOnScreen(); });
+    phoneQ.addEventListener('change', () => {
+      applyHeight(); keepOnScreen();
+      for (const img of panel.querySelectorAll('img[data-spr][src]')) img.removeAttribute('src');   // drawn anew at this width's size
+      hydrate(panel);
+    });
     sizer.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       if (phoneQ.matches) { sheetSize(e); return; }
@@ -15546,7 +17924,7 @@
         return (form !== id ? `→ ${esc(rawName(form))} ` : '') + (shinyPicks.has(form) ? ico('check') : noHunt(id) ? T().qNoHunt : shinyHeld(id) ? T().shOwned : '');
       };
       const can = (id) => (tab === 'shiny' ? !noHunt(id) || shinyPicks.has(id) : !noHunt(id) && !evolveHeld(id));
-      sugEl.innerHTML = hits.map((id) => `<button class="cc-sug" type="button"${can(id) ? ` data-add="${id}"` : ' disabled'}><span class="cc-sp">${spr(id, 26, 22)}</span>${nameOf(id)}<small>${label(id)}</small></button>`).join('');
+      sugEl.innerHTML = hits.map((id) => `<button class="cc-sug" type="button"${can(id) ? ` data-add="${id}"` : ' disabled'}><span class="cc-sp">${spr(id)}</span>${nameOf(id)}<small>${label(id)}</small></button>`).join('');
       sugEl.hidden = false;
       hydrate(sugEl);
     };
@@ -15578,7 +17956,7 @@
   function stoneCatchGo(gem, shiny) {
     const u = stoneUse(gem, shiny);
     if (u?.k !== 'need') return;
-    if (shiny) { if (u.pick != null && !u.picked) toggleShinyPick(u.pick); } else if (u.add != null && !u.queued) addToQueue(u.add);
+    if (shiny) { if (u.pick != null) toggleShinyPick(u.pick); } else if (u.add != null && !u.queued) addToQueue(u.add);
   }
   // The game's Pokédex card adds or removes the form the queue hunts for its species; a Mega or a pattern only trades give
   // has nothing to hunt, nor has a species a form you hold evolves into, never met itself, unless it is queued already
@@ -15609,7 +17987,8 @@
     const state = `${lang}:${inQ}`;
     if (b.dataset.state === state) return;   // identical writes would retrigger the page observer
     b.dataset.state = state;
-    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[inQ ? 'check' : 'plus']}</svg>${inQ ? T().cardIn : T().cardAdd}`;
+    // A tick or a plus in the 2px dots of the game's buttons
+    b.innerHTML = `<svg viewBox="0 0 6 5" aria-hidden="true"><path d="${inQ ? 'M5 0h1v2H5v1H4v1H3v1H2V4H1V3H0V1h1v1h1v1h1V2h1V1h1z' : 'M2 0h1v2h2v1H3v2H2V3H0V2h2z'}"/></svg>${inQ ? T().cardIn : T().cardAdd}`;
     b.classList.toggle('cc-in', inQ);
   }
   function decorateDex() {
@@ -16255,7 +18634,7 @@
   }
   // What it was left at, as the line names and shows it: the run's pictures are those of its card on Battles
   const castName = (c) => (c.run ? (c.run === 'candy' ? T().btCandy : T().btTower) : rawName(c.id) + (c.star ? ' ✦' : ''));
-  const castPic = (c) => (c.run ? `<img src="${esc(c.run === 'candy' ? itemSrc('rare-candy') : BT_TOWER_PIC)}" width="48" height="48" alt="">` : spr(c.id, 56, 48, c.shiny));
+  const castPic = (c) => (c.run ? `<img src="${esc(c.run === 'candy' ? itemSrc('rare-candy') : BT_TOWER_PIC)}" width="56" height="${c.run === 'candy' ? 32 : 48}" alt="">` : spr(c.id, 56, 48, c.shiny));
   function decorateTitle() {
     const go = document.querySelector('.title-fx .ti-go');
     if (!go) { cast = null; clearInterval(castBeat); castBeat = null; return; }
@@ -16352,21 +18731,22 @@
     return castWhy(castSeen.out, kind);
   }
   // r: the fight worked out, if it is. Its odds are of the longest time away, or up to when the game shuts it where that
-  // is sooner. Where the game is not at it the button is off, with why under it. With the title screen up it says what
-  // stands there; with the port off, no hour. A stone and a run have no odds to tell, so theirs is there only where the
-  // game is at them. A roaming legend's, once worked out, says that the time away never meets it
+  // is sooner. Where the game is not at it, or the port is off, there is no hour to tell: those odds alone, on one line.
+  // With the title screen up it says what stands there. A stone and a run have no odds to tell, so theirs is there only
+  // where the game is at them. A roaming legend's, once worked out, says that the time away never meets it
   function castRowHTML(f, r) {
     const t = T(), kind = castKind(f), on = !!btEngine(), here = on && !!kind && castHere(f), best = kind === 'catch' && r?.best?.n ? r.best : null;
-    if (f.kind === 'roam') return r?.best?.n ? `<div class="cc-btcast"><b>${t.castName}</b><span>${t.castOver('roam')}</span></div>` : '';
+    if (f.kind === 'roam') return r?.best?.n ? `<div class="cc-btcast cc-btone"><span>${t.castOver('roam')}</span></div>` : '';
     if (!here && !best) return '';
     const lines = [], why = here && !cast && kind !== 'run' ? castHalt(kind) : '';
     if (best) {
       const most = NS.CONFIG.OFFLINE_MAX_MS, [from, end] = castStay(f, r), odds = (x) => castOdds(f, x, Math.min(most, end - from));
-      lines.push(t.castOdds(most / 36e5, best.wins && r.now?.n && r.now.uids.join() !== best.uids.join() ? `${t.btNow} ${odds(r.now)} · ${t.btBest} ${odds(best)}` : odds(best), end - from < most && hourText(Date.now() + end - NS.Game.time())));
+      lines.push(t.castOdds(most / 36e5, best.wins && r.now?.n && r.now.uids.join() !== best.uids.join() ? `<span class="cc-nw">${t.btNow} ${odds(r.now)}</span> · <span class="cc-nw">${t.btBest} ${odds(best)}</span>` : odds(best), end - from < most && hourText(Date.now() + end - NS.Game.time())));
     }
-    if (here && cast) lines.push(...(castSay(cast) || ['', t.castNo(kind)]).slice(1).map((s) => esc(s)));
-    else if (on) lines.push(esc(why ? t.castHalt(why, kind) : here ? t.castHow(kind) : t.castHere));
-    const see = on && !why && !(here && cast) ? `<button type="button" class="cc-radd" data-cast-see${!here || btJob ? ' disabled' : ''}>${t.castSee(kind)}</button>` : '';
+    if (!here) return `<div class="cc-btcast cc-btone"${on ? ` title="${esc(t.castHere)}"` : ''}><span>${lines[0]}</span>${helpBtn('cast')}</div>`;
+    if (cast) lines.push(...(castSay(cast) || ['', t.castNo(kind)]).slice(1).map((s) => esc(s)));
+    else lines.push(esc(why ? t.castHalt(why, kind) : t.castHow(kind)));
+    const see = why || cast ? '' : `<button type="button" class="cc-radd" data-cast-see${btJob ? ' disabled' : ''}>${t.castSee(kind)}</button>`;
     return `<div class="cc-btcast"><b>${t.castName}</b>${helpBtn('cast')}${see}${lines.map((s) => `<span>${s}</span>`).join('')}</div>`;
   }
   // ---------- Rendering ----------
@@ -16375,6 +18755,11 @@
     if (s.st) return `${placeName(s.ch)} · ${tr(s.st.name)} · ${T().types.static}`;
     const at = (s.at || []).map((n) => tr(n)), shown = at.length === 1 && at[0] === chapterName(s.ch) ? [] : at;
     return placeName(s.ch) + (shown.length ? ' · ' + shown.join(' / ') : '');
+  };
+  // The same place for a row that says from when as well: a named step stands for its chapter
+  const spotNear = (s) => {
+    const name = s.st ? `${tr(s.st.name)} · ${T().types.static}` : (s.at || []).map((n) => tr(n)).join(' / '), reg = regionOfCh(s.ch);
+    return !name ? spotWhere(s) : reg && reg !== curRegion() ? `${regionName(reg)} · ${name}` : name;
   };
   // What a fixed encounter still waits for: items, registrations or an earlier story event
   const reqText = (req) => req.map((q) => (q.item ? T().reqItem(itemName(q.item), q.have, q.need)
@@ -16392,7 +18777,7 @@
     if (z.bare && (z.aside || (z.state === 'open' && z.itsWeek))) return t.zoneBare + (z.aside ? t.zoneDropsAside(t.raidWhy(z.aside.why, z.aside.p, raidMin)) : t.zoneDropsFix);
     try {
       if (z.state === 'open') return z.itsWeek ? t.zoneOpen : t.zoneForm(rawName(z.foe));
-      if (z.state === 'closed') return LZ().whenText(z.zone);
+      if (z.state === 'closed') return noEmoji(LZ().whenText(z.zone));
       if (z.state === 'locked') { const p = zoneRead(() => LZ().progress(z.zone)); return p.need > 1 ? `${p.text} ${p.have}/${p.need}` : p.text; }
     } catch {}
     return z.state === 'sealed' ? t.zoneSealed : z.state === 'wait' ? t.zoneWait : t.dexWait;
@@ -16437,14 +18822,15 @@
       default: return dexMethodText(h) || t.dexNoRoute;
     }
   }
-  // What a species or spot off now waits for: its conditions, and the end of a berry that rules it out (held)
-  const offNeed = (s) => [...[...s.when].map((k) => cond(k).name), ...(s.held ? [T().dexBerryOff(itemName(s.held))] : [])].join(' / ');
+  // What a species or spot off now waits for: its conditions, and the end of a berry that rules it out (held); any of
+  // them will do, so they stay on one line together
+  const offNeed = (s) => [...[...s.when].map((k) => cond(k).name), ...(s.held ? [T().dexBerryOff(itemName(s.held))] : [])].join('\u00a0/\u00a0');
   const monCell = (s, targets) => {
     const t = T(), tgt = targets.has(s.id), got = caughtHere(s.id);
     const w = !s.on && s.when.size ? condIcons(s.when) : '', need = s.on ? '' : offNeed(s);
     const ph = s.ph ? ` · ${t.phenom} · ${t.phKinds[s.ph] || s.ph} · ${t.rare}` : s.st ? ` · ${t.types.static}` : '';
     const tip = `${rawName(s.id)} · ${got ? t.caught : inDex(s.id) ? t.dexApart : t.uncaught}${ph}${need ? ' · ' + need : ''} · ${tgt ? t.monUnset : t.monSet}`;
-    return `<button class="cc-mon${tgt ? ' cc-tgt' : ''}${got ? ' cc-got' : ' cc-new'}" type="button" data-id="${s.id}" title="${esc(tip)}">${spr(s.id, 34, 30)}${phIcon(s.ph, 'cc-ph')}${w ? `<span class="cc-w">${w}</span>` : ''}${tgt ? `<span class="cc-badge">${ico('check')}</span>` : ''}</button>`;
+    return `<button class="cc-mon${tgt ? ' cc-tgt' : ''}${got ? ' cc-got' : ' cc-new'}" type="button" data-id="${s.id}" title="${esc(tip)}">${spr(s.id)}${phIcon(s.ph, 'cc-ph')}${w ? `<span class="cc-w">${w}</span>` : ''}${tgt ? `<span class="cc-badge">${ico('check')}</span>` : ''}</button>`;
   };
 
   // What automation follows in the current chapter; with nothing running, the chapter's targets and the queue's hits
@@ -16486,8 +18872,8 @@
       g.coinIn ? [pxi(PX.slots, 32), g.coinIn, esc(itemName('coin')), 0, '+'] : null,
     ].filter(Boolean).map(([icon, n, label, r, sign = '', extra = '']) => `<div class="cc-tile"><span class="cc-tico">${icon}</span><span class="cc-tv"><b><span title="${sign}${num(n)}">${sign}${big(n)}</span>${extra}</b><small>${label}</small>${r ? `<small title="${esc(t.dropsRate(num(r)))}">${t.dropsRate(big(r))}</small>` : ''}</span></div>`).join('');
     // Mega Stones first, a shiny one with the shiny mark
-    const megas = g.megas.map(([key, shiny, n]) => `<span title="${esc(`${itemName(key)}${shiny ? ` · ${t.shShiny}` : ''} ×${num(n)}`)}"><img src="${esc(itemSrc(key))}" width="20" height="20" alt="">${shiny ? spark() : ''}×${big(n)}</span>`).join('');
-    const items = megas + g.items.map(([id, n]) => `<span title="${esc(`${itemName(id)} ×${num(n)}`)}"><img src="${esc(itemSrc(id))}" width="20" height="20" alt="">×${big(n)}</span>`).join('');
+    const megas = g.megas.map(([key, shiny, n]) => `<span title="${esc(`${itemName(key)}${shiny ? ` · ${t.shShiny}` : ''} ×${num(n)}`)}"><img src="${esc(itemSrc(key))}" width="24" height="24" alt="">${shiny ? spark() : ''}×${big(n)}</span>`).join('');
+    const items = megas + g.items.map(([id, n]) => `<span title="${esc(`${itemName(id)} ×${num(n)}`)}"><img src="${esc(itemSrc(id))}" width="24" height="24" alt="">×${big(n)}</span>`).join('');
     return `<div class="cc-sec cc-drops">${head}<div class="cc-tiles">${tiles}</div><div class="cc-items" title="${esc(t.dropsItems)}">${pxi(PX.bag, 16)}${items || `<span class="cc-dim">${t.dropsNone}</span>`}</div></div>`;
   }
 
@@ -16497,14 +18883,58 @@
   const stepIcon = (n, ph) => {
     if (ph) return phIcon(ph, n.type === 'wild' ? 'cc-si' : 'cc-si cc-phx');
     if (n.type === 'gym') { try { const b = NS.STORY.badgeHtml(n.gym?.badge, 1, 'cc-si'); if (b) return b; } catch {} }
-    if (n.type === 'item' && n.find?.item) return `<img class="cc-si" src="${esc(itemSrc(n.find.item))}" alt="">`;
+    if (n.type === 'item' && n.find?.item) return `<img class="cc-si cc-item" src="${esc(itemSrc(n.find.item))}" alt="">`;
     return STEP_PX[n.type] ? `<img class="cc-si" src="${STEP_PX[n.type]}" alt="">` : '<i class="cc-dot"></i>';
   };
+
+  // In a legend's zone, an event, a league or a tower there is no run to show: who is fought there, where, the chance of
+  // a Ball, the team's share of wins once worked out, and a button to its fight on Battles
+  function placeCard(adv) {
+    const t = T(), { zone: z, event: v, league: l, tower } = adv, tierName = (n) => t.btTier(BT_ROMAN[n - 1] || n);
+    let pic = '', name = '', view = '', reg = '', key = '', where = '', how = '', odds = false;
+    if (tower) {
+      const run = tower.kind || 'tower', candy = run === 'candy', floor = +NS.Game.S[run]?.run?.floor || 0;
+      pic = `<img src="${esc(candy ? itemSrc('rare-candy') : BT_TOWER_PIC)}" width="48" height="${candy ? 32 : 48}" alt="">`;
+      name = esc(candy ? t.btCandy : t.btTower); view = 'raid';
+      if (floor) where = esc(t.btTowerAt(floor));
+    } else if (z) {
+      const zone = LZ().get(z.id), id = z.foe ?? z.id, star = z.chroma >= 1, tier = star ? BT_CHROMA : z.mcap ? BT_MCAP : +z.elite || 0;
+      pic = spr(id, 48, 46, star); name = nameOf(id); reg = zone.region || '';
+      view = z.mch ? 'mega' : zone.mega || zone.wb ? 'raid' : tier ? 'elite' : 'zone';
+      if (view === 'elite') key = `elite:${z.id}:${btTierKey(tier, z.chroma)}`;
+      if (view === 'zone') {
+        key = `zone:${z.id}`;
+        odds = !z.won && !z.riddle;
+      }
+      where = dotted(zoneName(zone));
+      how = odds ? t.placeBall(pctText(legendBall(legTries(id))), num(legTries(id))) : star ? t.btChroma(cxPct()) : z.mcap ? t.btMcap(cxPct()) : tier ? tierName(tier) : '';
+    } else if (l) {
+      const last = NS.STORY.chaptersOf(l.reg).filter((ch) => NS.STORY.CHAPTERS[ch]?.league).pop();
+      pic = spr(NS.STORY.CHAPTERS[last]?.steps?.find((s) => s.kind === 'gym')?.team?.at(-1)?.[0], 48, 46);
+      name = esc(t.btLeagueName(regionName(l.reg))); how = tierName(l.tier); view = 'league'; key = `league:${l.reg}:${l.tier}`;
+    } else if (v.raid && !v.fete) {
+      const id = NS.Raids.formOf(v.id, v.reg, v.date), f = btRaidDays().find((x) => x.reg === v.reg && x.date === v.date);
+      pic = spr(id, 48, 46, true); name = nameOf(id); view = 'raid'; key = `raid:${v.reg}:${v.date}`;
+      where = esc(t.btRaid(regionName(v.reg))); how = f?.tries ? t.btRaidTries(f.tries) : '';
+    } else {
+      const id = v.id ?? adv.battle?.enemies?.[0]?.id;
+      if (!id) return '';
+      pic = spr(id, 48, 46); name = nameOf(id); where = t.btTabs.raid;
+    }
+    const x = btRes[key]?.now, wins = x?.n ? t.placeWins(Math.round((100 * x.wins) / x.n)) : '';
+    const lines = (odds ? [[where, wins], [how]] : [[where], [how, wins]]).map((a) => a.filter(Boolean).join('\u00a0· ')).filter(Boolean).map((s) => `<small>${s}</small>`).join('');
+    const go = view ? `<button type="button" class="cc-radd" data-goto="battle" data-gofight="${esc([view, reg, key].join(' '))}">${t.tabBattle}${ico('right')}</button>` : '';
+    return `<div class="cc-sec cc-place"><span class="cc-sp">${pic}</span><span class="cc-qn"><b>${name}</b>${lines}</span>${go}<div class="cc-sub">${t.special}</div></div>`;
+  }
 
   // The run: where you are, its steps with the targets, the wild shiny and the replay point, and one line on the hunt
   function runCard(species, focus) {
     const t = T(), adv = ADV(), ch = adv.chapter;
-    if (special(adv)) return `<div class="cc-sec cc-empty">${t.special}</div>`;
+    if (special(adv)) {
+      let card = '';
+      try { card = placeCard(adv); } catch (e) { fault('place', e); }
+      return card || `<div class="cc-sec cc-empty">${t.special}</div>`;
+    }
     const { kind, targets, active } = focus;
     const r = runInfo(targets);
     const items = kind === 'items' ? itemRun() : null;
@@ -16603,8 +19033,9 @@
     if (special(ADV())) return card;
     if (!species.length) return card + previewHTML() + dropsHTML();
     const now = species.filter((s) => s.on), off = species.filter((s) => !s.on), n = species.filter((s) => picks.has(s.id)).length;
-    return card + `<div class="cc-sec"><div class="cc-label"><span>${t.secMons}</span>${n ? `<span class="cc-meta">${t.nTargets(n)}</span>` : ''}${helpBtn('mons')}</div>
-<div class="cc-mons">${now.map((s) => monCell(s, picks)).join('')}</div>${off.length ? `<div class="cc-offlabel">${t.other}</div><div class="cc-mons cc-off">${off.map((s) => monCell(s, picks)).join('')}</div>` : ''}</div>` + previewHTML() + dropsHTML();
+    const cells = (list) => list.map((s) => monCell(s, picks)).join('');
+    const mons = monsOpen ? `\n<div class="cc-mons">${cells(now)}</div>${off.length ? `<div class="cc-offlabel">${t.other}</div><div class="cc-mons cc-off">${cells(off)}</div>` : ''}` : '';
+    return card + `<div class="cc-sec"><div class="cc-label"><button class="cc-foldbtn" type="button" data-mons-toggle aria-expanded="${monsOpen}">${ico('down')}<span>${t.secMons}</span>${n ? `<span class="cc-meta">${t.nTargets(n)}</span>` : ''}</button>${helpBtn('mons')}</div>${mons}</div>` + previewHTML() + dropsHTML();
   }
   // The chapters after the furthest reached (chapterPreview), a few lines each: the gym leader and level cap, the
   // leader's team, the species met there first (how often, as the Pokédex says it), gifts and their choices, fixed
@@ -16612,8 +19043,8 @@
   function previewHTML() {
     const t = T(), list = previewChapters();
     if (!list.length) return '';
-    const pic = (id, tip, extra = '') => `<span class="cc-pic" title="${esc(tip)}">${spr(id, 30, 26)}${extra}</span>`;
-    const img = (k) => `<img src="${esc(itemSrc(k))}" width="20" height="20" alt="" title="${esc(itemName(k))}">`;
+    const pic = (id, tip, extra = '') => `<span class="cc-pic" title="${esc(tip)}">${spr(id)}${extra}</span>`;
+    const img = (k) => `<img src="${esc(itemSrc(k))}" width="24" height="24" alt="" title="${esc(itemName(k))}">`;
     const row = (label, items) => (items.length ? `<div class="cc-pvr"><span class="cc-btl">${label}</span><span class="cc-pvs">${items.join('')}</span></div>` : '');
     const often = (id, s) => {
       const r = s ? shownRate(s) : 0, n = r > 0 ? Math.max(1, Math.round(1 / r)) : 0;
@@ -16646,7 +19077,7 @@
   function queueCard() {
     const t = T(), left = queue.filter((e) => !isDone(e)).length;
     const sort = left > 1 ? `<button type="button" class="cc-radd" data-qsort title="${esc(t.qSortTip)}">${t.qSort}</button>` : '';
-    const head = `<div class="cc-label"><span>${t.secQueue}</span>${helpBtn('queue')}${sort}</div>`;
+    const head = `<div class="cc-label"><span>${t.secQueue}${left ? `<b class="cc-count">${left}</b>` : ''}</span>${helpBtn('queue')}${sort}</div>`;
     // A caught entry stays in the queue unseen: for good once caught while queued (got), else pending again when that
     // Pokémon is lost
     if (!left) return `<div class="cc-sec">${head}<div class="cc-empty"><span>${queue.length ? t.qCaught : t.qEmpty}</span><button class="cc-link" type="button" data-goto="dex" data-goview="mons">${ico('plus')}${t.qToDex}</button></div></div>`;
@@ -16682,9 +19113,15 @@
     const note = resting ? t.renewRest : !s ? '' : s.k === 'place' ? t.renewPlace : s.k === 'soon' ? (s.start ? t.keepStart(b) : t.renewSoon(b)) : s.k === 'none' ? t.renewNone(b) : s.k === 'nobag' ? t.renewNoBag(b) : t.renewFailed(b);
     return `<div class="cc-sec"><div class="cc-label"><span>${t.secBerries}</span>${helpBtn('berries')}</div>${huntBerryHTML()}<div class="cc-sub">${t.keepBerries}</div><div class="cc-renew">${chips}</div>${note ? `<div class="cc-sub">${note}</div>` : ''}</div>`;
   }
+  // A row's line, broken between its parts where each fits on one: a mark before the first, after the last the icons of
+  // what it waits for, so every line starts with its words
+  const partsHTML = (text, icons = '', mark = '') => text.split(' · ').map((x, i, all) => `<span class="cc-part">${i ? '' : mark}${esc(x)}${i < all.length - 1 ? ' ·' : icons}</span>`).join(' ');
+  // A row of the queue: its name over one line, where and from when, and the figure at its right
+  const queueLi = (qi, { name, pic, line, tip, cls = '', tally = '' }) => `<li class="cc-qi${cls}" data-qi="${qi}" title="${esc(tip)}">${gripBtn(name)}${pic}
+<span class="cc-qn"><b>${esc(name)}</b>${line}</span><span class="cc-end">${tally}<button class="cc-qx" type="button" data-qdel="${qi}" aria-label="${esc(T().aRemove)}">${ico('x')}</button></span></li>`;
   function queueRow(e, qi, plan, pick) {
     const t = T(), id = e.id, mine = !!pick && pick.id === id && pick.reg === e.reg;
-    let line, cls = '', tip = regionName(e.reg);
+    let line, cls = '', tip = regionName(e.reg), tally = '';
     if (!regionOpen(e.reg)) { line = `<small>${esc(regionName(e.reg))}</small>`; tip = t.qRegionLocked(regionName(e.reg)); }
     else if (zoneFor(id)) {
       // A legend zone: where it is and what the game says it waits for
@@ -16701,119 +19138,116 @@
       const on = spots.filter((r) => r.on).sort((a, b) => spotRate(b) - spotRate(a));
       if (mine) {
         const sp = spots.find((r) => r.ch === pick.ch), where = pick.ch == null ? t.roamMoving : sp ? spotWhere(sp) : placeName(pick.ch);
-        line = `<small class="cc-hunt">${ico('play')}${phIcon(pick.ph)}${esc(where)}</small>`; cls = ' cc-active';
+        line = `<small class="cc-wrap cc-hunt">${partsHTML(where, phIcon(pick.ph), ico('play'))}</small>`; cls = ' cc-active'; tally = everyHTML(sp);
         tip = (pick.ph ? t.qPhenom(t.phKinds[pick.ph] || pick.ph, where) : pick.ch == null ? t.qRoamMoving(rawName(id)) : t.qActive(where)) + rateText(sp);
       } else if (on.length) {
         const where = spotWhere(on[0]);
-        line = `<small class="cc-ok">${phIcon(on[0].ph)}${esc(where)}</small>`;
+        line = `<small class="cc-wrap cc-ok">${partsHTML(where, phIcon(on[0].ph))}</small>`; tally = everyHTML(on[0]);
         tip = (on[0].ph ? t.qPhenom(t.phKinds[on[0].ph] || on[0].ph, where) : t.qNow(where)) + rateText(on[0]);
       } else if (spots.length) {
         // Not now: the spot where it comes first within 24 hours, and from when; else what a fixed encounter waits for
         const next = entryNext(e, spots), sp = next?.spot || spots.find((s) => !s.req) || spots[0], where = spotWhere(sp), at = next ? fmtAt(next.at) : '';
-        if (!next && sp.req) { const need = reqText(sp.req); line = `<small>${esc(need)} · ${esc(where)}</small>`; tip = `${need} · ${where}`; }
+        if (!next && sp.req) { const need = reqText(sp.req); line = `<small class="cc-wrap">${partsHTML(`${need} · ${where}`)}</small>`; tip = `${need} · ${where}`; }
         else {
           const need = offNeed(sp);
-          line = `<small>${phIcon(sp.ph)}${condIcons(sp.when)}${esc(where)}${at ? ` · ${esc(at)}` : ''}</small>`;
-          tip = next ? t.qNeedAt(need, where, at) : `${t.qNeed(need, where)} · ${t.qNotSoon}`;
+          line = `<small class="cc-wrap">${partsHTML(at ? `${spotNear(sp)} · ${at}` : where, phIcon(sp.ph) + condIcons(sp.when))}</small>`; tally = everyHTML(sp);
+          tip = (next ? t.qNeedAt(need, where, at) : `${t.qNeed(need, where)} · ${t.qNotSoon}`) + rateText(sp);
         }
       } else if (isRoamer(id) && roamInfo(id).unlocked) { line = `<small>${t.roamMoving}</small>`; tip = t.roamMoving; }
       else { line = '<small>—</small>'; tip = t.qNowhere; }
     }
-    return `<li class="cc-qi${cls}" data-qi="${qi}" title="${esc(tip)}">${gripBtn(rawName(id))}<span class="cc-sp">${spr(id, 32, 30)}</span>
-<span class="cc-qn"><b>${nameOf(id)}</b>${line}</span><button class="cc-qx" type="button" data-qdel="${qi}" aria-label="${esc(t.aRemove)}">${ico('x')}</button></li>`;
+    return queueLi(qi, { name: rawName(id), pic: `<span class="cc-sp">${spr(id)}</span>`, line, tip, cls, tally });
   }
-  // A ✦ step in the queue: its zone and stage, with the Balls thrown at stage 2; shut, when it opens; set aside, why
+  // A ✦ step in the queue: its zone and its chance a win, the Balls thrown at stage 2 at its right; shut, when it opens;
+  // set aside, why
   function cxRow(e, qi, pick) {
     const t = T(), id = e.id, z = LZ()?.get(id), where = z ? zoneName(z) : '', name = qName(e);
-    const here = !!zoneRun?.cx && zoneRun.zone === id && ownZone(ADV());
-    const stage = t.cxTries(cxPct(), num(cxTries(id)));
-    let line, cls = '', tip;
+    const here = !!zoneRun?.cx && zoneRun.zone === id && ownZone(ADV()), thrown = num(cxTries(id));
+    let line, cls = '', tip, tally = '';
     if (!regionOpen(e.reg)) { line = `<small>${esc(regionName(e.reg))}</small>`; tip = t.qRegionLocked(regionName(e.reg)); }
-    else if (here || (!!pick?.cx && pick.id === id)) {
-      line = `<small class="cc-wrap cc-hunt">${ico('play')}${esc(`${where} · ${stage}`)}</small>`; cls = ' cc-active';
-      tip = !here ? t.qZoneGo(name, where) : t.cxIn(name, where, cxPct(), num(cxTries(id)));
-    } else {
-      const skip = cxSkipped(id), open = cxOpen(id), next = open ? null : cxNext(id);
+    else {
+      const mine = here || (!!pick?.cx && pick.id === id), skip = !mine && cxSkipped(id), open = mine || cxOpen(id), next = open ? null : cxNext(id);
       const note = skip ? t.zoneDropsAside(t.raidWhy(skip.why, skip.p, raidMin)) : open ? '' : ` · ${next != null ? t.cxOpens(fmtAt(next)) : t.qNotSoon}`;
-      line = `<small class="cc-wrap${open && !skip ? ' cc-ok' : ''}">${esc(`${where} · ${stage}${note}`)}</small>`;
-      tip = `${t.dexZone(where)} · ${stage}${note}`;
+      line = `<small class="cc-wrap${mine ? ' cc-hunt' : open && !skip ? ' cc-ok' : ''}">${partsHTML(`${where} · ${t.btChroma(cxPct())}${note}`, '', mine ? ico('play') : '')}</small>`;
+      tip = mine && !here ? t.qZoneGo(name, where) : t.cxIn(name, where, cxPct(), thrown) + note;
+      if (mine) cls = ' cc-active';
+      tally = tallyHTML(t.cxTries, thrown);
     }
-    return `<li class="cc-qi${cls}" data-qi="${qi}" title="${esc(tip)}">${gripBtn(name)}<span class="cc-sp">${spr(cxFoe(id), 32, 30, true)}</span>
-<span class="cc-qn"><b>${esc(name)}</b>${line}</span><button class="cc-qx" type="button" data-qdel="${qi}" aria-label="${esc(t.aRemove)}">${ico('x')}</button></li>`;
+    return queueLi(qi, { name, pic: `<span class="cc-sp">${spr(cxFoe(id), 44, 42, true)}</span>`, line, tip, cls, tally });
   }
   // The least share of wins a chapter's Mega Raid's best team needs for the queue to go in
   function raidMinHTML() {
     const t = T();
     return `<div class="cc-poprow"><span title="${esc(t.raidMinTip)}">${t.raidMin}</span><span><input class="cc-num cc-pct" type="number" min="5" max="95" step="5" inputmode="numeric" data-raid-min value="${raidMin}" title="${esc(t.raidMinTip)}"><span class="cc-dim">%</span></span></div>`;
   }
-  // A stone in the queue: where and when it drops, and when its chapter's Mega Raid comes up, each with the wins still
-  // to go for it; the one being had marked
+  // A stone in the queue: where and when it drops or is found, or when its chapter's Mega Raid comes up; at its right the
+  // wins or tries still to go for it; the one being had marked. The game gives each stone one of the three ways.
   function stoneRow(e, qi, plan, pick) {
     const t = T(), { id, gem } = e, shiny = !!e.shiny, mine = !!pick && pick.gem === gem && !!pick.shiny === shiny;
-    const lines = [], tips = [];
-    let active = false;
-    const p = spotOf(gem);
-    if (!regionOpen(e.reg)) { lines.push(`<small>${esc(regionName(e.reg))}</small>`); tips.push(t.qRegionLocked(regionName(e.reg))); }
-    else if (!dropsOn()) { const x = p ? t.qSpotLocked : t.qDropLocked; lines.push(`<small>${esc(x)}</small>`); tips.push(x); }
-    else {
+    let line = '<small>—</small>', tip = t.qNowhere, active = false, tally = '';
+    const say = (text, { cls = '', icons = '', mark = '' } = {}) => { line = `<small class="cc-wrap${cls}">${partsHTML(text, icons, mark)}</small>`; };
+    const p = spotOf(gem), r = raidOf(gem), st = r && raidGives(gem, shiny) ? raidState(gem) : null;
+    if (!regionOpen(e.reg)) { say(regionName(e.reg)); tip = t.qRegionLocked(regionName(e.reg)); }
+    else if (!dropsOn()) { tip = p ? t.qSpotLocked : t.qDropLocked; say(tip); }
+    else if (st) {
+      const n = raidLeft(gem, shiny), skip = raidSkipped(gem), here = (mine && !!pick.raid) || (zoneRun?.raid === gem && ownZone(ADV()));
+      const text = `${t.raidShort} · ${raidWhen(st, here, skip)}`;
+      say(text, { cls: here ? ' cc-hunt' : st.k === 'now' && !skip ? ' cc-ok' : '', icons: r.when ? condIcons([r.when]) : '', mark: here ? ico('play') : '' });
+      tip = `${raidWhere(r, st)} · ${text}`; active = here;
+      if (n != null) { tally = tallyHTML(t.raidDrop, num(n)); tip += ` · ${tallyText(t.raidDrop, num(n))}`; }
+    } else {
       const d = dropOf(gem), spots = plan.idx.get(qKey(e)) || [];
       // The wins (a drop, on average where hordes roll more than once) or tries (a spot) still to go; at a spot, one found
       // waits to be picked up
       const win = d ? dropWins(gem, shiny) : null, n = d ? win?.n ?? null : p ? spotLeft(gem, shiny) : null;
       // Between two tries at a spot, the battles still to start before a run built there tries again
-      const gap = p && n ? spotGap(gem) : 0;
-      const left = n == null ? '' : d ? t.qDropLeft(num(n), win.about) : n ? t.qTriesLeft(num(n)) : t.qSpotWaits;
-      const wins = [left, gap ? t.qSpotGap(num(gap)) : ''].filter(Boolean).map((x) => ` · ${x}`).join('');
+      const gap = p && n ? spotGap(gem) : 0, note = p && n === 0 ? ` · ${t.qSpotWaits}` : gap ? ` · ${t.qSpotGap(num(gap))}` : '';
       const winsTip = n == null ? '' : ` · ${d ? t.qDropTip(num(n), d.fam.map((f) => rawName(f)).join(lang === 'zh' ? '或' : ' or '), win.about) : n ? t.qTriesTip(num(n), num(+NS.Mega?.SPOT_GAP || 0)) : t.qSpotWaitsTip(tr(spotStep(p)))}`;
       const rate = (sp) => (d ? rateText(sp) : '');
+      if (n) tally = tallyHTML(d ? t.qDropLeft(win.about) : t.qTriesLeft, num(n));
       if (p && !spots.length && spotWaiting(gem) === undefined && !spotTeamOk(p)) {
         // No run there tries until the team holds what the spot lists
-        const need = t.qSpotTeam(tr(spotStep(p)), p.team.map((x) => rawName(x)).join(lang === 'zh' ? '、' : ' and '));
-        lines.push(`<small class="cc-wrap">${esc(need + wins)}</small>`); tips.push(need + winsTip);
+        const need = t.qSpotTeam(tr(spotStep(p)), p.team.map((x) => rawName(x)).join(t.listSep));
+        say(need + note); tip = need + winsTip;
       } else if ((d || p) && spots.length) {
         const on = spots.filter((r) => r.on).sort((a, b) => spotRate(b) - spotRate(a));
         if (mine && !pick.raid) {
           const sp = spots.find((r) => r.ch === pick.ch), where = sp ? spotWhere(sp) : placeName(pick.ch);
-          lines.push(`<small class="cc-wrap cc-hunt">${ico('play')}${esc(where + wins)}</small>`); tips.push(t.qFarmActive(where) + rate(sp) + winsTip); active = true;
+          say(where + note, { cls: ' cc-hunt', mark: ico('play') }); tip = t.qFarmActive(where) + rate(sp) + winsTip; active = true;
         } else if (on.length) {
           const where = spotWhere(on[0]);
-          lines.push(`<small class="cc-wrap cc-ok">${esc(where + wins)}</small>`); tips.push((d ? t.qFarmNow : t.qTryNow)(where) + rate(on[0]) + winsTip);
+          say(where + note, { cls: ' cc-ok' }); tip = (d ? t.qFarmNow : t.qTryNow)(where) + rate(on[0]) + winsTip;
         } else {
           const next = entryNext(e, spots), sp = next?.spot || spots[0], where = spotWhere(sp), at = next ? fmtAt(next.at) : '', need = offNeed(sp);
-          lines.push(`<small class="cc-wrap">${condIcons(sp.when)}${esc(where)}${at ? ` · ${esc(at)}` : ''}${esc(wins)}</small>`);
-          tips.push((next ? t.qNeedAt(need, where, at) : `${t.qNeed(need, where)} · ${t.qNotSoon}`) + winsTip);
+          say((at ? `${spotNear(sp)} · ${at}` : where) + note, { icons: condIcons(sp.when) });
+          tip = (next ? t.qNeedAt(need, where, at) : `${t.qNeed(need, where)} · ${t.qNotSoon}`) + winsTip;
         }
       }
-      const r = raidOf(gem), st = r && raidGives(gem, shiny) ? raidState(gem) : null;
-      if (st) {
-        const n = raidLeft(gem, shiny), wins = n != null ? ` · ${t.raidDrop(num(n))}` : '', skip = raidSkipped(gem);
-        const here = (mine && !!pick.raid) || (zoneRun?.raid === gem && ownZone(ADV()));
-        const text = `${t.raidShort} · ${raidWhen(st, here, skip)}${wins}`;
-        lines.push(`<small class="cc-wrap${here ? ' cc-hunt' : st.k === 'now' && !skip ? ' cc-ok' : ''}">${here ? ico('play') : ''}${r.when ? condIcons([r.when]) : ''}${esc(text)}</small>`);
-        tips.push(`${raidWhere(r, st)} · ${text}`);
-        active ||= here;
-      }
-      if (!lines.length) { lines.push('<small>—</small>'); tips.push(t.qNowhere); }
     }
-    return `<li class="cc-qi${active ? ' cc-active' : ''}" data-qi="${qi}" title="${esc(tips.join('\n'))}">${gripBtn(qName(e))}<span class="cc-sp cc-gemsp">${spr(id, 32, 30, shiny)}<img class="cc-gem" src="${esc(itemSrc(gem))}" alt=""></span>
-<span class="cc-qn"><b>${esc(qName(e))}</b>${lines.join('')}</span><button class="cc-qx" type="button" data-qdel="${qi}" aria-label="${esc(t.aRemove)}">${ico('x')}</button></li>`;
+    const pic = `<span class="cc-sp cc-gemsp">${spr(id, 44, 42, shiny)}<img class="cc-gem" src="${esc(itemSrc(gem))}" alt=""></span>`;
+    return queueLi(qi, { name: qName(e), pic, line, tip, cls: active ? ' cc-active' : '', tally });
   }
   const raidWhere = (r, st) => [Number.isInteger(st.ch) && st.ch >= 0 ? placeName(st.ch) : '', tr(r.at?.[0] || r.chapter || ''), r.when ? cond(r.when).name : ''].filter(Boolean).join(' · ');
-  // The roaming legendaries still free: where each is, and a button that adds it to the queue, which hunts it. When
-  // every one is between places, the card says so once in its label instead of under each row
+  // The roaming legendaries still free, two to a row (one where English names stand beside a queue button): where each
+  // is, green where you can meet it now, and a button that adds it to the queue, which hunts it. How long they stay is
+  // said once beside the title while it is the same for all, as is that every one is between places. Once all are
+  // caught there is no card
   function roamCard() {
     const t = T(), all = roamList(), list = all.filter((r) => !r.caught);
+    if (all.length && !list.length) return '';
     const label = (meta = '') => `<div class="cc-label"><span>${t.secRoam}</span>${meta ? `<span class="cc-meta">${esc(meta)}</span>` : ''}${helpBtn('roam')}</div>`;
-    if (!list.length) return `<div class="cc-sec">${label()}<div class="cc-empty">${all.length ? t.roamAllCaught : t.roamNone}</div></div>`;
+    if (!list.length) return `<div class="cc-sec">${label()}<div class="cc-empty">${t.roamNone}</div></div>`;
     const hunting = qauto && !stoneDue() ? queuePlan().pick?.id : null;
-    const lines = list.map((r) => roamStay(r.at));
-    const allMoving = lines.every((l) => l == null);
+    const mins = list.map((r) => roamMins(r.at)), times = [...new Set(mins.filter((m) => m != null))];
     const rows = list.map((r, i) => {
-      const active = hunting === r.id, line = allMoving ? '' : lines[i] ?? t.roamMoving;
-      const sub = line || active ? `<small${active ? ' class="cc-hunt"' : ''}>${active ? ico('play') : ''}${esc(line)}</small>` : '';
-      return `<li class="cc-qi cc-ri${active ? ' cc-active' : ''}"><span class="cc-sp">${spr(r.id, 32, 30)}</span><span class="cc-qn"><b>${nameOf(r.id)}</b>${sub}</span>${queueBtn(r.id)}</li>`;
+      const active = hunting === r.id, m = mins[i], cls = active ? ' class="cc-hunt"' : m != null && roamChapter(r.id) != null ? ' class="cc-ok"' : '';
+      // A place in another region has that region beside the name: both on one line are too long; each row as many lines
+      const at = m != null ? placeName(r.at.ch) : '', near = m != null ? chapterName(r.at.ch) : '', apart = at !== near;
+      const reg = apart ? ` <span class="cc-dim">${esc(at.slice(0, -near.length - 3))}</span>` : '', line = m != null ? dotted(apart ? near : at) : times.length ? t.roamMoving : '';
+      const sub = (line || active ? `<small${cls}>${active ? ico('play') : ''}${line}</small>` : '') + (times.length > 1 ? `<small>${m != null ? t.roamLeft(m) : '&nbsp;'}</small>` : '');
+      return `<li class="cc-qi cc-ri${active ? ' cc-active' : ''}" title="${esc(m != null ? t.roamAt(at, m) : t.roamMoving)}"><span class="cc-sp">${spr(r.id)}</span><span class="cc-qn"><b>${nameOf(r.id)}${reg}</b>${sub}</span>${queueBtn(r.id)}</li>`;
     }).join('');
-    return `<div class="cc-sec">${label(allMoving ? t.roamMoving : '')}<ol class="cc-q">${rows}</ol></div>`;
+    return `<div class="cc-sec">${label(!times.length ? t.roamMoving : times.length === 1 ? t.roamIn(times[0]) : '')}<ol class="cc-q cc-roams${lang !== 'zh' ? ' cc-long' : ''}">${rows}</ol></div>`;
   }
 
   function dexControls() {
@@ -16864,28 +19298,54 @@
     el.setAttribute('aria-label', label);
   }
   const spotText = (s) => spotWhere(s) + (s.on ? '' : ` · ${s.req ? reqText(s.req) : offNeed(s) || T().dexWait}`) + rateText(s);
-  // A row's source in one line: the lower form to evolve, its roaming or legend zone state, its best spot or another method
-  function dexSourceText(r) {
+  // Text that breaks after a dot or an arrow between its parts, never before one, nor inside a level
+  const dotted = (s) => esc(s).replace(/ ([·→]) /g, '\u00a0$1 ').replaceAll('Lv ', 'Lv\u00a0');
+  // HTML as the parts of a row's one line (.cc-line), cut before each dot, arrow, slash or comma and before a bracket, never
+  // inside one, a tag or an element: a part that does not fit drops out of sight whole. The line's tooltip has all of it
+  const lineBits = (html) => html.split(/(?![^（(]*[)）]|[^<>]*>|[^<]*<\/)(?=[，；（]|\s[·→]\s| \/ |\s\()/).map((x) => `<span class="cc-bit">${x}</span>`).join('');
+  const lineTip = (html) => html.replace(/<span class="cc-rate">/g, ' · ').replace(/<img[^>]* alt="([^"]*)"[^>]*>|<[^>]+>/g, '$1');
+  // A source as the rows show it: at, the start of its text, says where; what follows its dot stands apart
+  const srcHTML = (text, at, cls = '') => {
+    const rest = text.slice(at.length + 3);
+    return `<span class="cc-src${cls}"><span class="cc-from">${lineBits(dotted(at))}</span>${rest ? `<span class="cc-rate">${lineBits(dotted(rest))}</span>` : ''}</span>`;
+  };
+  const howHTML = (h, cut = (x) => x) => srcHTML(cut(howText([h])), cut(howMethodText(h)), h.gone || h.done || h.blocked ? ' cc-gone' : '');
+  const spotHTML = (s, rated = true) => { const all = spotText(s); return srcHTML(rated ? all : all.slice(0, all.length - rateText(s).length), spotWhere(s)); };
+  // A figure at a row's right, large between its two words: how often a Pokémon comes, what a stone still takes
+  const tallyHTML = ([a, b], n, tip = '') => `<span class="cc-every"${tip ? ` title="${esc(tip)}"` : ''}><span>${a ? a + ' ' : ''}<b>${n}</b></span><small>${b}</small></span>`;
+  const tallyText = ([a, b], n) => [a, n, b].filter(Boolean).join(' ');
+  // The same rate as a closed row has it at its right (its tooltip the whole line's words)
+  const everyHTML = (s) => {
+    const n = rateEvery(s);
+    return n ? tallyHTML(T().dexEvery, num(n), rateText(s).slice(3)) : '';
+  };
+  // A row's source in one line: the lower form to evolve (the one you have, from its own stage on), its roaming or
+  // legend zone state, its best spot or another method, one that still gives it first; the others show in the opened row
+  function dexSourceHTML(r, rated = true) {
     const t = T();
-    if (r.plan) return t.dexVia(rawName(r.plan.from), evolveHow(r.plan.steps), r.held != null ? rawName(r.held) : '');
-    if (r.roamerCaught) return t.dexRoamDone;
-    if (r.zone) return `${t.dexZone(zoneName(r.zone.zone))} · ${zoneStateText(r.zone, r.id)}`;
-    if (r.spot) return spotText(r.spot);
-    if (r.huntable) return t.roamMoving;
-    return howText(howOf(r.id));
+    if (r.plan) {
+      const own = r.held != null, via = t.dexVia(rawName(own ? r.held : r.plan.from), evolveHow(own ? stepsUp(r.held, r.id) : r.plan.steps), own);
+      return srcHTML(via, via, own ? ' cc-ready' : '');
+    }
+    if (r.roamerCaught) return lineBits(dotted(t.dexRoamDone));
+    if (r.zone) { const zone = t.dexZone(zoneName(r.zone.zone)); return srcHTML(`${zone} · ${zoneStateText(r.zone, r.id)}`, zone); }
+    if (r.spot) return spotHTML(r.spot, rated);
+    if (r.huntable) return lineBits(dotted(t.roamMoving));
+    const how = howOf(r.id);
+    return how.length ? howHTML(how.find((h) => !h.gone && !h.done && !h.blocked) || how[0]) : lineBits(dotted(t.dexNoRoute));
   }
   // Every source of an opened row: its lower form, roaming or zone line, each spot of every opened region by rate, then
   // each other method. A Mega or a pattern of another part of the world has no spot.
   function dexMore(r) {
     const lines = [], roam = isRoamer(r.id);
-    if (r.plan || r.roamerCaught || r.zone || roam) lines.push(dexSourceText(r));
+    if (r.plan || r.roamerCaught || r.zone || roam) lines.push(dexSourceHTML(r));
     if (!roam && !noHunt(r.id)) {
       const spots = [];
       for (const { key } of NS.STORY.REGIONS || []) if (key && regionOpen(key)) spots.push(...(spotIndex(key).get(r.id) || []));
-      lines.push(...spots.sort((a, b) => spotRate(b) - spotRate(a) || shownRate(b) - shownRate(a)).map(spotText));
+      lines.push(...spots.sort((a, b) => spotRate(b) - spotRate(a) || shownRate(b) - shownRate(a)).map((s) => spotHTML(s)));
     }
-    lines.push(...howOf(r.id).map((h) => howText([h])));
-    return lines.length ? [...new Set(lines)] : [T().dexNoRoute];
+    lines.push(...howOf(r.id).map((h) => howHTML(h)));
+    return lines.length ? [...new Set(lines)] : [dotted(T().dexNoRoute)];
   }
   // The game's own Pokédex card, stepping through the rows listed here; it only shows
   function openDexCard(id) {
@@ -16893,13 +19353,24 @@
     Promise.resolve().then(() => NS.Screens?.pokedex?.openCard?.(id, list.includes(id) ? list : [id])).catch(() => {});
   }
   const DEX_PAGE = 30;
+  // A list's title: what stands beside it at the right (meta) gives way part by part, the last first, and the row's
+  // tooltip has all of it
+  const listTitle = (title, meta, help = '') => `<div class="cc-label"${meta ? ` title="${esc(meta)}"` : ''}><span>${title}</span>${meta ? `<span class="cc-meta cc-fit">${lineBits(esc(meta))}</span>` : ''}${help}</div>`;
+  // The mark of one held, a ball: it stands at a row's right end, where one to add has its button (.cc-end), and behind
+  // the name only in a row that has both
+  const ownBall = (tip) => `<span class="cc-own" title="${esc(tip)}">${ico('ball')}</span>`;
+  // One you had and gave away has that ball in grey behind its name, in words once its row is opened
   function dexRowHTML(r) {
     const t = T(), open = dexOpen === r.id;
-    const add = queueBtn(r.id, r);
-    const more = open ? `<div class="cc-dexmore">${dexMore(r).map((s) => `<span>${esc(s)}</span>`).join('')}<button class="cc-link" type="button" data-dex-card="${r.id}">${ico('open')}${t.dexCard}</button></div>` : '';
-    const pill = { apart: t.dexApart, form: t.dexOtherForm, lost: t.dexLost }[r.status];
-    const mark = r.owned ? `<span class="cc-own" title="${esc(t.dexHeld)}">${ico('ball')}</span>` : pill ? ` <span class="cc-pill">${pill}</span>` : '';
-    return `<li class="cc-qi cc-ri cc-dexrow${open ? ' cc-open' : ''}" data-dex-id="${r.id}" tabindex="0" aria-expanded="${open}"><span class="cc-sp">${spr(r.id, 32, 30)}</span><span class="cc-qn"><b><span class="cc-no">#${dexBase(r.mon)}</span>${nameOf(r.mon.id)}${mark}</b><small>${esc(dexSourceText(r))}</small></span>${add}${more}</li>`;
+    const rate = r.spot && !r.plan && !r.roamerCaught && !r.zone ? everyHTML(r.spot) : '', btn = queueBtn(r.id, r), ball = r.owned ? ownBall(t.dexHeld) : '';
+    const end = rate + (btn || ball);
+    const more = open ? `<div class="cc-dexmore">${dexMore(r).map((s) => `<span>${s}</span>`).join('')}<button class="cc-link" type="button" data-dex-card="${r.id}">${ico('open')}${t.dexCard}</button></div>` : '';
+    const lack = { apart: t.dexApart, form: t.dexOtherForm, lost: t.dexLost }[r.status];
+    const mark = r.owned ? btn && ball
+      : lack ? `${r.status === 'lost' ? `<span class="cc-own cc-lost" title="${esc(lack)}">${ico('ball')}</span>` : ''} <span class="cc-lack">${lack}</span>` : '';
+    // Closed, an English form goes without the word its kind shares (Pattern, Forme): the name's tooltip has it
+    const line = open ? '' : dexSourceHTML(r, false), name = nameOf(r.mon.id), short = open ? name : name.replace(/ (Forme?|Pattern|Flower|Size)\)$/, ')');
+    return `<li class="cc-qi cc-ri cc-dexrow${open ? ' cc-open' : ''}" data-dex-id="${r.id}" tabindex="0" aria-expanded="${open}"><span class="cc-sp">${spr(r.id)}</span><span class="cc-qn"><b title="${name}"><span class="cc-no">#${dexBase(r.mon)}</span><span class="cc-nm">${short.replace(/\(.*\)$/, '<span class="cc-form">$&</span>')}</span>${mark}</b>${line && `<small class="cc-line" title="${lineTip(line)}">${line}</small>`}</span>${end && `<span class="cc-end">${end}</span>`}${more}</li>`;
   }
   function dexHTML() {
     const t = T(), rows = dexList(), pages = Math.max(1, Math.ceil(rows.length / DEX_PAGE));
@@ -16913,9 +19384,9 @@
     const reg = species.filter((m) => dexAnyOf(m.id)).length, held = species.filter((m) => dexStateOf(m.id) === 'caught').length;
     // Registered and held now are one figure when they match
     const same = held === reg, pct = species.length ? reg / species.length * 100 : 0;
-    const meta = [!same && t.dexHeldN(num(held)), rows.length !== scope.length && t.dexListed(num(rows.length))].filter(Boolean).join(' · ');
+    const meta = [rows.length !== scope.length && t.dexListed(num(rows.length)), !same && t.dexHeldN(num(held))].filter(Boolean).join(' · ');
     const pager = pagerHTML(dexPage, pages, 'data-dex-page');
-    return `<div class="cc-sec cc-dexsum"><div class="cc-label"><span>${same ? t.dexRegHeld : t.dexReg}<b class="cc-count">${num(reg)}<small>/${num(species.length)}</small></b></span>${meta ? `<span class="cc-meta">${meta}</span>` : ''}${helpBtn('dex')}</div><div class="cc-prog"><i style="width:${pct.toFixed(1)}%"></i></div></div>
+    return `<div class="cc-sec">${listTitle(`${same ? t.dexRegHeld : t.dexReg}<b class="cc-count">${num(reg)}<small>/${num(species.length)}</small></b>`, meta, helpBtn('dex'))}<div class="cc-prog"><i style="width:${pct.toFixed(1)}%"></i></div></div>
 <div class="cc-sec"><ol class="cc-q">${page.map(dexRowHTML).join('')}</ol>${rows.length ? '' : `<div class="cc-empty">${t.dexNone}</div>`}${pager}</div>`;
   }
   // Back and forth through a list's pages, the buttons carrying the step in attr; more (how many are in it) goes after
@@ -16955,19 +19426,19 @@
       : r.way === 'wild' ? [t.sdCatch(pctText(r.odds)), r.times > 1 ? t.sdTimes(r.times) : '', spots.length ? place(spots[0]) : ''].filter(Boolean).join(' · ')
       : r.way === 'egg' ? t.sdEgg(rawName(r.from), Math.round(1 / r.odds), r.shiny) : howText(howOf(r.id).slice(0, 1));
     const on = shinyPicks.has(r.id);
-    const add = r.way === 'wild' ? `<button class="cc-radd${on ? ' cc-in' : ''}" type="button" data-shpick="${r.id}" aria-pressed="${on}"${on ? ` title="${esc(t.aRemove)}"` : ''}>${ico(on ? 'check' : 'plus')}${on ? t.stonePicked : t.stonePick}</button>` : '';
-    const lines = r.way === 'wild' ? [t.sdCatch(pctText(r.odds)), shinyHeldTip(r.id), ...spots.map(place)] : r.way === 'other' ? howOf(r.id).map((h) => howText([h])) : [how];
-    const more = open ? `<div class="cc-dexmore">${[...new Set(lines.filter(Boolean))].map((s) => `<span>${esc(s)}</span>`).join('')}<button class="cc-link" type="button" data-dex-card="${r.id}">${ico('open')}${t.dexCard}</button></div>` : '';
-    return `<li class="cc-qi cc-ri cc-dexrow${open ? ' cc-open' : ''}" data-sdex="${key}" tabindex="0" aria-expanded="${open}"><span class="cc-sp">${spr(r.id, 32, 30, true)}</span><span class="cc-qn"><b>${names(r.id)}</b><small>${esc(how)}</small></span><span class="cc-sdend"><b class="cc-sdgain" title="${esc(t.sdGain(r.gain))}">+${r.gain}</b>${add}</span>${more}</li>`;
+    const add = r.way === 'wild' ? addBtn(`data-shpick="${r.id}"`, on, t.stonePick, t.stonePicked) : '';
+    const lines = r.way === 'wild' ? [t.sdCatch(pctText(r.odds)) + (r.times > 1 ? ` · ${t.sdTimes(r.times)}` : ''), shinyHeldTip(r.id), ...spots.map(place)].filter(Boolean).map(dotted) : r.way === 'other' ? howOf(r.id).map((h) => howHTML(h)) : [dotted(how)];
+    const more = open ? `<div class="cc-dexmore">${[...new Set(lines)].map((s) => `<span>${s}</span>`).join('')}<button class="cc-link" type="button" data-dex-card="${r.id}">${ico('open')}${t.dexCard}</button></div>` : '';
+    return `<li class="cc-qi cc-ri cc-dexrow${open ? ' cc-open' : ''}" data-sdex="${key}" tabindex="0" aria-expanded="${open}"><span class="cc-sp">${spr(r.id, 44, 42, true)}</span><span class="cc-qn">${open ? `<b>${names(r.id)}</b>` : `<b class="cc-line" title="${lineTip(names(r.id))}">${lineBits(names(r.id))}</b><small class="cc-line" title="${esc(how)}">${lineBits(dotted(how))}</small>`}</span><span class="cc-sdend"><b class="cc-sdgain" title="${esc(t.sdGain(r.gain))}">+${r.gain}</b>${add}</span>${more}</li>`;
   }
   function shinyDexHTML() {
     const t = T(), regs = shinyDexes();
     if (!regs.length) return `<div class="cc-sec cc-empty">${t.unknown}</div>`;
     const total = (k) => regs.reduce((n, r) => n + r.d[k], 0), far = (r) => (regionOpen(r.key) ? 0 : 1e6) + (r.d.need || 1e5);
     const sel = regs.find((r) => r.key === sdexReg) || regs.reduce((a, b) => (far(b) < far(a) ? b : a)), { key, d } = sel, reg = regionName(key);
-    let h = `<div class="cc-sec cc-dexsum"><div class="cc-label"><span>${t.sdGot}<b class="cc-count">${num(total('n'))}<small>/${num(total('all'))}</small></b></span>${helpBtn('sdex', t.sdTip(pctText(d.per), pctText(d.per * d.steps)))}</div><div class="cc-sdgrid">${regs.map((r) => sdexCardHTML(r, r === sel)).join('')}</div></div>`;
+    let h = `<div class="cc-sec"><div class="cc-label"><span>${t.sdGot}<b class="cc-count">${num(total('n'))}<small>/${num(total('all'))}</small></b></span>${helpBtn('sdex', t.sdTip(pctText(d.per), pctText(d.per * d.steps)))}</div><div class="cc-sdgrid">${regs.map((r) => sdexCardHTML(r, r === sel)).join('')}</div></div>`;
     const rows = shinyDexPlan(d), pages = Math.max(1, Math.ceil(rows.length / SDEX_PAGE));
-    if (!rows.length) return h + `<div class="cc-sec cc-empty">${esc(t.sdDone(reg))}</div>`;
+    if (!rows.length) return h;
     sdexPage = Math.min(sdexPage, pages - 1);
     const fills = (list) => list.reduce((n, r) => n + r.fills.length, 0);
     const list = rows.slice(sdexPage * SDEX_PAGE, (sdexPage + 1) * SDEX_PAGE).map((r, i, page) => (r.way !== page[i - 1]?.way
@@ -16975,15 +19446,15 @@
     const more = rows.reduce((n, r) => n + (r.way === 'evolve' ? 0 : r.times), 0);   // shinies still to get, past evolving
     // Targets do nothing until steering is on
     const idle = !shinyAuto && rows.some((r) => r.way === 'wild' && shinyPicks.has(r.id));
-    h += `<div class="cc-sec cc-sdlist"><div class="cc-label"><span>${esc(t.sdLeft(reg))}<b class="cc-count">${num(fills(rows))}</b></span><span class="cc-meta">${more ? t.sdToGet(num(more)) : ''}</span></div>${idle ? `<div class="cc-empty"><span>${t.shChoiceOff}</span><button class="cc-link" type="button" data-goto="shiny">${t.sdSteer}</button></div>` : ''}<ol class="cc-q">${list}</ol>${pagerHTML(sdexPage, pages, 'data-sdex-page')}</div>`;
+    h += `<div class="cc-sec cc-sdlist">${listTitle(`${esc(t.sdLeft(reg))}<b class="cc-count">${num(fills(rows))}</b>`, more ? t.sdToGet(num(more)) : '')}${idle ? `<div class="cc-empty"><span>${t.shChoiceOff}</span><button class="cc-link" type="button" data-goto="shiny">${t.sdSteer}</button></div>` : ''}<ol class="cc-q">${list}</ol>${pagerHTML(sdexPage, pages, 'data-sdex-page')}</div>`;
     return h;
   }
   // Every Mega Stone the game has (MEGA_GEMS) of the scope's regions (its Pokémon's, by Pokédex number), in its Pokémon's
   // order, found or not (gemSum, the shiny one apart), with the ways kalosHow reads for its Mega: the one to go for first
-  // under the name, all of them in an opened row. The normal stones or the shiny ones (stoneKind) are listed, each kind
-  // with its own count, status, mark and button. As in the Pokédex, the count is the scope's and the status, the kind
-  // of way (STONE_CATS) and the search narrow the list; a stone is under each kind it has a way of, with that way under
-  // its name. STONE_PAGE at a time. A stone not found yet that the queue can go for (stoneCan) can be added to it. One
+  // in short under the name (stoneBrief), all of them in an opened row. The normal stones or the shiny ones (stoneKind)
+  // are listed, each kind with its own count, status, mark and button. As in the Pokédex, the count is the scope's and
+  // the status, the kind of way (STONE_CATS) and the search narrow the list; a stone is under each kind it has a way of,
+  // with that way under its name. STONE_PAGE at a time. A stone not found yet that the queue can go for (stoneCan) can be added to it. One
   // found and still in the bag (Unused) says who takes it (stoneUse), with a button for the Pokémon to catch.
   const STONE_CATS = [['drop', ['megaDrop']], ['spot', ['megaSpot']], ['raid', ['megaRaid']], ['story', ['megaStory']],
     ['under', ['megaUnder', 'megaRank']], ['tower', ['megaTower']], ['nurse', ['megaNurse', 'megaHatch']], ['push', ['megaPush']]];
@@ -17012,25 +19483,41 @@
   const stoneKeep = (s) => (stoneWay === 'all' || !!s.first) && stoneMatch(s)
     && (stoneFilter === 'missing' ? !stoneHave(s) : stoneFilter === 'got' ? stoneHave(s) : stoneFilter === 'use' ? (stoneKind === 'shiny' ? s.readyS : s.ready) : true);
   const stoneList = () => stoneScopeList().filter(stoneKeep);
+  // A way in short, for a closed row: its kind, then where it is, how far along it is, when the Mega Raid that still
+  // gives the stone (raid) comes up, or why the story does not give it. A place in the region of the one before it goes
+  // by its own name
+  function stoneBrief(h, shiny, raid) {
+    const t = T(), by = t.stoneBy, sky = h.when && cond(h.when).name, dots = (list) => list.filter(Boolean).join(' · ');
+    const place = (ch, name) => dots([...new Set([ch != null && placeName(ch), tr(name || '')])]);
+    // A drop that is not bound to places has none to say
+    const spots = (list) => dots([list.map((a, i) => (i && a.reg === list[i - 1].reg && a.name !== '*' ? tr(a.name) : gemPlace(a))).join(' / '), sky]);
+    const more = { megaDrop: () => spots(h.at), megaSpot: () => (h.waiting ? t.qSpotWaits : spots([h.at])), megaStory: () => (h.normalOnly ? t.howNormalOnly : h.blocked ? t.howBlocked : h.gone ? t.howGone : place(h.ch, h.s.name)), megaRaid: () => raid || dots([place(h.ch, h.place), sky]),
+      megaUnder: () => by.under, megaRank: () => by.rank(rawName(h.base), h.rank), megaTower: () => by.tower(shiny ? h.shiny : h.floor),
+      megaNurse: () => by.nurse(shiny ? h.shinyHave : h.have, h.need), megaHatch: () => by.hatch(rawName(h.base)), megaPush: () => by.push(h.have, h.need) }[h.k]();
+    return `${h.k === 'megaRaid' ? t.raidShort : t.stoneWays[STONE_CATS.find(([, ks]) => ks.includes(h.k))[0]]}${more ? ` · ${more}` : ''}`;
+  }
   function stoneRowHTML(s) {
     const t = T(), open = stoneOpen === s.key, name = tr(itemName(s.key)), shiny = stoneKind === 'shiny', have = stoneHave(s);
     // The row shows the stone's name, so a line does not start with it again. Story stones are only ever the normal ones.
-    const text = (h) => {
-      const x = howText([shiny && h.k === 'megaStory' ? { ...h, normalOnly: true } : h]);
+    const cut = (x) => {
       if (!x.startsWith(`${name} · `)) return x;
       const y = x.slice(name.length + 3);
       return y.charAt(0).toUpperCase() + y.slice(1);
     };
-    const ways = s.ways.map(text), use = s.all.find((h) => h.k === 'mega');
+    const ways = s.ways.map((h) => (shiny && h.k === 'megaStory' ? { ...h, normalOnly: true } : h)), first = s.first ? ways[s.ways.indexOf(s.first)] : ways[0], use = s.all.find((h) => h.k === 'mega');
     // Found, in either view, takes the ball the Pokédex marks a Pokémon held with: a spark reads as the stone's colour
-    const mark = have ? `<span class="cc-own" title="${esc(shiny ? t.stoneShiny : t.stoneGot)}">${ico('ball')}</span>` : '';
+    const ball = have ? ownBall(shiny ? t.stoneShiny : t.stoneGot) : '';
     // Not found yet and one the queue can go for: in it, or a button that adds it
     const queued = !have && stoneQueued(s.key, shiny), can = queued || (!have && stoneCan(s.key, shiny));
-    const add = can ? `<button type="button" class="cc-radd cc-qadd${queued ? ' cc-in' : ''}" data-stone-add="${esc(s.key)}" data-stone-shiny="${shiny ? 1 : 0}" aria-pressed="${queued}"${queued ? ` title="${esc(t.aRemove)}"` : ''}>${ico(queued ? 'check' : 'plus')}${queued ? t.dexIn : t.dexAdd}</button>` : '';
-    // Not found yet: a line of its own with the wins or tries still to go for the kind shown, in its chapter's Mega Raid
-    // (with when that comes up), where wild Pokémon drop it and at its item spot; it stays when the row is opened
+    const add = can ? addBtn(`data-stone-add="${esc(s.key)}" data-stone-shiny="${shiny ? 1 : 0}"`, queued, t.cardAdd) : '';
+    // Not found yet: the wins or tries still to go for the kind shown, in its chapter's Mega Raid (with when that comes
+    // up), where wild Pokémon drop it and at its item spot: above the ways of an opened row, and in a closed one, as the
+    // queue has them, those of the way shown as the figure at its right
     const raidN = have ? null : raidLeft(s.key, shiny), drop = have ? null : dropWins(s.key, shiny), spotN = have ? null : spotLeft(s.key, shiny), wins = [];
-    if (raidN != null) wins.push(t.raidAt(t.raidDropK(t.stoneWays.raid, num(raidN)), raidWhen(raidState(s.key), zoneRun?.raid === s.key && ownZone(ADV()), raidSkipped(s.key))));
+    const raidAt = raidN != null ? raidWhen(raidState(s.key), zoneRun?.raid === s.key && ownZone(ADV()), raidSkipped(s.key)) : '';
+    const tally = !first ? '' : first.k === 'megaRaid' && raidN != null ? tallyHTML(t.raidDrop, num(raidN)) : first.k === 'megaDrop' && drop ? tallyHTML(t.qDropLeft(drop.about), num(drop.n))
+      : first.k === 'megaSpot' && spotN ? tallyHTML(t.qTriesLeft, num(spotN)) : '';
+    if (raidN != null) wins.push(t.raidAt(t.raidDropK(t.stoneWays.raid, num(raidN)), raidAt));
     if (drop) wins.push(t.winsLeftK(t.stoneWays.drop, num(drop.n), drop.about));
     if (spotN) wins.push(t.triesLeftK(t.stoneWays.spot, num(spotN)));
     // Found and still in the bag: who takes it, and for the Pokémon to catch, the button that queues it or targets its
@@ -17044,10 +19531,12 @@
       usage = t.stoneNeed(rawName(u.base), shiny);
       // The Pokémon to catch for it: the queue button, or for a shiny stone the button that targets its shiny
       if (!shiny) catchBtn = queueBtn(u.base, u);
-      else if (u.pick != null) catchBtn = `<button class="cc-radd${u.picked ? ' cc-in' : ''}" type="button" data-stone-catch="${esc(s.key)}" data-stone-shiny="1"${u.picked ? ' disabled' : ''}>${ico(u.picked ? 'check' : 'plus')}<span>${u.picked ? t.stonePicked : t.stonePick}</span></button>`;
+      else if (u.pick != null) catchBtn = addBtn(`data-stone-catch="${esc(s.key)}" data-stone-shiny="1"`, u.picked, t.stonePick, t.stonePicked);
     }
-    const more = open ? `<div class="cc-dexmore">${[...(ways.length ? ways : [t.stoneNoWay]), ...(use ? [howText([use])] : [])].map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : '';
-    return `<li class="cc-qi cc-ri cc-dexrow${open ? ' cc-open' : ''}" data-stone="${esc(s.key)}" tabindex="0" aria-expanded="${open}"><span class="cc-sp cc-gemsp">${spr(s.mega, 32, 30, shiny)}<img class="cc-gem" src="${esc(itemSrc(s.key))}" alt=""></span><span class="cc-qn"><b>${esc(name)}${mark}</b><small>${esc(s.first ? text(s.first) : ways[0] || t.stoneNoWay)}</small>${wins.length ? `<small class="cc-wrap cc-wins">${esc(wins.join(' · '))}</small>` : ''}${usage ? `<small class="cc-wrap">${esc(usage)}</small>` : ''}</span>${add || catchBtn}${more}</li>`;
+    const more = open ? `<div class="cc-dexmore">${[...[...wins, usage].filter(Boolean).map(dotted), ...(ways.length ? ways.map((h) => howHTML(h, cut)) : [dotted(t.stoneNoWay)]), ...(use ? [dotted(howText([use]))] : [])].map((x) => `<span>${x}</span>`).join('')}</div>` : '';
+    const line = open ? '' : `<small class="cc-line" title="${esc([...wins, usage, first ? cut(howText([first])) : t.stoneNoWay].filter(Boolean).join('\n'))}">${lineBits(dotted(usage || (first ? stoneBrief(first, shiny, raidAt) : t.stoneNoWay)))}</small>`;
+    const btn = add || catchBtn, end = tally + (btn || ball);
+    return `<li class="cc-qi cc-ri cc-dexrow${open ? ' cc-open' : ''}" data-stone="${esc(s.key)}" tabindex="0" aria-expanded="${open}"><span class="cc-sp cc-gemsp">${spr(s.mega, 44, 42, shiny)}<img class="cc-gem" src="${esc(itemSrc(s.key))}" alt=""></span><span class="cc-qn"><b>${esc(name)}${btn && ball}</b>${line}</span>${end && `<span class="cc-end">${end}</span>`}${more}</li>`;
   }
   function stoneHTML() {
     const t = T();
@@ -17056,7 +19545,7 @@
     stonePage = Math.min(stonePage, pages - 1);
     const got = scope.filter(stoneHave).length, pct = scope.length ? got / scope.length * 100 : 0;
     const meta = list.length !== scope.length ? t.stoneListed(num(list.length)) : '';
-    return `<div class="cc-sec cc-dexsum"><div class="cc-label"><span>${stoneKind === 'shiny' ? t.stoneShiny : t.stoneGot}<b class="cc-count">${num(got)}<small>/${num(scope.length)}</small></b></span>${meta ? `<span class="cc-meta">${meta}</span>` : ''}${helpBtn('stones')}</div><div class="cc-prog"><i style="width:${pct.toFixed(1)}%"></i></div></div>
+    return `<div class="cc-sec">${listTitle(`${stoneKind === 'shiny' ? t.stoneShiny : t.stoneGot}<b class="cc-count">${num(got)}<small>/${num(scope.length)}</small></b>`, meta, helpBtn('stones'))}<div class="cc-prog"><i style="width:${pct.toFixed(1)}%"></i></div></div>
 <div class="cc-sec"><ol class="cc-q">${list.slice(stonePage * STONE_PAGE, (stonePage + 1) * STONE_PAGE).map(stoneRowHTML).join('')}</ol>${list.length ? '' : `<div class="cc-empty">${t.stoneNone}</div>`}${pagerHTML(stonePage, pages, 'data-stone-page')}</div>`;
   }
 
@@ -17121,7 +19610,9 @@
     let aim = null;
     try { aim = landNext(); } catch (err) { fault('landNext', err); }
     const bn = aim?.berry ? aim.n : null, hn = bn ?? n, bName = bn != null ? esc(itemName(aim.berry)) : '';
-    let head = `<div class="cc-label"><span>${t.shNextLabel}</span>${helpBtn('shNext')}</div>`;
+    // The switch and the targets stand under the count in one card, so its one help button explains all three
+    const steerTip = t.shAutoTip(LAND_AHEAD) + '\n' + t.shAutoPickTip(LAND_AHEAD) + (f.top ? '\n' + t.shEatTip(itemName(f.top[0])) : '');
+    let head = `<div class="cc-label"><span>${t.shNextLabel}</span>${helpBtn('shNext', [t.help.shNext, steerTip, t.help.shTargets].join('\n'))}</div>`;
     if (f.live) head += sub(`<b class="cc-warn">${spark()} ${t.shOn} · ${nameOf(f.live.id)}</b>`);
     if (hn == null) head += sub(`<b>${t.shNone(num(SHINY_SCAN))}</b>`);
     else {
@@ -17144,7 +19635,6 @@
     const berry = f.top ? esc(itemName(f.top[0])) : '';
     // The switches: steering as the one switch row; under it, while it is on, two small toggles: picking for you and the
     // shiny berry (which, once on, also runs without steering, so it stays in view while it is on)
-    const steerTip = t.shAutoTip(LAND_AHEAD) + '\n' + t.shAutoPickTip(LAND_AHEAD) + (f.top ? '\n' + t.shEatTip(itemName(f.top[0])) : '');
     const eat = (s, b = esc(itemName(s.key))) => (s.k === 'after' ? t.shEatAfter(b, esc(itemName(s.after))) : EAT[s.k](b, when(s.k === 'at' ? Math.max(s.n, f.w) : s.n)));
     const steer = tog('shauto', shinyAuto, t.shAuto) + (shinyAuto && catchState ? sub(eat(catchState)) : '')
       + (shinyAuto && drawState ? sub(eat(drawState)) : '');
@@ -17155,22 +19645,29 @@
     const list = shinyList(f).slice(0, SHINY_LIST);
     let seq = '';
     if (list.length) {
-      const tip = (h) => {
-        const b = berryWhen(h, f, pace);
-        return b.covered ? (pace ? t.shBerryLasts : '') : !b.now ? t.shBerryAt(when(b.at)) : berryMiss(h, f, pace) ? t.shBerryMiss : t.shBerryNow;
+      // A time in a row, short enough to stay on one line: from an hour on in hours alone, the tooltip in full
+      const soon = (k) => { const m = Math.max(1, Math.round(k * 60 / pace)); return m < 60 ? t.shHM(0, m) : t.shH((m / 60).toFixed(1)); };
+      // What a row says of its berry, and the same in full
+      const eatNote = (h) => {
+        const b = berryWhen(h, f, pace), k = b.at - f.w;
+        if (b.covered) return pace ? [t.shBerryLasts] : [];
+        if (b.now) return [berryMiss(h, f, pace) ? t.shBerryMiss : t.shBerryNow];
+        const full = t.shBerryAt(when(b.at));
+        return pace && k > 0 ? [t.shBerryIn(soon(k)), full] : [full];
       };
       const bIco = (k, label) => `<img class="cc-hb" src="${esc(itemSrc(k))}" alt="${esc(label)}" title="${esc(label)}">`;
-      // A row: how far away, with the Pokémon picked for it; one that needs a berry says when to eat it, and its tooltip
-      // when it comes. Its action column keeps both slots on every row: the shiny berry it needs, then the pick or that
-      // nothing in reach would catch it, once that is worked out
+      // A row: how far away, then when it comes, or for one that needs a berry that berry and when to eat it (its tooltip
+      // has both in full), then the Pokémon picked for it or, dimmed, that nothing in reach would catch it, once that is
+      // worked out
       const rows = list.map((h) => {
         const k = h.n - f.w, c = choiceAt(h.n), mult = h.plain || !f.top ? 1 : +f.top[1].mult || 1;
-        const more = h.plain ? (pace ? t.shAbout(hm(k / pace * HOUR)) : '') : tip(h);
+        const [more, full] = h.plain ? [pace ? t.shAbout(soon(k)) : ''] : eatNote(h);
         const where = h.away?.length ? `<small class="cc-warn">${esc(t.shOnlyIn(h.away.map(regionName)))}</small>` : '';
-        const pk = c?.id ? `<span class="cc-picked" title="${esc((c.auto ? t.shPickedAuto : t.shPicked)(rawName(c.id)))}">${spr(c.id, 30, 26, true)}</span>`
-          : !shRoutesDone || shCatches(h.n, mult) ? '' : `<span class="cc-nocatch" title="${esc(t.shNoCatchTip)}">${t.shNoCatch}</span>`;
+        const lost = !c?.id && shRoutesDone && !shCatches(h.n, mult);
+        const pk = c?.id ? `<span class="cc-picked" title="${esc((c.auto ? t.shPickedAuto : t.shPicked)(rawName(c.id)))}"><span>${nameOf(c.id)}</span><span class="cc-sp">${spr(c.id, 44, 42, true)}</span></span>`
+          : lost ? `<span class="cc-nocatch" title="${esc(t.shNoCatchTip)}">${t.shNoCatch}</span>` : '';
         const bi = h.plain || !f.top ? '' : bIco(f.top[0], t.shOnlyBerry(itemName(f.top[0])));
-        return `<li class="cc-qi cc-ri"${h.plain ? '' : ` title="${esc(when(h.n))}"`}><span class="cc-sp">${spark()}</span><span class="cc-qn"><b>${t.shToGo(num(k))}${c?.id ? ` · ${nameOf(c.id)}` : ''}</b>${more ? `<small>${more}</small>` : ''}${where}</span><span class="cc-tail"><span class="cc-tslot">${bi}</span><span class="cc-tslot cc-tpick">${pk}</span></span></li>`;
+        return `<li class="cc-qi cc-shrow${lost ? ' cc-shlost' : ''}" title="${esc([when(h.n), full].filter(Boolean).join('\n'))}"><span class="cc-shk">${t.shToGo(`<b>${num(k)}</b>`)}</span><span class="cc-tslot">${bi}</span><span class="cc-shat">${more ? `<small>${more}</small>` : ''}${where}</span>${pk}</li>`;
       }).join('');
       const state = f.active ? bIco(f.active, itemName(f.active)) + t.shBerryOn(esc(itemName(f.active)), Math.ceil(f.left / 60000)) : f.top ? bIco(f.top[0], itemName(f.top[0])) + t.shBerryHave(berry, num(have)) : '';
       // The berry's toggle: its icon and a short label, the full tip and how long the active one still covers as its title
@@ -17180,76 +19677,91 @@
         if (berryAuto && resting) pillSub = sub(t.renewRest);
         else if (berryAuto && berryState && !lasts) pillSub = sub(eat(berryState, berry));
       }
-      seq = `<div class="cc-sec"><div class="cc-label"><span>${t.shSeqLabel}</span>${state ? `<span class="cc-meta">${state}</span>` : ''}${helpBtn('shList')}</div><ol class="cc-q">${rows}</ol></div>`;
+      seq = `<div class="cc-sec"><div class="cc-label"><span>${t.shSeqLabel}</span>${state ? `<span class="cc-meta">${state}</span>` : ''}${helpBtn('shList')}</div><ol class="cc-q cc-shlist">${rows}</ol></div>`;
     }
-    const switches = `<div class="cc-sec"><div class="cc-label"><span>${t.autoLabel}</span>${helpBtn('shSteer', steerTip)}</div>${steer}${pills ? `<div class="cc-ptogs">${pills}</div>` : ''}${pillSub}</div>`;
-    const chips = [...shinyPicks].map((id, i) => `<button class="cc-chip" type="button" data-shpick="${id}" title="${esc([rawName(id), shinyHeldTip(id)].filter(Boolean).join(' · '))}">${shinyPicks.size > 1 ? `<b class="cc-chip-n">${i + 1}</b>` : ''}<span class="cc-sp">${spr(id, 22, 20, true)}</span>${nameOf(id)}${ico('x')}</button>`).join('');
+    const switches = `<div class="cc-shsteer">${steer}${pills ? `<div class="cc-ptogs">${pills}</div>` : ''}${pillSub}</div>`;
+    const chips = [...shinyPicks].map((id, i) => `<button class="cc-chip" type="button" data-shpick="${id}" title="${esc([rawName(id), shinyHeldTip(id)].filter(Boolean).join(' · '))}">${shinyPicks.size > 1 ? `<b class="cc-chip-n">${i + 1}</b>` : ''}<span class="cc-sp">${spr(id, 44, 38, true)}</span>${nameOf(id)}${ico('x')}</button>`).join('');
     const addChip = `<button class="cc-chip cc-add${shSearchOpen ? ' cc-on' : ''}" type="button" data-shadd aria-expanded="${shSearchOpen}">${ico('plus')}${t.shAdd}</button>`;
-    const targets = `<div class="cc-sec"><div class="cc-label"><span>${t.shTargets}</span>${helpBtn('shTargets')}</div><div class="cc-chips">${chips}${addChip}</div></div>`;
+    const targets = `<div class="cc-chips cc-shtargets"><span>${t.shTargets}</span>${chips}${addChip}</div>`;
     // What a shiny can be wherever steering can still put it, one row per evolution line, to pick from: steering goes
-    // for a pick alone with that shiny, and for the targets otherwise. Lines worth catching by default, or all. Above
-    // it, the shinies to pick for: the next one, then the others in the list ahead, those only a shiny berry makes shiny
-    // while one is in the bag. A pick for one of those has steering eat a berry for it.
+    // for a pick alone with that shiny, and for the targets otherwise. Lines worth catching first, then the others, of
+    // one region or all. Above it, the shinies to pick for: the next one, then the others in the list ahead, those only
+    // a shiny berry makes shiny while one is in the bag. A pick for one of those has steering eat a berry for it.
     let where = '';
     const ln = aim;
     if (ln && !shRoutesDone) {
       shinyWork(shRoutes([ln, ...list.map((h) => ({ n: h.n, mult: h.plain || !f.top ? 1 : +f.top[1].mult || 1 }))]), () => true, () => { shRoutesDone = true; });
-      where = `<div class="cc-sec"><div class="cc-label cc-wrapl"><span>${t.shCanBe}</span></div><div class="cc-empty">${t.shWorking}</div></div>`;
+      where = `<div class="cc-sec"><div class="cc-label"><span>${t.shCanBe}</span></div><div class="cc-empty">${t.shWorking}</div></div>`;
     } else if (ln) {
       const bm = f.top ? +f.top[1].mult || 1 : 1, more = new Map();
       for (const h of [...f.ahead, ...f.away]) if (h.plain || have > 0) more.set(h.n, h.plain ? { n: h.n, mult: 1, berry: null } : { n: h.n, mult: bm, berry: f.top[0] });
       const turns = [ln, ...[...more.values()].filter((x) => x.n > ln.n).sort((a, b) => a.n - b.n)].slice(0, SHINY_LIST);
       const sel = turns.find((x) => x.n === shinyOptN) || turns[0];
       const wn = sel.n, chosen = choiceFor(wn), d = wn - wildAfterMove();
-      let r = { rows: [], opts: [], ahead: [], worth: 0, all: 0, pick: null, failed: true };
+      let r = { rows: [], opts: [], ahead: [], worth: 0, pick: null, failed: true };
       // The next 24 hours join once they are worked out; until then no species is said to be out of reach
       const ready = laterReady(wn, sel.mult);
       if (!ready) { const key = laterKey(wn); shinyWork(laterSteps(wn, sel.mult), () => !laterHeld() && laterKey(wn) === key); }
-      try { r = shinyRows(wn, sel.mult, shinyOptAll, ready); } catch (err) { fault('shinyRows', err); }
-      const pages = Math.ceil(r.rows.length / SHINY_REC);
+      try { r = shinyRows(wn, sel.mult, ready); } catch (err) { fault('shinyRows', err); }
+      // The regions to show alone, in the game's order: a row's is the one whose Shiny Pokédex it counts in, as its tag
+      // says, and one counting in none has none. The region kept gives way to all while no row here is its.
+      const sdx = shinyDexBy(), dexOf = new Map(r.rows.map((o) => [o, shinyDexOf(o.id, sdx)]));
+      const regOf = (o) => { const x = dexOf.get(o); return x?.d ? x.key : ''; }, has = new Set(r.rows.map(regOf));
+      const regs = (NS.STORY.REGIONS || []).map((x) => x.key).filter((k) => k && has.has(k));
+      const only = regs.length > 1 && regs.includes(shRegion) ? shRegion : '', kept = (o) => !only || regOf(o) === only;
+      const shown = r.rows.filter(kept), lead = r.rows.slice(0, r.worth).filter(kept).length;
+      const pages = Math.ceil(shown.length / SHINY_REC);
       shinyOptPage = Math.max(0, Math.min(shinyOptPage, pages - 1));
-      const pageRows = r.rows.slice(shinyOptPage * SHINY_REC, (shinyOptPage + 1) * SHINY_REC);
-      // A row: the name and chance, then the region whose Shiny Pokédex it counts in, the guide rank, the draw berries it
-      // needs, the capture berry and an owned shiny as marks before where and when; one this battle gives only later
-      // starts with what differs then (time of day, weather, tide) and when. The full place, route included, is its title.
-      // A draw berry steering does not eat says when to eat one for this battle.
+      const first = shinyOptPage * SHINY_REC, pageRows = shown.slice(first, first + SHINY_REC);
+      // A row, three lines of one height: the name and chance; its marks, being the region whose Shiny Pokédex it counts
+      // in, the guide rank, what makes it worth catching, the berries it needs and a shiny owned; then where and when, for
+      // one this battle gives only later the time and what differs then (time of day, weather, tide). A part that does
+      // not fit is left out whole (.cc-optlist), so each line's title has all of it, the route included. A draw berry
+      // steering does not eat says when to eat one for this battle.
       const cueName = (k) => (k === 'clear' ? t.shClear : cond(k).name), eatAt = eatSpan(pace);
       const eatWhen = wn - f.w <= eatAt ? t.shBerryNow : t.shBerryAt(when(wn - eatAt));
-      // Each row's region tag (shinyDexOf): gold while that Shiny Pokédex lacks the species, its count and how many more
-      // raise the bonus a step in the title; grey once it has it, and for one counting in none
-      const sdx = shinyDexBy();
-      const dexTag = (id) => {
-        const x = shinyDexOf(id, sdx);
-        if (!x) return '';
-        const reg = regionName(x.key), tip = !x.d ? t.shDexNone(reg) : x.got ? t.shDexHave(reg, x.d.n, x.d.all) : t.shDexNew(reg, x.d.n, x.d.all, x.d.need);
-        return `<span class="cc-sdx${x.d && !x.got ? ' cc-new' : ''}" title="${esc(tip)}">${esc(reg)}</span>`;
-      };
-      const rows = pageRows.map((o) => {
+      // A row's clock time: another day by its short name, which the title has in full (fmtAt)
+      const clock = (m, from) => { const hm = fmtAt(m, m); return fmtAt(m, from) === hm ? hm : `${t.shDay(m)} ${hm}`; };
+      const rows = pageRows.map((o, i) => {
         const on = o.base === r.pick, label = on ? t.shUnchoose : t.shChoose;
-        // Line two wraps only between its parts, never inside "battles 1–3"
-        const nw = (s) => `<span class="cc-nw">${s}</span>`;
-        const when = o.stay != null ? t.shThisRun(o.stay + 1) : t.shFresh(o.from + 1, o.to + 1);
-        const span = o.at ? (o.until ? t.shLaterSpan(fmtAt(o.at), fmtAt(o.until, o.at)) : t.shLaterFrom(fmtAt(o.at))) : '';
-        const cue = o.at ? `${o.keys.map((k) => (k === 'clear' ? condIcon(k, t.shClear, '🌤️') : condIcons([k]))).join('')}${nw(span)} · ` : '';
-        const place = o.stay != null ? nw(when) : `${nw(esc(placeName(o.ch)))} · ${nw(when)}${!o.at && d >= o.from && d <= o.to ? ` · ${nw(`<span class="cc-okc">${t.shFreshNow}</span>`)}` : ''}`;
-        const full = (o.at ? `${[...o.keys.map(cueName), span].join(' · ')} · ` : '') + (o.stay != null ? when : `${placeName(o.ch)} · ${tr(o.step.name || '')} · ${when}`);
-        const to = o.rec && lineDepth(o.rec.target) > lineDepth(o.id) ? rawName(o.rec.target) : '';
-        const rank = o.rec ? `<span class="cc-rk" title="${esc(t.shOptRec(o.rec.rank, to))}">${ico('medal')}${o.rec.rank}</span>`
-          : o.rare ? `<span class="cc-rk cc-rare" title="${esc(t.shOptRareTip(!shinyHeld(o.id)))}">${t.shOptRare}</span>` : '';
+        const marks = [], tips = [], put = (html, tip) => { marks.push(html); tips.push(tip); };
+        const tag = (cls, tip, body) => put(`<span class="${cls}" title="${esc(tip)}">${body}</span>`, tip);
+        const pic = (cls, src, tip) => put(`<img class="cc-bi${cls}" src="${esc(src)}" width="16" height="16" alt="" title="${esc(tip)}">`, tip);
+        // Its region's tag is gold while that Shiny Pokédex lacks the species, its count and how many more raise the bonus
+        // a step in the title; grey once it has it, and for one counting in none
+        const x = dexOf.get(o), reg = x ? regionName(x.key) : '';
+        if (x) tag(`cc-sdx${x.d && !x.got ? ' cc-new' : ''}`, !x.d ? t.shDexNone(reg) : x.got ? t.shDexHave(reg, x.d.n, x.d.all) : t.shDexNew(reg, x.d.n, x.d.all, x.d.need), esc(reg));
+        if (o.rec) tag('cc-rk', t.shOptRec(o.rec.rank, lineDepth(o.rec.target) > lineDepth(o.id) ? rawName(o.rec.target) : ''), `${ico('medal')}${o.rec.rank}`);
+        else if (o.rare) tag('cc-rk cc-rare', t.shOptRareTip(!shinyHeld(o.id)), t.shOptRare);
         // One the wild rarely gives, with its best share on hover, and a special form, with the species it is a form of
-        const scarce = o.scarce != null ? `<span class="cc-rk cc-scarce" title="${esc(t.shOptScarceTip(o.scarce > 0 ? pctText(o.scarce / 100) : ''))}">${t.shOptScarce}</span>` : '';
-        const form = o.form != null ? `<span class="cc-rk cc-form" title="${esc(t.shOptFormTip(rawName(o.form)))}">${t.shOptForm}</span>` : '';
+        if (o.scarce != null) tag('cc-rk cc-scarce', t.shOptScarceTip(o.scarce > 0 ? pctText(o.scarce / 100) : ''), t.shOptScarce);
+        if (o.form != null) tag('cc-rk cc-form', t.shOptFormTip(rawName(o.form)), t.shOptForm);
         // One that Mega Evolves, as it is or once evolved: the game's Mega symbol, which Megas in its title
-        const mega = o.mega ? `<img class="cc-bi cc-mega" src="${esc(GAME_PX.mega)}" width="16" height="16" alt="" title="${esc(megaTip(o))}">` : '';
-        const draws = (o.draws || []).map((k) => {
+        if (o.mega) pic(' cc-mega', GAME_PX.mega, megaTip(o));
+        for (const k of o.draws || []) {
           const auto = shinyAuto && heldCount(k, o.ch != null ? regionOfCh(o.ch) : null) > 0, b = itemName(k);
-          return `<img class="cc-bi${auto ? '' : ' cc-need'}" src="${esc(itemSrc(k))}" width="16" height="16" alt="" title="${esc(auto ? (on ? t.shCatchEat(b) : t.shDrawEat(b)) : `${t.shCatchBerry(b)} · ${eatWhen}`)}">`;
-        }).join('');
-        const bn = o.berry ? itemName(o.berry) : '', btip = o.eat ? (on ? t.shCatchEat(bn) : t.shDrawEat(bn)) : o.lack ? t.shCatchLack(bn) : t.shCatchBerry(bn);
-        const berry = o.ok ? '' : `<img class="cc-bi${o.eat ? '' : ' cc-need'}" src="${esc(itemSrc(o.berry))}" width="16" height="16" alt="" title="${esc(btip)}">`;
+          pic(auto ? '' : ' cc-need', itemSrc(k), auto ? (on ? t.shCatchEat(b) : t.shDrawEat(b)) : `${t.shCatchBerry(b)} · ${eatWhen}`);
+        }
+        const bn = o.berry ? itemName(o.berry) : '';
+        if (!o.ok) pic(o.eat ? '' : ' cc-need', itemSrc(o.berry), o.eat ? (on ? t.shCatchEat(bn) : t.shDrawEat(bn)) : o.lack ? t.shCatchLack(bn) : t.shCatchBerry(bn));
         // A shiny held of it, or of its family (which evolves or breeds into it), marked plainly
         const owned = shinyHeldMark(o.id);
-        return `<li class="cc-qi cc-ri${on ? ' cc-chosen' : ''}"><span class="cc-sp">${spr(o.id, 32, 28, true)}</span><span class="cc-qn"><b class="cc-oname"><span class="cc-nm">${nameOf(o.id)}</span>${o.target != null ? `<span class="cc-chip-n">${o.target + 1}</span>` : ''}<span class="cc-dim" title="${esc(t.shOptShareTip(rawName(o.id)))}">${t.shOptShare(pctText(o.p))}</span></b><small class="cc-wrap" title="${esc(full)}">${dexTag(o.id)}${rank}${scarce}${form}${mega}${draws}${berry}${owned}${cue}${place}${o.places > 1 ? ` · ${nw(t.shMorePlaces(o.places - 1))}` : ''}</small></span><button class="cc-radd cc-pick${on ? ' cc-in' : ''}" type="button" data-shchoose="${on ? chosen : o.id}" data-shn="${wn}"${!on && o.draws ? ` data-shdraw="${esc(o.draws.join(','))}"` : ''} title="${label}">${ico(on ? 'x' : 'check')}<span>${label}</span></button></li>`;
+        if (owned) put(owned, shinyHeldTip(o.id));
+        // Where and when: the place (its region before it, unless you are there) or this run's step, then what it waits
+        // for and from when to when, or that a restart now lands it, or else which battles after one. A line drops its
+        // last parts in the markup first: the other places, the battles of one that waits, then the region, which
+        // .cc-ospot draws at the left as it runs from the right, then the end of the time
+        const stay = o.stay != null, place = stay ? t.shThisRun(o.stay + 1) : chapterName(o.ch), pReg = stay ? null : regionOfCh(o.ch);
+        const now = !stay && !o.at && d >= o.from && d <= o.to, more = o.places > 1 ? t.shMorePlaces(o.places - 1) : '';
+        const nums = (inTip) => (stay ? '' : t.shFresh(o.from + 1, o.to + 1, inTip)), part = (s) => `<span>${s}</span>`;
+        const time = o.at ? [` · ${o.keys.map((k) => (k === 'clear' ? condIcon(k, t.shClear) : condIcons([k]))).join('')}`, ` ${o.until ? clock(o.at) : t.shLaterFrom(clock(o.at))}`, o.until && `–${clock(o.until, o.at)}`]
+          : now ? [` · <span class="cc-okc">${t.shFreshNow}</span>`] : stay ? [] : [` · ${nums()}`];
+        const at = `<span class="cc-oat">${[esc(place), ...time].filter(Boolean).map(part).join('')}</span>${pReg && pReg !== curRegion() ? part(`${esc(regionName(pReg))} · `) : ''}`;
+        const rest = [(o.at || now) && nums(), more].filter(Boolean).map((s) => part(` · ${s}`)).join('');
+        const span = o.at ? (o.until ? t.shLaterSpan(fmtAt(o.at), fmtAt(o.until, o.at)) : t.shLaterFrom(fmtAt(o.at))) : '';
+        const full = [...(o.at ? [...o.keys.map(cueName), span] : []), pReg && regionName(pReg), place, !stay && tr(o.step.name || ''), nums(true), now && t.shFreshNow, more].filter(Boolean).join(' · ');
+        const share = t.shOptShare(pctText(o.p));
+        return `${first + i === Math.max(lead, first) ? `<li class="cc-offlabel">${t.shOptOthers}</li>` : ''}<li class="cc-qi cc-ri${on ? ' cc-chosen' : ''}"><span class="cc-sp">${spr(o.id, 44, 42, true)}</span><span class="cc-qn"><b title="${esc(`${share}\n${t.shOptShareTip(rawName(o.id))}`)}"><span class="cc-nm">${nameOf(o.id)}</span>${o.target != null ? `<span class="cc-chip-n">${o.target + 1}</span>` : ''}<span class="cc-dim">${share}</span></b><small class="cc-omarks" title="${esc(tips.join('\n'))}">${marks.join('')}</small><small class="cc-owhere" title="${esc(full)}"><span class="cc-ospot">${at}</span>${rest}</small></span><button class="cc-radd cc-pick${on ? ' cc-in' : ''}" type="button" data-shchoose="${on ? chosen : o.id}" data-shn="${wn}"${!on && o.draws ? ` data-shdraw="${esc(o.draws.join(','))}"` : ''} title="${label}">${ico(on ? 'x' : 'check')}<span>${label}</span></button></li>`;
       }).join('');
       const pager = pages > 1 ? `<div class="cc-pages"><button class="cc-radd" type="button" data-shopt-page="-1"${shinyOptPage ? '' : ' disabled'} aria-label="${t.dexPrev}">${ico('left')}</button><span>${t.dexPage(shinyOptPage + 1, pages)}</span><button class="cc-radd" type="button" data-shopt-page="1"${shinyOptPage < pages - 1 ? '' : ' disabled'} aria-label="${t.dexNext}">${ico('right')}</button></div>` : '';
       // Why this battle cannot land a species anywhere in reach: only at another time of day, weather or tide, a place
@@ -17295,19 +19807,18 @@
       const awayAt = shinyElsewhere(wn, sel.mult);
       // The title in a few words: whether anything can be caught, the berry it needs as the game's icon, and where else
       const bTip = sel.berry ? esc(t.shOnlyBerry(itemName(sel.berry))) : '';
-      const label = (r.all || !ready ? t.shCanBe : t.shCanBeNone) + (sel.berry ? ` <img class="cc-hb" src="${esc(itemSrc(sel.berry))}" alt="${bTip}" title="${bTip}">` : '') + (awayAt ? esc(t.shWhenAway(awayAt.map(regionName))) : '');
+      const label = (r.rows.length || !ready ? t.shCanBe : t.shCanBeNone) + (sel.berry ? ` <img class="cc-hb" src="${esc(itemSrc(sel.berry))}" alt="${bTip}" title="${bTip}">` : '') + (awayAt ? esc(t.shWhenAway(awayAt.map(regionName))) : '');
       // Each battle to choose by how far it is, with the time and what it needs in its tooltip.
       const turnTip = (x) => { const a = shinyElsewhere(x.n, x.mult); return [when(x.n), x.berry ? t.shOnlyBerry(itemName(x.berry)) : '', a ? t.shOnlyIn(a.map(regionName)) : ''].filter(Boolean).join(' · '); };
       // Two to a row, each the same: how far, left, then the berry it needs and a pick's check in slots kept when empty,
       // so each column lines up
       const turnSeg = turns.length > 1 ? `<div class="cc-seg cc-wide cc-turns cc-grid2">${turns.map((x) => `<button type="button" data-shopt-n="${x.n}"${x === sel ? ' class="cc-sel"' : ''} title="${esc(turnTip(x))}"><span class="cc-tl">${t.shToGo(num(x.n - f.w))}</span><span class="cc-ts">${x.berry ? `<img src="${esc(itemSrc(x.berry))}" width="14" height="14" alt="">` : ''}</span><span class="cc-ts">${choiceFor(x.n) ? ico('check') : ''}</span></button>`).join('')}</div>` : '';
-      const seg = r.all ? `<div class="cc-seg cc-wide">${[[false, t.shOptWorth(r.worth)], [true, t.shOptAll(r.all)]].map(([v, l]) => `<button type="button" data-shopt-view="${v ? 'all' : 'worth'}"${v === shinyOptAll ? ' class="cc-sel"' : ''}>${l}</button>`).join('')}</div>` : '';
+      const regSeg = regs.length > 1 ? `<div class="cc-seg cc-wide cc-turns cc-quiet" role="group" aria-label="${t.shOptRegs}">${[['', t.shOptAll], ...regs.map((k) => [k, regionName(k)])].map(([k, l]) => `<button type="button" data-shopt-reg="${esc(k)}"${k === only ? ' class="cc-sel"' : ''} aria-pressed="${k === only}">${esc(l)}</button>`).join('')}</div>` : '';
       // Nothing to list says why, pointing to the other battles above when there are any
-      const none = r.all || r.failed || !ready ? '' : `<div class="cc-empty">${esc(t.shNoneWhy(shinyNoneWhy(r)))}</div>`;
-      const opts = r.rows.length ? `<ol class="cc-q">${rows}</ol>${pager}` : r.all && ready ? `<div class="cc-empty">${t.shOptNoWorth(r.all)}</div>` : none;
-      where = `<div class="cc-sec"><div class="cc-label cc-wrapl"><span>${label}</span>${helpBtn('shOpts', t.help.shOpts + '\n' + t.shRecSrc)}</div>${turnSeg}${seg}${pick}${missLine}${opts ? `<div class="cc-optlist">${opts}</div>` : ''}${ready ? '' : `<div class="cc-empty">${t.shLaterWorking}</div>`}</div>`;
+      const opts = r.rows.length ? `${regSeg}<ol class="cc-q">${rows}</ol>${pager}` : r.failed || !ready ? '' : `<div class="cc-empty">${esc(t.shNoneWhy(shinyNoneWhy(r)))}</div>`;
+      where = `<div class="cc-sec"><div class="cc-label"><span>${label}</span>${helpBtn('shOpts', t.help.shOpts + '\n' + t.shRecSrc)}</div>${turnSeg}${pick}${missLine}${opts ? `<div class="cc-optlist">${opts}</div>` : ''}${ready ? '' : `<div class="cc-empty">${t.shLaterWorking}</div>`}</div>`;
     }
-    return `<div class="cc-sec">${head}</div>` + switches + targets + seq + where;
+    return `<div class="cc-sec">${head}${switches}${targets}</div>` + seq + where;
   }
 
   // Game Corner. Slots: every bet's next 777 and BAR. Pachinko: the items the middle hole gives next. Neither spins nor
@@ -17340,7 +19851,7 @@
     // A small win shows its three symbols as the game draws them
     const three = (kind, s) => {
       const x = SLOT_ICON[kind], mon = typeof x === 'number';
-      const icon = mon ? spr(x, s, s) : `<img src="${esc(itemSrc(x))}" width="${s}" height="${s}" alt="">`;
+      const icon = mon ? spr(x, 28, 28) : `<img src="${esc(itemSrc(x))}" width="${s}" height="${s}" alt="">`;
       return `<span class="cc-jsym" title="${esc(`${mon ? rawName(x) : itemName(x)} ×3`)}">${icon.repeat(3)}</span>`;
     };
     // Cards, or on a phone one row a bet (the stylesheet shows one of the two); the bet that pays the most in gold
@@ -17357,11 +19868,11 @@
       const cls = [afford ? '' : 'cc-poor', best?.m === m ? 'cc-top' : ''].filter(Boolean).join(' ');
       const tip = best?.m === m ? ` title="${esc(t.slBest(num(best.k), big(best.cost * bet), big(best.coins)))}"` : '';
       cards.push(`<div class="cc-bet${cls ? ` ${cls}` : ''}"${tip}><div class="cc-bet-h"><b>×${m}</b><span>${t.slCost(big(bet * m))}</span></div>
-${jack(L7, f.seven, afford)}${jack(LBAR, f.bar, afford)}${jack(f.small ? three(f.small.kind, 18) : LSM, f.small, afford, won)}<div class="cc-bet-f"${outTip}>${t.slAfford(big(afford), out)}</div></div>`);
+${jack(L7, f.seven, afford)}${jack(LBAR, f.bar, afford)}${jack(f.small ? three(f.small.kind, 18) : LSM, f.small, afford, won)}<div class="cc-bet-f"${outTip}><span>${t.slAffordH}</span><span>${t.slTimes(big(afford))}</span>${out ? `<span>${t.slPaysH}</span><b>${t.slCoins(out)}</b>` : ''}</div></div>`);
       rows.push(`<tr${cls ? ` class="${cls}"` : ''}${tip}><th>×${m}</th>${cell(f.seven, afford)}${cell(f.bar, afford)}${cell(f.small, afford, won, f.small ? three(f.small.kind, 14) : '')}<td>${big(afford)}</td><td${outTip}>${out ?? '—'}</td></tr>`);
     }
     const table = `<table class="cc-btab"><thead><tr><th></th><th>${L7}</th><th>${LBAR}</th><th>${LSM}</th><th>${t.slAffordH}</th><th>${t.slPaysH}</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.slWallet(big(money), big(coins))}</span><span class="cc-meta cc-btab-cost">${t.slTabCost(num(bet))}</span>${helpBtn('slots')}</div><div class="cc-bets">${cards.join('')}</div>${table}</div>`;
+    return `<div class="cc-sec"><div class="cc-label"><span class="cc-wallet">${t.slWallet(big(money), big(coins))}</span><span class="cc-meta cc-btab-cost">${t.slTabCost(num(bet))}</span>${helpBtn('slots')}</div><div class="cc-bets">${cards.join('')}</div>${table}</div>`;
   }
   // The prizes the pachinko gave, by the game's own count (only its prizes add to casino.n.items), the best tier
   // first; then one grid: the next kept balls, and after a gap the good prizes further on
@@ -17378,8 +19889,8 @@ ${jack(L7, f.seven, afford)}${jack(LBAR, f.bar, afford)}${jack(f.small ? three(f
     const cell = (b) => `<span class="cc-cell${b.top ? ' cc-top' : b.stone ? ' cc-stone' : ''}" title="${esc(`${t.pcAt(b.at)} · ${name(b)}`)}">${icon(b)}<small>${b.at}</small></span>`;
     const later = f.top.filter((b) => b.at > f.next.length);
     const cells = f.next.map(cell).join('') + (later.length ? `<span class="cc-cellgap" aria-hidden="true">…</span>${later.map(cell).join('')}` : '');
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.pcWon}</span><span class="cc-meta">${t.pcBalls(num(f.boxes))}</span></div>${haul ? `<div class="cc-ugl">${haul}</div>` : `<div class="cc-empty">${t.pcWonNone}</div>`}</div>
-<div class="cc-sec"><div class="cc-label"><span>${t.pcNext}</span>${helpBtn('pachi')}</div><div class="cc-grid">${cells}</div></div>`;
+    const stats = haul || f.boxes ? `<div class="cc-sec"><div class="cc-label"><span>${t.pcWon}</span><span class="cc-meta">${t.pcBalls(num(f.boxes))}</span></div>${haul ? `<div class="cc-ugl">${haul}</div>` : ''}</div>\n` : '';
+    return `${stats}<div class="cc-sec"><div class="cc-label"><span>${t.pcNext}</span>${helpBtn('pachi')}</div><div class="cc-grid">${cells}</div></div>`;
   }
   // The coin pusher: whether the landing is exact, what the pusher paid back by the game's own count, the drops and the
   // goals, the prizes on the table (sure once past the fences), and the prizes to come with the medals until each, the
@@ -17438,8 +19949,7 @@ ${lost ? `<div class="cc-sub cc-warn">${t.puSync}</div>` : s || recovering ? '' 
       const items = f.items.slice().sort((a, b) => b.y - a.y);
       const shown = items.filter((it) => !named.some((g) => g.on && g.o === it.o));
       // Each with where it stands under its name and its odds once worked out; one not settled yet can be made a goal
-      const table = shown.length ? shown.map((it) => row(it, `${pill(it)}${it.fate ? '' : chance(it.o)}`, it.fate ? '' : goalBtn(pushKey(it)))).join('')
-        : items.length ? '' : `<div class="cc-empty">${t.puNoPrize}</div>`;
+      const table = shown.map((it) => row(it, `${pill(it)}${it.fate ? '' : chance(it.o)}`, it.fate ? '' : goalBtn(pushKey(it)))).join('');
       // Work out odds: for the prizes not settled yet, on the live table in sync
       const active = o && !o.error && o.done < o.runs, open = !!tb && items.some((it) => !it.fate), synced = open && pushOddsReady(tb, pushGameQty());
       const calc = open ? `<button type="button" class="cc-radd cc-podds" data-push-odds${active || !synced ? ' disabled' : ''}>${active ? t.puCalcing : t.puOdds}</button>` : '';
@@ -17452,8 +19962,8 @@ ${lost ? `<div class="cc-sub cc-warn">${t.puSync}</div>` : s || recovering ? '' 
       const tops = f.top.filter((p) => !named.some((g) => !g.on && g.n === p.n)).map((p) => row(p, t.puAt(p.n, big(p.at)), goalBtn(pushKey(p))));
       if (f.mega && !pushGoals.includes(f.mega.id)) tops.unshift(row({ id: f.mega.id }, `${t.puIn(big(f.mega.at))}${f.mega.shiny ? ` · ${t.puShiny}` : ''}`, goalBtn(f.mega.id)));
       const anyTop = f.top.length || f.mega;
-      prizes = `<div class="cc-sec"><div class="cc-label"><span>${t.puOnTable}</span>${calc}</div>${table}${estimate ? `<div class="cc-sub">${esc(estimate)}</div>` : ''}</div>
-<div class="cc-sec"><div class="cc-label"><span>${t.puNext}</span><span class="cc-meta">${t.puNextIn(big(f.need - f.gauge))}</span></div><div class="cc-grid">${cells}</div>
+      const onTable = table || calc || estimate ? `<div class="cc-sec"><div class="cc-label"><span>${t.puOnTable}</span>${calc}</div>${table}${estimate ? `<div class="cc-sub">${esc(estimate)}</div>` : ''}</div>\n` : '';
+      prizes = `${onTable}<div class="cc-sec"><div class="cc-label"><span>${t.puNext}</span><span class="cc-meta">${t.puNextIn(big(f.need - f.gauge))}</span></div><div class="cc-grid">${cells}</div>
 ${tops.length || !anyTop ? `<div class="cc-psub">${t.puTop}</div>${tops.length ? tops.join('') : `<div class="cc-empty">${t.puNoTop(PUSH_SCAN)}</div>`}` : ''}</div>`;
     }
     return `<div class="cc-sec">${body}${stats}</div>
@@ -17488,20 +19998,56 @@ ${prizes}`;
     }).join('')}</div>`;
   };
   const ugHM = (ms) => { const m = Math.max(1, Math.ceil(ms / 60000)); return T().shHM(Math.floor(m / 60), m % 60); };
-  // Loot as icons: geodes from the legendary down, plates, fossils and shards, then items by the game's price
-  function ugChips(sum, max = 9) {
-    const L = UGC().LOOT, chips = [];
-    const add = (src, title, n) => chips.push(`<span class="cc-ugi" title="${esc(title)}"><img src="${esc(src)}" alt="">${n > 1 ? `<small>×${big(n)}</small>` : ''}</span>`);
-    for (const i of [4, 3, 2, 1, 0]) if (sum.geodes[i]) add(ugGeodeSrc(i), ugGeodeName(i), sum.geodes[i]);
-    for (const p of sum.plates) add(ugGeodeSrc(p.t), tr(L.PLATES?.[p.type] || ''), 1);
+  // A geode as an icon, its count past one after it
+  const ugGeodeChip = (i, n, title = ugGeodeName(i)) => `<span class="cc-ugi" title="${esc(title)}"><img class="cc-geo" src="${esc(ugGeodeSrc(i))}" alt="">${n > 1 ? `<small>×${big(n)}</small>` : ''}</span>`;
+  const ugList = (floors) => floors.join(lang === 'zh' ? '、' : ', ');
+  // The same with the floors those geodes lie on, in gold, in place of the count: the first n of them, all on hover
+  // (the Chinese comma set closer, as wide as the English one)
+  const ugFloorChip = (i, floors, n = floors.length) => `<span class="cc-ugi cc-ugat" title="${esc(`${ugGeodeName(i)} · ${T().ugFloors(ugList(floors), floors.length)}`)}"><img class="cc-geo" src="${esc(ugGeodeSrc(i))}" alt=""><span>${floors.slice(0, n).join(lang === 'zh' ? '<i>、</i>' : ', ')}${n < floors.length ? '…' : ''}</span></span>`;
+  // What a run brings stands in two rows, its geodes in one and all else in the other. The geodes (their count by tier,
+  // as ugTally has it) from the Supreme down, a tier whose floors at gives ({ tier: floors }) by those
+  // (floors: how many of them at most, a tier; else all)
+  function ugGeodeRow(geodes, at = {}, floors = {}) {
+    const row = [4, 3, 2, 1, 0].filter((i) => geodes[i]).map((i) => (at[i]?.length ? ugFloorChip(i, at[i], floors[i]) : ugGeodeChip(i, geodes[i]))).join('');
+    return row && `<div class="cc-uggs">${row}</div>`;
+  }
+  // How many floors a bay's one line of geodes has room for, the next ones first, the Supreme ones' before the legendary
+  // ones' and one each at least. The line is 334 px, less in a window narrower than the panel is on a computer, 10 of
+  // them between two tiers: an icon takes 25 and by its floors 3 more, a count 6 and 6 a digit, a floor with its comma up
+  // to 31, the dots for those left out 9
+  function ugFloorRoom(geodes, at) {
+    let room = Math.min(334, innerWidth - 76) + 10;
+    for (const [i, n] of geodes.entries()) if (n) room -= at[i]?.length ? 30 : 35 + (n > 1 ? 6 + 6 * String(n).length : 0);
+    const fit = (i, keep) => {
+      const all = at[i]?.length || 0, n = all * 31 <= room - keep ? all : Math.max(1, Math.floor((room - keep - 9) / 31));
+      room -= n * 31 + (n < all ? 9 : 0);
+      return n;
+    };
+    const legend = at[3]?.length || 0;
+    return { 4: fit(4, legend && (legend > 1 ? 40 : 31)), 3: fit(3, 0) };
+  }
+  // All else as icons in seven columns: Mega Stones from its geodes, plates (their floor, f, on hover), fossils and shards,
+  // then items by the game's price. A shiny Mega Stone ({ k, s }) or fossil (its species with a trailing *) has the shiny
+  // mark. Past max of them a button says how many more there are and shows them all (ugLootOpen, by this key: a bay, a run)
+  function ugThings(sum, { max = 6, key = '' } = {}) {
+    const L = UGC().LOOT, t = T(), chips = [];
+    const add = (src, title, n, shiny) => chips.push(`<span class="cc-ugi${n > 99 ? ' cc-ugmany' : ''}" title="${esc(shiny ? `${title} · ${t.monShiny}` : title)}"><img src="${esc(src)}" alt="">${shinyBadge({ shiny })}${n > 1 ? `<small>×${big(n)}</small>` : ''}</span>`);
+    for (const { k, s } of sum.stones || []) add(itemSrc(k), itemName(k), 1, s);
+    for (const p of sum.plates) add(itemSrc(`plate-${p.type}`), [tr(L.PLATES?.[p.type] || ''), p.f && t.ugFloors(p.f, 1)].filter(Boolean).join(' · '), 1);
     const fossils = {};
     for (const id of sum.fossils) fossils[id] = (fossils[id] || 0) + 1;
-    for (const [id, n] of Object.entries(fossils)) add(itemSrc(UG_FOSSIL_ITEM[id] || 'old-amber'), rawName(+id), n);
+    for (const [id, n] of Object.entries(fossils)) add(itemSrc(UG_FOSSIL_ITEM[parseInt(id)] || 'old-amber'), rawName(parseInt(id)), n, id.endsWith('*'));
     if (sum.shards) add(itemSrc('event-shard'), itemName('event-shard'), sum.shards);
     for (const [id, n] of Object.entries(sum.items).sort((a, b) => ugItemPrice(b[0]) - ugItemPrice(a[0]))) add(itemSrc(id), itemName(id), n);
-    const more = chips.length - max;
-    return `<div class="cc-ugl">${chips.slice(0, max).join('')}${more > 0 ? `<span class="cc-ugi cc-dim">+${more}</span>` : ''}${sum.money ? `<span class="cc-ugm">${big(sum.money)} ₽</span>` : ''}</div>`;
+    if (!chips.length) return '';
+    const open = ugLootOpen === key, more = chips.length - max > 1 ? chips.length - max : 0;   // one more takes no more room than the button
+    const rest = more ? `<button type="button" class="cc-ugi cc-ugmore" data-ug-loot="${esc(key)}" aria-expanded="${open}"${open ? '' : ` title="${t.ugLootMore(more)}" aria-label="${t.ugLootMore(more)}"`}>${open ? t.ugLootLess : `+${more}`}</button>` : '';
+    return `<div class="cc-ugts">${(more && !open ? chips.slice(0, max) : chips).join('')}${rest}</div>`;
   }
+  // Both rows; while the second is closed the first keeps to one line
+  const ugLootHTML = (sum, { at = {}, ...o } = {}) => ugGeodeRow(sum.geodes, at, ugLootOpen === o.key ? {} : ugFloorRoom(sum.geodes, at)) + ugThings(sum, o);
+  // Its money: at the right of the line above the icons, over Apply beside a suggested team's
+  const ugMoney = (sum) => (sum.money ? `<span class="cc-ugm">${big(sum.money)} ₽</span>` : '');
   // Several of one species among these: each with its level and stat total on hover (a shiny one shows by its sprite)
   function ugTwins(mons) {
     const G = NS.Game, t = T(), by = new Map(), out = new Map();
@@ -17516,49 +20062,55 @@ ${prizes}`;
     const t = T(), mon = NS.Game.getMon(m.uid);
     return !mon ? (m.lent ? t.ugOutLent : t.ugOutGone) : st.used[m.uid] ? t.ugOutUsed : lentOut(mon) ? t.ugOutLent : candy.has(m.uid) ? t.ugOutCandy : '';
   }
-  // A team as tiles: each one's sprite with its rank, name and level (slim: the level on hover only), marking who leaves
-  // the party or the buddy spot (the game takes them out when sent) or is on a Candy Factory run; faded, who cannot go
-  // now (why, as ugOut has it; else who is on a Candy Factory run), all of it on hover
-  function ugTeamHTML(mons, twins, why = null, slim = false) {
+  // A team as tiles: each one's sprite with its rank, beside it the name and under that who lends it, that it leaves the
+  // party or the buddy spot (the game takes it out when sent) or is on a Candy Factory run, else its form; faded, who
+  // cannot go now (why, as ugOut has it; else who is on a Candy Factory run), all of it and its level on hover
+  function ugTeamHTML(mons, twins, why = null) {
     const t = T(), S = NS.Game.S, party = new Set(S.team || []), buddy = S.buddy?.uid, candy = ugCandy();
     return `<div class="cc-ugmems">${mons.map((m) => {
       const tag = m.lent ? lentBy(m) : candy.has(m.uid) ? t.ugInCandy : party.has(m.uid) ? t.ugInParty : buddy && m.uid === buddy ? t.ugBuddy : '', tw = twins?.get(m.uid), r = rankOf(m);
       const out = why ? why(m) : candy.has(m.uid) ? tag : '';
       const tip = [rawName(m.id), tw || `Lv.${+m.level || 1}`, m.shiny && t.monShiny, r && t.rankTip(RANKS[r] || r), out || (m.lent ? t.btLentTag(tag) : tag)].filter(Boolean).join(' · ');
-      const sub = `${slim ? '' : `Lv.${+m.level || 1}`}${tag ? `<em>${esc(tag)}</em>` : ''}`;
-      return `<span class="cc-ugmem${out ? ' cc-ugout' : ''}" title="${esc(tip)}"><span class="cc-pic">${spr(m.id, 30, 26, !!m.shiny)}${shinyBadge(m)}${lentBadge(m)}${rankBadge(r)}</span><span><b>${nameOf(m.id)}</b>${sub ? `<small>${sub}</small>` : ''}</span></span>`;
+      const [, name, form] = /^(.*?)(?: \((.*)\))?$/.exec(nameOf(m.id)), under = tag ? `<small>${esc(tag)}</small>` : form ? `<small class="cc-dim">${form}</small>` : '';
+      return `<span class="cc-ugmem${out ? ' cc-ugout' : ''}${under ? ' cc-ugtag' : ''}" title="${esc(tip)}"><span class="cc-pic">${spr(m.id, 36, 34, !!m.shiny)}${shinyBadge(m)}${lentBadge(m)}${rankBadge(r)}</span><span><b>${name}</b>${under}</span></span>`;
     }).join('')}</div>`;
   }
-  // Each bay once: a free one as a line, with what its team as it stands gets on known seeds on the run it leaves on
+  // Each bay a card, in its order: a free one with what its team as it stands gets on known seeds on the run it leaves on
   // (ugNextRun: the k-th of the plan's order, else the next); one out with its expedition (where it is, its team, what is
   // still to come, all of it once back), as the game settled it: the floors its result holds as collecting checks them
-  // (ugTop)
+  // (ugTop). One line says which bay and when it is back, a quiet one the rest; then the team, and the loot in its two
+  // rows: with four bays out all of them stand in the panel at its full height on a computer
   function ugTodayHTML(st) {
-    const t = T(), now = NS.Game.time(), name = (key) => (key ? ugThemeText(key) : t.ugUnknownTheme);
+    const t = T(), now = NS.Game.time(), tag = (key) => (key ? ugThemeTag(key) : t.ugUnknownTheme);
+    const card = (head, state, { sub = '', got = '', sum = null, team = '', key = '', at } = {}) => {
+      const loot = sum ? ugLootHTML(sum, { key, at }) : '';
+      const line = sub ? `<div class="cc-ugsub"><span>${sub}</span>${loot ? `<span>${got}${ugMoney(sum)}</span>` : ''}</div>` : '';
+      return `<div class="cc-ugs cc-ugbay"><div><div class="cc-ughd"><b>${head}</b>${state}</div>${line}</div>${team}${loot && `<div class="cc-ugloot">${loot}</div>`}</div>`;
+    };
+    // Free bays with no tunnel yet have nothing more to say: they share one, at the end
+    const bare = [], free = `<b class="cc-ugd cc-okc">${t.ugFree}</b>`;
     // Times on the game's clock, which may run off the device's
     const rows = ugBays(st).map((b) => {
-      const s = b.slot;
+      const s = b.slot, bay = t.ugBay(b.bay + 1), key = `bay${b.bay}`;
       if (!s) {
         const run = ugNextRun(st, b), nth = run ? run.n - ugSeedNext(st) + 1 : 0;
-        return `<div class="cc-kv"><span>${t.ugBay(b.bay + 1)} · ${name(b.next)}</span><b class="cc-okc">${t.ugFree}</b></div>${run
-          ? `<div class="cc-ugfoot"><span class="cc-ugn" title="${esc(nth > 1 ? t.ugIfNthTip : t.ugIfNextTip)}">${nth > 1 ? t.ugIfNth(nth, run.floors) : t.ugIfNext(run.floors)}</span>${ugChips(run.sum)}</div>` : ''}`;
+        if (!run && !b.next) { bare.push(b.bay + 1); return ''; }
+        const sub = run && `<span title="${esc(nth > 1 ? t.ugIfNthTip : t.ugIfNextTip)}">${nth > 1 ? t.ugIfNth(nth, run.floors) : t.ugIfNext(run.floors)}</span>`;
+        return card(`${bay} · ${tag(b.next)}`, free, run ? { sub, sum: run.sum, key } : {});
       }
-      if (!s.res || !Array.isArray(s.mons)) {
-        const state = b.prog?.done ? `<b class="cc-okc">${t.ugBack}</b>` : `<b>${t.ugIn(ugHM(s.end - now))}</b>`;
-        return `<div class="cc-kv"><span>${t.ugBay(b.bay + 1)} · ${name(s.theme)}<small>${t.ugThen(name(b.next))}</small></span>${state}</div>`;
-      }
-      let p = null, floors = Math.max(0, Math.floor(+s.res.floors || 0));
-      try { p = NS.Underground.progress(s); } catch {}
+      const p = b.prog, head = `${bay} · ${tag(s.theme)}`, then = t.ugThen(b.next ? ugThemeText(b.next) : t.ugUnknownTheme);
+      const state = p?.done ? `<b class="cc-ugd cc-okc">${t.ugBack}</b>` : `<b class="cc-ugd">${t.ugIn(ugHM(s.end - now))}</b>`;
+      if (!s.res || !Array.isArray(s.mons)) return card(head, state, { sub: then });
+      let floors = Math.max(0, Math.floor(+s.res.floors || 0));
       try { const top = ugTop(s); if (Number.isInteger(top)) floors = top; } catch {}
       const at = p ? Math.min(p.floor, floors) : 0, loot = Array.isArray(s.res.loot) ? s.res.loot : [];
-      const state = p?.done ? `<b class="cc-ugd cc-okc">${t.ugBack}</b>` : `<b class="cc-ugd">${t.ugFloor(at, floors)}</b>`;
-      const legend = p?.done ? [] : loot.flatMap((list, i) => (i >= at && i < floors ? list.filter((x) => (x.k === 'geode' || x.k === 'plate') && x.t >= 3).map((x) => ({ f: i + 1, t: x.t })) : []));
-      const sum = ugPaid(s, p?.done ? ugTally(loot, at) : ugTally(loot.map((list, i) => (i >= at ? list : [])), floors));
-      const sub = [!p?.done && t.ugIn(ugHM(s.end - now)), t.ugThen(name(b.next))].filter(Boolean).join(' · ');
-      return `<div class="cc-ugs"><div class="cc-ughd"><b>${t.ugBay(b.bay + 1)} · ${ugThemeTag(s.theme)}</b>${state}</div><small class="cc-ugsub">${sub}</small>${ugTeamHTML(s.mons)}${legend.length ? ugLegendHTML(legend) : ''}
-<div class="cc-ugfoot"><span class="cc-ugn">${p?.done ? t.ugGot : t.ugStill}</span>${ugChips(sum)}</div></div>`;
+      const sub = `${t.ugFloor(at, floors)} · ${then}`, team = ugTeamHTML(s.mons);
+      if (p?.done) return card(head, state, { sub, got: t.ugGot, sum: ugPaid(s, ugTally(loot, at)), team, key });
+      const ahead = loot.slice(0, floors).flatMap((list, i) => (i < at ? [] : list.map((x) => ({ ...x, f: i + 1 }))));
+      const on = (tier) => ahead.filter((x) => x.k === 'geode' && x.t === tier).map((x) => x.f);
+      return card(head, state, { sub, got: t.ugStill, sum: ugPaid(s, ugTally([ahead], 1)), team, key, at: { 4: on(4), 3: on(3) } });
     }).join('');
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugToday}</span><span class="cc-meta">${t.ugLeft(st.left, st.perDay)}</span>${helpBtn('ugToday')}</div>${rows}</div>`;
+    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugToday}</span><span class="cc-meta">${t.ugLeft(st.left, st.perDay)}</span>${helpBtn('ugToday')}</div>${rows}${bare.length ? card(`${t.ugBays(bare)} · ${t.ugUnknownTheme}`, free) : ''}</div>`;
   }
   // What to send (ugPlanHTML): a team for each bay whose next tunnel is known. A Pokémon that cannot go now shows faded,
   // why on hover (ugOut). A bay that has drawn a tunnel since while runs are left today asks to work it out again, as
@@ -17607,9 +20159,10 @@ ${prizes}`;
       const tag = first ? `<span class="cc-pill cc-gold" title="${esc(t.ugSendTo(bay))}">${t.ugNowTag}</span>`
         : out ? `<span class="cc-pill" title="${esc(t.ugBackTo(bay))}">${t.ugBackTag}</span>` : '';
       const [apply, note] = x.mons ? ugApplyHTML(st, x, out) : ['', ''];
-      const loot = exact && !live.moved && x.sum ? ugChips(x.sum) : '';
+      // What it brings, and at its right the money over Apply
+      const sum = exact && !live.moved ? x.sum : null, loot = sum ? `<div class="cc-ugloot">${ugLootHTML(sum, { max: 5, key: `plan${x.bay}` })}</div>` : '';
       const right = !x.mons || (exact && live.moved) ? '' : exact ? deep(x.start, x.floors, t.ugReachTip) : deep(x.start, x.floors, t.ugReachAboutTip, true);
-      const body = x.mons ? `${ugTeamHTML(x.mons, twins, why, true)}${loot || apply ? `<div class="cc-ugfoot">${loot}${apply}</div>` : ''}${note}` : `<div class="cc-ugn">${t.ugAny}</div>`;
+      const body = x.mons ? `${ugTeamHTML(x.mons, twins, why)}${loot || apply ? `<div class="cc-ugfoot">${loot}<div class="cc-ugact">${sum ? ugMoney(sum) : ''}${apply}</div></div>` : ''}${note}` : `<div class="cc-ugn">${t.ugAny}</div>`;
       return row([exact && t.ugNth(i + 1), bay, ugThemeTag(x.th)].filter(Boolean).join(' · '), tag, body, first, right);
     }).join('');
     // Each round under its line, but the first one left once the plan's bays have all left
@@ -17618,14 +20171,11 @@ ${prizes}`;
       if (h.round !== round) { round = h.round; html += `<div class="cc-ugh cc-uglater"><b>${t.ugRound}</b></div>`; }
       // A tunnel it surely goes to in the head, as for the plan's bays; else those it may go to on a line of their own
       const sure = h.odds.length === 1 ? h.odds[0][0] : null;
-      html += row([t.ugNth(h.seed - n + 1), h.bay != null && t.ugBay(h.bay + 1), sure && ugThemeTag(sure)].filter(Boolean).join(' · '), '', `${sure ? '' : ugOddsHTML(h.odds)}${ugTeamHTML(h.mons, twins, why, true)}`, false, deep(h.start, h.floors, t.ugReachLaterTip, true));
+      html += row([t.ugNth(h.seed - n + 1), h.bay != null && t.ugBay(h.bay + 1), sure && ugThemeTag(sure)].filter(Boolean).join(' · '), '', `${sure ? '' : ugOddsHTML(h.odds)}${ugTeamHTML(h.mons, twins, why)}`, false, deep(h.start, h.floors, t.ugReachLaterTip, true));
     }
     const more = live.more - later.length, no = ugBest.noLend, line = (s) => `<div class="cc-ugn">${s}</div>`;
     return `<div class="cc-ugs">${no ? line(t.ugLendShut[no] || t.ugLendNone(no)) : ''}${html}${more > 0 ? line(t.ugMore(more)) : ''}</div>`;
   }
-  // The floors of an expedition's legendary and Supreme geodes ({ f, t } each), by the game's icon for each tier
-  const ugLegendHTML = (list) => [4, 3].map((i) => list.filter((x) => x.t === i).map((x) => x.f)).map((fs, j) => (fs.length
-    ? `<div class="cc-ugleg" title="${esc(ugGeodeName(4 - j))}"><img src="${esc(ugGeodeSrc(4 - j))}" alt="">${esc(T().ugFloors(fs.join(lang === 'zh' ? '、' : ', '), fs.length))}</div>` : '')).join('');
   // ---- The runs left today, ahead: the geodes each brings (known seeds) ----
   // Each run left today leaves on its number (the k-th from now on S.under.n + k), which fixes its loot whatever the team
   // and tunnel (the port's ugLoot): its geodes by tier (a plate not had yet comes as the plate, so it is left out), the
@@ -17637,8 +20187,8 @@ ${prizes}`;
   // so that start is a guess the plan's runs settle.
   const UG_AHEAD = 50;
   let ugAheadMemo = { stamp: '', map: new Map() };
-  // A run's geodes on its number from a start floor to a floor: { g: the count by tier, top: the legendary and Supreme
-  // ones by floor }, null without the port. Cached as ugExpect is.
+  // A run's geodes on its number from a start floor to a floor: { g: the count by tier, at: the floors of the legendary
+  // and Supreme ones by tier }, null without the port. Cached as ugExpect is.
   function ugAheadGeodes(n, start, to) {
     const E = btEngine();
     if (!E?.ugLoot) return null;
@@ -17648,9 +20198,9 @@ ${prizes}`;
     if (!ugAheadMemo.map.has(key)) {
       let out = null;
       try {
-        const loot = E.ugLoot(to, NS.Underground.themeOf(UGC().THEMES[0].key), start, n), g = [0, 0, 0, 0, 0], top = [];
-        loot.forEach((list, i) => { for (const x of list) if (x.k === 'geode' && g[x.t] != null) { g[x.t]++; if (x.t >= 3) top.push({ f: i + 1, t: x.t }); } });
-        out = { g, top };
+        const loot = E.ugLoot(to, NS.Underground.themeOf(UGC().THEMES[0].key), start, n), g = [0, 0, 0, 0, 0], at = { 3: [], 4: [] };
+        loot.forEach((list, i) => { for (const x of list) if (x.k === 'geode' && g[x.t] != null) { g[x.t]++; at[x.t]?.push(i + 1); } });
+        out = { g, at };
       } catch {}
       ugAheadMemo.map.set(key, out);
     }
@@ -17665,7 +20215,7 @@ ${prizes}`;
     const W = ugGeodeW();
     const toOf = (s) => Math.min(+st.C.FLOORS || Infinity, Math.max(st.best, s + UG_AHEAD));
     const worth = (geo) => (geo ? geo.g.reduce((sum, c, i) => sum + c * W[i], 0) : -1);
-    let rows = '';
+    const runs = [];
     for (let k = 0; k < st.left; k++) {
       const n = n0 + k, p = by.get(n);
       let s = p ? p.x.start : null;
@@ -17673,12 +20223,17 @@ ${prizes}`;
         let most = -Infinity;
         for (const a of starts) { const v = worth(ugAheadGeodes(n, a, toOf(a))); if (v > most) { most = v; s = a; } }
       }
-      const f = p ? p.x.floors : toOf(s), geo = f >= s ? ugAheadGeodes(n, s, f) : { g: [0, 0, 0, 0, 0], top: [] };
+      const f = p ? p.x.floors : toOf(s), geo = f >= s ? ugAheadGeodes(n, s, f) : { g: [] };
       if (!geo) return '';
-      const sum = { money: 0, shards: 0, items: {}, fossils: [], plates: [], geodes: geo.g }, best = !p;
-      rows += `<div class="cc-uga"><div class="cc-ugw"><div class="cc-ughd"><b>${t.ugNth(k + 1)}</b>${p?.tag ? `<span class="cc-pill">${esc(p.tag)}</span>` : ''}<b class="cc-ugd"${best ? ` title="${esc(t.ugAheadBestTip(f))}"` : ''}>${best ? t.ugAheadIf(s, f) : t.ugAheadAt(s)}</b></div>${geo.g.some(Boolean) ? ugChips(sum) + ugLegendHTML(geo.top) : `<div class="cc-ugn">${t.ugAheadNone}</div>`}</div></div>`;
+      runs.push({ k, p, s, f, geo });
     }
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugAhead}</span>${helpBtn('ugAhead')}</div>${rows}</div>`;
+    // A row a run: its place in the order, its Supreme and legendary geodes by floor over the count of the others (a run
+    // with only one of the two has one line, in the middle of a row as high as the rest), and from where to where
+    const rows = runs.map(({ k, p, s, f, geo: { g, at } }) => {
+      const lines = ugGeodeRow([0, 0, 0, g[3], g[4]], at) + ugGeodeRow(g.slice(0, 3));
+      return `<div class="cc-ugrun"><b title="${esc(t.ugNth(k + 1))}">${k + 1}</b><div>${lines || `<div class="cc-ugn">${t.ugAheadNone}</div>`}</div><span class="cc-ugd"${p ? '' : ` title="${esc(t.ugAheadBestTip(f))}"`}>${t.ugAheadRun(s, f)}${p?.tag ? `<small>${esc(p.tag)}</small>` : ''}</span></div>`;
+    }).join('');
+    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugAhead}</span>${helpBtn('ugAhead')}</div><div class="cc-ugruns">${rows}</div></div>`;
   }
   // A bay's Apply and what to say under it: the button while the bay is free or back, its three can still go and it is
   // not set as planned (its team, and the start floor the game sends it from, or that floor still to pick once the
@@ -17698,31 +20253,51 @@ ${prizes}`;
   }
   // A team's names, each kept whole when they wrap
   const ugNames = (mons) => mons.map((m) => `<i>${nameOf(m.id)}</i>`).join(lang === 'zh' ? '、' : ', ');
-  // Geodes by tier as icons, the legendary first, each count past one after its icon
-  const ugGeodeIcons = (g) => g.map((n, i) => [i, n]).filter(([, n]) => n > 0).reverse().map(([i, n]) => `<span class="cc-ugi" title="${esc(ugGeodeName(i))}"><img src="${esc(ugGeodeSrc(i))}" alt="">${n > 1 ? `<small>×${big(n)}</small>` : ''}</span>`).join('');
+  // What some of the record's runs brought in all, with the Mega Stones found, as ugGeodeRow and ugThings show it
+  function ugLogSum(runs, stones = []) {
+    const sum = { money: 0, shards: 0, items: {}, geodes: UG_GEODES.map(() => 0), stones, fossils: [], plates: [] };
+    for (const { g, b } of runs) {
+      g?.forEach((n, i) => (sum.geodes[i] += n));
+      sum.money += b?.m || 0; sum.shards += b?.s || 0;
+      for (const [id, n] of Object.entries(b?.i || {})) sum.items[id] = (sum.items[id] || 0) + n;
+      for (const [id, n] of Object.entries(b?.f || {})) sum.fossils.push(...Array(n).fill(id));
+      for (const [type, t] of Object.entries(b?.p || {})) sum.plates.push({ type, t });
+    }
+    return sum;
+  }
   // This trainer's expeditions on one game day (ugLogDays), the deepest first: the day ugLogAt holds, else the latest.
-  // Times are when each left. Above them, the geodes the day's runs brought, once each of its runs has its geodes (a
-  // run recorded before they were kept has none).
+  // Each is a row of two lines beside its three: the tunnel, the floors it went and when it left, then its geodes with a
+  // button for the rest it brought. Opened (ugLootOpen), its team by name, its money and all else stand under them. One
+  // recorded before the rest was kept has no button, one from before its geodes were only the first line. Above them the
+  // day in all, with the Mega Stones out of its geodes: the geodes alone when a run has no more, and none of it when one
+  // has not even those.
   function ugLogHTML() {
     const t = T(), days = ugLogDays(trainerKey()), loc = lang === 'zh' ? 'zh-CN' : 'en-US';
-    if (!days.length) return `<div class="cc-sec"><div class="cc-label"><span>${t.ugLog}</span></div><div class="cc-empty">${t.ugLogNone}</div></div>`;
-    const i = Math.max(0, days.findIndex((x) => x.d === ugLogAt)), { d, runs } = days[i];
+    if (!days.length) return '';
+    const i = Math.max(0, days.findIndex((x) => x.d === ugLogAt)), { d, runs, stones } = days[i];
     let today = '';
     try { today = NS.Underground.dayKey(); } catch {}
     const [y, m, dd] = d.split('-').map(Number), year = y !== +today.slice(0, 4) ? 'numeric' : undefined;
     const date = Number.isInteger(dd) ? new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString(loc, { year, month: 'short', day: 'numeric', timeZone: 'UTC' }) : d;
     const pager = `<div class="cc-pages cc-ugdays"><button class="cc-radd" type="button" data-uglog-page="1"${i < days.length - 1 ? '' : ' disabled'} aria-label="${t.ugLogPrev}">${ico('left')}</button><span>${t.ugLogDay(date, d === today)}</span><button class="cc-radd" type="button" data-uglog-page="-1"${i ? '' : ' disabled'} aria-label="${t.ugLogNext}">${ico('right')}</button></div>`;
     const time = (ms) => (ms > 0 ? new Date(ms).toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '');
-    const day = runs.every((e) => e.g) ? runs.reduce((sum, e) => sum.map((n, k) => n + e.g[k]), UG_GEODES.map(() => 0)) : null;
-    const total = day ? `<div class="cc-ugtm cc-uglog"><b>${t.ugLogGeodes(day.reduce((a, n) => a + n, 0))}</b>${day.some(Boolean) ? `<span class="cc-ugl cc-uglg">${ugGeodeIcons(day)}</span>` : ''}</div>` : '';
+    const geodes = runs.length > 0 && runs.every((e) => e.g), all = runs.every((e) => e.b);
+    const day = ugLogSum(!geodes ? [] : all ? runs : runs.map(({ g }) => ({ g })), stones);
+    const total = geodes || stones.length ? `<div class="cc-uglog">${geodes ? `<div class="cc-ughd"><b>${t.ugLogGeodes(day.geodes.reduce((a, n) => a + n, 0))}</b>${ugMoney(day)}</div>` : ''}${ugLootHTML(day, { key: `day ${d}` })}</div>` : '';
+    // A sprite says its name, shiny and rank as sprRank's do
+    const pic = (m) => {
+      const tip = esc([rawName(m.id), m.s && t.monShiny, m.r && t.rankTip(RANKS[m.r] || m.r)].filter(Boolean).join(' · '));
+      return `<span class="cc-pic" role="img" aria-label="${tip}" title="${tip}">${spr(m.id, 36, 34, m.s)}${shinyBadge({ shiny: m.s })}${rankBadge(m.r)}</span>`;
+    };
     const rows = runs.map((e) => {
-      // Its tunnel, start floor and time, each kept whole: beside its geodes they wrap between them, the dot ending a line
-      const meta = [e.th && ugThemeText(e.th), e.from > 1 && t.ugStart(e.from), time(e.at)].filter(Boolean).map((s) => `<span>${s}</span>`).join('\u00a0· ');
-      // The geodes it brought; nothing else of its loot
-      const geodes = ugGeodeIcons(e.g || []);
-      return `<div class="cc-ugtm cc-uglog"><span class="cc-ugsp">${e.mons.map((m) => `<span class="cc-pic">${spr(m.id, 30, 26, m.s)}${shinyBadge({ shiny: m.s })}${rankBadge(m.r)}</span>`).join('')}</span><b class="cc-ugd">${t.ugDeep(e.floors)}</b><span class="cc-ugnm">${ugNames(e.mons)}</span>${meta ? `<small class="cc-ugst">${meta}</small>` : ''}${geodes ? `<span class="cc-ugl cc-uglg">${geodes}</span>` : ''}</div>`;
+      const key = `${e.k} ${e.at}`, open = ugLootOpen === key, at = time(e.at), sum = ugLogSum([e]), geo = ugGeodeRow(sum.geodes);
+      const more = (sum.money > 0) + (sum.shards > 0) + sum.plates.length + new Set(sum.fossils).size + Object.keys(sum.items).length, tip = t.ugLootMore(more);
+      const btn = more ? `<button type="button" class="cc-ugi cc-ugmore" data-ug-loot="${esc(key)}" aria-expanded="${open}"${open ? '' : ` title="${tip}" aria-label="${tip}"`}>${open ? t.ugLootLess : `+${more}`}</button>` : '';
+      const lines = `<div class="cc-ughd">${e.th ? ugThemeTag(e.th) : ''}<b>${t.ugAheadRun(e.from, e.floors)}</b>${at ? `<small>${at}</small>` : ''}</div>${geo || btn ? `<div class="cc-ughd">${geo}${btn}</div>` : ''}`;
+      const rest = more && open ? `<div class="cc-ughd"><span class="cc-ugnm">${ugNames(e.mons)}</span>${ugMoney(sum)}</div>${ugThings(sum, { max: Infinity })}` : '';
+      return `<div class="cc-uglog"><span class="cc-ugsp">${e.mons.map(pic).join('')}</span><div>${lines}</div>${rest}</div>`;
     }).join('');
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugLog}</span><span class="cc-meta">${t.ugRuns(runs.length)}</span></div>${pager}${total}${rows}</div>`;
+    return `<div class="cc-sec"><div class="cc-label"><span>${t.ugLog}</span><span class="cc-meta">${runs.length ? t.ugRuns(runs.length) : ''}</span>${helpBtn('ugLog')}</div>${pager}${total}${rows}</div>`;
   }
   // The fossils' next shiny (fossilShiny), the highest rate first, its regions named when the rates differ, and whether
   // the expeditions out bring it back
@@ -17752,7 +20327,7 @@ ${prizes}`;
         const cls = [k < held && 'cc-have', g.stone ? 'cc-stone' : g.tier > i && 'cc-top'].filter(Boolean).map((c) => ' ' + c).join('');
         return `<span class="cc-cell${cls}" title="${esc(tip)}"><img src="${esc(itemSrc(g.stone ? g.stone.key : `gem-${type}`))}" width="24" height="24" alt=""><small>${k + 1}</small></span>`;
       }).join('');
-      return `<div class="cc-kv"><span>${esc(ugGeodeName(i))}</span>${held ? `<b>${t.ugGeodeHeld(held)}</b>` : ''}</div><div class="cc-grid">${cells}</div>`;
+      return `<div class="cc-kv"><span>${esc(ugGeodeName(i))}</span>${held ? `<b>${t.ugGeodeHeld(held)}</b>` : ''}</div><div class="cc-grid cc-geogrid">${cells}</div>`;
     }).join('');
     return rows ? `<div class="cc-sec"><div class="cc-label"><span>${t.ugGeodeNext}</span>${helpBtn('ugGeode')}</div>${rows}</div>` : '';
   }
@@ -17822,22 +20397,22 @@ ${prizes}`;
   // Pokémon than the team in place shows. For the Pokéblock boss the step the boss is raised to, for the Candy Factory
   // the floor reached on average, and for Arceus the damage. Hovering tells the rest: the runs won, the boss's last bar
   // and the Pokéblocks it brings, the furthest floor, Arceus's spread; and any more given (what a catch adds). The runs a
-  // chance is of stand beside it, as a few runs leave it some way off.
+  // chance is of stand over it, beside the row's label, as a few runs leave it some way off.
   function btScoreHTML(f, x, more = '') {
     const t = T();
     if (f.kind === 'bloc') {
       const s = NS.BlocBoss.stepsOf(f.day.taste)?.[x.step] || {};
       const items = Object.entries(x.items || {}).filter(([, n]) => n > 0).map(([id, n]) => `${itemName(id)} ×${n}`);
-      return `<b class="cc-btp cc-okc" title="${esc([t.btBar(Math.round(100 * (1 - x.pct))), ...items].join(' · '))}">${esc(t.btStep(s.lv, s.r ? BT_ROMAN[s.r - 1] || s.r : 0))}</b>`;
+      return `<b class="cc-btp cc-okc" title="${esc([t.btBar(Math.round(100 * (1 - x.pct))), ...items].join(' · '))}">${tryNum(t.btStep(s.lv, s.r ? BT_ROMAN[s.r - 1] || s.r : 0))}</b>`;
     }
-    if (f.kind === 'candy') return `<b class="cc-btp cc-okc" title="${esc(t.btFloors(Math.round(x.floor), x.top))}">${esc(t.btFloor(Math.round(x.floor)))}</b>`;
-    if (f.kind === 'wb') return `<b class="cc-btp cc-okc" title="${esc(t.btWbTip(num(x.lo), num(x.hi), x.s))}">${esc(t.btWbDmg(num(x.dmg)))}</b>`;
+    if (f.kind === 'candy') return `<b class="cc-btp cc-okc" title="${esc(t.btFloors(Math.round(x.floor), x.top))}">${tryNum(t.btFloor(Math.round(x.floor)))}</b>`;
+    if (f.kind === 'wb') return `<b class="cc-btp cc-okc" title="${esc(t.btWbTip(num(x.lo), num(x.hi), x.s))}">${tryNum(t.btWbDmg(num(x.dmg)))}</b>`;
     const p = Math.round((100 * x.wins) / Math.max(1, x.n));
     const secs = x.wins && Number.isFinite(x.steps) ? Math.round(btRunSecs(x.steps)) : NaN;
     const turns = f.kind === 'raid' && x.wins ? Math.round(10 * x.turns) / 10 : NaN;
     const won = turns > 0 ? t.btRaidWon(x.wins, x.n, turns) : secs > 0 ? t.btWonSecs(x.wins, x.n, secs) : t.btWon(x.wins, x.n);
     const tip = esc([won, more].filter(Boolean).join(' · ')), time = turns > 0 ? t.btTurns(turns) : secs > 0 ? t.btSecs(secs) : !x.wins && x.prog > 0 ? t.tryFarTo(Math.round(100 * x.prog)) : '';
-    return `<b class="cc-btp cc-btpct ${p >= 90 ? 'cc-okc' : p >= 60 ? 'cc-ugy' : 'cc-btlo'}" title="${tip}">${p}%<small>${x.wins}/${x.n}</small></b>${time ? `<span class="cc-btt" title="${tip}">${esc(time)}</span>` : ''}`;
+    return `<small class="cc-btof" title="${tip}">${x.wins}/${x.n}</small><b class="cc-btp cc-btpct ${p >= 90 ? 'cc-okc' : p >= 60 ? 'cc-ugy' : 'cc-btlo'}" title="${tip}">${p}%</b>${time ? `<span class="cc-btt" title="${tip}">${esc(time)}</span>` : ''}`;
   }
   // A row of a fight's card: its label over its result, its Pokémon, then what can be done with it. Wide, those two
   // share one cell across the card, so a wider button there leaves the other rows' columns as they are.
@@ -17850,7 +20425,7 @@ ${prizes}`;
   // day only to tell it from the night of another (than)
   function btSkyHTML(sky, than = sky) {
     const t = T(), one = (k, name, icon) => `${condIcon(k, name, icon)}${esc(name)}`, w = sky.w && weatherInfo(sky.w), p = sky.night ? 'night' : than.night ? 'day' : '';
-    return [w ? one(w.key, w.name, w.icon) : sky.can || than.w ? one('clear', t.shClear, '🌤️') : '', p ? one(p, cond(p).name, cond(p).icon) : ''].filter(Boolean).join(' ');
+    return [w ? one(w.key, w.name, w.icon) : sky.can || than.w ? one('clear', t.shClear) : '', p ? one(p, cond(p).name, cond(p).icon) : ''].filter(Boolean).join(' ');
   }
   // The line telling it, or, once it is another there now, that the chance is out of date; for a fight played as at its
   // opening, once it will be another then. A zone has the weather of the chapter it is gone into from, so until the game
@@ -17872,27 +20447,25 @@ ${prizes}`;
     // Raid's capture step, caught that way too
     const tierText = (x) => (x === BT_CHROMA ? t.btChroma(cxPct()) : x === BT_MCAP ? t.btMcap(cxPct()) : t.btTier(BT_ROMAN[x - 1] || x));
     const tier = () => tierText(f.tier);
-    let icon = null, name = '', sub = '', img = '', imgTip = '', badge = '', shiny = false;
+    let icon = null, name = '', sub = '', stay = '', img = '', imgTip = '', badge = '', shiny = false;
     if (f.kind === 'wbz') {
       // Arceus's capture fight: how long it can still be caught
       icon = 493; name = nameOf(493);
       sub = t.btWbCap(ugHM(f.st.captureEnd - gameNow()));
     } else if (btZone(f)) {
-      const when = () => { try { return esc(LZ.whenText(LZ.get(f.id)) || ''); } catch { return ''; } };
+      const when = () => { try { return esc(noEmoji(LZ.whenText(LZ.get(f.id)) || '')); } catch { return ''; } };
       icon = f.foe; name = nameOf(f.foe); shiny = f.tier === BT_CHROMA || !!f.shiny;
-      // A chapter's Mega Raid: its chapter, or the trainer whose challenge it is (Lucario at the Tower of Mastery) as the
-      // game's own message names them; when it is up, and whether the queue is in it or has left it this time
+      // A chapter's Mega Raid: its chapter; when it is up, and whether the queue is in it or has left it this time; and
+      // last the trainer whose challenge it is (Lucario at the Tower of Mastery) as the game's own message names them
       const raidAt = () => esc(raidWhen({ k: f.up ? 'now' : f.at != null ? 'next' : 'none', until: f.until ?? gameNow(), at: f.at }, zoneRun?.raid === f.mch && ownZone(ADV()), raidSkipped(f.mch)));
-      // The trainer shows as the game draws them, named on hover
-      const who = () => { const s = (NS.STORY.CHAPTERS?.[f.ch]?.steps || []).find((x) => x.trainer === f.trainer || x.leader === f.trainer), src = btTrainerSrc(s), n = esc(tr(f.trainer)); return src ? `<img class="cc-bttr" src="${esc(src)}" alt="${n}" title="${n}">` : n; };
-      sub = f.kind === 'mch' ? [f.trainer ? t.btMchTrainer(who(), esc(chapterName(f.ch))) : t.btMch(esc(chapterName(f.ch))), raidAt(), f.shiny ? t.btShinyBoss : ''].filter(Boolean).join(' · ')
+      sub = f.kind === 'mch' ? [esc(chapterName(f.ch)), raidAt(), f.shiny ? t.btShinyBoss : '', f.trainer ? esc(t.btMchTrainer(tr(f.trainer))) : ''].filter(Boolean).join(' · ')
         : f.kind === 'mraid' ? `${f.ahead ? t.btMegaNext(weekdayAt(f.at)) : t.btMegaWeek} · ${tier()}`
-        : f.kind === 'elite' ? tier() + (f.shut ? ` · ${when()}` : '') : f.state === 'open' ? t.btOpenNow : f.state === 'sealed' ? t.btSealed : when();
+        : f.kind === 'elite' ? (f.shut ? `${when()} · ` : '') + tier() : f.state === 'open' ? t.btOpenNow : f.state === 'sealed' ? t.btSealed : when();
     } else if (f.kind === 'roam') {
       // A roaming legend: the chapter it is in, on hover how long it stays there too
-      const stay = roamStay(f.at);
+      stay = roamStay(f.at);
       icon = f.foe; name = nameOf(f.foe);
-      sub = `<span class="cc-btplace"${stay ? ` title="${esc(stay)}"` : ''}>${esc(`${t.roamHere} · ${stay ? chapterName(f.ch) : t.roamMoving}`)}</span>`;
+      sub = esc(`${t.roamHere} · ${stay ? chapterName(f.ch) : t.roamMoving}`);
     } else if (f.kind === 'league') {
       // The champion's last Pokémon stands for the league
       const last = ST.chaptersOf(f.reg).filter((ch) => ST.CHAPTERS[ch]?.league).pop();
@@ -17905,7 +20478,7 @@ ${prizes}`;
       // The day's taste as the game's Pokéblock of it (its rainbow one for all tastes), the taste named on hover
       const taste = () => {
         const k = f.day.taste, n = esc(t.btTastes[k] || k), fl = NS.CONFIG.TASTES?.FLAVORS?.[k], id = k === 'all' ? 'mystery-candy' : fl ? `taste-${fl}` : '';
-        return id ? `<img class="cc-btic" src="${esc(itemSrc(id))}" width="16" height="16" alt="${n}" title="${n}">` : n;
+        return id ? `<img class="cc-btic" src="${esc(itemSrc(id))}" alt="${n}" title="${n}">` : n;
       };
       sub = f.day ? [t.btBloc, taste(), f.played ? t.btPlayed : f.runs ? t.btRunsToday(f.runs, f.per) : ''].filter(Boolean).join(' · ') : '';
     } else if (f.kind === 'candy') {
@@ -17923,7 +20496,7 @@ ${prizes}`;
       icon = f.form ?? f.boss; shiny = true; name = f.boss != null ? nameOf(f.form ?? f.boss) : here;
       // Before the day's boss is known, the raid's picture on the game's Event page
       if (icon == null) img = 'assets/ui/shiny-charm.png';
-      const ball = () => { const n = esc(itemName('master-ball')); return `<span class="cc-btball"><img src="${esc(itemSrc('master-ball'))}" width="16" height="16" alt="${n}" title="${n}">${f.pity >= C.PITY - 1 ? t.btRaidPityReady : `${f.pity}/${C.PITY}`}</span>`; };
+      const ball = () => { const n = esc(itemName('master-ball')); return `<span class="cc-btball"><img src="${esc(itemSrc('master-ball'))}" alt="${n}" title="${n}">${f.pity >= C.PITY - 1 ? t.btRaidPityReady : `${f.pity}/${C.PITY}`}</span>`; };
       sub = [f.boss != null ? here : '', f.done ? t.btRaidDone : f.tries ? t.btRaidTries(f.tries) : '', !f.done && f.pity ? ball() : ''].filter(Boolean).join(' · ');
     } else if (f.kind === 'wb') {
       // Arceus: the day of its shield, the day's boost and today's attacks left
@@ -17949,14 +20522,17 @@ ${prizes}`;
     if (idle) sub = t.btNoDay;
     // A fight waiting its turn in Work out all says so
     const busy = btBusy(f), off = btOff(f), queued = !job && !!btAll && btAll.keys.indexOf(f.key) > btAll.at;
+    // Worked out already, doing it again is the small arrow, which leaves the eye to the chance to win
+    const again = r && !r.failed && !r.update, dead = btJob || btAll || off ? ' disabled' : '';
     const btn = idle ? '' : job ? `<button type="button" class="cc-radd" data-bt-stop>${t.btStop}</button>`
       : queued ? `<button type="button" class="cc-radd" disabled>${t.btQueued}</button>`
-      : `<button type="button" class="cc-radd" data-bt-calc="${esc(f.key)}"${btJob || btAll || off ? ' disabled' : ''}>${r && !r.failed && !r.update ? t.btRecalc : t.btCalc}</button>`;
+      : again ? `<button type="button" class="cc-iconbtn" data-bt-calc="${esc(f.key)}"${dead} title="${esc(t.btRecalc)}" aria-label="${esc(t.btRecalc)}">${ico('reset')}</button>`
+      : `<button type="button" class="cc-radd" data-bt-calc="${esc(f.key)}"${dead}>${t.btCalc}</button>`;
     // A ✦ step's queue button (toggleCx): the queue puts in its best team and fights it until the catch; a legend zone's
     // or a roaming legend's, as on the Pokédex (queueBtn): the queue goes into the zone once it is open, or to the
     // chapter the legend is in, until it is caught
     const cxOn = f.kind === 'elite' && f.tier === BT_CHROMA ? cxQueued(f.id) : null;
-    const qBtn = cxOn != null ? `<button type="button" class="cc-radd cc-qadd${cxOn ? ' cc-in' : ''}" data-cx-add="${f.id}" aria-pressed="${cxOn}" title="${esc(cxOn ? t.aRemove : t.cxAdd)}">${ico(cxOn ? 'check' : 'plus')}${cxOn ? t.dexIn : t.dexAdd}</button>`
+    const qBtn = cxOn != null ? addBtn(`data-cx-add="${f.id}"`, cxOn, t.cxAdd)
       : f.kind === 'zone' || f.kind === 'roam' ? queueBtn(f.foe) : '';
     // A Legendary Mega Raid's steps as the game's reward track lays them out, each to be worked out, the one picked
     // marked: those beaten ticked (the capture made, an Elite tier beaten, the shiny caught), the one being worked out
@@ -17986,7 +20562,7 @@ ${prizes}`;
     else if (f.kind === 'tower' && r) {
       // The run under way, then a fresh one: the floors cleared on average; on hover the runs with the lowest and
       // highest, and where it starts from. Then the Tower's bans (btTowerBanHTML)
-      const score = (x) => `<b class="cc-btp cc-okc" title="${esc(`${t.btTowerRuns(x.n, Math.round(x.floor), x.lo, x.hi)} · ${t.btTowerFrom(x.from, x.left)}`)}">${esc(t.btFloor(Math.round(x.floor)))}</b>`;
+      const score = (x) => `<b class="cc-btp cc-okc" title="${esc(`${t.btTowerRuns(x.n, Math.round(x.floor), x.lo, x.hi)} · ${t.btTowerFrom(x.from, x.left)}`)}">${tryNum(t.btFloor(Math.round(x.floor)))}</b>`;
       const line = (label, x) => btLineHTML(label, score(x), '<span></span>'), ban = btTowerBanHTML(f, r, score);
       body = r.closed ? `<div class="cc-btc">${t.btTowerNo}</div>` : `<div class="cc-btg">${r.cont ? line(t.btTowerCont, r.cont) : ''}${line(t.btTowerFresh, r.fresh)}${ban.rows}</div>${ban.notes}`;
     }
@@ -18050,8 +20626,8 @@ ${prizes}`;
     // What the time away brings there, where the game is at it before the fight is worked out too
     folds = castRowHTML(f, job ? null : r) + folds;
     // A gym's leader's team, its levels on the sprites, under the level cap there while it is ahead, heading the rows
-    if (f.kind === 'gym') rows = btLineHTML(t.btFoeTeam, f.next ? `<span class="cc-btl">${esc(t.btCap(f.cap))}</span>` : '', `<span class="cc-ugsp">${btGymTeam(f).map(([id, lv]) => `<span class="cc-pic" title="${esc(`${rawName(id)} Lv.${lv}`)}">${spr(id, 30, 26)}<i class="cc-lvb">${lv}</i></span>`).join('')}</span>`) + rows;
-    return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${img ? `<img src="${esc(img)}" width="28" height="28" alt=""${imgTip ? ` title="${esc(imgTip)}"` : ''}>` : icon != null ? spr(icon, 32, 28, shiny) : ''}</span>${badge}<span class="cc-btname"><b>${name}</b><small>${sub}</small></span>${qBtn}${btn}</div>${steps}${rows ? `<div class="cc-btg">${rows}</div>` : ''}${body}${folds}</div>`;
+    if (f.kind === 'gym') rows = btLineHTML(t.btFoeTeam, f.next ? `<span class="cc-btl">${esc(t.btCap(f.cap))}</span>` : '', `<span class="cc-ugsp">${btGymTeam(f).map(([id, lv]) => `<span class="cc-pic" title="${esc(`${rawName(id)} Lv.${lv}`)}">${spr(id, 44, 42)}<i class="cc-lvb">${lv}</i></span>`).join('')}</span>`) + rows;
+    return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${img ? `<img${img.startsWith('assets/trainers/') ? ' class="cc-bthead"' : ''} src="${esc(img)}" alt=""${imgTip ? ` title="${esc(imgTip)}"` : ''}>` : icon != null ? spr(icon, 44, 42, shiny) : ''}</span><span class="cc-btname"><b>${name}${badge}</b>${sub && `<small class="cc-line" title="${stay ? esc(stay) : lineTip(sub)}">${lineBits(sub)}</small>`}</span>${qBtn}${btn}</div>${steps}${rows ? `<div class="cc-btg">${rows}</div>` : ''}${body}${folds}</div>`;
   }
   // Apply for a team (which: the best, or a gym planner's trained one; with bans, Apply bans), waiting for the fight, run
   // or raid under way and for Pokémon out on an expedition, saying why on hover
@@ -18106,7 +20682,7 @@ ${prizes}`;
     const pic = (m) => {
       const was = btMon(m.uid), from = Math.min(cap, +was?.level || cap), up = cap - from;
       const tip = `${was && was.id !== m.id ? t.btEvolved(rawName(was.id), rawName(m.id)) : rawName(m.id)} Lv.${from}${up ? ` → ${cap}` : ''}`;
-      return `<span class="cc-pic" title="${esc(tip)}">${spr(m.id, 30, 26, !!m.shiny)}${shinyBadge(m)}${rankBadge(rankOf(m))}${up ? `<i class="cc-lvb cc-lvup">+${up}</i>` : ''}</span>`;
+      return `<span class="cc-pic" title="${esc(tip)}">${spr(m.id, 44, 42, !!m.shiny)}${shinyBadge(m)}${rankBadge(rankOf(m))}${up ? `<i class="cc-lvb cc-lvup">+${up}</i>` : ''}</span>`;
     };
     const row = (label, y, end = '', near = '') => btLineHTML(esc(label), btScoreHTML(f, y) + near, `<span class="cc-ugsp">${y.mons.filter(Boolean).map(pic).join('')}</span>`, end);
     const base = 'was' in r ? r.was : r.now, inPlace = !!r.now && key(r.now) === key(x), dup = bestShown && key(r.best) === key(x);
@@ -18122,7 +20698,7 @@ ${prizes}`;
     if (!r.trained) return '';
     const how = (c) => (c.how.k === 'spot' ? spotText(c.how.s) : howMethodText(c.how)) + (c.chance ? ` · ${t.btCatchRate(Math.round(100 * c.chance))}` : '');
     const name = (x) => esc(x.mon.id === x.id ? rawName(x.id) : t.btEvolved(rawName(x.id), rawName(x.mon.id)));
-    const item = (x, sub, tag = '', more = '') => `<span class="cc-pic">${spr(x.id, 30, 26)}</span><span class="cc-btpn"><b>${name(x)}${tag}</b>${sub ? `<small title="${esc(sub)}">${esc(sub)}</small>` : ''}</span><span class="cc-btk">${btScoreHTML(f, x, more)}</span>`;
+    const item = (x, sub, tag = '', more = '') => `<span class="cc-pic">${spr(x.id, 44, 42)}</span><span class="cc-btpn"><b>${name(x)}${tag}</b>${sub ? `<small title="${esc(sub)}">${esc(sub)}</small>` : ''}</span><span class="cc-btk">${btScoreHTML(f, x, more)}</span>`;
     const sec = (head, items) => `<div class="cc-btsec"><div class="cc-btsh">${head}</div><div class="cc-btpk">${items}</div></div>`;
     let h = '';
     if (!r.full) h += r.catches?.length ? sec(t.btCatchHead, r.catches.map((c) => item(c, how(c), '', t.btGain(Math.round((100 * c.gain) / Math.max(1, c.n))))).join('')) : `<div class="cc-btc">${t.btCatchNone}</div>`;
@@ -18137,16 +20713,16 @@ ${prizes}`;
     if (!d?.lane.length) return '';
     const tile = (x) => {
       const on = x.reg === d.drawn, where = t.btRaid(regionName(x.reg));
-      return `<span${on ? ' class="cc-sel"' : ''} title="${esc(`${rawName(x.form)} · ${where}`)}">${spr(x.form, 30, 26, true)}<span><b>${nameOf(x.form)}</b><small>${shinyHeldMark(x.boss)}${esc(where)}${on ? ` · ${t.btDrawn}` : ''}</small></span></span>`;
+      return `<span${on ? ' class="cc-sel"' : ''} title="${esc(`${rawName(x.form)} · ${where}`)}">${spr(x.form, 44, 42, true)}<span><b>${nameOf(x.form)}</b><small>${shinyHeldMark(x.boss)}${esc(where)}${on ? ` · ${t.btDrawn}` : ''}</small></span></span>`;
     };
     const sub = [t.btDrawSub(d.lane.length), d.rerolled ? t.btDrawRerolled : d.reroll ? t.btDrawReroll : ''].filter(Boolean).join(' · ');
-    return `<div class="cc-bt"><div class="cc-bth" title="${esc(t.btDrawTip)}"><span class="cc-sp"><img src="assets/ui/shiny-charm.png" width="28" height="28" alt=""></span><span class="cc-btname"><b>${t.btDraw}</b><small>${sub}</small></span></div><div class="cc-draw">${d.lane.map(tile).join('')}</div></div>`;
+    return `<div class="cc-bt"><div class="cc-bth" title="${esc(t.btDrawTip)}"><span class="cc-sp"><img src="assets/ui/shiny-charm.png" alt=""></span><span class="cc-btname"><b>${t.btDraw}</b><small>${sub}</small></span></div><div class="cc-draw">${d.lane.map(tile).join('')}</div></div>`;
   }
   // The raids the game has yet to load today (no boss until its Event page is opened), as one card in their place: how
   // many, and what loads them
   function btRaidsIdleHTML(n) {
     const t = T();
-    return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp"><img src="assets/ui/shiny-charm.png" width="28" height="28" alt=""></span><span class="cc-btname"><b>${t.btRaidsIdle(n)}</b><small>${t.btRaidsLoad}</small></span></div></div>`;
+    return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp"><img src="assets/ui/shiny-charm.png" alt=""></span><span class="cc-btname"><b>${t.btRaidsIdle(n)}</b><small>${t.btRaidsLoad}</small></span></div></div>`;
   }
   // Arceus with no fight to work out, as the game's Event page still shows it: caught this edition, the capture over
   // or the shield held, each with when the next edition starts, or the first edition to come once the game shows it;
@@ -18163,7 +20739,7 @@ ${prizes}`;
     } else if (st.phase === 'capture' && !caught) sub = t.btWbCap(ugHM(st.captureEnd - gameNow()));
     else if (!st.next) return '';
     else sub = (caught ? t.btWbCaught : st.phase === 'gone' ? t.btWbGone : t.btWbOver)(weekdayAt(st.next));
-    return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${spr(493, 32, 28)}</span><span class="cc-btname"><b>${nameOf(493)}</b><small>${esc(sub)}</small></span></div></div>`;
+    return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${spr(493, 44, 42)}</span><span class="cc-btname"><b>${nameOf(493)}</b><small>${esc(sub)}</small></span></div></div>`;
   }
   // The Battles page: tabs for the kinds of fight (the game's Event page as one, the chapters' Mega Raids as one, the
   // roaming legends after the legend zones) and, for legends and Elite legends, for the regions in the game's order,
@@ -18175,7 +20751,7 @@ ${prizes}`;
     const lone = mainLone(fights), was = lone ? `<div class="cc-bt"><div class="cc-btg">${btBackRow(lone.team, btBackHTML(''))}</div></div>` : '';
     if (!views.length) return `${was && `<div class="cc-sec">${was}</div>`}<div class="cc-sec cc-empty">${t.btNone}</div>`;
     const view = views.includes(btView) ? btView : views[0], job = btJob ? fights.find((f) => f.key === btJob.key) : null;
-    const seg = (cls, attr, items, sel) => `<div class="cc-seg cc-wide cc-turns${cls}" role="group">${items.map(([k, label, busy]) => `<button type="button" ${attr}="${esc(k)}"${k === sel ? ' class="cc-sel"' : ''}${busy ? ' data-busy' : ''}>${label}</button>`).join('')}</div>`;
+    const seg = (cls, attr, items, sel) => `<div class="cc-seg cc-wide cc-turns${cls}" role="group">${items.map(([k, label, busy]) => `<button type="button" ${attr}="${esc(k)}"${k === sel ? ' class="cc-sel"' : ''} aria-pressed="${k === sel}"${busy ? ' data-busy' : ''}>${label}</button>`).join('')}</div>`;
     let list = fights.filter((f) => kindOf(f) === view), regs = '';
     if (view === 'zone' || view === 'elite') {
       // The region picked last, else the one you are in, else the first
@@ -18218,7 +20794,7 @@ ${prizes}`;
 
   // ---- Training tried out, on a fight's card ----
   // A figure with its unit small beside it: the digits in the game's font, the words in the panel's
-  const tryNum = (text) => esc(text).replace(/\d[\d.]*%?/g, (n) => `<i>${n}</i>`);
+  const tryNum = (text) => esc(text).replace(/\d(?:[\d.,]*\d)?%?/g, (n) => `<i>${n}</i>`);
   // The minutes a catch takes on average, at the game's rate of one Ball a win; the wins an hour
   const tryCatchMs = (r) => (btRunSecs(tryPer(r)) * 1000) / (cxPct() / 100);
   const tryHourly = (r) => Math.round((36000 / btRunSecs(tryPer(r)))) / 10;
@@ -18226,12 +20802,17 @@ ${prizes}`;
   const tryFarPct = (r) => (r.far < 0.9 ? Math.round(100 * r.far) : Math.round(1000 * r.far) / 10);
   const tryCatches = (f) => f.tier === BT_CHROMA || f.tier === BT_MCAP;
   // A Pokémon as changed: its sprite with its rank, a spark when shiny, and its level when it is not at the top
-  const tryPic = (m) => `<span class="cc-pic">${spr(m.id, 32, 28, !!m.shiny)}${shinyBadge(m)}${rankBadge(m.rank || 0)}${m.level < NS.CONFIG.MAX_LEVEL ? `<i class="cc-lvb">${m.level}</i>` : ''}</span>`;
+  const tryPic = (m) => `<span class="cc-pic">${spr(m.id, 44, 42, !!m.shiny)}${shinyBadge(m)}${rankBadge(m.rank || 0)}${m.level < NS.CONFIG.MAX_LEVEL ? `<i class="cc-lvb">${m.level}</i>` : ''}</span>`;
   // What it is in words: level, rank, shininess (bare: its badges and settings show those two already) and the stats its
   // tastes raise and lower
   function trySays(m, bare = false) {
     const t = T(), { up, dn } = tryTasteOf(m), pct = (n) => Math.round(100 * n);
     return [`Lv.${m.level}`, !bare && m.rank && t.rankTip(RANKS[m.rank] || m.rank), !bare && m.shiny && t.monShiny, ...up.map(([k, n]) => t.tryUp(t.gtStats[k], pct(n))), dn && t.tryDn(t.gtStats[dn], pct(NS.CONFIG.TASTES.DIS0))].filter(Boolean).join(' · ');
+  }
+  // tryPic in a list's picture column, saying in words what it shows
+  function trySp(m) {
+    const says = esc(trySays(m));
+    return `<span class="cc-sp" role="img" aria-label="${says}" title="${says}">${tryPic(m)}</span>`;
   }
   // The answer: the chance, a win's time, and the time to a catch or the wins an hour of a fight won again and again,
   // as the team is now, with what the team it started from had under each; while neither wins a run, how far they get in
@@ -18255,11 +20836,11 @@ ${prizes}`;
     }).join('')}</div>`;
   }
   // What each of the team does in its runs, under its place, on the core (play.tally): its share of the damage, drawn
-  // against the most of any, and how many of its attacks hit
+  // against the most of any, and how many of its attacks hit; each word over its figure where the card is narrow
   function tryDoesHTML(x) {
     if (x.nf !== BT_CORE_FINAL || !x.slots.length) return '';
-    const t = T(), who = x.res.get(trySig(x.slots))?.who, pct = (v) => Math.round(100 * v), most = Math.max(...(who || []).map((w) => w.share), 0.01);
-    const one = (w) => { const hit = w.hit == null ? '–' : `${pct(w.hit)}%`; return `<div title="${esc(t.tryDoes(pct(w.share), hit))}"><i style="width:${pct(w.share / most)}%"></i><b>${t.tryDealt(pct(w.share))}</b><small>${t.tryHits(hit)}</small></div>`; };
+    const t = T(), who = x.res.get(trySig(x.slots))?.who, pct = (v) => Math.round(100 * v), most = Math.max(...(who || []).map((w) => w.share), 0.01), say = (s) => esc(s).replace(/^(\S+) /, '<em>$1</em>');
+    const one = (w) => { const hit = w.hit == null ? '–' : `${pct(w.hit)}%`; return `<div title="${esc(t.tryDoes(pct(w.share), hit))}"><i style="width:${pct(w.share / most)}%"></i><b>${say(t.tryDealt(pct(w.share)))}</b><small>${say(t.tryHits(hit))}</small></div>`; };
     return `<div class="cc-trydoes">${x.slots.map((_, i) => (who ? one(who[i]) : '<div></div>')).join('')}</div>`;
   }
   // The place picked: its Pokémon, what can be set on it, and what that takes of yours. It is not to be made shiny, or
@@ -18318,7 +20899,7 @@ ${prizes}`;
   }
   // × at the end of one found, which leaves it untrained and finds again; and those left so, each to train again
   const trySkipBtn = (s) => `<button type="button" class="cc-qx" data-try="skip" data-tv="${s.mon.id}" title="${esc(T().trySkip)}" aria-label="${esc(`${rawName(s.mon.id)}: ${T().trySkip}`)}">${ico('x')}</button>`;
-  const trySkipsHTML = () => (trySkip.size ? `<div class="cc-chips cc-tryskips"><span class="cc-btc">${T().trySkips}</span>${[...trySkip].map((id) => `<button type="button" class="cc-chip" data-try="skip" data-tv="${id}" title="${esc(T().trySkipBack)}"><span class="cc-sp">${spr(id, 22, 20)}</span>${nameOf(id)}${ico('x')}</button>`).join('')}</div>` : '');
+  const trySkipsHTML = () => (trySkip.size ? `<div class="cc-chips cc-tryskips"><span class="cc-btc">${T().trySkips}</span>${[...trySkip].map((id) => `<button type="button" class="cc-chip" data-try="skip" data-tv="${id}" title="${esc(T().trySkipBack)}"><span class="cc-sp">${spr(id, 44, 42)}</span>${nameOf(id)}${ico('x')}</button>`).join('')}</div>` : '');
   // What Find what to train found, the best first: each Pokémon of the box with whom it takes the place of, its training
   // and what that takes, what it brings in this fight (the time to a catch it saves, or the wins an hour, the chance, or
   // how far it gets that it adds, or the time of a win it saves) over what that comes to, and Try, which puts it in the
@@ -18340,7 +20921,7 @@ ${prizes}`;
     const row = (it, n) => {
       const s = it.slots[it.i], was = F.team[it.i], r = it.r, on = trySig(it.slots) === sig, [more, makes] = gain(r, F.ref);
       const place = !was ? t.tryJoins : was.mon.uid === s.mon.uid ? t.tryIn : t.tryFor(tryMon(was).id === tryMon(s).id ? null : rawName(tryMon(was).id));
-      return `<li><span class="cc-sp">${tryPic(tryMon(s))}</span><span class="cc-btname"><b>${tryName(s)}</b><small>${esc(place)}</small></span>`
+      return `<li>${trySp(tryMon(s))}<span class="cc-btname"><b>${tryName(s)}</b><small>${esc(place)}</small></span>`
         + `<span class="cc-btk" title="${esc(t.btWon(r.wins, r.n))}"><b class="cc-okc">${tryNum(more)}</b><span class="cc-btt">${esc(makes)}</span></span>`
         + `<small class="cc-trytake">${tryGrows(s).map((g) => `<span class="cc-tryc">${esc(g)}</span>`).join('')}${tryCostHTML(s)}</small>`
         + `<button type="button" class="cc-radd${on ? ' cc-in' : ''}" data-try="use" data-tv="${n}" aria-pressed="${on}">${on ? ico('check') : ''}${on ? t.tryUsed : t.tryUse}</button>${trySkipBtn(s)}</li>`;
@@ -18358,7 +20939,7 @@ ${prizes}`;
     const when = tryCatches(f) ? `${t.tryCatch} ${ugHM(tryCatchMs(r))}` : tryAgain(f) ? t.tryPerHour(tryHourly(r)) : '';
     const row = (s) => {
       const grows = tryGrows(s), cost = tryCostHTML(s);
-      return `<li><span class="cc-sp">${tryPic(tryMon(s))}</span><span class="cc-btname"><b>${tryName(s)}</b></span>`
+      return `<li>${trySp(tryMon(s))}<span class="cc-btname"><b>${tryName(s)}</b></span>`
         + `<span class="cc-btk">${grows.length ? `<b>${esc(grows[0])}</b>${grows[1] ? `<span class="cc-btt">${esc(grows[1])}</span>` : ''}` : `<span class="cc-okc">${t.tryPlanReady}</span>`}</span>`
         + `${cost ? `<small class="cc-trytake">${cost}</small>` : ''}${grows.length ? trySkipBtn(s) : ''}</li>`;
     };
@@ -18410,16 +20991,17 @@ ${prizes}`;
     const inc = v.incubator.map((e) => {
       const pill = e.shiny === true ? shinyPill : e.shiny === false ? '' : `<span class="cc-pill">${t.eggPending}</span>`;
       const line = `${e.k === null ? '' : `#${e.k} · `}${e.ready ? `<span class="cc-okc">${t.eggReady}</span>` : hm(e.left)}`;
-      return `<li class="cc-qi cc-ri"><span class="cc-sp">${spr(e.id, 32, 28, e.shiny === true)}</span><span class="cc-qn"><b>${nameOf(e.id)}</b><small>${line}</small>${
-        e.ready ? '' : `<div class="cc-bar"><i style="width:${e.pct}%"></i></div>`}</span>${pill}</li>`;
+      return `<li class="cc-qi cc-ri"><span class="cc-sp">${spr(e.id, 44, 42, e.shiny === true)}</span><span class="cc-qn"><b>${nameOf(e.id)}</b><small>${line}</small></span>${pill}<div class="cc-bar"><i style="width:${e.pct}%"></i></div></li>`;
     }).join('');
-    let h = card(t.eggInc, v.hatched ? t.eggHatched(num(v.hatched)) : '', inc ? `<ol class="cc-q">${inc}</ol>` : `<div class="cc-empty">${t.eggIncEmpty}</div>`, helpBtn('eggs'));
+    // An empty incubator has no card: the page's help goes to the next egg's, its count to the last one drawn here
+    const hatched = v.hatched ? t.eggHatched(num(v.hatched)) : '', help = helpBtn('eggs');
+    let h = inc ? card(t.eggInc, hatched, `<ol class="cc-q">${inc}</ol>`, help) : '';
 
-    if (!v.nextEgg) h += card(t.eggNext, '', `<div class="cc-empty">${t.eggNoParent}</div>`);
+    if (!v.nextEgg) h += card(t.eggNext, inc ? '' : hatched, `<div class="cc-empty">${t.eggNoParent}</div>`, inc ? '' : help);
     else {
       const e = v.nextEgg, meta = [v.gifts ? t.eggGifts(v.gifts) : '', v.charges ? t.eggBerry(v.charges) : ''].filter(Boolean).join(' · ');
       h += card(t.eggNext, meta, `<div class="cc-eggno"><b class="cc-big">#${e.k}</b></div><ol class="cc-q">${
-        row(spr(e.species, 32, 28, !!e.shiny), nameOf(e.species), t.eggFrom(nameOf(e.parent)), e.shiny ? shinyPill : '')}</ol>`);
+        row(spr(e.species, 44, 42, !!e.shiny), nameOf(e.species), t.eggFrom(nameOf(e.parent)), e.shiny ? shinyPill : '')}</ol>`, inc ? '' : help);
       // The next shiny egg of each tier, in its tier's colour, with what it takes in its tooltip
       if (!v.server) {
         const key = v.tiers.map((k, i) => `<div title="${esc(t.eggTierTips[i])}"><span><i class="cc-et${i}"></i>${t.eggTiers[i]}</span><b>${k == null ? '—' : `#${k}`}</b></div>`).join('');
@@ -18431,15 +21013,15 @@ ${prizes}`;
     if (v.later.length) {
       const cells = v.later.map((e) => {
         const tip = `#${e.k} · ${rawName(e.species)} · ${t.eggFrom(rawName(e.parent))}${e.tier >= 0 ? ` · ${t.eggTierTips[e.tier]}` : ''}`;
-        return `<span class="cc-cell cc-eggcell${e.shiny ? ' cc-eggshiny' : ''}" title="${esc(tip)}">${spr(e.species, 30, 26, !!e.shiny)}${
+        return `<span class="cc-cell cc-eggcell${e.shiny ? ' cc-eggshiny' : ''}" title="${esc(tip)}">${spr(e.species, 40, 36, !!e.shiny)}${
           e.tier >= 0 ? `<i class="cc-eggmark cc-et${e.tier}"></i>` : ''}<small>#${e.k}</small></span>`;
       }).join('');
-      h += card(t.eggLater(v.later.length), '', `<div class="cc-grid cc-egggrid">${cells}</div>`);
+      h += card(t.eggLater(v.later.length), inc ? '' : hatched, `<div class="cc-grid cc-egggrid">${cells}</div>`);
     }
     // Battle Tower eggs: the shiny each hatches, those waiting in the order they open, then this week's still to win
     const tower = towerEggs();
     if (tower?.length) {
-      const rows = tower.map((e) => row(spr(e.id, 32, 28, true), nameOf(e.id), e.won ? t.twEggWaiting : t.twEggAt(e.f), shinyPill)).join('');
+      const rows = tower.map((e) => row(spr(e.id, 44, 42, true), nameOf(e.id), e.won ? t.twEggWaiting : t.twEggAt(e.f), shinyPill)).join('');
       h += card(t.twEggs, '', `<ol class="cc-q">${rows}</ol>`, helpBtn('twEggs'));
     }
     return h;
@@ -18475,13 +21057,14 @@ ${prizes}`;
     });
     for (let i = olds.length - 1; i >= news.length; i--) olds[i].remove();
   }
-  // The queue's first entry still to get, for the status bar while nothing runs: its name, and where it is caught now
-  function queueNext() {
+  // The queue's first entry still to get, for the status bar: its name, and where it is caught now; brief, the chapter
+  // alone, without its region
+  function queueNext(brief = false) {
     const e = queue.find((x) => !isDone(x));
     if (!e) return '';
     if (e.gem || e.cx) return qName(e);
     const on = (queuePlan().idx.get(qKey(e)) || []).filter((r) => r.on), here = ADV().chapter;
-    return qName(e) + (on.some((r) => r.ch === here) ? ` ${T().offHere}` : on.length ? ` · ${spotWhere(on[0])}` : '');
+    return qName(e) + (on.some((r) => r.ch === here) ? ` ${T().offHere}` : on.length ? ` · ${brief ? chapterName(on[0].ch) : spotWhere(on[0])}` : '');
   }
   // A replay's next move in the run under way, read as its tick reads it: the next target ahead (after targets), the
   // next item step that counts (after items), or the steps left to the set step (at step N); '' when nothing is ahead
@@ -18510,8 +21093,9 @@ ${prizes}`;
     try { if (!waiting) pending = queue.filter((e) => !isDone(e)).length; } catch {}
     const title = shiny ? t.modeShiny : mode ? t.modes[replay ? 'replay' : mode] : running ? extras.map((k) => t.extras[k]).join(' · ') : was ? t.autoPaused : t.autoOff;
     const resumes = was && [was.mode && t.modes[replayModes.includes(was.mode) ? 'replay' : was.mode], was.shiny && t.modeShiny, resting && t.extras.berries, was.push && t.extras.drops].filter(Boolean).join(' + ');
-    let next = '', hunting = '';
-    try { if (!running && !was && !waiting && pending) next = t.offNext(pending, queueNext()); } catch {}
+    // Off, the line names the queue's next in brief; how many wait and its region are on hover
+    let next = '', whole = '', hunting = '';
+    try { if (!running && !was && !waiting && pending) { whole = t.offNext(pending, queueNext()); next = queueNext(true); } } catch {}
     try { if (mode === 'queue' && !waiting) hunting = queueNext(); } catch {}
     const stopped = lockLost() ? t.tabLost : waiting ? '' : !rulesAccepted && running ? t.riskTitle
       : (hunts || extras.includes('berries')) && (adv.paused || document.hidden || catchUpOwed()) ? t.gamePaused : pausedByGuard ? t.paused : '';
@@ -18529,12 +21113,12 @@ ${prizes}`;
     els.run.dataset.owner = lead || (replay ? 'chapter' : 'queue');
     els.run.toggleAttribute('data-notice', !!stopped || fresh || statusKind === 'bad');
     const icon = lead || (replay || replayModes.includes(was?.mode) ? 'map' : 'ball');
-    if (els.stateIcon.dataset.k !== icon) { els.stateIcon.dataset.k = icon; els.stateIcon.innerHTML = pxi(PX[icon], 28); hydrate(els.stateIcon); }
+    if (els.stateIcon.dataset.k !== icon) { els.stateIcon.dataset.k = icon; els.stateIcon.innerHTML = pxi(PX[icon], 32); hydrate(els.stateIcon); }
     const head = esc(title) + (running && shinyAuto && !shiny ? spark() : '');
     if (els.stateTitle.dataset.html !== head) { els.stateTitle.dataset.html = head; els.stateTitle.innerHTML = head; }
     statEl.textContent = detail;
     statEl.hidden = !detail;
-    els.run.title = detail || title;
+    els.run.title = (next && detail === next ? whole : detail) || title;
     const action = running ? t.pause : was ? t.resume : next ? t.modes.queue : '', label = `${running}:${action}`;
     els.power.hidden = !action;
     if (els.power.dataset.label !== label) { els.power.dataset.label = label; els.power.innerHTML = action ? ico(running ? 'pause' : 'play') + esc(action) : ''; }
@@ -18615,8 +21199,7 @@ ${prizes}`;
       part('pace', trackPace);
       part('market', decorateMarket);
       part('training', tryRun);
-      part('drops', trackDrops);
-      part('expedition log', ugRecord);
+      part('drops', trackDrops);   // reads the mining record too (ugRecord)
       part('expedition import', ugFromSync);
       part('main team', mainOut);
       part('coin pusher', pushTick);

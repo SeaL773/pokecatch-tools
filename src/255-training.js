@@ -17,7 +17,7 @@
   const TRY_RACE = { core: [16, [[24, 100], [12, BT_CORE_FINAL]]], port: [4, [[12, 30], [8, BT_FINAL]]] }, TRY_POOL = 14;
   // The box a place is filled from, a page of it at a time: the strongest in the fight first (here), or one of the orders
   // the game's boxes have; the order chosen is kept in the browser
-  const TRY_PAGE = 25, TRY_SORTS = ['here', 'rank', 'stats', 'level', 'dex', 'recent'];
+  const TRY_PAGE = 24, TRY_SORTS = ['here', 'rank', 'stats', 'level', 'dex', 'recent'];
   let trySort = oneOf(store.get('trySort', 'here'), TRY_SORTS, 'here');
   // The species left as they are by what Find what to train finds, for any fight (a Primal's gems can be too hard to
   // get), by id, kept in the browser; they still go in a team as they are

@@ -189,12 +189,14 @@
   }
   // The share more a friend's Pokémon brings on an expedition, by how close you two are
   const ugShare = (m) => { try { return +NS.FriendLend.lootBonus(m) || 0; } catch { return 0; } };
-  // An expedition's loot (ugTally) as the game pays it: with a friend's Pokémon along, that friend's share more money,
-  // shards and items (s.fb, up to a half as collecting checks it), each amount the likeliest, as the part of a piece left
-  // over is drawn on collecting
+  // How many times its money, shards and items an expedition pays: with a friend's Pokémon along, that friend's share more
+  // (s.fb, up to a half as collecting checks it)
+  const ugTimes = (s) => (s.fb > 0 && s.fb <= 0.5 ? 1 + s.fb : 1);
+  // An expedition's loot (ugTally) as the game pays it, each amount the likeliest, as the part of a piece left over is
+  // drawn on collecting
   function ugPaid(s, sum) {
-    if (!(s.fb > 0 && s.fb <= 0.5)) return sum;
-    const more = (n) => Math.round(n * (1 + s.fb));
+    const by = ugTimes(s), more = (n) => Math.round(n * by);
+    if (by === 1) return sum;
     return { ...sum, money: more(sum.money), shards: more(sum.shards), items: Object.fromEntries(Object.entries(sum.items).map(([id, n]) => [id, more(n)])) };
   }
   // The loot of floors from..to added up as the game pays it out

@@ -28,7 +28,7 @@
     // A small win shows its three symbols as the game draws them
     const three = (kind, s) => {
       const x = SLOT_ICON[kind], mon = typeof x === 'number';
-      const icon = mon ? spr(x, s, s) : `<img src="${esc(itemSrc(x))}" width="${s}" height="${s}" alt="">`;
+      const icon = mon ? spr(x, 28, 28) : `<img src="${esc(itemSrc(x))}" width="${s}" height="${s}" alt="">`;
       return `<span class="cc-jsym" title="${esc(`${mon ? rawName(x) : itemName(x)} ×3`)}">${icon.repeat(3)}</span>`;
     };
     // Cards, or on a phone one row a bet (the stylesheet shows one of the two); the bet that pays the most in gold
@@ -45,11 +45,11 @@
       const cls = [afford ? '' : 'cc-poor', best?.m === m ? 'cc-top' : ''].filter(Boolean).join(' ');
       const tip = best?.m === m ? ` title="${esc(t.slBest(num(best.k), big(best.cost * bet), big(best.coins)))}"` : '';
       cards.push(`<div class="cc-bet${cls ? ` ${cls}` : ''}"${tip}><div class="cc-bet-h"><b>×${m}</b><span>${t.slCost(big(bet * m))}</span></div>
-${jack(L7, f.seven, afford)}${jack(LBAR, f.bar, afford)}${jack(f.small ? three(f.small.kind, 18) : LSM, f.small, afford, won)}<div class="cc-bet-f"${outTip}>${t.slAfford(big(afford), out)}</div></div>`);
+${jack(L7, f.seven, afford)}${jack(LBAR, f.bar, afford)}${jack(f.small ? three(f.small.kind, 18) : LSM, f.small, afford, won)}<div class="cc-bet-f"${outTip}><span>${t.slAffordH}</span><span>${t.slTimes(big(afford))}</span>${out ? `<span>${t.slPaysH}</span><b>${t.slCoins(out)}</b>` : ''}</div></div>`);
       rows.push(`<tr${cls ? ` class="${cls}"` : ''}${tip}><th>×${m}</th>${cell(f.seven, afford)}${cell(f.bar, afford)}${cell(f.small, afford, won, f.small ? three(f.small.kind, 14) : '')}<td>${big(afford)}</td><td${outTip}>${out ?? '—'}</td></tr>`);
     }
     const table = `<table class="cc-btab"><thead><tr><th></th><th>${L7}</th><th>${LBAR}</th><th>${LSM}</th><th>${t.slAffordH}</th><th>${t.slPaysH}</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.slWallet(big(money), big(coins))}</span><span class="cc-meta cc-btab-cost">${t.slTabCost(num(bet))}</span>${helpBtn('slots')}</div><div class="cc-bets">${cards.join('')}</div>${table}</div>`;
+    return `<div class="cc-sec"><div class="cc-label"><span class="cc-wallet">${t.slWallet(big(money), big(coins))}</span><span class="cc-meta cc-btab-cost">${t.slTabCost(num(bet))}</span>${helpBtn('slots')}</div><div class="cc-bets">${cards.join('')}</div>${table}</div>`;
   }
   // The prizes the pachinko gave, by the game's own count (only its prizes add to casino.n.items), the best tier
   // first; then one grid: the next kept balls, and after a gap the good prizes further on
@@ -66,8 +66,8 @@ ${jack(L7, f.seven, afford)}${jack(LBAR, f.bar, afford)}${jack(f.small ? three(f
     const cell = (b) => `<span class="cc-cell${b.top ? ' cc-top' : b.stone ? ' cc-stone' : ''}" title="${esc(`${t.pcAt(b.at)} · ${name(b)}`)}">${icon(b)}<small>${b.at}</small></span>`;
     const later = f.top.filter((b) => b.at > f.next.length);
     const cells = f.next.map(cell).join('') + (later.length ? `<span class="cc-cellgap" aria-hidden="true">…</span>${later.map(cell).join('')}` : '');
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.pcWon}</span><span class="cc-meta">${t.pcBalls(num(f.boxes))}</span></div>${haul ? `<div class="cc-ugl">${haul}</div>` : `<div class="cc-empty">${t.pcWonNone}</div>`}</div>
-<div class="cc-sec"><div class="cc-label"><span>${t.pcNext}</span>${helpBtn('pachi')}</div><div class="cc-grid">${cells}</div></div>`;
+    const stats = haul || f.boxes ? `<div class="cc-sec"><div class="cc-label"><span>${t.pcWon}</span><span class="cc-meta">${t.pcBalls(num(f.boxes))}</span></div>${haul ? `<div class="cc-ugl">${haul}</div>` : ''}</div>\n` : '';
+    return `${stats}<div class="cc-sec"><div class="cc-label"><span>${t.pcNext}</span>${helpBtn('pachi')}</div><div class="cc-grid">${cells}</div></div>`;
   }
   // The coin pusher: whether the landing is exact, what the pusher paid back by the game's own count, the drops and the
   // goals, the prizes on the table (sure once past the fences), and the prizes to come with the medals until each, the
@@ -126,8 +126,7 @@ ${lost ? `<div class="cc-sub cc-warn">${t.puSync}</div>` : s || recovering ? '' 
       const items = f.items.slice().sort((a, b) => b.y - a.y);
       const shown = items.filter((it) => !named.some((g) => g.on && g.o === it.o));
       // Each with where it stands under its name and its odds once worked out; one not settled yet can be made a goal
-      const table = shown.length ? shown.map((it) => row(it, `${pill(it)}${it.fate ? '' : chance(it.o)}`, it.fate ? '' : goalBtn(pushKey(it)))).join('')
-        : items.length ? '' : `<div class="cc-empty">${t.puNoPrize}</div>`;
+      const table = shown.map((it) => row(it, `${pill(it)}${it.fate ? '' : chance(it.o)}`, it.fate ? '' : goalBtn(pushKey(it)))).join('');
       // Work out odds: for the prizes not settled yet, on the live table in sync
       const active = o && !o.error && o.done < o.runs, open = !!tb && items.some((it) => !it.fate), synced = open && pushOddsReady(tb, pushGameQty());
       const calc = open ? `<button type="button" class="cc-radd cc-podds" data-push-odds${active || !synced ? ' disabled' : ''}>${active ? t.puCalcing : t.puOdds}</button>` : '';
@@ -140,8 +139,8 @@ ${lost ? `<div class="cc-sub cc-warn">${t.puSync}</div>` : s || recovering ? '' 
       const tops = f.top.filter((p) => !named.some((g) => !g.on && g.n === p.n)).map((p) => row(p, t.puAt(p.n, big(p.at)), goalBtn(pushKey(p))));
       if (f.mega && !pushGoals.includes(f.mega.id)) tops.unshift(row({ id: f.mega.id }, `${t.puIn(big(f.mega.at))}${f.mega.shiny ? ` · ${t.puShiny}` : ''}`, goalBtn(f.mega.id)));
       const anyTop = f.top.length || f.mega;
-      prizes = `<div class="cc-sec"><div class="cc-label"><span>${t.puOnTable}</span>${calc}</div>${table}${estimate ? `<div class="cc-sub">${esc(estimate)}</div>` : ''}</div>
-<div class="cc-sec"><div class="cc-label"><span>${t.puNext}</span><span class="cc-meta">${t.puNextIn(big(f.need - f.gauge))}</span></div><div class="cc-grid">${cells}</div>
+      const onTable = table || calc || estimate ? `<div class="cc-sec"><div class="cc-label"><span>${t.puOnTable}</span>${calc}</div>${table}${estimate ? `<div class="cc-sub">${esc(estimate)}</div>` : ''}</div>\n` : '';
+      prizes = `${onTable}<div class="cc-sec"><div class="cc-label"><span>${t.puNext}</span><span class="cc-meta">${t.puNextIn(big(f.need - f.gauge))}</span></div><div class="cc-grid">${cells}</div>
 ${tops.length || !anyTop ? `<div class="cc-psub">${t.puTop}</div>${tops.length ? tops.join('') : `<div class="cc-empty">${t.puNoTop(PUSH_SCAN)}</div>`}` : ''}</div>`;
     }
     return `<div class="cc-sec">${body}${stats}</div>

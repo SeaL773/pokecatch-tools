@@ -104,7 +104,7 @@
         return (form !== id ? `→ ${esc(rawName(form))} ` : '') + (shinyPicks.has(form) ? ico('check') : noHunt(id) ? T().qNoHunt : shinyHeld(id) ? T().shOwned : '');
       };
       const can = (id) => (tab === 'shiny' ? !noHunt(id) || shinyPicks.has(id) : !noHunt(id) && !evolveHeld(id));
-      sugEl.innerHTML = hits.map((id) => `<button class="cc-sug" type="button"${can(id) ? ` data-add="${id}"` : ' disabled'}><span class="cc-sp">${spr(id, 26, 22)}</span>${nameOf(id)}<small>${label(id)}</small></button>`).join('');
+      sugEl.innerHTML = hits.map((id) => `<button class="cc-sug" type="button"${can(id) ? ` data-add="${id}"` : ' disabled'}><span class="cc-sp">${spr(id)}</span>${nameOf(id)}<small>${label(id)}</small></button>`).join('');
       sugEl.hidden = false;
       hydrate(sugEl);
     };
@@ -136,7 +136,7 @@
   function stoneCatchGo(gem, shiny) {
     const u = stoneUse(gem, shiny);
     if (u?.k !== 'need') return;
-    if (shiny) { if (u.pick != null && !u.picked) toggleShinyPick(u.pick); } else if (u.add != null && !u.queued) addToQueue(u.add);
+    if (shiny) { if (u.pick != null) toggleShinyPick(u.pick); } else if (u.add != null && !u.queued) addToQueue(u.add);
   }
   // The game's Pokédex card adds or removes the form the queue hunts for its species; a Mega or a pattern only trades give
   // has nothing to hunt, nor has a species a form you hold evolves into, never met itself, unless it is queued already

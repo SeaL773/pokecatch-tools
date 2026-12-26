@@ -474,6 +474,8 @@
     } catch { return null; }
   }
   const cond = (k) => { try { const c = NS.DAYTIME.cond(k); return { icon: c.icon, name: condName(k, c.name) }; } catch { return { icon: '', name: k }; } };
+  // The game's own text without its emoji, for a line of the panel's pixel type
+  const noEmoji = (s) => s.replace(/\p{Extended_Pictographic}\ufe0f?\s*/gu, '');
   const weatherInfo = (k) => { try { const i = NS.WEATHER.info(k); return { key: k, icon: i.icon, name: condName(k, i.name) }; } catch { return { key: k, ...cond(k) }; } };
 
   // ---------- Phenomena: rustling grass, dust clouds, passing shadows, rippling water ----------

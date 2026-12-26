@@ -330,14 +330,28 @@
   // An expedition counts once it is over (back, or recalled), by its id, with the floors the game credits it as it is
   // collected (ugSettled). It is kept as a run under the game day it left on (Underground.dayKey: days turn at midnight
   // Paris time, as the day's expeditions do) with its Pokémon (each with the rank it went at), floors, tunnel, start
-  // floor and time, the last UG_LOG_RUNS of them; and its Pokémon as a team (by their uids, in any order, for this
-  // trainer) keep that team's deepest floor, with the tunnel, start floor and day of that run, and how many times the
-  // team went. Collecting takes it out of its bay, so it is read on each look and once more just before the game's
-  // Collect button acts. A record from before runs were kept starts them from each team's deepest run; one from before
-  // ranks were kept has none (0).
+  // floor, time and what it brought, the last UG_LOG_RUNS of them; and its Pokémon as a team (by their uids, in any order,
+  // for this trainer) keep that team's deepest floor, with the tunnel, start floor and day of that run, and how many times
+  // the team went. What it brought is worked out as it comes back and set to what the game paid once it is collected
+  // (ugTook). A Mega Stone from a Supreme Geode goes under the day it was opened. A record from before runs were kept
+  // starts them from each team's deepest run; one from before ranks were kept has none (0).
   const UG_LOG_TEAMS = 40, UG_LOG_SEEN = 50, UG_LOG_RUNS = 300;
   // The game day of a time, '' while the game cannot tell
   const ugDayOf = (ms) => { try { const d = NS.Underground.dayKey(ms); return typeof d === 'string' ? d : ''; } catch { return ''; } };
+  // What a run brought besides its geodes, each left out while there is none: money m, shards s, items i ({ id: n }),
+  // fossils f ({ species: n }, a shiny one's with a trailing *) and the plates new to you p ({ type: tier }). null for a run
+  // recorded before they were kept, or a malformed one.
+  function ugLootOf(v) {
+    const out = {}, plain = (x) => typeof x === 'object' && !Array.isArray(x), ok = (n) => Number.isInteger(n) && n >= 0;
+    if (!v || !plain(v)) return null;
+    for (const k of ['m', 's']) if (v[k]) { if (!ok(v[k])) return null; out[k] = v[k]; }
+    for (const [k, id] of [['i', /^[\w-]+$/], ['f', /^\d+\*?$/], ['p', /^\w+$/]]) {
+      const list = plain(v[k] ?? {}) ? Object.entries(v[k] ?? {}) : [['', -1]];
+      if (!list.every(([x, n]) => id.test(x) && ok(n) && (k !== 'p' || n < UG_GEODES.length))) return null;
+      if (list.length) out[k] = Object.fromEntries(list);
+    }
+    return out;
+  }
   function ugLogOf(v) {
     const ok = !!v && typeof v === 'object' && Array.isArray(v.teams) && Array.isArray(v.seen), int = (x, min) => Number.isInteger(x) && x >= min;
     const str = (x) => (typeof x === 'string' ? x : ''), monsOk = (ms) => Array.isArray(ms) && ms.length > 0 && ms.every((m) => m && int(m.id, 1));
@@ -352,18 +366,24 @@
     // A run read before the game is up may have no day yet: ugLogDays asks again
     const runs = !ok ? [] : Array.isArray(v.runs) ? v.runs.filter((r) => r && typeof r.k === 'string' && monsOk(r.mons) && int(r.floors, 0))
       : out.teams.filter((e) => e.at > 0).sort((a, b) => a.at - b.at).map((e) => ({ d: ugDayOf(e.at), who: e.who, k: e.k, mons: e.mons, floors: e.best, th: e.th, from: e.from, at: e.at }));
-    out.runs = runs.slice(-UG_LOG_RUNS).map((r) => ({ d: str(r.d), who: str(r.who), k: r.k, mons: mons(r.mons), floors: r.floors, th: str(r.th), from: from(r.from), at: at(r.at), g: geodes(r.g) }));
+    out.runs = runs.slice(-UG_LOG_RUNS).map((r) => ({ d: str(r.d), who: str(r.who), k: r.k, mons: mons(r.mons), floors: r.floors, th: str(r.th), from: from(r.from), at: at(r.at), g: geodes(r.g), b: ugLootOf(r.b) }));
+    out.stones = (ok && Array.isArray(v.stones) ? v.stones : []).filter((x) => x && typeof x.k === 'string' && typeof x.d === 'string').slice(-UG_LOG_SEEN)
+      .map((x) => ({ d: x.d, who: str(x.who), k: x.k, s: x.s === true }));
     return out;
   }
-  let ugLog = ugLogOf(store.get('ugLog', null)), ugLogAt = null;
-  // A trainer's runs by the game day they left on, the latest day first, each day's deepest first
+  let ugLog = ugLogOf(store.get('ugLog', null)), ugLogAt = null, ugLootOpen = null;   // the day shown, and the bay or run whose loot shows whole
+  // A trainer's runs by the game day they left on, the latest day first, each day's deepest first, with the Mega Stones
+  // found that day
   function ugLogDays(who) {
-    const by = new Map();
+    const by = new Map(), on = (d) => by.get(d) || by.set(d, { d, runs: [], stones: [] }).get(d);
     for (const r of ugLog.runs) {
       const d = r.who === who && (r.d || ugDayOf(r.at));
-      if (d) by.set(d, [...(by.get(d) || []), r]);
+      if (d) on(d).runs.push(r);
     }
-    return [...by].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([d, runs]) => ({ d, runs: runs.sort((a, b) => b.floors - a.floors || a.at - b.at) }));
+    for (const x of ugLog.stones) if (x.who === who && x.d) on(x.d).stones.push(x);
+    const days = [...by.values()].sort((a, b) => (a.d < b.d ? 1 : -1));
+    for (const { runs } of days) runs.sort((a, b) => b.floors - a.floors || a.at - b.at);
+    return days;
   }
   const ugSlotId = (s) => (s && (typeof s.id === 'string' || typeof s.id === 'number') ? String(s.id) : null);
   // How deep an expedition's result goes as Underground.collect checks it: its floors, within FLOORS and the floors it
@@ -376,16 +396,19 @@
     return top;
   }
   // The floors the game credits an expedition with as it is collected: those reached by the time it was back or
-  // recalled (Underground.progress), within its checked result (ugTop). null while it is under way, for a void result
-  // (the game hands the day's expedition back) and when one of its Pokémon is in the PC already (collecting gives
-  // nothing then; a friend's borrowed one never is, though Game.getMon finds it).
-  function ugSettled(s) {
+  // recalled (Underground.progress), within its checked result (ugTop). null while it is under way and for a void result
+  // (the game hands the day's expedition back)
+  function ugFloors(s) {
     const r = s?.res;
     if (!r || !Array.isArray(s.mons) || (!r.floors && r.steps > 2e5)) return null;
-    const p = NS.Underground.progress(s);
-    if (!p?.done || s.mons.some((m) => !m?.lent && NS.Game.getMon(m?.uid))) return null;
-    const floors = Math.min(p.floor, ugTop(s));
+    const p = NS.Underground.progress(s), floors = p?.done ? Math.min(p.floor, ugTop(s)) : null;
     return Number.isInteger(floors) && floors >= 0 ? floors : null;
+  }
+  // The same while it is still in its bay: null too when one of its Pokémon is in the PC already (collecting gives
+  // nothing then; a friend's borrowed one never is, though Game.getMon finds it)
+  function ugSettled(s) {
+    const floors = ugFloors(s);
+    return floors == null || s.mons.some((m) => !m?.lent && NS.Game.getMon(m?.uid)) ? null : floors;
   }
   // The fossils' next shiny. An expedition's fossils are revived as it is collected, in the order of its floors, each
   // taking the next number of the save's fossil count (Game.nextFossil, which counts as it reads: S.fossilN from 0).
@@ -421,48 +444,134 @@
     }).filter((x) => x.k);
     return groups.length ? { n, out: out.length, groups } : null;
   }
-  // The geodes an expedition pays out as collecting it does (Underground.collect): those of the floors it is credited
-  // with, and each plate of a kind you have already as a geode of its tier; Mega ones only while Mega Evolution is open
-  function ugGeodesOf(s, floors) {
-    const G = NS.Game, U = G.S.under || {}, sum = ugTally(Array.isArray(s.res?.loot) ? s.res.loot : [], floors), g = [...sum.geodes];
-    for (const p of sum.plates) if (U.plates?.[p.type] || G.owns(NS.FORMS?.plateForm(p.type))) g[p.t]++;
+  // What an expedition pays out as collecting it does (Underground.collect): the loot of the floors it is credited with
+  // (sum), each plate of a kind you have already as a geode of its tier and the others yours (p), the geodes with those
+  // and with the ones a floor reached for the first time gives (g); Supreme ones only while Mega Evolution is open. had:
+  // the plates and floors already yours, which this one adds to.
+  function ugBrought(s, floors, had) {
+    const G = NS.Game, sum = ugTally(Array.isArray(s.res?.loot) ? s.res.loot : [], floors), g = [...sum.geodes], p = {};
+    for (const x of sum.plates) if (had.plates[x.type] || G.owns(NS.FORMS?.plateForm(x.type))) g[x.t]++; else had.plates[x.type] = 1, p[x.type] = x.t;
+    for (const x of UGC().MILESTONES || []) if (floors >= x.floor && !had.miles[x.floor]) { had.miles[x.floor] = 1; if (x.geode != null) g[x.geode]++; }
     if (!ugMegaOpen()) g[4] = 0;
-    return g;
+    return { sum, g, p };
   }
-  function ugRecord() {
-    const slots = NS?.Game?.S?.under?.slots;
-    if (!Array.isArray(slots)) return;
-    const over = [];
-    for (const s of slots) {
+  // That as a run keeps it (ugLootOf), shinies: the species of its fossils that came out shiny
+  function ugLoot({ sum, p }, { money, shards, items }, shinies = []) {
+    const f = {};
+    for (const id of sum.fossils) { const i = shinies.indexOf(id), k = i < 0 ? id : `${id}*`; if (i >= 0) shinies.splice(i, 1); f[k] = (f[k] || 0) + 1; }
+    return ugLootOf({ m: money, s: shards, i: items, f, p });
+  }
+  // What of one thing each of some expeditions was paid, by how much of it came in with them: each its amount, the part of
+  // a piece a friend's share leaves drawn up or down as it is collected (ugTimes). When more came than all of them can
+  // have been paid, some of it is from elsewhere, and each counts the likeliest.
+  function ugShares(came, amounts) {
+    const due = amounts.map((n) => (Math.abs(n - Math.round(n)) < 1e-6 ? Math.round(n) : n));
+    let up = came - due.reduce((sum, n) => sum + Math.floor(n), 0);
+    return up > due.filter((n) => n % 1).length ? due.map(Math.round) : due.map((n) => Math.floor(n) + (n % 1 && up-- > 0 ? 1 : 0));
+  }
+  // What the Underground brought into the game's own counters (dropCounts) from one reading to the next, for the drops to
+  // leave out: money, items and Mega Stones, with the expeditions collected (runs) as the game paid them, and the stones
+  // found. The game counts none of it apart, so each is told by what else moved with it:
+  // - gems recycled (S.under.recycled) by those gone from S.under.gems, each worth its tier's shards;
+  // - an expedition gone from its bay by its own loot, once the money that came in covers it (else it was not paid);
+  // - Supreme Geodes opened by the count of them, a stone of MEGA_STONES.KEYS found with them being theirs; how many are
+  //   opened since the last with a stone (stoneDry) leaves out those that gave none.
+  // The rest of what came in is the chapter's.
+  function ugTook(was, now) {
+    const G = NS.Game, C = UGC(), U = G.S.under, took = { earned: 0, items: {}, megas: {}, runs: [], stones: [] };
+    const came = (id) => Math.max(0, (now.items[id] || 0) - (was.now.items[id] || 0) - (took.items[id] || 0));
+    const take = (id, n) => { if (n > 0) took.items[id] = (took.items[id] || 0) + n; };
+    let left = (+U.recycled || 0) - was.recycled, shards = 0;
+    if (left > 0) {
+      const lost = Object.entries(was.gems).map(([k, n]) => [n - (U.gems?.[k] || 0), +C.GEM_SHARDS?.[k.split(':')[1]] || 0]).filter(([n]) => n > 0).sort((a, b) => b[1] - a[1]);
+      for (const [n, worth] of lost) { const k = Math.min(n, left); shards += k * worth; left -= k; }
+      // Some hidden by gems of their kind got meanwhile: all the shards that came
+      take('event-shard', Math.min(came('event-shard'), left > 0 ? Infinity : shards));
+    }
+    const ids = new Set(U.slots.map(ugSlotId)), paid = [];
+    let money = Math.max(0, now.earned - was.now.earned);
+    const earned = money;
+    for (const s of was.slots) {
+      let floors = null;
+      try { if (!ids.has(ugSlotId(s))) floors = ugFloors(s); } catch {}
+      if (floors == null) continue;
+      const got = ugBrought(s, floors, was), by = ugTimes(s), least = Math.floor(got.sum.money * by);
+      if (least > money) continue;
+      money -= least;
+      paid.push({ s, floors, by, ...got });
+    }
+    if (paid.length) {
+      const share = (came, of) => { const got = ugShares(came, paid.map((x) => of(x.sum) * x.by)); return [got, Math.min(came, got.reduce((sum, n) => sum + n, 0))]; };
+      const [monies, all] = share(earned, (sum) => sum.money), items = paid.map(() => ({}));
+      took.earned = all;
+      const [bits, spent] = share(came('event-shard'), (sum) => sum.shards);
+      take('event-shard', spent);
+      for (const id of new Set(paid.flatMap((x) => Object.keys(x.sum.items)))) {
+        const [each, sum] = share(came(id), (x) => x.items[id] || 0);
+        take(id, sum);
+        each.forEach((n, i) => { if (n) items[i][id] = n; });
+      }
+      const shinies = paid.some((x) => x.sum.fossils.length) ? (G.S.mons || []).filter((m) => m.shiny && m.where === C.PLACE && +m.caughtAt >= was.at).map((m) => m.id) : [];
+      took.runs = paid.map((x, i) => ({ s: x.s, floors: x.floors, g: x.g, b: ugLoot(x, { money: monies[i], shards: bits[i], items: items[i] }, shinies) }));
+    }
+    let opened = (+U.opened?.[4] || 0) - was.opened;
+    if (opened > 0) opened -= Math.max(0, +U.stoneDry || 0);
+    for (const [id, n] of Object.entries(now.megas)) {
+      const k = id.replace('*', ''), got = C.MEGA_STONES?.KEYS?.includes(k) ? Math.min(opened, n - (was.now.megas[id] || 0)) : 0;
+      if (!(got > 0)) continue;
+      took.megas[id] = got; opened -= got;
+      for (let i = 0; i < got; i++) took.stones.push({ k, s: k !== id });
+    }
+    return took;
+  }
+  let ugSeen = null;
+  // Reads the bays: puts the expeditions over in the record, and what the ones collected since the last reading and the
+  // geodes opened brought (ugTook, returned; null at the first reading). Each reading of the drops takes one (trackDrops),
+  // and so just before and just after the game's Collect button acts.
+  function ugRecord(now = dropCounts()) {
+    const U = NS.Game.S.under, who = trainerKey(), was = ugSeen?.who === who ? ugSeen : null;
+    ugSeen = null;
+    if (!Array.isArray(U?.slots)) return null;
+    ugSeen = { who, at: Date.now(), now, slots: [...U.slots], plates: { ...U.plates }, miles: { ...U.miles }, gems: { ...U.gems }, recycled: +U.recycled || 0, opened: +U.opened?.[4] || 0 };
+    const took = was && ugTook(was, now), over = [];
+    for (const s of U.slots) {
       const id = ugSlotId(s);
       if (!id || ugLog.seen.includes(id)) continue;
       let floors = null;
       try { floors = ugSettled(s); } catch {}
-      if (floors != null) over.push({ s, id, floors });
+      if (floors != null) over.push({ s, floors });
     }
-    if (!over.length) return;
+    if (!over.length && !took?.runs.length && !took?.stones.length) return took;
     ugLog = ugLogOf(store.get('ugLog', null));   // another tab may have written it since
-    const who = trainerKey();
+    // Those of a reading add up: a plate new in one is not new in the next
+    const had = { plates: { ...U.plates }, miles: { ...U.miles } };
     let changed = false;
-    for (const { s, id, floors } of over) {
-      const mons = s.mons.filter((m) => m && m.uid != null && Number.isInteger(m.id) && m.id > 0).slice(0, 3);
-      if (ugLog.seen.includes(id) || !mons.length) continue;
-      const k = mons.map((m) => String(m.uid)).sort().join('|');
-      let e = ugLog.teams.find((x) => x.k === k && x.who === who);
+    for (const x of [...(took?.runs || []), ...over]) {
+      const { s, floors } = x, id = ugSlotId(s), mons = s.mons.filter((m) => m && m.uid != null && Number.isInteger(m.id) && m.id > 0).slice(0, 3);
+      const k = mons.map((m) => String(m.uid)).sort().join('|'), start = Number.isFinite(+s.start) && +s.start > 0 ? +s.start : 0;
+      if (!id || !mons.length) continue;
+      if (ugLog.seen.includes(id)) {
+        // In the record since it came back: now as it was paid
+        const run = x.g && ugLog.runs.find((r) => r.who === who && r.k === k && r.at === start);
+        if (run) { Object.assign(run, { g: x.g, b: x.b }); changed = true; }
+        continue;
+      }
+      let { g = null, b = null } = x;
+      if (!g) try { const got = ugBrought(s, floors, had); g = got.g; b = ugLoot(got, ugPaid(s, got.sum)); } catch {}
+      let e = ugLog.teams.find((y) => y.k === k && y.who === who);
       if (!e) ugLog.teams.push((e = { k, who, mons: [], best: -1, runs: 0, th: '', from: 1, at: 0 }));
       e.mons = mons.map((m) => ({ id: m.id, s: !!m.shiny, r: +NS.Game.rankOf?.(m) || 0 }));
       e.runs++;
-      const run = { th: typeof s.theme === 'string' ? s.theme : '', from: Math.max(1, Math.floor(+s.from || 1)), at: Number.isFinite(+s.start) && +s.start > 0 ? +s.start : 0 };
+      const run = { th: typeof s.theme === 'string' ? s.theme : '', from: Math.max(1, Math.floor(+s.from || 1)), at: start };
       if (floors > e.best) Object.assign(e, { best: floors, ...run });
-      let g = null;
-      try { g = ugGeodesOf(s, floors); } catch {}
-      ugLog.runs.push({ d: ugDayOf(run.at || undefined), who, k, mons: e.mons, floors, ...run, g });
+      ugLog.runs.push({ d: ugDayOf(start || undefined), who, k, mons: e.mons, floors, ...run, g, b });
       ugLog.seen.push(id);
       changed = true;
     }
-    if (!changed) return;
+    for (const x of took?.stones || []) { ugLog.stones.push({ d: ugDayOf(), who, ...x }); changed = true; }
+    if (!changed) return took;
     ugLog.teams.sort((a, b) => b.best - a.best);
-    ugLog = { teams: ugLog.teams.slice(0, UG_LOG_TEAMS), seen: ugLog.seen.slice(-UG_LOG_SEEN), runs: ugLog.runs.slice(-UG_LOG_RUNS) };
+    ugLog = { teams: ugLog.teams.slice(0, UG_LOG_TEAMS), seen: ugLog.seen.slice(-UG_LOG_SEEN), runs: ugLog.runs.slice(-UG_LOG_RUNS), stones: ugLog.stones.slice(-UG_LOG_SEEN) };
     store.set('ugLog', ugLog);
+    return took;
   }
-

@@ -28,13 +28,14 @@
     });
     for (let i = olds.length - 1; i >= news.length; i--) olds[i].remove();
   }
-  // The queue's first entry still to get, for the status bar while nothing runs: its name, and where it is caught now
-  function queueNext() {
+  // The queue's first entry still to get, for the status bar: its name, and where it is caught now; brief, the chapter
+  // alone, without its region
+  function queueNext(brief = false) {
     const e = queue.find((x) => !isDone(x));
     if (!e) return '';
     if (e.gem || e.cx) return qName(e);
     const on = (queuePlan().idx.get(qKey(e)) || []).filter((r) => r.on), here = ADV().chapter;
-    return qName(e) + (on.some((r) => r.ch === here) ? ` ${T().offHere}` : on.length ? ` · ${spotWhere(on[0])}` : '');
+    return qName(e) + (on.some((r) => r.ch === here) ? ` ${T().offHere}` : on.length ? ` · ${brief ? chapterName(on[0].ch) : spotWhere(on[0])}` : '');
   }
   // A replay's next move in the run under way, read as its tick reads it: the next target ahead (after targets), the
   // next item step that counts (after items), or the steps left to the set step (at step N); '' when nothing is ahead
@@ -63,8 +64,9 @@
     try { if (!waiting) pending = queue.filter((e) => !isDone(e)).length; } catch {}
     const title = shiny ? t.modeShiny : mode ? t.modes[replay ? 'replay' : mode] : running ? extras.map((k) => t.extras[k]).join(' · ') : was ? t.autoPaused : t.autoOff;
     const resumes = was && [was.mode && t.modes[replayModes.includes(was.mode) ? 'replay' : was.mode], was.shiny && t.modeShiny, resting && t.extras.berries, was.push && t.extras.drops].filter(Boolean).join(' + ');
-    let next = '', hunting = '';
-    try { if (!running && !was && !waiting && pending) next = t.offNext(pending, queueNext()); } catch {}
+    // Off, the line names the queue's next in brief; how many wait and its region are on hover
+    let next = '', whole = '', hunting = '';
+    try { if (!running && !was && !waiting && pending) { whole = t.offNext(pending, queueNext()); next = queueNext(true); } } catch {}
     try { if (mode === 'queue' && !waiting) hunting = queueNext(); } catch {}
     const stopped = lockLost() ? t.tabLost : waiting ? '' : !rulesAccepted && running ? t.riskTitle
       : (hunts || extras.includes('berries')) && (adv.paused || document.hidden || catchUpOwed()) ? t.gamePaused : pausedByGuard ? t.paused : '';
@@ -82,12 +84,12 @@
     els.run.dataset.owner = lead || (replay ? 'chapter' : 'queue');
     els.run.toggleAttribute('data-notice', !!stopped || fresh || statusKind === 'bad');
     const icon = lead || (replay || replayModes.includes(was?.mode) ? 'map' : 'ball');
-    if (els.stateIcon.dataset.k !== icon) { els.stateIcon.dataset.k = icon; els.stateIcon.innerHTML = pxi(PX[icon], 28); hydrate(els.stateIcon); }
+    if (els.stateIcon.dataset.k !== icon) { els.stateIcon.dataset.k = icon; els.stateIcon.innerHTML = pxi(PX[icon], 32); hydrate(els.stateIcon); }
     const head = esc(title) + (running && shinyAuto && !shiny ? spark() : '');
     if (els.stateTitle.dataset.html !== head) { els.stateTitle.dataset.html = head; els.stateTitle.innerHTML = head; }
     statEl.textContent = detail;
     statEl.hidden = !detail;
-    els.run.title = detail || title;
+    els.run.title = (next && detail === next ? whole : detail) || title;
     const action = running ? t.pause : was ? t.resume : next ? t.modes.queue : '', label = `${running}:${action}`;
     els.power.hidden = !action;
     if (els.power.dataset.label !== label) { els.power.dataset.label = label; els.power.innerHTML = action ? ico(running ? 'pause' : 'play') + esc(action) : ''; }
@@ -168,8 +170,7 @@
       part('pace', trackPace);
       part('market', decorateMarket);
       part('training', tryRun);
-      part('drops', trackDrops);
-      part('expedition log', ugRecord);
+      part('drops', trackDrops);   // reads the mining record too (ugRecord)
       part('expedition import', ugFromSync);
       part('main team', mainOut);
       part('coin pusher', pushTick);

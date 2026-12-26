@@ -353,20 +353,21 @@
     } catch {}
     return out;
   }
+  // A place a stone is found at, with its region when that is another; the region alone for anywhere in it
+  const gemPlace = (a) => (a.reg && a.name === '*' ? regionName(a.reg) : a.reg && a.reg !== curRegion() ? `${regionName(a.reg)} · ${tr(a.name)}` : tr(a.name));
   // The text of a source kalosHow adds; howMethodText falls back to it
   function dexMethodText(h) {
     const t = T(), stone = () => tr(itemName(h.gem)), name = (o) => rawName(o), sky = (k) => (k ? cond(k).name : '');
     const or = lang === 'zh' ? '或' : ' or ', and = lang === 'zh' ? '和' : ' and ';
-    const at = (a) => (a.reg && a.name === '*' ? regionName(a.reg) : a.reg && a.reg !== curRegion() ? `${regionName(a.reg)} · ${tr(a.name)}` : tr(a.name));
     switch (h?.k) {
       case 'mega': return t.howMega(name(h.base), stone());
       case 'megaStory': return h.bossId ? t.howMegaBoss(stone(), `${placeName(h.ch)} · ${tr(h.s.name)}`, name(h.bossId)) : t.howMegaStory(stone(), `${placeName(h.ch)} · ${tr(h.s.name)}`);
       case 'megaUnder': return t.howMegaUnder(stone());
       case 'megaDrop': {
         const pct = (p) => Math.round(p * 1000) / 10, horde = hordeOdds(h.rate);
-        return t.howMegaDrop(stone(), h.fam.map(name).join(or), h.at.map(at).join(' / '), sky(h.when), pct(h.rate), horde && pct(horde), hordeSize());
+        return t.howMegaDrop(stone(), h.fam.map(name).join(or), h.at.map(gemPlace).join(' / '), sky(h.when), pct(h.rate), horde && pct(horde), hordeSize());
       }
-      case 'megaSpot': return t.howMegaSpot(stone(), at(h.at), h.team.map(name).join(and), sky(h.when)) + (h.waiting ? ` · ${t.howMegaWaiting(at(h.at))}` : '');
+      case 'megaSpot': return t.howMegaSpot(stone(), gemPlace(h.at), h.team.map(name).join(and), sky(h.when)) + (h.waiting ? ` · ${t.howMegaWaiting(gemPlace(h.at))}` : '');
       case 'megaRank': return t.howMegaRank(stone(), name(h.base), h.rank);
       case 'megaTower': return t.howMegaTower(stone(), h.floor, h.shiny, h.top);
       case 'megaNurse': return t.howMegaNurse(stone(), name(h.base), h.need, h.have, h.shinyHave);
@@ -405,7 +406,9 @@
   // For display, a spot that is off gives its rate while its conditions hold; the berry note stays with spots on now,
   // since the game reports the share of an entry it leaves out without the berries
   const shownRate = (s) => (s?.on ? spotRate(s) : s?.offExp > 0 ? s.offExp / runCost(s.offUpto) : 0);
-  const rateText = (s) => { const r = shownRate(s); return r > 0 ? ' · ' + T().qRate(Math.max(1, Math.round(1 / r)), s.on && !s.st && !s.ph && berryOn(regionOfCh(s.ch))) : ''; };
+  // How many battles one comes in, none when it has no rate
+  const rateEvery = (s) => { const r = shownRate(s); return r > 0 ? Math.max(1, Math.round(1 / r)) : null; };
+  const rateText = (s) => { const n = rateEvery(s); return n ? ' · ' + T().qRate(n, s.on && !s.st && !s.ph && berryOn(regionOfCh(s.ch))) : ''; };
   // Of the chapters where a queued Pokémon can be caught now, go where it comes most often per battle played, or for a
   // stone where its drop is rolled most often (rolls, hordes counted).
   // Other queued Pokémon the same runs meet count half, as long as the first one keeps at least half its best

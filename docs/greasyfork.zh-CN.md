@@ -8,22 +8,22 @@
 
 <table>
 <tr>
-<td width="33%"><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/chapter-zh.png" width="100%" alt="本章页：路线上目标会出现的步加了金框，下面写着最后目标在第几步、还剩几步；本章宝可梦里两只设为目标"><br><b>本章</b><br>本章刷什么，目标在第几步</td>
-<td width="33%"><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/queue-zh.png" width="100%" alt="追捕页：自动卡片里的关、重玩本章、追捕队列三个模式，下面是四只宝可梦的队列"><br><b>追捕</b><br>自动重玩，按队列抓到为止</td>
-<td width="33%"><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/dex-zh.png" width="100%" alt="图鉴页：已拥有的数量，每只宝可梦写着在哪一章、什么时段、大约几场一遇，还没有的带加入按钮"><br><b>图鉴</b><br>每只宝可梦怎么拿</td>
+<td width="33%"><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/chapter-zh.png" width="100%" alt="本章页：路线上目标会出现的步加了金框，下面写着最后目标在第几步、还剩几步；再下面是可以折起来的本章宝可梦，两只设为目标"><br><b>本章</b><br>本章刷什么，目标在第几步</td>
+<td width="33%"><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/queue-zh.png" width="100%" alt="追捕页：最上面选关、重玩本章或追捕队列，下面是四只宝可梦的队列，每只写着去哪一章，右边是大约几场一遇"><br><b>追捕</b><br>自动重玩，按队列抓到为止</td>
+<td width="33%"><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/dex-zh.png" width="100%" alt="图鉴页：已收录的数量，每只宝可梦写着在哪一章、什么时段、大约几场一遇；最右边一列，已拥有的是绿色的球，还没有的是加入队列的 + 按钮"><br><b>图鉴</b><br>每只宝可梦怎么拿</td>
 </tr>
 <tr>
-<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/stones-zh.png" width="100%" alt="超级石页：每块超级石的获取途径，以及野生掉落还要赢几场，带加入按钮"><br><b>超级石</b><br>每块超级石在哪拿</td>
-<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/shiny-zh.png" width="100%" alt="异色页：下一只野生异色可以是哪几只，按场次切换，每只写着出现概率，带选定按钮"><br><b>异色</b><br>下一只异色可以是谁</td>
+<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/stones-zh.png" width="100%" alt="超级石页：每块超级石的获取途径，以及野生掉落还要赢几场，右边是加入队列的 + 按钮"><br><b>超级石</b><br>每块超级石在哪拿</td>
+<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/shiny-zh.png" width="100%" alt="异色页：下一只野生异色可以是哪几只，可以切换场次、按地区筛选，每只写着出现概率和在哪一章，带选定按钮"><br><b>异色</b><br>下一只异色可以是谁</td>
 <td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/eggs-zh.png" width="100%" alt="孵蛋：各档下一颗异色蛋的编号，接下来 16 颗蛋各是谁，以及对战塔的蛋各孵出哪只异色"><br><b>孵蛋</b><br>接下来的蛋，哪颗是异色</td>
 </tr>
 <tr>
 <td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/casino-zh.png" width="100%" alt="老虎机：每个倍率一张卡片，写着 777、BAR 和三连宝可梦还要几转"><br><b>老虎机</b><br>出什么，按你的钱哪个倍率最划算</td>
 <td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/pachinko-zh.png" width="100%" alt="弹珠台：已经拿到的奖品，以及接下来每次进中间洞给什么，稀有的加了框"><br><b>弹珠台</b><br>中间洞接下来给什么</td>
-<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/pusher-zh.png" width="100%" alt="推币机：台面上哪些奖品正在推、哪些拿不到了，接下来的奖品和大奖，带设为目标按钮"><br><b>推币机</b><br>接下来的奖品，自动投币</td>
+<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/pusher-zh.png" width="100%" alt="推币机：台面上每件奖品拿不拿得到，接下来的奖品和大奖，带设为目标按钮"><br><b>推币机</b><br>接下来的奖品，自动投币</td>
 </tr>
 <tr>
-<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/mining-zh.png" width="100%" alt="地下页：今天还能派几次，每一次按编号顺序写着栏位、通道和队伍"><br><b>地下</b><br>每个栏位配好队伍，排好先后</td>
+<td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/mining-zh.png" width="100%" alt="地下页：今天还能派几次，每一次按编号顺序写着栏位、通道、队伍、到第几层，以及会带回的晶洞、其他东西和钱，带应用按钮"><br><b>地下</b><br>每个栏位配好队伍，排好先后</td>
 <td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/dayplan-zh.png" width="100%" alt="地下页的后面几轮：等所有栏位都回来再派，每一次写着栏位、可能去的通道图标（可能性大的在前，越小越暗）和队伍"><br><b>全天计划</b><br>今天每一次，一轮一轮排好</td>
 <td><img src="https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/docs/geodes-zh.png" width="100%" alt="地下页的接下来的晶洞：今天剩下每一次从第几层出发、会出哪些晶洞，传说和至尊晶洞标出层数"><br><b>接下来的晶洞</b><br>今天剩下每一次会出什么</td>
 </tr>
@@ -55,27 +55,30 @@
 | **交换** | 游戏的交换界面 | 写出每个报价几点成交或退回，挂异色前先看到接受率 |
 | **彩虹方块预测** | 游戏的口味窗口 | 写出第几颗抽到 [PokeCatch Online 攻略站](https://eeeeeeeedison.github.io/pokecatch-online-guide/)推荐的口味 |
 | **神奇糖果** | 游戏的糖果窗口，打开「也使用神奇糖果」 | 留给最费经验的等级用；拖动滑条，改从哪一级起用 |
+| **挖矿记录** | 地下 · 最下面 | 每天派了哪些队伍、各走了哪几层、带回什么；点 **+N** 看全部 |
 
 每个区块的 **?** 都有详细说明。
 
 ## 安装
 
-1. 装一个油猴管理器：[Tampermonkey](https://www.tampermonkey.net/) 或 [Violentmonkey](https://violentmonkey.github.io/)。手机上用能装它的浏览器，比如安卓上的 Firefox。
+1. 装一个油猴管理器：Chrome、Edge 这类浏览器用 [Tampermonkey](https://www.tampermonkey.net/) 或 [Violentmonkey](https://violentmonkey.github.io/)；Firefox 和用它内核的浏览器用 Tampermonkey。安卓手机用 Edge 加 Tampermonkey；Firefox 和雨见（蓝、红两版）加 Tampermonkey 应该也能用。iPhone 和 iPad 上目前没有确定能用的办法。
 2. 点上方的 **安装此脚本**，在管理器里确认。
 3. 打开或刷新 [Poke'Catch](https://pokecatch-online.app/)，点右下角的红色工具箱。
 
-Chrome 或 Edge 装完没反应：打开扩展的详情页，开启 **允许用户脚本**（Allow User Scripts）。
+Chrome 或 Edge 装完没反应：打开扩展的详情页，开启 **允许用户脚本**（Allow User Scripts）。安卓版 Edge：在扩展列表里点管理器右边的 **⋮**，开启 **允许用户脚本**；没有这一项的话，点扩展页上方的设置按钮，开启开发者模式。然后重启浏览器。
 
-管理器会从 Greasy Fork 自动更新；**设置** 里能看到版本，点 **检查更新** 马上检查，改动见[更新说明](https://github.com/SeaL773/pokecatch-tools/releases)。想更快拿到更新：在 Tampermonkey 的 **设置** → **脚本更新** 里，把 **检查间隔** 设为 **每6小时**（看不到时先把 **配置模式** 改为 **高级**）。
+在 Firefox 上，每次打开游戏，页面会加载两次：2026 年 12 月底起，游戏网站有了新的安全设置，Tampermonkey 只能在刚从网络加载的页面里启动插件，所以插件会让页面重新加载一次。Violentmonkey 在 Firefox 上启动不了它；电脑上还可以用 [ScriptCat](https://addons.mozilla.org/firefox/addon/scriptcat/)（Firefox 要 154 或更新的版本；装好后点开 ScriptCat 的图标，点「请求权限」，再点「允许」，然后刷新游戏）。
+
+管理器会从 Greasy Fork 自动更新；**设置** 里能看到版本，点 **更新** 马上装最新版，改动见[更新说明](https://github.com/SeaL773/pokecatch-tools/releases)。想更快拿到更新：在 Tampermonkey 的 **设置** → **脚本更新** 里，把 **检查间隔** 设为 **每6小时**（看不到时先把 **配置模式** 改为 **高级**）。
 
 ## 自动操作
 
-在 **追捕** 页的 **自动** 卡片里选模式。顶部状态条显示正在做什么；**暂停** 一次停住全部自动操作，吃果子和自动投币也停，点 **继续** 恢复。第一次使用前，先点面板里的 **我知道了**。
+在 **追捕** 页最上面选模式：**关**、**重玩本章** 或 **追捕队列**。顶部状态条显示正在做什么；**暂停** 一次停住全部自动操作，吃果子和自动投币也停，点 **继续** 恢复。第一次使用前，先点面板里的 **我知道了**。
 
 | 功能 | 位置 | 作用 |
 | --- | --- | --- |
-| **重玩本章** | 追捕 · 自动 | 抓到目标、拿到道具或走过第 N 步后重玩；目标有几只时，抓到一只就接着追剩下的 |
-| **追捕队列** | 追捕 · 自动 | 去最合适的章节，按顺序拿完队列 |
+| **重玩本章** | 追捕 | 抓到目标、拿到道具或走过第 N 步后重玩；目标有几只时，抓到一只就接着追剩下的 |
+| **追捕队列** | 追捕 | 去最合适的章节，按顺序拿完队列 |
 | **精英 ✦** | 对战 · 精英 | 把精英 V 之后的异色传说，或盖诺赛克各卡带的异色团体战加入队列；追捕队列换上最佳队伍反复打，直到抓到 |
 | **异色定位** | 异色 | 让下一只野生异色落在你选的那只上；这一轮还有异色要打时，其他模式等这一场打完 |
 | **吃果子** | 追捕 · 果子 | 按目标吃稀有度果子，让增益果子保持生效；这里用不上的先不吃 |
@@ -88,7 +91,7 @@ Chrome 或 Edge 装完没反应：打开扩展的详情页，开启 **允许用�
 - **会留下记录。** 游戏同步的存档里记着每一轮、每件道具和每只捕获。
 - **撤回也有记录。** 存档里留着最近几次交换，撤回也在其中：只撤回没人接的报价，在那里看得出来。
 - **可能显眼。** 重玩比手动快得多，随机等待也掩盖不了；异色定位会反复重开章节。
-- **看得到。** 脚本的钩子、面板、加进游戏窗口的内容（图鉴卡片上的按钮、口味窗口里的预测、糖果窗口里的滑条、交换界面里的市场行情和报价结果、标题画面上的离线预测）、存储键和计算战斗用的后台线程，页面上的任何代码都看得到。
+- **看得到。** 脚本的钩子、面板和它的字体、加进游戏窗口的内容（图鉴卡片上的按钮、口味窗口里的预测、糖果窗口里的滑条、交换界面里的市场行情和报价结果、标题画面上的离线预测）、存储键，还有被网站拦下的动作（检查新版本），页面上的任何代码都看得到。
 - **不作保证。** 服务器检查什么，客户端看不到；不保证不会被检测或处罚。
 - **服务器警告。** 游戏显示带封号倒计时的红色横幅时，脚本不会自行停用，是否继续由你决定。
 
@@ -97,16 +100,17 @@ Chrome 或 Edge 装完没反应：打开扩展的详情页，开启 **允许用�
 - **不自己改存档。** 变化都走游戏自己的功能；**应用** 按钮像游戏的选队界面一样设队伍，**应用禁用** 像游戏的招式界面一样设禁用。
 - **只给建议的地方只给建议。** 老虎机和弹珠台从不转动；推币机只在 **自动投币** 打开时投币；地下从不派遣；对战在沙盒里的存档副本上计算，副本不存档也不上传。
 - **只用自己的键。** 设置和队列存在 `cc-*` 下，另有几个和孵蛋观星共用的键。
-- **网络。** 只访问游戏自己的文件，外加最多一天一次向 Greasy Fork 查最新版本和它核对过的游戏构建。没有统计；`@grant none`。
-- **只在核对过的构建上运行。** 游戏更新后先停用，只在页面顶部显示一条提示，直到这次更新核对完。更新没影响到插件的话，装着的版本不用动，刷新游戏就能继续用；影响到了，就等适配的新版，提示里有更新链接。
+- **网络。** 只访问游戏自己的文件，外加最多一天一次向 Greasy Fork 查最新版本和它核对过的游戏构建。2026 年 12 月底起，游戏网站只让页面访问它自己，这个检查会被浏览器拦下，插件查不到新版。没有统计；`@grant none`。
+- **只在核对过的构建上运行。** 游戏更新后先停用，只在页面顶部显示一条提示。这次更新核对完就会发布新版：点提示里的 **更新插件**，装好后刷新游戏。
 
 ## 常见问题
 
-- **游戏更新后按钮不见了：** 一般半小时内就会核对好这次更新。过一会儿点页面顶部提示里的 **更新插件**（或在管理器里检查更新），装好后刷新游戏。
+- **游戏更新后按钮不见了：** 适配的新版一般半小时内就会发布。过一会儿点页面顶部提示里的 **更新插件**，装好后刷新游戏。新版出没出，提示自己查不到：游戏网站不让页面访问别的网站。
 - **哪里不对劲：** 点 **设置** 里的 **复制诊断信息**，贴到反馈里。里面是版本、打开的开关和出错的位置，不含存档。
 - **游戏开着时才装的：** 刷新一下游戏。
-- **提示说它比游戏晚启动了：** 刷新游戏。提示还在的话：Firefox 上的 Tampermonkey，打开 **设置**，把 **配置模式** 改为 **高级**，再在 **安全** 里把 **Content Script API** 设为默认的 **UserScripts API**（设成 **UserScripts API Dynamic** 的话，它要等游戏加载完才启动），点 **保存**；Violentmonkey 在 **设置** → **高级** 里打开 **同步 page 模式**。
-- **没有按钮也没有提示：** 按 F12 打开 **控制台**（Console），以 `[PokeCatch Tools` 开头的那一行写着停用的原因和装的版本。反馈问题时请附上。
+- **提示说它比游戏晚启动了：** 刷新游戏。提示还在的话：Violentmonkey 在 **设置** → **高级** 里打开 **同步 page 模式**；别的管理器，在设置里让它尽早运行。
+- **Firefox 上提示没有启动：** 请用 Tampermonkey，不要用 Violentmonkey，并让它「设置」里「安全」一栏的选项保持默认；见上面的安装。
+- **没有按钮也没有提示：** 手机上，先看管理器里插件有没有开启，再看 **允许用户脚本** 有没有打开（见上面的安装）；X浏览器要更新到 5.7.1 以上。电脑上，按 F12 打开 **控制台**（Console），以 `[PokeCatch Tools` 开头的那一行写着停用的原因和装的版本。反馈问题时请附上。
 - **游戏在另一个标签页打开了：** 只有拿到游戏的那个标签页能用，另一个标签页的面板不保存改动。
 - **原来装的是按图索骥：** 不用管，更新时自动改名，设置、目标和队列都保留。
 - **原来装的是孵蛋观星：** 卸载它，改用 **孵蛋**。

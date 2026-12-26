@@ -12,7 +12,8 @@
     const state = `${lang}:${inQ}`;
     if (b.dataset.state === state) return;   // identical writes would retrigger the page observer
     b.dataset.state = state;
-    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[inQ ? 'check' : 'plus']}</svg>${inQ ? T().cardIn : T().cardAdd}`;
+    // A tick or a plus in the 2px dots of the game's buttons
+    b.innerHTML = `<svg viewBox="0 0 6 5" aria-hidden="true"><path d="${inQ ? 'M5 0h1v2H5v1H4v1H3v1H2V4H1V3H0V1h1v1h1v1h1V2h1V1h1z' : 'M2 0h1v2h2v1H3v2H2V3H0V2h2z'}"/></svg>${inQ ? T().cardIn : T().cardAdd}`;
     b.classList.toggle('cc-in', inQ);
   }
   function decorateDex() {

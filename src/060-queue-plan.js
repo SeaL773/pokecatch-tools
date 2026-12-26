@@ -118,8 +118,8 @@
   // device upside down (Malamar, CONFIG.FLIP_EVOLUTIONS)
   const evolveHow = (steps) => steps.map((s) => {
     const time = NS.CONFIG?.TIME_EVOLUTIONS?.[s.to], skies = Array.isArray(s.weather) ? s.weather : [];
-    return (s.item ? itemName(s.item) : `Lv ${s.level}`) + (time ? ' ' + cond(time).icon : '') +
-      (skies.length ? ' ' + skies.map((w) => cond(w).icon).join('/') : '') +
+    return (s.item ? itemName(s.item) : `Lv ${s.level}`) + (time ? ' ' + cond(time).name : '') +
+      (skies.length ? ' ' + skies.map((w) => cond(w).name).join('/') : '') +
       (NS.CONFIG?.FLIP_EVOLUTIONS?.[s.to] ? ' · ' + T().howFlip : '') + (s.party ? ' + ' + rawName(s.party) : '');
   }).join(' → ');
   // The nearest lower form held now on the side of a region, which can evolve before the queue brings another

@@ -1,6 +1,6 @@
   // ---- Training tried out, on a fight's card ----
   // A figure with its unit small beside it: the digits in the game's font, the words in the panel's
-  const tryNum = (text) => esc(text).replace(/\d[\d.]*%?/g, (n) => `<i>${n}</i>`);
+  const tryNum = (text) => esc(text).replace(/\d(?:[\d.,]*\d)?%?/g, (n) => `<i>${n}</i>`);
   // The minutes a catch takes on average, at the game's rate of one Ball a win; the wins an hour
   const tryCatchMs = (r) => (btRunSecs(tryPer(r)) * 1000) / (cxPct() / 100);
   const tryHourly = (r) => Math.round((36000 / btRunSecs(tryPer(r)))) / 10;
@@ -8,12 +8,17 @@
   const tryFarPct = (r) => (r.far < 0.9 ? Math.round(100 * r.far) : Math.round(1000 * r.far) / 10);
   const tryCatches = (f) => f.tier === BT_CHROMA || f.tier === BT_MCAP;
   // A Pokémon as changed: its sprite with its rank, a spark when shiny, and its level when it is not at the top
-  const tryPic = (m) => `<span class="cc-pic">${spr(m.id, 32, 28, !!m.shiny)}${shinyBadge(m)}${rankBadge(m.rank || 0)}${m.level < NS.CONFIG.MAX_LEVEL ? `<i class="cc-lvb">${m.level}</i>` : ''}</span>`;
+  const tryPic = (m) => `<span class="cc-pic">${spr(m.id, 44, 42, !!m.shiny)}${shinyBadge(m)}${rankBadge(m.rank || 0)}${m.level < NS.CONFIG.MAX_LEVEL ? `<i class="cc-lvb">${m.level}</i>` : ''}</span>`;
   // What it is in words: level, rank, shininess (bare: its badges and settings show those two already) and the stats its
   // tastes raise and lower
   function trySays(m, bare = false) {
     const t = T(), { up, dn } = tryTasteOf(m), pct = (n) => Math.round(100 * n);
     return [`Lv.${m.level}`, !bare && m.rank && t.rankTip(RANKS[m.rank] || m.rank), !bare && m.shiny && t.monShiny, ...up.map(([k, n]) => t.tryUp(t.gtStats[k], pct(n))), dn && t.tryDn(t.gtStats[dn], pct(NS.CONFIG.TASTES.DIS0))].filter(Boolean).join(' · ');
+  }
+  // tryPic in a list's picture column, saying in words what it shows
+  function trySp(m) {
+    const says = esc(trySays(m));
+    return `<span class="cc-sp" role="img" aria-label="${says}" title="${says}">${tryPic(m)}</span>`;
   }
   // The answer: the chance, a win's time, and the time to a catch or the wins an hour of a fight won again and again,
   // as the team is now, with what the team it started from had under each; while neither wins a run, how far they get in
@@ -37,11 +42,11 @@
     }).join('')}</div>`;
   }
   // What each of the team does in its runs, under its place, on the core (play.tally): its share of the damage, drawn
-  // against the most of any, and how many of its attacks hit
+  // against the most of any, and how many of its attacks hit; each word over its figure where the card is narrow
   function tryDoesHTML(x) {
     if (x.nf !== BT_CORE_FINAL || !x.slots.length) return '';
-    const t = T(), who = x.res.get(trySig(x.slots))?.who, pct = (v) => Math.round(100 * v), most = Math.max(...(who || []).map((w) => w.share), 0.01);
-    const one = (w) => { const hit = w.hit == null ? '–' : `${pct(w.hit)}%`; return `<div title="${esc(t.tryDoes(pct(w.share), hit))}"><i style="width:${pct(w.share / most)}%"></i><b>${t.tryDealt(pct(w.share))}</b><small>${t.tryHits(hit)}</small></div>`; };
+    const t = T(), who = x.res.get(trySig(x.slots))?.who, pct = (v) => Math.round(100 * v), most = Math.max(...(who || []).map((w) => w.share), 0.01), say = (s) => esc(s).replace(/^(\S+) /, '<em>$1</em>');
+    const one = (w) => { const hit = w.hit == null ? '–' : `${pct(w.hit)}%`; return `<div title="${esc(t.tryDoes(pct(w.share), hit))}"><i style="width:${pct(w.share / most)}%"></i><b>${say(t.tryDealt(pct(w.share)))}</b><small>${say(t.tryHits(hit))}</small></div>`; };
     return `<div class="cc-trydoes">${x.slots.map((_, i) => (who ? one(who[i]) : '<div></div>')).join('')}</div>`;
   }
   // The place picked: its Pokémon, what can be set on it, and what that takes of yours. It is not to be made shiny, or
@@ -100,7 +105,7 @@
   }
   // × at the end of one found, which leaves it untrained and finds again; and those left so, each to train again
   const trySkipBtn = (s) => `<button type="button" class="cc-qx" data-try="skip" data-tv="${s.mon.id}" title="${esc(T().trySkip)}" aria-label="${esc(`${rawName(s.mon.id)}: ${T().trySkip}`)}">${ico('x')}</button>`;
-  const trySkipsHTML = () => (trySkip.size ? `<div class="cc-chips cc-tryskips"><span class="cc-btc">${T().trySkips}</span>${[...trySkip].map((id) => `<button type="button" class="cc-chip" data-try="skip" data-tv="${id}" title="${esc(T().trySkipBack)}"><span class="cc-sp">${spr(id, 22, 20)}</span>${nameOf(id)}${ico('x')}</button>`).join('')}</div>` : '');
+  const trySkipsHTML = () => (trySkip.size ? `<div class="cc-chips cc-tryskips"><span class="cc-btc">${T().trySkips}</span>${[...trySkip].map((id) => `<button type="button" class="cc-chip" data-try="skip" data-tv="${id}" title="${esc(T().trySkipBack)}"><span class="cc-sp">${spr(id, 44, 42)}</span>${nameOf(id)}${ico('x')}</button>`).join('')}</div>` : '');
   // What Find what to train found, the best first: each Pokémon of the box with whom it takes the place of, its training
   // and what that takes, what it brings in this fight (the time to a catch it saves, or the wins an hour, the chance, or
   // how far it gets that it adds, or the time of a win it saves) over what that comes to, and Try, which puts it in the
@@ -122,7 +127,7 @@
     const row = (it, n) => {
       const s = it.slots[it.i], was = F.team[it.i], r = it.r, on = trySig(it.slots) === sig, [more, makes] = gain(r, F.ref);
       const place = !was ? t.tryJoins : was.mon.uid === s.mon.uid ? t.tryIn : t.tryFor(tryMon(was).id === tryMon(s).id ? null : rawName(tryMon(was).id));
-      return `<li><span class="cc-sp">${tryPic(tryMon(s))}</span><span class="cc-btname"><b>${tryName(s)}</b><small>${esc(place)}</small></span>`
+      return `<li>${trySp(tryMon(s))}<span class="cc-btname"><b>${tryName(s)}</b><small>${esc(place)}</small></span>`
         + `<span class="cc-btk" title="${esc(t.btWon(r.wins, r.n))}"><b class="cc-okc">${tryNum(more)}</b><span class="cc-btt">${esc(makes)}</span></span>`
         + `<small class="cc-trytake">${tryGrows(s).map((g) => `<span class="cc-tryc">${esc(g)}</span>`).join('')}${tryCostHTML(s)}</small>`
         + `<button type="button" class="cc-radd${on ? ' cc-in' : ''}" data-try="use" data-tv="${n}" aria-pressed="${on}">${on ? ico('check') : ''}${on ? t.tryUsed : t.tryUse}</button>${trySkipBtn(s)}</li>`;
@@ -140,7 +145,7 @@
     const when = tryCatches(f) ? `${t.tryCatch} ${ugHM(tryCatchMs(r))}` : tryAgain(f) ? t.tryPerHour(tryHourly(r)) : '';
     const row = (s) => {
       const grows = tryGrows(s), cost = tryCostHTML(s);
-      return `<li><span class="cc-sp">${tryPic(tryMon(s))}</span><span class="cc-btname"><b>${tryName(s)}</b></span>`
+      return `<li>${trySp(tryMon(s))}<span class="cc-btname"><b>${tryName(s)}</b></span>`
         + `<span class="cc-btk">${grows.length ? `<b>${esc(grows[0])}</b>${grows[1] ? `<span class="cc-btt">${esc(grows[1])}</span>` : ''}` : `<span class="cc-okc">${t.tryPlanReady}</span>`}</span>`
         + `${cost ? `<small class="cc-trytake">${cost}</small>` : ''}${grows.length ? trySkipBtn(s) : ''}</li>`;
     };

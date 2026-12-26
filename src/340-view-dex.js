@@ -46,28 +46,54 @@
     el.setAttribute('aria-label', label);
   }
   const spotText = (s) => spotWhere(s) + (s.on ? '' : ` · ${s.req ? reqText(s.req) : offNeed(s) || T().dexWait}`) + rateText(s);
-  // A row's source in one line: the lower form to evolve, its roaming or legend zone state, its best spot or another method
-  function dexSourceText(r) {
+  // Text that breaks after a dot or an arrow between its parts, never before one, nor inside a level
+  const dotted = (s) => esc(s).replace(/ ([·→]) /g, '\u00a0$1 ').replaceAll('Lv ', 'Lv\u00a0');
+  // HTML as the parts of a row's one line (.cc-line), cut before each dot, arrow, slash or comma and before a bracket, never
+  // inside one, a tag or an element: a part that does not fit drops out of sight whole. The line's tooltip has all of it
+  const lineBits = (html) => html.split(/(?![^（(]*[)）]|[^<>]*>|[^<]*<\/)(?=[，；（]|\s[·→]\s| \/ |\s\()/).map((x) => `<span class="cc-bit">${x}</span>`).join('');
+  const lineTip = (html) => html.replace(/<span class="cc-rate">/g, ' · ').replace(/<img[^>]* alt="([^"]*)"[^>]*>|<[^>]+>/g, '$1');
+  // A source as the rows show it: at, the start of its text, says where; what follows its dot stands apart
+  const srcHTML = (text, at, cls = '') => {
+    const rest = text.slice(at.length + 3);
+    return `<span class="cc-src${cls}"><span class="cc-from">${lineBits(dotted(at))}</span>${rest ? `<span class="cc-rate">${lineBits(dotted(rest))}</span>` : ''}</span>`;
+  };
+  const howHTML = (h, cut = (x) => x) => srcHTML(cut(howText([h])), cut(howMethodText(h)), h.gone || h.done || h.blocked ? ' cc-gone' : '');
+  const spotHTML = (s, rated = true) => { const all = spotText(s); return srcHTML(rated ? all : all.slice(0, all.length - rateText(s).length), spotWhere(s)); };
+  // A figure at a row's right, large between its two words: how often a Pokémon comes, what a stone still takes
+  const tallyHTML = ([a, b], n, tip = '') => `<span class="cc-every"${tip ? ` title="${esc(tip)}"` : ''}><span>${a ? a + ' ' : ''}<b>${n}</b></span><small>${b}</small></span>`;
+  const tallyText = ([a, b], n) => [a, n, b].filter(Boolean).join(' ');
+  // The same rate as a closed row has it at its right (its tooltip the whole line's words)
+  const everyHTML = (s) => {
+    const n = rateEvery(s);
+    return n ? tallyHTML(T().dexEvery, num(n), rateText(s).slice(3)) : '';
+  };
+  // A row's source in one line: the lower form to evolve (the one you have, from its own stage on), its roaming or
+  // legend zone state, its best spot or another method, one that still gives it first; the others show in the opened row
+  function dexSourceHTML(r, rated = true) {
     const t = T();
-    if (r.plan) return t.dexVia(rawName(r.plan.from), evolveHow(r.plan.steps), r.held != null ? rawName(r.held) : '');
-    if (r.roamerCaught) return t.dexRoamDone;
-    if (r.zone) return `${t.dexZone(zoneName(r.zone.zone))} · ${zoneStateText(r.zone, r.id)}`;
-    if (r.spot) return spotText(r.spot);
-    if (r.huntable) return t.roamMoving;
-    return howText(howOf(r.id));
+    if (r.plan) {
+      const own = r.held != null, via = t.dexVia(rawName(own ? r.held : r.plan.from), evolveHow(own ? stepsUp(r.held, r.id) : r.plan.steps), own);
+      return srcHTML(via, via, own ? ' cc-ready' : '');
+    }
+    if (r.roamerCaught) return lineBits(dotted(t.dexRoamDone));
+    if (r.zone) { const zone = t.dexZone(zoneName(r.zone.zone)); return srcHTML(`${zone} · ${zoneStateText(r.zone, r.id)}`, zone); }
+    if (r.spot) return spotHTML(r.spot, rated);
+    if (r.huntable) return lineBits(dotted(t.roamMoving));
+    const how = howOf(r.id);
+    return how.length ? howHTML(how.find((h) => !h.gone && !h.done && !h.blocked) || how[0]) : lineBits(dotted(t.dexNoRoute));
   }
   // Every source of an opened row: its lower form, roaming or zone line, each spot of every opened region by rate, then
   // each other method. A Mega or a pattern of another part of the world has no spot.
   function dexMore(r) {
     const lines = [], roam = isRoamer(r.id);
-    if (r.plan || r.roamerCaught || r.zone || roam) lines.push(dexSourceText(r));
+    if (r.plan || r.roamerCaught || r.zone || roam) lines.push(dexSourceHTML(r));
     if (!roam && !noHunt(r.id)) {
       const spots = [];
       for (const { key } of NS.STORY.REGIONS || []) if (key && regionOpen(key)) spots.push(...(spotIndex(key).get(r.id) || []));
-      lines.push(...spots.sort((a, b) => spotRate(b) - spotRate(a) || shownRate(b) - shownRate(a)).map(spotText));
+      lines.push(...spots.sort((a, b) => spotRate(b) - spotRate(a) || shownRate(b) - shownRate(a)).map((s) => spotHTML(s)));
     }
-    lines.push(...howOf(r.id).map((h) => howText([h])));
-    return lines.length ? [...new Set(lines)] : [T().dexNoRoute];
+    lines.push(...howOf(r.id).map((h) => howHTML(h)));
+    return lines.length ? [...new Set(lines)] : [dotted(T().dexNoRoute)];
   }
   // The game's own Pokédex card, stepping through the rows listed here; it only shows
   function openDexCard(id) {
@@ -75,13 +101,24 @@
     Promise.resolve().then(() => NS.Screens?.pokedex?.openCard?.(id, list.includes(id) ? list : [id])).catch(() => {});
   }
   const DEX_PAGE = 30;
+  // A list's title: what stands beside it at the right (meta) gives way part by part, the last first, and the row's
+  // tooltip has all of it
+  const listTitle = (title, meta, help = '') => `<div class="cc-label"${meta ? ` title="${esc(meta)}"` : ''}><span>${title}</span>${meta ? `<span class="cc-meta cc-fit">${lineBits(esc(meta))}</span>` : ''}${help}</div>`;
+  // The mark of one held, a ball: it stands at a row's right end, where one to add has its button (.cc-end), and behind
+  // the name only in a row that has both
+  const ownBall = (tip) => `<span class="cc-own" title="${esc(tip)}">${ico('ball')}</span>`;
+  // One you had and gave away has that ball in grey behind its name, in words once its row is opened
   function dexRowHTML(r) {
     const t = T(), open = dexOpen === r.id;
-    const add = queueBtn(r.id, r);
-    const more = open ? `<div class="cc-dexmore">${dexMore(r).map((s) => `<span>${esc(s)}</span>`).join('')}<button class="cc-link" type="button" data-dex-card="${r.id}">${ico('open')}${t.dexCard}</button></div>` : '';
-    const pill = { apart: t.dexApart, form: t.dexOtherForm, lost: t.dexLost }[r.status];
-    const mark = r.owned ? `<span class="cc-own" title="${esc(t.dexHeld)}">${ico('ball')}</span>` : pill ? ` <span class="cc-pill">${pill}</span>` : '';
-    return `<li class="cc-qi cc-ri cc-dexrow${open ? ' cc-open' : ''}" data-dex-id="${r.id}" tabindex="0" aria-expanded="${open}"><span class="cc-sp">${spr(r.id, 32, 30)}</span><span class="cc-qn"><b><span class="cc-no">#${dexBase(r.mon)}</span>${nameOf(r.mon.id)}${mark}</b><small>${esc(dexSourceText(r))}</small></span>${add}${more}</li>`;
+    const rate = r.spot && !r.plan && !r.roamerCaught && !r.zone ? everyHTML(r.spot) : '', btn = queueBtn(r.id, r), ball = r.owned ? ownBall(t.dexHeld) : '';
+    const end = rate + (btn || ball);
+    const more = open ? `<div class="cc-dexmore">${dexMore(r).map((s) => `<span>${s}</span>`).join('')}<button class="cc-link" type="button" data-dex-card="${r.id}">${ico('open')}${t.dexCard}</button></div>` : '';
+    const lack = { apart: t.dexApart, form: t.dexOtherForm, lost: t.dexLost }[r.status];
+    const mark = r.owned ? btn && ball
+      : lack ? `${r.status === 'lost' ? `<span class="cc-own cc-lost" title="${esc(lack)}">${ico('ball')}</span>` : ''} <span class="cc-lack">${lack}</span>` : '';
+    // Closed, an English form goes without the word its kind shares (Pattern, Forme): the name's tooltip has it
+    const line = open ? '' : dexSourceHTML(r, false), name = nameOf(r.mon.id), short = open ? name : name.replace(/ (Forme?|Pattern|Flower|Size)\)$/, ')');
+    return `<li class="cc-qi cc-ri cc-dexrow${open ? ' cc-open' : ''}" data-dex-id="${r.id}" tabindex="0" aria-expanded="${open}"><span class="cc-sp">${spr(r.id)}</span><span class="cc-qn"><b title="${name}"><span class="cc-no">#${dexBase(r.mon)}</span><span class="cc-nm">${short.replace(/\(.*\)$/, '<span class="cc-form">$&</span>')}</span>${mark}</b>${line && `<small class="cc-line" title="${lineTip(line)}">${line}</small>`}</span>${end && `<span class="cc-end">${end}</span>`}${more}</li>`;
   }
   function dexHTML() {
     const t = T(), rows = dexList(), pages = Math.max(1, Math.ceil(rows.length / DEX_PAGE));
@@ -95,9 +132,9 @@
     const reg = species.filter((m) => dexAnyOf(m.id)).length, held = species.filter((m) => dexStateOf(m.id) === 'caught').length;
     // Registered and held now are one figure when they match
     const same = held === reg, pct = species.length ? reg / species.length * 100 : 0;
-    const meta = [!same && t.dexHeldN(num(held)), rows.length !== scope.length && t.dexListed(num(rows.length))].filter(Boolean).join(' · ');
+    const meta = [rows.length !== scope.length && t.dexListed(num(rows.length)), !same && t.dexHeldN(num(held))].filter(Boolean).join(' · ');
     const pager = pagerHTML(dexPage, pages, 'data-dex-page');
-    return `<div class="cc-sec cc-dexsum"><div class="cc-label"><span>${same ? t.dexRegHeld : t.dexReg}<b class="cc-count">${num(reg)}<small>/${num(species.length)}</small></b></span>${meta ? `<span class="cc-meta">${meta}</span>` : ''}${helpBtn('dex')}</div><div class="cc-prog"><i style="width:${pct.toFixed(1)}%"></i></div></div>
+    return `<div class="cc-sec">${listTitle(`${same ? t.dexRegHeld : t.dexReg}<b class="cc-count">${num(reg)}<small>/${num(species.length)}</small></b>`, meta, helpBtn('dex'))}<div class="cc-prog"><i style="width:${pct.toFixed(1)}%"></i></div></div>
 <div class="cc-sec"><ol class="cc-q">${page.map(dexRowHTML).join('')}</ol>${rows.length ? '' : `<div class="cc-empty">${t.dexNone}</div>`}${pager}</div>`;
   }
   // Back and forth through a list's pages, the buttons carrying the step in attr; more (how many are in it) goes after
@@ -137,19 +174,19 @@
       : r.way === 'wild' ? [t.sdCatch(pctText(r.odds)), r.times > 1 ? t.sdTimes(r.times) : '', spots.length ? place(spots[0]) : ''].filter(Boolean).join(' · ')
       : r.way === 'egg' ? t.sdEgg(rawName(r.from), Math.round(1 / r.odds), r.shiny) : howText(howOf(r.id).slice(0, 1));
     const on = shinyPicks.has(r.id);
-    const add = r.way === 'wild' ? `<button class="cc-radd${on ? ' cc-in' : ''}" type="button" data-shpick="${r.id}" aria-pressed="${on}"${on ? ` title="${esc(t.aRemove)}"` : ''}>${ico(on ? 'check' : 'plus')}${on ? t.stonePicked : t.stonePick}</button>` : '';
-    const lines = r.way === 'wild' ? [t.sdCatch(pctText(r.odds)), shinyHeldTip(r.id), ...spots.map(place)] : r.way === 'other' ? howOf(r.id).map((h) => howText([h])) : [how];
-    const more = open ? `<div class="cc-dexmore">${[...new Set(lines.filter(Boolean))].map((s) => `<span>${esc(s)}</span>`).join('')}<button class="cc-link" type="button" data-dex-card="${r.id}">${ico('open')}${t.dexCard}</button></div>` : '';
-    return `<li class="cc-qi cc-ri cc-dexrow${open ? ' cc-open' : ''}" data-sdex="${key}" tabindex="0" aria-expanded="${open}"><span class="cc-sp">${spr(r.id, 32, 30, true)}</span><span class="cc-qn"><b>${names(r.id)}</b><small>${esc(how)}</small></span><span class="cc-sdend"><b class="cc-sdgain" title="${esc(t.sdGain(r.gain))}">+${r.gain}</b>${add}</span>${more}</li>`;
+    const add = r.way === 'wild' ? addBtn(`data-shpick="${r.id}"`, on, t.stonePick, t.stonePicked) : '';
+    const lines = r.way === 'wild' ? [t.sdCatch(pctText(r.odds)) + (r.times > 1 ? ` · ${t.sdTimes(r.times)}` : ''), shinyHeldTip(r.id), ...spots.map(place)].filter(Boolean).map(dotted) : r.way === 'other' ? howOf(r.id).map((h) => howHTML(h)) : [dotted(how)];
+    const more = open ? `<div class="cc-dexmore">${[...new Set(lines)].map((s) => `<span>${s}</span>`).join('')}<button class="cc-link" type="button" data-dex-card="${r.id}">${ico('open')}${t.dexCard}</button></div>` : '';
+    return `<li class="cc-qi cc-ri cc-dexrow${open ? ' cc-open' : ''}" data-sdex="${key}" tabindex="0" aria-expanded="${open}"><span class="cc-sp">${spr(r.id, 44, 42, true)}</span><span class="cc-qn">${open ? `<b>${names(r.id)}</b>` : `<b class="cc-line" title="${lineTip(names(r.id))}">${lineBits(names(r.id))}</b><small class="cc-line" title="${esc(how)}">${lineBits(dotted(how))}</small>`}</span><span class="cc-sdend"><b class="cc-sdgain" title="${esc(t.sdGain(r.gain))}">+${r.gain}</b>${add}</span>${more}</li>`;
   }
   function shinyDexHTML() {
     const t = T(), regs = shinyDexes();
     if (!regs.length) return `<div class="cc-sec cc-empty">${t.unknown}</div>`;
     const total = (k) => regs.reduce((n, r) => n + r.d[k], 0), far = (r) => (regionOpen(r.key) ? 0 : 1e6) + (r.d.need || 1e5);
     const sel = regs.find((r) => r.key === sdexReg) || regs.reduce((a, b) => (far(b) < far(a) ? b : a)), { key, d } = sel, reg = regionName(key);
-    let h = `<div class="cc-sec cc-dexsum"><div class="cc-label"><span>${t.sdGot}<b class="cc-count">${num(total('n'))}<small>/${num(total('all'))}</small></b></span>${helpBtn('sdex', t.sdTip(pctText(d.per), pctText(d.per * d.steps)))}</div><div class="cc-sdgrid">${regs.map((r) => sdexCardHTML(r, r === sel)).join('')}</div></div>`;
+    let h = `<div class="cc-sec"><div class="cc-label"><span>${t.sdGot}<b class="cc-count">${num(total('n'))}<small>/${num(total('all'))}</small></b></span>${helpBtn('sdex', t.sdTip(pctText(d.per), pctText(d.per * d.steps)))}</div><div class="cc-sdgrid">${regs.map((r) => sdexCardHTML(r, r === sel)).join('')}</div></div>`;
     const rows = shinyDexPlan(d), pages = Math.max(1, Math.ceil(rows.length / SDEX_PAGE));
-    if (!rows.length) return h + `<div class="cc-sec cc-empty">${esc(t.sdDone(reg))}</div>`;
+    if (!rows.length) return h;
     sdexPage = Math.min(sdexPage, pages - 1);
     const fills = (list) => list.reduce((n, r) => n + r.fills.length, 0);
     const list = rows.slice(sdexPage * SDEX_PAGE, (sdexPage + 1) * SDEX_PAGE).map((r, i, page) => (r.way !== page[i - 1]?.way
@@ -157,15 +194,15 @@
     const more = rows.reduce((n, r) => n + (r.way === 'evolve' ? 0 : r.times), 0);   // shinies still to get, past evolving
     // Targets do nothing until steering is on
     const idle = !shinyAuto && rows.some((r) => r.way === 'wild' && shinyPicks.has(r.id));
-    h += `<div class="cc-sec cc-sdlist"><div class="cc-label"><span>${esc(t.sdLeft(reg))}<b class="cc-count">${num(fills(rows))}</b></span><span class="cc-meta">${more ? t.sdToGet(num(more)) : ''}</span></div>${idle ? `<div class="cc-empty"><span>${t.shChoiceOff}</span><button class="cc-link" type="button" data-goto="shiny">${t.sdSteer}</button></div>` : ''}<ol class="cc-q">${list}</ol>${pagerHTML(sdexPage, pages, 'data-sdex-page')}</div>`;
+    h += `<div class="cc-sec cc-sdlist">${listTitle(`${esc(t.sdLeft(reg))}<b class="cc-count">${num(fills(rows))}</b>`, more ? t.sdToGet(num(more)) : '')}${idle ? `<div class="cc-empty"><span>${t.shChoiceOff}</span><button class="cc-link" type="button" data-goto="shiny">${t.sdSteer}</button></div>` : ''}<ol class="cc-q">${list}</ol>${pagerHTML(sdexPage, pages, 'data-sdex-page')}</div>`;
     return h;
   }
   // Every Mega Stone the game has (MEGA_GEMS) of the scope's regions (its Pokémon's, by Pokédex number), in its Pokémon's
   // order, found or not (gemSum, the shiny one apart), with the ways kalosHow reads for its Mega: the one to go for first
-  // under the name, all of them in an opened row. The normal stones or the shiny ones (stoneKind) are listed, each kind
-  // with its own count, status, mark and button. As in the Pokédex, the count is the scope's and the status, the kind
-  // of way (STONE_CATS) and the search narrow the list; a stone is under each kind it has a way of, with that way under
-  // its name. STONE_PAGE at a time. A stone not found yet that the queue can go for (stoneCan) can be added to it. One
+  // in short under the name (stoneBrief), all of them in an opened row. The normal stones or the shiny ones (stoneKind)
+  // are listed, each kind with its own count, status, mark and button. As in the Pokédex, the count is the scope's and
+  // the status, the kind of way (STONE_CATS) and the search narrow the list; a stone is under each kind it has a way of,
+  // with that way under its name. STONE_PAGE at a time. A stone not found yet that the queue can go for (stoneCan) can be added to it. One
   // found and still in the bag (Unused) says who takes it (stoneUse), with a button for the Pokémon to catch.
   const STONE_CATS = [['drop', ['megaDrop']], ['spot', ['megaSpot']], ['raid', ['megaRaid']], ['story', ['megaStory']],
     ['under', ['megaUnder', 'megaRank']], ['tower', ['megaTower']], ['nurse', ['megaNurse', 'megaHatch']], ['push', ['megaPush']]];
@@ -194,25 +231,41 @@
   const stoneKeep = (s) => (stoneWay === 'all' || !!s.first) && stoneMatch(s)
     && (stoneFilter === 'missing' ? !stoneHave(s) : stoneFilter === 'got' ? stoneHave(s) : stoneFilter === 'use' ? (stoneKind === 'shiny' ? s.readyS : s.ready) : true);
   const stoneList = () => stoneScopeList().filter(stoneKeep);
+  // A way in short, for a closed row: its kind, then where it is, how far along it is, when the Mega Raid that still
+  // gives the stone (raid) comes up, or why the story does not give it. A place in the region of the one before it goes
+  // by its own name
+  function stoneBrief(h, shiny, raid) {
+    const t = T(), by = t.stoneBy, sky = h.when && cond(h.when).name, dots = (list) => list.filter(Boolean).join(' · ');
+    const place = (ch, name) => dots([...new Set([ch != null && placeName(ch), tr(name || '')])]);
+    // A drop that is not bound to places has none to say
+    const spots = (list) => dots([list.map((a, i) => (i && a.reg === list[i - 1].reg && a.name !== '*' ? tr(a.name) : gemPlace(a))).join(' / '), sky]);
+    const more = { megaDrop: () => spots(h.at), megaSpot: () => (h.waiting ? t.qSpotWaits : spots([h.at])), megaStory: () => (h.normalOnly ? t.howNormalOnly : h.blocked ? t.howBlocked : h.gone ? t.howGone : place(h.ch, h.s.name)), megaRaid: () => raid || dots([place(h.ch, h.place), sky]),
+      megaUnder: () => by.under, megaRank: () => by.rank(rawName(h.base), h.rank), megaTower: () => by.tower(shiny ? h.shiny : h.floor),
+      megaNurse: () => by.nurse(shiny ? h.shinyHave : h.have, h.need), megaHatch: () => by.hatch(rawName(h.base)), megaPush: () => by.push(h.have, h.need) }[h.k]();
+    return `${h.k === 'megaRaid' ? t.raidShort : t.stoneWays[STONE_CATS.find(([, ks]) => ks.includes(h.k))[0]]}${more ? ` · ${more}` : ''}`;
+  }
   function stoneRowHTML(s) {
     const t = T(), open = stoneOpen === s.key, name = tr(itemName(s.key)), shiny = stoneKind === 'shiny', have = stoneHave(s);
     // The row shows the stone's name, so a line does not start with it again. Story stones are only ever the normal ones.
-    const text = (h) => {
-      const x = howText([shiny && h.k === 'megaStory' ? { ...h, normalOnly: true } : h]);
+    const cut = (x) => {
       if (!x.startsWith(`${name} · `)) return x;
       const y = x.slice(name.length + 3);
       return y.charAt(0).toUpperCase() + y.slice(1);
     };
-    const ways = s.ways.map(text), use = s.all.find((h) => h.k === 'mega');
+    const ways = s.ways.map((h) => (shiny && h.k === 'megaStory' ? { ...h, normalOnly: true } : h)), first = s.first ? ways[s.ways.indexOf(s.first)] : ways[0], use = s.all.find((h) => h.k === 'mega');
     // Found, in either view, takes the ball the Pokédex marks a Pokémon held with: a spark reads as the stone's colour
-    const mark = have ? `<span class="cc-own" title="${esc(shiny ? t.stoneShiny : t.stoneGot)}">${ico('ball')}</span>` : '';
+    const ball = have ? ownBall(shiny ? t.stoneShiny : t.stoneGot) : '';
     // Not found yet and one the queue can go for: in it, or a button that adds it
     const queued = !have && stoneQueued(s.key, shiny), can = queued || (!have && stoneCan(s.key, shiny));
-    const add = can ? `<button type="button" class="cc-radd cc-qadd${queued ? ' cc-in' : ''}" data-stone-add="${esc(s.key)}" data-stone-shiny="${shiny ? 1 : 0}" aria-pressed="${queued}"${queued ? ` title="${esc(t.aRemove)}"` : ''}>${ico(queued ? 'check' : 'plus')}${queued ? t.dexIn : t.dexAdd}</button>` : '';
-    // Not found yet: a line of its own with the wins or tries still to go for the kind shown, in its chapter's Mega Raid
-    // (with when that comes up), where wild Pokémon drop it and at its item spot; it stays when the row is opened
+    const add = can ? addBtn(`data-stone-add="${esc(s.key)}" data-stone-shiny="${shiny ? 1 : 0}"`, queued, t.cardAdd) : '';
+    // Not found yet: the wins or tries still to go for the kind shown, in its chapter's Mega Raid (with when that comes
+    // up), where wild Pokémon drop it and at its item spot: above the ways of an opened row, and in a closed one, as the
+    // queue has them, those of the way shown as the figure at its right
     const raidN = have ? null : raidLeft(s.key, shiny), drop = have ? null : dropWins(s.key, shiny), spotN = have ? null : spotLeft(s.key, shiny), wins = [];
-    if (raidN != null) wins.push(t.raidAt(t.raidDropK(t.stoneWays.raid, num(raidN)), raidWhen(raidState(s.key), zoneRun?.raid === s.key && ownZone(ADV()), raidSkipped(s.key))));
+    const raidAt = raidN != null ? raidWhen(raidState(s.key), zoneRun?.raid === s.key && ownZone(ADV()), raidSkipped(s.key)) : '';
+    const tally = !first ? '' : first.k === 'megaRaid' && raidN != null ? tallyHTML(t.raidDrop, num(raidN)) : first.k === 'megaDrop' && drop ? tallyHTML(t.qDropLeft(drop.about), num(drop.n))
+      : first.k === 'megaSpot' && spotN ? tallyHTML(t.qTriesLeft, num(spotN)) : '';
+    if (raidN != null) wins.push(t.raidAt(t.raidDropK(t.stoneWays.raid, num(raidN)), raidAt));
     if (drop) wins.push(t.winsLeftK(t.stoneWays.drop, num(drop.n), drop.about));
     if (spotN) wins.push(t.triesLeftK(t.stoneWays.spot, num(spotN)));
     // Found and still in the bag: who takes it, and for the Pokémon to catch, the button that queues it or targets its
@@ -226,10 +279,12 @@
       usage = t.stoneNeed(rawName(u.base), shiny);
       // The Pokémon to catch for it: the queue button, or for a shiny stone the button that targets its shiny
       if (!shiny) catchBtn = queueBtn(u.base, u);
-      else if (u.pick != null) catchBtn = `<button class="cc-radd${u.picked ? ' cc-in' : ''}" type="button" data-stone-catch="${esc(s.key)}" data-stone-shiny="1"${u.picked ? ' disabled' : ''}>${ico(u.picked ? 'check' : 'plus')}<span>${u.picked ? t.stonePicked : t.stonePick}</span></button>`;
+      else if (u.pick != null) catchBtn = addBtn(`data-stone-catch="${esc(s.key)}" data-stone-shiny="1"`, u.picked, t.stonePick, t.stonePicked);
     }
-    const more = open ? `<div class="cc-dexmore">${[...(ways.length ? ways : [t.stoneNoWay]), ...(use ? [howText([use])] : [])].map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : '';
-    return `<li class="cc-qi cc-ri cc-dexrow${open ? ' cc-open' : ''}" data-stone="${esc(s.key)}" tabindex="0" aria-expanded="${open}"><span class="cc-sp cc-gemsp">${spr(s.mega, 32, 30, shiny)}<img class="cc-gem" src="${esc(itemSrc(s.key))}" alt=""></span><span class="cc-qn"><b>${esc(name)}${mark}</b><small>${esc(s.first ? text(s.first) : ways[0] || t.stoneNoWay)}</small>${wins.length ? `<small class="cc-wrap cc-wins">${esc(wins.join(' · '))}</small>` : ''}${usage ? `<small class="cc-wrap">${esc(usage)}</small>` : ''}</span>${add || catchBtn}${more}</li>`;
+    const more = open ? `<div class="cc-dexmore">${[...[...wins, usage].filter(Boolean).map(dotted), ...(ways.length ? ways.map((h) => howHTML(h, cut)) : [dotted(t.stoneNoWay)]), ...(use ? [dotted(howText([use]))] : [])].map((x) => `<span>${x}</span>`).join('')}</div>` : '';
+    const line = open ? '' : `<small class="cc-line" title="${esc([...wins, usage, first ? cut(howText([first])) : t.stoneNoWay].filter(Boolean).join('\n'))}">${lineBits(dotted(usage || (first ? stoneBrief(first, shiny, raidAt) : t.stoneNoWay)))}</small>`;
+    const btn = add || catchBtn, end = tally + (btn || ball);
+    return `<li class="cc-qi cc-ri cc-dexrow${open ? ' cc-open' : ''}" data-stone="${esc(s.key)}" tabindex="0" aria-expanded="${open}"><span class="cc-sp cc-gemsp">${spr(s.mega, 44, 42, shiny)}<img class="cc-gem" src="${esc(itemSrc(s.key))}" alt=""></span><span class="cc-qn"><b>${esc(name)}${btn && ball}</b>${line}</span>${end && `<span class="cc-end">${end}</span>`}${more}</li>`;
   }
   function stoneHTML() {
     const t = T();
@@ -238,7 +293,7 @@
     stonePage = Math.min(stonePage, pages - 1);
     const got = scope.filter(stoneHave).length, pct = scope.length ? got / scope.length * 100 : 0;
     const meta = list.length !== scope.length ? t.stoneListed(num(list.length)) : '';
-    return `<div class="cc-sec cc-dexsum"><div class="cc-label"><span>${stoneKind === 'shiny' ? t.stoneShiny : t.stoneGot}<b class="cc-count">${num(got)}<small>/${num(scope.length)}</small></b></span>${meta ? `<span class="cc-meta">${meta}</span>` : ''}${helpBtn('stones')}</div><div class="cc-prog"><i style="width:${pct.toFixed(1)}%"></i></div></div>
+    return `<div class="cc-sec">${listTitle(`${stoneKind === 'shiny' ? t.stoneShiny : t.stoneGot}<b class="cc-count">${num(got)}<small>/${num(scope.length)}</small></b>`, meta, helpBtn('stones'))}<div class="cc-prog"><i style="width:${pct.toFixed(1)}%"></i></div></div>
 <div class="cc-sec"><ol class="cc-q">${list.slice(stonePage * STONE_PAGE, (stonePage + 1) * STONE_PAGE).map(stoneRowHTML).join('')}</ol>${list.length ? '' : `<div class="cc-empty">${t.stoneNone}</div>`}${pagerHTML(stonePage, pages, 'data-stone-page')}</div>`;
   }
 

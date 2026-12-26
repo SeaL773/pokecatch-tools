@@ -49,22 +49,22 @@
   // Pokémon than the team in place shows. For the Pokéblock boss the step the boss is raised to, for the Candy Factory
   // the floor reached on average, and for Arceus the damage. Hovering tells the rest: the runs won, the boss's last bar
   // and the Pokéblocks it brings, the furthest floor, Arceus's spread; and any more given (what a catch adds). The runs a
-  // chance is of stand beside it, as a few runs leave it some way off.
+  // chance is of stand over it, beside the row's label, as a few runs leave it some way off.
   function btScoreHTML(f, x, more = '') {
     const t = T();
     if (f.kind === 'bloc') {
       const s = NS.BlocBoss.stepsOf(f.day.taste)?.[x.step] || {};
       const items = Object.entries(x.items || {}).filter(([, n]) => n > 0).map(([id, n]) => `${itemName(id)} ×${n}`);
-      return `<b class="cc-btp cc-okc" title="${esc([t.btBar(Math.round(100 * (1 - x.pct))), ...items].join(' · '))}">${esc(t.btStep(s.lv, s.r ? BT_ROMAN[s.r - 1] || s.r : 0))}</b>`;
+      return `<b class="cc-btp cc-okc" title="${esc([t.btBar(Math.round(100 * (1 - x.pct))), ...items].join(' · '))}">${tryNum(t.btStep(s.lv, s.r ? BT_ROMAN[s.r - 1] || s.r : 0))}</b>`;
     }
-    if (f.kind === 'candy') return `<b class="cc-btp cc-okc" title="${esc(t.btFloors(Math.round(x.floor), x.top))}">${esc(t.btFloor(Math.round(x.floor)))}</b>`;
-    if (f.kind === 'wb') return `<b class="cc-btp cc-okc" title="${esc(t.btWbTip(num(x.lo), num(x.hi), x.s))}">${esc(t.btWbDmg(num(x.dmg)))}</b>`;
+    if (f.kind === 'candy') return `<b class="cc-btp cc-okc" title="${esc(t.btFloors(Math.round(x.floor), x.top))}">${tryNum(t.btFloor(Math.round(x.floor)))}</b>`;
+    if (f.kind === 'wb') return `<b class="cc-btp cc-okc" title="${esc(t.btWbTip(num(x.lo), num(x.hi), x.s))}">${tryNum(t.btWbDmg(num(x.dmg)))}</b>`;
     const p = Math.round((100 * x.wins) / Math.max(1, x.n));
     const secs = x.wins && Number.isFinite(x.steps) ? Math.round(btRunSecs(x.steps)) : NaN;
     const turns = f.kind === 'raid' && x.wins ? Math.round(10 * x.turns) / 10 : NaN;
     const won = turns > 0 ? t.btRaidWon(x.wins, x.n, turns) : secs > 0 ? t.btWonSecs(x.wins, x.n, secs) : t.btWon(x.wins, x.n);
     const tip = esc([won, more].filter(Boolean).join(' · ')), time = turns > 0 ? t.btTurns(turns) : secs > 0 ? t.btSecs(secs) : !x.wins && x.prog > 0 ? t.tryFarTo(Math.round(100 * x.prog)) : '';
-    return `<b class="cc-btp cc-btpct ${p >= 90 ? 'cc-okc' : p >= 60 ? 'cc-ugy' : 'cc-btlo'}" title="${tip}">${p}%<small>${x.wins}/${x.n}</small></b>${time ? `<span class="cc-btt" title="${tip}">${esc(time)}</span>` : ''}`;
+    return `<small class="cc-btof" title="${tip}">${x.wins}/${x.n}</small><b class="cc-btp cc-btpct ${p >= 90 ? 'cc-okc' : p >= 60 ? 'cc-ugy' : 'cc-btlo'}" title="${tip}">${p}%</b>${time ? `<span class="cc-btt" title="${tip}">${esc(time)}</span>` : ''}`;
   }
   // A row of a fight's card: its label over its result, its Pokémon, then what can be done with it. Wide, those two
   // share one cell across the card, so a wider button there leaves the other rows' columns as they are.
@@ -77,7 +77,7 @@
   // day only to tell it from the night of another (than)
   function btSkyHTML(sky, than = sky) {
     const t = T(), one = (k, name, icon) => `${condIcon(k, name, icon)}${esc(name)}`, w = sky.w && weatherInfo(sky.w), p = sky.night ? 'night' : than.night ? 'day' : '';
-    return [w ? one(w.key, w.name, w.icon) : sky.can || than.w ? one('clear', t.shClear, '🌤️') : '', p ? one(p, cond(p).name, cond(p).icon) : ''].filter(Boolean).join(' ');
+    return [w ? one(w.key, w.name, w.icon) : sky.can || than.w ? one('clear', t.shClear) : '', p ? one(p, cond(p).name, cond(p).icon) : ''].filter(Boolean).join(' ');
   }
   // The line telling it, or, once it is another there now, that the chance is out of date; for a fight played as at its
   // opening, once it will be another then. A zone has the weather of the chapter it is gone into from, so until the game
@@ -99,27 +99,25 @@
     // Raid's capture step, caught that way too
     const tierText = (x) => (x === BT_CHROMA ? t.btChroma(cxPct()) : x === BT_MCAP ? t.btMcap(cxPct()) : t.btTier(BT_ROMAN[x - 1] || x));
     const tier = () => tierText(f.tier);
-    let icon = null, name = '', sub = '', img = '', imgTip = '', badge = '', shiny = false;
+    let icon = null, name = '', sub = '', stay = '', img = '', imgTip = '', badge = '', shiny = false;
     if (f.kind === 'wbz') {
       // Arceus's capture fight: how long it can still be caught
       icon = 493; name = nameOf(493);
       sub = t.btWbCap(ugHM(f.st.captureEnd - gameNow()));
     } else if (btZone(f)) {
-      const when = () => { try { return esc(LZ.whenText(LZ.get(f.id)) || ''); } catch { return ''; } };
+      const when = () => { try { return esc(noEmoji(LZ.whenText(LZ.get(f.id)) || '')); } catch { return ''; } };
       icon = f.foe; name = nameOf(f.foe); shiny = f.tier === BT_CHROMA || !!f.shiny;
-      // A chapter's Mega Raid: its chapter, or the trainer whose challenge it is (Lucario at the Tower of Mastery) as the
-      // game's own message names them; when it is up, and whether the queue is in it or has left it this time
+      // A chapter's Mega Raid: its chapter; when it is up, and whether the queue is in it or has left it this time; and
+      // last the trainer whose challenge it is (Lucario at the Tower of Mastery) as the game's own message names them
       const raidAt = () => esc(raidWhen({ k: f.up ? 'now' : f.at != null ? 'next' : 'none', until: f.until ?? gameNow(), at: f.at }, zoneRun?.raid === f.mch && ownZone(ADV()), raidSkipped(f.mch)));
-      // The trainer shows as the game draws them, named on hover
-      const who = () => { const s = (NS.STORY.CHAPTERS?.[f.ch]?.steps || []).find((x) => x.trainer === f.trainer || x.leader === f.trainer), src = btTrainerSrc(s), n = esc(tr(f.trainer)); return src ? `<img class="cc-bttr" src="${esc(src)}" alt="${n}" title="${n}">` : n; };
-      sub = f.kind === 'mch' ? [f.trainer ? t.btMchTrainer(who(), esc(chapterName(f.ch))) : t.btMch(esc(chapterName(f.ch))), raidAt(), f.shiny ? t.btShinyBoss : ''].filter(Boolean).join(' · ')
+      sub = f.kind === 'mch' ? [esc(chapterName(f.ch)), raidAt(), f.shiny ? t.btShinyBoss : '', f.trainer ? esc(t.btMchTrainer(tr(f.trainer))) : ''].filter(Boolean).join(' · ')
         : f.kind === 'mraid' ? `${f.ahead ? t.btMegaNext(weekdayAt(f.at)) : t.btMegaWeek} · ${tier()}`
-        : f.kind === 'elite' ? tier() + (f.shut ? ` · ${when()}` : '') : f.state === 'open' ? t.btOpenNow : f.state === 'sealed' ? t.btSealed : when();
+        : f.kind === 'elite' ? (f.shut ? `${when()} · ` : '') + tier() : f.state === 'open' ? t.btOpenNow : f.state === 'sealed' ? t.btSealed : when();
     } else if (f.kind === 'roam') {
       // A roaming legend: the chapter it is in, on hover how long it stays there too
-      const stay = roamStay(f.at);
+      stay = roamStay(f.at);
       icon = f.foe; name = nameOf(f.foe);
-      sub = `<span class="cc-btplace"${stay ? ` title="${esc(stay)}"` : ''}>${esc(`${t.roamHere} · ${stay ? chapterName(f.ch) : t.roamMoving}`)}</span>`;
+      sub = esc(`${t.roamHere} · ${stay ? chapterName(f.ch) : t.roamMoving}`);
     } else if (f.kind === 'league') {
       // The champion's last Pokémon stands for the league
       const last = ST.chaptersOf(f.reg).filter((ch) => ST.CHAPTERS[ch]?.league).pop();
@@ -132,7 +130,7 @@
       // The day's taste as the game's Pokéblock of it (its rainbow one for all tastes), the taste named on hover
       const taste = () => {
         const k = f.day.taste, n = esc(t.btTastes[k] || k), fl = NS.CONFIG.TASTES?.FLAVORS?.[k], id = k === 'all' ? 'mystery-candy' : fl ? `taste-${fl}` : '';
-        return id ? `<img class="cc-btic" src="${esc(itemSrc(id))}" width="16" height="16" alt="${n}" title="${n}">` : n;
+        return id ? `<img class="cc-btic" src="${esc(itemSrc(id))}" alt="${n}" title="${n}">` : n;
       };
       sub = f.day ? [t.btBloc, taste(), f.played ? t.btPlayed : f.runs ? t.btRunsToday(f.runs, f.per) : ''].filter(Boolean).join(' · ') : '';
     } else if (f.kind === 'candy') {
@@ -150,7 +148,7 @@
       icon = f.form ?? f.boss; shiny = true; name = f.boss != null ? nameOf(f.form ?? f.boss) : here;
       // Before the day's boss is known, the raid's picture on the game's Event page
       if (icon == null) img = 'assets/ui/shiny-charm.png';
-      const ball = () => { const n = esc(itemName('master-ball')); return `<span class="cc-btball"><img src="${esc(itemSrc('master-ball'))}" width="16" height="16" alt="${n}" title="${n}">${f.pity >= C.PITY - 1 ? t.btRaidPityReady : `${f.pity}/${C.PITY}`}</span>`; };
+      const ball = () => { const n = esc(itemName('master-ball')); return `<span class="cc-btball"><img src="${esc(itemSrc('master-ball'))}" alt="${n}" title="${n}">${f.pity >= C.PITY - 1 ? t.btRaidPityReady : `${f.pity}/${C.PITY}`}</span>`; };
       sub = [f.boss != null ? here : '', f.done ? t.btRaidDone : f.tries ? t.btRaidTries(f.tries) : '', !f.done && f.pity ? ball() : ''].filter(Boolean).join(' · ');
     } else if (f.kind === 'wb') {
       // Arceus: the day of its shield, the day's boost and today's attacks left
@@ -176,14 +174,17 @@
     if (idle) sub = t.btNoDay;
     // A fight waiting its turn in Work out all says so
     const busy = btBusy(f), off = btOff(f), queued = !job && !!btAll && btAll.keys.indexOf(f.key) > btAll.at;
+    // Worked out already, doing it again is the small arrow, which leaves the eye to the chance to win
+    const again = r && !r.failed && !r.update, dead = btJob || btAll || off ? ' disabled' : '';
     const btn = idle ? '' : job ? `<button type="button" class="cc-radd" data-bt-stop>${t.btStop}</button>`
       : queued ? `<button type="button" class="cc-radd" disabled>${t.btQueued}</button>`
-      : `<button type="button" class="cc-radd" data-bt-calc="${esc(f.key)}"${btJob || btAll || off ? ' disabled' : ''}>${r && !r.failed && !r.update ? t.btRecalc : t.btCalc}</button>`;
+      : again ? `<button type="button" class="cc-iconbtn" data-bt-calc="${esc(f.key)}"${dead} title="${esc(t.btRecalc)}" aria-label="${esc(t.btRecalc)}">${ico('reset')}</button>`
+      : `<button type="button" class="cc-radd" data-bt-calc="${esc(f.key)}"${dead}>${t.btCalc}</button>`;
     // A ✦ step's queue button (toggleCx): the queue puts in its best team and fights it until the catch; a legend zone's
     // or a roaming legend's, as on the Pokédex (queueBtn): the queue goes into the zone once it is open, or to the
     // chapter the legend is in, until it is caught
     const cxOn = f.kind === 'elite' && f.tier === BT_CHROMA ? cxQueued(f.id) : null;
-    const qBtn = cxOn != null ? `<button type="button" class="cc-radd cc-qadd${cxOn ? ' cc-in' : ''}" data-cx-add="${f.id}" aria-pressed="${cxOn}" title="${esc(cxOn ? t.aRemove : t.cxAdd)}">${ico(cxOn ? 'check' : 'plus')}${cxOn ? t.dexIn : t.dexAdd}</button>`
+    const qBtn = cxOn != null ? addBtn(`data-cx-add="${f.id}"`, cxOn, t.cxAdd)
       : f.kind === 'zone' || f.kind === 'roam' ? queueBtn(f.foe) : '';
     // A Legendary Mega Raid's steps as the game's reward track lays them out, each to be worked out, the one picked
     // marked: those beaten ticked (the capture made, an Elite tier beaten, the shiny caught), the one being worked out
@@ -213,7 +214,7 @@
     else if (f.kind === 'tower' && r) {
       // The run under way, then a fresh one: the floors cleared on average; on hover the runs with the lowest and
       // highest, and where it starts from. Then the Tower's bans (btTowerBanHTML)
-      const score = (x) => `<b class="cc-btp cc-okc" title="${esc(`${t.btTowerRuns(x.n, Math.round(x.floor), x.lo, x.hi)} · ${t.btTowerFrom(x.from, x.left)}`)}">${esc(t.btFloor(Math.round(x.floor)))}</b>`;
+      const score = (x) => `<b class="cc-btp cc-okc" title="${esc(`${t.btTowerRuns(x.n, Math.round(x.floor), x.lo, x.hi)} · ${t.btTowerFrom(x.from, x.left)}`)}">${tryNum(t.btFloor(Math.round(x.floor)))}</b>`;
       const line = (label, x) => btLineHTML(label, score(x), '<span></span>'), ban = btTowerBanHTML(f, r, score);
       body = r.closed ? `<div class="cc-btc">${t.btTowerNo}</div>` : `<div class="cc-btg">${r.cont ? line(t.btTowerCont, r.cont) : ''}${line(t.btTowerFresh, r.fresh)}${ban.rows}</div>${ban.notes}`;
     }
@@ -277,8 +278,8 @@
     // What the time away brings there, where the game is at it before the fight is worked out too
     folds = castRowHTML(f, job ? null : r) + folds;
     // A gym's leader's team, its levels on the sprites, under the level cap there while it is ahead, heading the rows
-    if (f.kind === 'gym') rows = btLineHTML(t.btFoeTeam, f.next ? `<span class="cc-btl">${esc(t.btCap(f.cap))}</span>` : '', `<span class="cc-ugsp">${btGymTeam(f).map(([id, lv]) => `<span class="cc-pic" title="${esc(`${rawName(id)} Lv.${lv}`)}">${spr(id, 30, 26)}<i class="cc-lvb">${lv}</i></span>`).join('')}</span>`) + rows;
-    return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${img ? `<img src="${esc(img)}" width="28" height="28" alt=""${imgTip ? ` title="${esc(imgTip)}"` : ''}>` : icon != null ? spr(icon, 32, 28, shiny) : ''}</span>${badge}<span class="cc-btname"><b>${name}</b><small>${sub}</small></span>${qBtn}${btn}</div>${steps}${rows ? `<div class="cc-btg">${rows}</div>` : ''}${body}${folds}</div>`;
+    if (f.kind === 'gym') rows = btLineHTML(t.btFoeTeam, f.next ? `<span class="cc-btl">${esc(t.btCap(f.cap))}</span>` : '', `<span class="cc-ugsp">${btGymTeam(f).map(([id, lv]) => `<span class="cc-pic" title="${esc(`${rawName(id)} Lv.${lv}`)}">${spr(id, 44, 42)}<i class="cc-lvb">${lv}</i></span>`).join('')}</span>`) + rows;
+    return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${img ? `<img${img.startsWith('assets/trainers/') ? ' class="cc-bthead"' : ''} src="${esc(img)}" alt=""${imgTip ? ` title="${esc(imgTip)}"` : ''}>` : icon != null ? spr(icon, 44, 42, shiny) : ''}</span><span class="cc-btname"><b>${name}${badge}</b>${sub && `<small class="cc-line" title="${stay ? esc(stay) : lineTip(sub)}">${lineBits(sub)}</small>`}</span>${qBtn}${btn}</div>${steps}${rows ? `<div class="cc-btg">${rows}</div>` : ''}${body}${folds}</div>`;
   }
   // Apply for a team (which: the best, or a gym planner's trained one; with bans, Apply bans), waiting for the fight, run
   // or raid under way and for Pokémon out on an expedition, saying why on hover
@@ -333,7 +334,7 @@
     const pic = (m) => {
       const was = btMon(m.uid), from = Math.min(cap, +was?.level || cap), up = cap - from;
       const tip = `${was && was.id !== m.id ? t.btEvolved(rawName(was.id), rawName(m.id)) : rawName(m.id)} Lv.${from}${up ? ` → ${cap}` : ''}`;
-      return `<span class="cc-pic" title="${esc(tip)}">${spr(m.id, 30, 26, !!m.shiny)}${shinyBadge(m)}${rankBadge(rankOf(m))}${up ? `<i class="cc-lvb cc-lvup">+${up}</i>` : ''}</span>`;
+      return `<span class="cc-pic" title="${esc(tip)}">${spr(m.id, 44, 42, !!m.shiny)}${shinyBadge(m)}${rankBadge(rankOf(m))}${up ? `<i class="cc-lvb cc-lvup">+${up}</i>` : ''}</span>`;
     };
     const row = (label, y, end = '', near = '') => btLineHTML(esc(label), btScoreHTML(f, y) + near, `<span class="cc-ugsp">${y.mons.filter(Boolean).map(pic).join('')}</span>`, end);
     const base = 'was' in r ? r.was : r.now, inPlace = !!r.now && key(r.now) === key(x), dup = bestShown && key(r.best) === key(x);
@@ -349,7 +350,7 @@
     if (!r.trained) return '';
     const how = (c) => (c.how.k === 'spot' ? spotText(c.how.s) : howMethodText(c.how)) + (c.chance ? ` · ${t.btCatchRate(Math.round(100 * c.chance))}` : '');
     const name = (x) => esc(x.mon.id === x.id ? rawName(x.id) : t.btEvolved(rawName(x.id), rawName(x.mon.id)));
-    const item = (x, sub, tag = '', more = '') => `<span class="cc-pic">${spr(x.id, 30, 26)}</span><span class="cc-btpn"><b>${name(x)}${tag}</b>${sub ? `<small title="${esc(sub)}">${esc(sub)}</small>` : ''}</span><span class="cc-btk">${btScoreHTML(f, x, more)}</span>`;
+    const item = (x, sub, tag = '', more = '') => `<span class="cc-pic">${spr(x.id, 44, 42)}</span><span class="cc-btpn"><b>${name(x)}${tag}</b>${sub ? `<small title="${esc(sub)}">${esc(sub)}</small>` : ''}</span><span class="cc-btk">${btScoreHTML(f, x, more)}</span>`;
     const sec = (head, items) => `<div class="cc-btsec"><div class="cc-btsh">${head}</div><div class="cc-btpk">${items}</div></div>`;
     let h = '';
     if (!r.full) h += r.catches?.length ? sec(t.btCatchHead, r.catches.map((c) => item(c, how(c), '', t.btGain(Math.round((100 * c.gain) / Math.max(1, c.n))))).join('')) : `<div class="cc-btc">${t.btCatchNone}</div>`;
@@ -364,16 +365,16 @@
     if (!d?.lane.length) return '';
     const tile = (x) => {
       const on = x.reg === d.drawn, where = t.btRaid(regionName(x.reg));
-      return `<span${on ? ' class="cc-sel"' : ''} title="${esc(`${rawName(x.form)} · ${where}`)}">${spr(x.form, 30, 26, true)}<span><b>${nameOf(x.form)}</b><small>${shinyHeldMark(x.boss)}${esc(where)}${on ? ` · ${t.btDrawn}` : ''}</small></span></span>`;
+      return `<span${on ? ' class="cc-sel"' : ''} title="${esc(`${rawName(x.form)} · ${where}`)}">${spr(x.form, 44, 42, true)}<span><b>${nameOf(x.form)}</b><small>${shinyHeldMark(x.boss)}${esc(where)}${on ? ` · ${t.btDrawn}` : ''}</small></span></span>`;
     };
     const sub = [t.btDrawSub(d.lane.length), d.rerolled ? t.btDrawRerolled : d.reroll ? t.btDrawReroll : ''].filter(Boolean).join(' · ');
-    return `<div class="cc-bt"><div class="cc-bth" title="${esc(t.btDrawTip)}"><span class="cc-sp"><img src="assets/ui/shiny-charm.png" width="28" height="28" alt=""></span><span class="cc-btname"><b>${t.btDraw}</b><small>${sub}</small></span></div><div class="cc-draw">${d.lane.map(tile).join('')}</div></div>`;
+    return `<div class="cc-bt"><div class="cc-bth" title="${esc(t.btDrawTip)}"><span class="cc-sp"><img src="assets/ui/shiny-charm.png" alt=""></span><span class="cc-btname"><b>${t.btDraw}</b><small>${sub}</small></span></div><div class="cc-draw">${d.lane.map(tile).join('')}</div></div>`;
   }
   // The raids the game has yet to load today (no boss until its Event page is opened), as one card in their place: how
   // many, and what loads them
   function btRaidsIdleHTML(n) {
     const t = T();
-    return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp"><img src="assets/ui/shiny-charm.png" width="28" height="28" alt=""></span><span class="cc-btname"><b>${t.btRaidsIdle(n)}</b><small>${t.btRaidsLoad}</small></span></div></div>`;
+    return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp"><img src="assets/ui/shiny-charm.png" alt=""></span><span class="cc-btname"><b>${t.btRaidsIdle(n)}</b><small>${t.btRaidsLoad}</small></span></div></div>`;
   }
   // Arceus with no fight to work out, as the game's Event page still shows it: caught this edition, the capture over
   // or the shield held, each with when the next edition starts, or the first edition to come once the game shows it;
@@ -390,7 +391,7 @@
     } else if (st.phase === 'capture' && !caught) sub = t.btWbCap(ugHM(st.captureEnd - gameNow()));
     else if (!st.next) return '';
     else sub = (caught ? t.btWbCaught : st.phase === 'gone' ? t.btWbGone : t.btWbOver)(weekdayAt(st.next));
-    return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${spr(493, 32, 28)}</span><span class="cc-btname"><b>${nameOf(493)}</b><small>${esc(sub)}</small></span></div></div>`;
+    return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${spr(493, 44, 42)}</span><span class="cc-btname"><b>${nameOf(493)}</b><small>${esc(sub)}</small></span></div></div>`;
   }
   // The Battles page: tabs for the kinds of fight (the game's Event page as one, the chapters' Mega Raids as one, the
   // roaming legends after the legend zones) and, for legends and Elite legends, for the regions in the game's order,
@@ -402,7 +403,7 @@
     const lone = mainLone(fights), was = lone ? `<div class="cc-bt"><div class="cc-btg">${btBackRow(lone.team, btBackHTML(''))}</div></div>` : '';
     if (!views.length) return `${was && `<div class="cc-sec">${was}</div>`}<div class="cc-sec cc-empty">${t.btNone}</div>`;
     const view = views.includes(btView) ? btView : views[0], job = btJob ? fights.find((f) => f.key === btJob.key) : null;
-    const seg = (cls, attr, items, sel) => `<div class="cc-seg cc-wide cc-turns${cls}" role="group">${items.map(([k, label, busy]) => `<button type="button" ${attr}="${esc(k)}"${k === sel ? ' class="cc-sel"' : ''}${busy ? ' data-busy' : ''}>${label}</button>`).join('')}</div>`;
+    const seg = (cls, attr, items, sel) => `<div class="cc-seg cc-wide cc-turns${cls}" role="group">${items.map(([k, label, busy]) => `<button type="button" ${attr}="${esc(k)}"${k === sel ? ' class="cc-sel"' : ''} aria-pressed="${k === sel}"${busy ? ' data-busy' : ''}>${label}</button>`).join('')}</div>`;
     let list = fights.filter((f) => kindOf(f) === view), regs = '';
     if (view === 'zone' || view === 'elite') {
       // The region picked last, else the one you are in, else the first

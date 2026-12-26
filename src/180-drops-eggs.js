@@ -5,7 +5,9 @@
   // reach the bag: the game keeps each one's [held, used] count in S.mega (g normal, s shiny), and their sum only grows.
   // EXP has no counter: each team member's level and progress is read every tick, with xpForNext for the levels in
   // between, so EXP lost at the level cap does not count, nor EXP over a reading candies were fed in (dropFed). Kept in
-  // cc-drops: a reload carries on for the same trainer and chapter.
+  // cc-drops: a reload carries on for the same trainer and chapter. What the Underground brought is no drop of the
+  // chapter's: ugRecord tells it at each reading, and the start of each count moves up by as much, so the record needs
+  // nothing more; the mining record shows it.
   const DROP_COUNTS = ['battles', 'caught', 'hatched', 'earned', 'coinIn'];
   const dropsState = (v) => (v && typeof v === 'object' && typeof v.who === 'string' && Number.isFinite(v.at) && Number.isFinite(v.xp)
     && v.base && typeof v.base === 'object' && v.team && typeof v.team === 'object' ? v : null);
@@ -31,7 +33,11 @@
   // rather than the candies counting. One sold does the same.
   const dropCandies = () => Object.fromEntries([...Object.keys(NS.CONFIG?.EXP_CANDIES || {}), 'rare-candy'].map((k) => [k, heldCount(k)]));
   const dropFed = (seen, now, held) => !!seen?.held && Object.entries(held).some(([k, n]) => (seen.held[k] || 0) + (now.items[k] || 0) - (seen.items[k] || 0) > n);
-  let dropSeen = null;
+  let dropSeen = null, dropsWas = null;   // dropsWas: the record a reset put aside, for its undo
+  const dropsLess = (base, took) => {
+    base.earned += took.earned;
+    for (const k of ['items', 'megas']) for (const [id, n] of Object.entries(took[k])) base[k][id] = (base[k][id] || 0) + n;
+  };
   function dropCounts() {
     const S = NS.Game.S, st = S.stats || {}, out = { items: {}, megas: {} };
     for (const k of DROP_COUNTS) out[k] = Math.max(0, Math.floor(+st[k] || 0));
@@ -54,8 +60,10 @@
     return Math.max(0, sum);
   }
   function trackDrops() {
-    const adv = ADV(), S = NS.Game.S, who = trainerKey(), before = JSON.stringify(drops);
-    if (!drops || drops.who !== who || (!special(adv) && drops.ch !== dropCh(adv.chapter))) {
+    const adv = ADV(), S = NS.Game.S, who = trainerKey(), before = JSON.stringify(drops), now = dropCounts();
+    const took = part('expedition log', () => ugRecord(now)), fresh = !drops || drops.who !== who || (!special(adv) && drops.ch !== dropCh(adv.chapter));
+    if (took && dropsWas) dropsLess(dropsWas.base, took);
+    if (fresh) {
       dropSeen = null;
       // A fresh start waits until the game has played any time away, which belongs to before it
       if (catchUpOwed()) {
@@ -66,19 +74,20 @@
       drops = { who, ch: special(adv) ? null : dropCh(adv.chapter), at: Date.now(), base: dropCounts(), xp: 0, team: {}, bought: {} };
     }
     // A counter the game started over counts again from nought
-    const now = dropCounts(), base = drops.base;
+    const base = drops.base;
     for (const k of DROP_COUNTS) if (!Number.isFinite(base[k])) base[k] = now[k]; else if (now[k] < base[k]) base[k] = 0;
     for (const k of ['items', 'megas']) {
       if (!base[k] || typeof base[k] !== 'object') base[k] = { ...now[k] };
       for (const [id, n] of Object.entries(base[k])) if (!((now[k][id] || 0) >= n)) base[k][id] = 0;
     }
+    if (took && !fresh) dropsLess(base, took);
     // What each shop took since the last reading bought the items that came in with it (dropShops)
     const shops = dropShops(), seen = dropSeen, held = dropCandies();
     const bought = drops.bought && typeof drops.bought === 'object' ? drops.bought : (drops.bought = {});
     dropSeen = { items: now.items, paid: shops.map(([paid]) => paid(S)), held };
     if (seen) {
       const came = {};
-      for (const [id, n] of Object.entries(now.items)) if (n > (seen.items[id] || 0)) came[id] = n - (seen.items[id] || 0);
+      for (const [id, n] of Object.entries(now.items)) if (n > (seen.items[id] || 0)) came[id] = n - (seen.items[id] || 0) - (took?.items[id] || 0);
       shops.forEach(([, list], i) => {
         let left = dropSeen.paid[i] - seen.paid[i];
         for (const e of list.filter((e) => came[e.id] >= e.n).sort((a, b) => b.price - a.price)) {
@@ -101,7 +110,7 @@
     if (JSON.stringify(drops) !== before) store.set('drops', drops);
   }
   // What came in so far: the counts, the items not bought and the Mega Stones ([key, shiny, n]) by how many came in, and
-  // the shinies caught or hatched since the start
+  // the shinies caught or hatched since the start (an expedition's fossil is neither)
   function dropGains() {
     if (!drops) return null;
     const now = dropCounts(), base = drops.base, out = { ms: Math.max(0, Date.now() - drops.at), xp: Math.round(drops.xp) };
@@ -110,15 +119,16 @@
       .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
     out.items = gained('items', drops.bought);
     out.megas = gained('megas').map(([id, n]) => [id.replace(/\*$/, ''), id.endsWith('*'), n]);
-    out.shiny = (NS.Game.S.mons || []).filter((m) => m.shiny && +m.caughtAt >= drops.at).length;
+    const under = UGC()?.PLACE ?? null;
+    out.shiny = (NS.Game.S.mons || []).filter((m) => m.shiny && +m.caughtAt >= drops.at && m.where !== under).length;
     return out;
   }
   // Starts the record over. Returns its undo: the former record, read up to the reset, goes on with the EXP and purchases
-  // since added; its other counts come from the game's own counters, which never stopped. Nothing once another chapter or
-  // trainer has begun a record of its own.
+  // since added; its other counts come from the game's own counters, which never stopped, less what the Underground
+  // brought meanwhile (dropsWas). Nothing once another chapter or trainer has begun a record of its own.
   function resetDrops() {
     trackDrops();
-    const was = drops;
+    const was = dropsWas = drops;
     drops = null;
     trackDrops();
     return () => {
@@ -129,7 +139,7 @@
         was.xp += now.xp; was.team = now.team;
         for (const [id, n] of Object.entries(now.bought)) was.bought[id] = (was.bought[id] || 0) + n;
       }
-      drops = was;
+      drops = was; dropsWas = null;
       store.set('drops', drops);
     };
   }
