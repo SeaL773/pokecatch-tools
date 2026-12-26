@@ -253,7 +253,7 @@
   const page = window.wrappedJSObject || window;
   const ran = () => Object.isFrozen(page.Math);
   const untouched = () => (!ran() || document.body.classList.contains('titled')) && !document.querySelector('.cl-wiped');
-  const FRESH_MS = 30000;
+  const FRESH_MS = 5000;
   if (!window.wrappedJSObject) try { sessionStorage.removeItem('cc-fresh'); } catch {}
   const loadedFresh = () => {
     try {

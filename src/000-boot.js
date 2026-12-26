@@ -335,8 +335,9 @@
   // wrappedJSObject. It then loads the page once more past the worker, as Ctrl+F5 does: not from a page that began to load
   // within FRESH_MS of the last time, unless the script got into one in between (cc-fresh, which goes then), and not
   // offline, where only the kept copy opens the game. The mark is from the clock timeOrigin goes by, which a computer's
-  // clock set back leaves ahead of Date.now().
-  const FRESH_MS = 30000;
+  // clock set back leaves ahead of Date.now(). The reload begins within a fraction of a second of that mark even on a
+  // slow line. If interrupted, it must not keep a player returning a few seconds later from starting the script.
+  const FRESH_MS = 5000;
   if (!window.wrappedJSObject) try { sessionStorage.removeItem('cc-fresh'); } catch {}
   const loadedFresh = () => {
     try {

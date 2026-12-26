@@ -6587,7 +6587,7 @@ test('boot gate: every name of the language the script uses is taken from its wi
   assert.ok(used.includes('Math'));
   assert.deepEqual(used.filter((name) => !taken.has(name)), []);
 });
-test("build check: beside the page on Firefox with Tampermonkey, where the game's service worker answered with its kept copy, the page is loaded once more past the worker, before the game starts or from its title screen; not again within 30 s, nor under another manager, offline, without the worker or past the title screen", async () => {
+test("build check: beside the page on Firefox with Tampermonkey, where the game's service worker answered with its kept copy, the page is loaded once more past the worker, before the game starts or from its title screen; not again within 5 s, nor under another manager, offline, without the worker or past the title screen", async () => {
   const gm = { scriptHandler: 'Tampermonkey', version: '5.5.1', script: { version: THIS }, scriptMetaStr: '' };
   const beside = { build: null, beside: true, worker: true, gm }, off = (p) => [p.reloads.length, p.started()];
   const first = gatePage(beside);
@@ -6610,8 +6610,9 @@ test("build check: beside the page on Firefox with Tampermonkey, where the game'
   // Nor a loop with the computer's clock set back since the browser started
   const back = gatePage({ ...beside, behind: 60000 });
   assert.deepEqual([back, gatePage({ ...beside, behind: 60000, tab: Object.fromEntries(back.session) })].map((p) => p.reloads.length), [1, 0]);
-  // The next visit in the same tab, later: once more
-  assert.equal(gatePage({ ...beside, tab: { 'cc-fresh': String(GATE_AT - 30000) } }).reloads.length, 1);
+  // The next visit in the same tab: once more, from 5 seconds on
+  assert.equal(gatePage({ ...beside, tab: { 'cc-fresh': String(GATE_AT - 4999) } }).reloads.length, 0);
+  assert.equal(gatePage({ ...beside, tab: { 'cc-fresh': String(GATE_AT - 5000) } }).reloads.length, 1);
   // The game's main script is in: at the title screen it still is; past it, launching or in play, or over the game's word
   // on a wiped save it is not, nor on the page it asked for, however long that took to load
   const nodes = [scriptNode(GATE_MAIN)], titled = ['launching', 'titled'], slow = { tab: { 'cc-fresh': String(GATE_AT - 35000) }, age: 34990 };
@@ -6628,6 +6629,19 @@ test("build check: beside the page on Firefox with Tampermonkey, where the game'
   // In the page itself, as on Chrome, whatever answered; there, the next visit may ask again, the main script in or not
   assert.equal(gatePage({ worker: true, gm }).reloads.length, 0);
   for (const first of [[], nodes]) assert.equal(gatePage({ gm, nodes: first, tab: { 'cc-fresh': String(GATE_AT) } }).session.size, 0);
+});
+test('build check: on Firefox a return 6 seconds after an interrupted reload tries again, but the page it loads never makes a third, however slowly it comes', async () => {
+  const beside = { build: null, beside: true, worker: true, gm: { scriptHandler: 'Tampermonkey' } };
+  const back = gatePage({ ...beside, tab: { 'cc-fresh': String(GATE_AT - 6000) } });
+  assert.deepEqual(back.reloads, [[true]]);
+  // Its reload begins 200 ms after the mark but takes 12 s before the manager runs the script, still beside the page.
+  // gatePage's clock starts at GATE_AT again; shift the mark back by those 12.2 s.
+  const mark = Number(back.session.get('cc-fresh'));
+  const again = gatePage({ ...beside, age: 12000, tab: { 'cc-fresh': String(mark - 12200) } });
+  again.add(scriptNode(GATE_MAIN));
+  again.runs();
+  await again.advance(30000);
+  assert.deepEqual([again.reloads, again.notices().length], [[], 1]);
 });
 test("build check: beside the page on Firefox with Violentmonkey, the notice comes up once the game has run without another copy of the script, 3 s later; not while one runs in the page, loads it again or says itself why it is off", async () => {
   const gm = { scriptHandler: 'Violentmonkey', version: '2.50.0', script: { version: THIS }, scriptMetaStr: '' };
