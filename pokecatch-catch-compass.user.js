@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.14.18
-// @builds       6.14.18 e2057e16bb
+// @version      6.14.19
+// @builds       6.14.19 e2057e16bb
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -55,7 +55,7 @@
   // Keep Alive's copy of it (keptCopy) counts as it. BUILD, the one this version was made for, and URL are deployment
   // identifiers, not a digest of the response bytes.
   const BUILD = 'e2057e16bb';
-  const VERSION = '6.14.18';
+  const VERSION = '6.14.19';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -252,12 +252,14 @@
             : (zh ? '在油猴管理器的设置里让它尽早运行' : 'set your userscript manager to run it as early as possible');
         line(zh ? `PokeCatch 工具箱这次没有启动：它比游戏晚启动了。刚装好或刚更新的话，刷新游戏即可；刷新后还这样，请${fix}，再刷新游戏。`
           : `PokeCatch Tools did not start: it started after the game. If you just installed or updated it, reload the game; if this shows again, ${fix}, then reload the game.`);
-      } else if (why === 'unread' && /Firefox\//.test(navigator.userAgent || '') && ['Tampermonkey', 'Violentmonkey'].includes(manager)) {
-        // On Firefox these two put a script into the page in a way its Content-Security-Policy, there since the game's
-        // build 3590dc75ba, does not let through: they run it beside the page then, whatever their injection settings.
-        // Chrome runs it in the page itself, and so does ScriptCat on Firefox.
-        line(zh ? `PokeCatch 工具箱这次没有启动：游戏网站新的安全设置，不让 Firefox 上的 ${manager} 在游戏页面里运行脚本。请改用 Chrome 或 Edge（安卓手机用 Edge）；想留在电脑上的 Firefox，可以换成 ScriptCat，并在它的权限里允许运行用户脚本。`
-          : `PokeCatch Tools did not start: the game's site has a new security policy that keeps ${manager} on Firefox from running scripts in the game's page. Use Chrome or Edge instead (Edge on an Android phone); to stay on Firefox on a computer, use ScriptCat and allow it to run user scripts in its permissions.`);
+      } else if (why === 'unread' && /Firefox\//.test(navigator.userAgent || '') && manager === 'Tampermonkey') {
+        // Loaded past the worker (loadedFresh) and beside the page all the same, or not to be loaded so
+        line(zh ? 'PokeCatch 工具箱这次没有启动：Tampermonkey 没能把它放进游戏页面。请刷新一次游戏；还这样的话，把 Tampermonkey「设置」里「安全」一栏的选项改回默认，再刷新游戏，或改用 Edge。'
+          : "PokeCatch Tools did not start: Tampermonkey could not put it into the game's page. Reload the game; if this shows again, set the options under Security in Tampermonkey's Settings back to their defaults and reload, or use Edge.");
+      } else if (why === 'unread' && /Firefox\//.test(navigator.userAgent || '') && manager === 'Violentmonkey') {
+        // It adds no such pass, whatever its settings
+        line(zh ? 'PokeCatch 工具箱这次没有启动：游戏网站新的安全设置，不让 Firefox 上的 Violentmonkey 在游戏页面里运行脚本。请改用 Tampermonkey，在里面装好插件，再刷新游戏；你的设置都还在。'
+          : "PokeCatch Tools did not start: the game's site has a new security policy that keeps Violentmonkey on Firefox from running scripts in the game's page. Install Tampermonkey and this userscript in it, then reload the game; your settings stay.");
       } else if (why === 'unread') {
         const fix = manager === 'Tampermonkey'
           ? (zh ? '在 Tampermonkey 的「设置」→「安全」里把「Sandbox Mode」设为「默认」，点「保存」（看不到时先把「配置模式」改为「高级」）' : "in Tampermonkey's Settings, under Security, set Sandbox Mode to Default and click Save (set Config mode to Advanced if it isn't there)")
@@ -280,8 +282,25 @@
     if (other) { told = show; askAbout(window.BUILD); }
     if (document.body) show(); else document.addEventListener('DOMContentLoaded', show, { once: true });
   }
+  // Tampermonkey on Firefox gets a script past the page's Content-Security-Policy (the game's since its build
+  // 3590dc75ba) by a pass it adds to the page's answer from the network. The game's service worker answers every visit
+  // but the first from the copy it keeps, without one: there the script runs beside the page, whose window it finds as
+  // wrappedJSObject. It then loads the page once more past the worker, as Ctrl+F5 does: before the game has started,
+  // not twice in FRESH_MS without having got into the page in between (cc-fresh, which goes once it is in), and not
+  // offline, where only the kept copy opens the game.
+  const FRESH_MS = 30000;
+  const loadedFresh = () => {
+    try {
+      if (!window.wrappedJSObject) { sessionStorage.removeItem('cc-fresh'); return false; }
+      if (manager !== 'Tampermonkey' || !navigator.serviceWorker?.controller || navigator.onLine === false || Date.now() - sessionStorage.getItem('cc-fresh') < FRESH_MS) return false;
+      sessionStorage.setItem('cc-fresh', Date.now());
+    } catch { return false; }
+    location.reload(true);
+    return true;
+  };
   // Already in: too late to hook it, unless its build is the reason to stay off anyway
   const early = [...document.scripts].find(mainURL);
+  if (!early && loadedFresh()) return;
   if (early) {
     const why = refusal(mainURL(early), true);
     warn(why === 'build' || why === 'unread' ? why : 'late');

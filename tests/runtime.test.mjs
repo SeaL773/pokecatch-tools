@@ -6189,10 +6189,11 @@ const verHead = (ver, low, ...builds) => `// ==UserScript==\n// @name         Po
 // Among answers: an ask the page's Content-Security-Policy keeps out. It fails at once, the browser's event saying why
 // after it
 const BARRED = Symbol('barred');
-function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = [], lang = 'zh-CN', gm = null, ua = '' } = {}) {
+function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = [], lang = 'zh-CN', gm = null, ua = '', beside = false, worker = false, online = true, tab = {} } = {}) {
   const wrapper = source.slice(source.indexOf('(function runOnVerifiedBuild(start) {'), source.indexOf('})(function (gate) {'));
   const values = new Map(Object.entries(stored)), asks = [], timers = new Map(), shown = [], warned = [], nodes = [...first];
   let id = 0, now = GATE_AT, kit = null, starts = 0, seen = null, violated = null;
+  const reloads = [], session = new Map(Object.entries(tab));
   const text = (e) => (typeof e === 'string' ? e : (e.textContent || '') + e.children.map(text).join(''));
   const hrefs = (e) => (typeof e === 'string' ? [] : [...(e.href ? [e.href] : []), ...e.children.flatMap(hrefs)]);
   const el = (tag) => {
@@ -6203,7 +6204,9 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
     });
   };
   const ctx = {
-    window: { BUILD: build }, location: { origin: 'https://pokecatch-online.app' }, navigator: { language: lang, userAgent: ua }, URL, AbortController, TextDecoder,
+    window: { BUILD: build, ...(beside ? { wrappedJSObject: {} } : {}) }, location: { origin: 'https://pokecatch-online.app', reload: (...a) => reloads.push(a) },
+    navigator: { language: lang, userAgent: ua, onLine: online, serviceWorker: { controller: worker ? {} : null } }, URL, AbortController, TextDecoder,
+    sessionStorage: { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)), removeItem: (k) => session.delete(k) },
     document: {
       get scripts() { return nodes.filter((n) => n.tagName === 'SCRIPT'); },
       querySelectorAll: (sel) => nodes.filter((n) => n.tagName === 'LINK' && (!sel.endsWith('[href]') || n.href)), querySelector: () => null,
@@ -6238,7 +6241,7 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
     now = end;
   };
   const close = () => shown[0].children.at(-1).listeners.click();
-  return { asks, timers, values, warned, advance, close, bar, now: () => now, add: (...xs) => { nodes.push(...xs); seen?.([{ type: 'childList', addedNodes: xs }]); },
+  return { asks, timers, values, warned, reloads, session, advance, close, bar, now: () => now, add: (...xs) => { nodes.push(...xs); seen?.([{ type: 'childList', addedNodes: xs }]); },
     notices: () => shown.map(text), links: () => shown.flatMap(hrefs), kit: () => kit, starts: () => starts, started: () => starts > 0 };
 }
 // The same with the game's main script already in, by default under another build than BUILD
@@ -6387,10 +6390,11 @@ test("build check: started after the game's main script on its build, the notice
     assert.match(p.notices()[0], /，请在油猴管理器的设置里让它尽早运行，再刷新游戏。×$/);
   }
   assert.match(refusedPage({ build: BUILD }).warned[0], /^\[PokeCatch Tools \/ PokeCatch 工具箱\] 已停用：启动太晚/);
-  // window.BUILD unread on Firefox, where the page's Content-Security-Policy keeps these two managers beside the page:
-  // another browser or manager, no setting
-  for (const m of ['Tampermonkey', 'Violentmonkey']) {
-    assert.deepEqual(refusedPage({ build: null, gm: { ...tm, scriptHandler: m }, ua: firefox }).notices(), [`PokeCatch 工具箱这次没有启动：游戏网站新的安全设置，不让 Firefox 上的 ${m} 在游戏页面里运行脚本。请改用 Chrome 或 Edge（安卓手机用 Edge）；想留在电脑上的 Firefox，可以换成 ScriptCat，并在它的权限里允许运行用户脚本。×`]);
+  // window.BUILD unread on Firefox, where the page's Content-Security-Policy can keep these two managers beside the
+  // page: Tampermonkey's settings, another manager for Violentmonkey
+  for (const [m, says] of [['Tampermonkey', 'Tampermonkey 没能把它放进游戏页面。请刷新一次游戏；还这样的话，把 Tampermonkey「设置」里「安全」一栏的选项改回默认，再刷新游戏，或改用 Edge。'],
+    ['Violentmonkey', '游戏网站新的安全设置，不让 Firefox 上的 Violentmonkey 在游戏页面里运行脚本。请改用 Tampermonkey，在里面装好插件，再刷新游戏；你的设置都还在。']]) {
+    assert.deepEqual(refusedPage({ build: null, gm: { ...tm, scriptHandler: m }, ua: firefox }).notices(), [`PokeCatch 工具箱这次没有启动：${says}×`]);
   }
   assert.match(refusedPage({ build: null, gm: { ...tm, scriptHandler: 'ScriptCat' }, ua: firefox }).notices()[0], /油猴管理器把它放在沙盒里运行的话/);
   // Elsewhere (a sandbox): Tampermonkey's Sandbox Mode, said as a maybe
@@ -6438,6 +6442,32 @@ test("boot gate: Poke'Catch Keep Alive's copy of the main script (a blob: URL of
 // The manager's GM_info of a copy whose header names url to update from: ours on GitHub, or the one Greasy Fork writes
 const GF_URL = 'https://update.greasyfork.org/scripts/612345/PokeCatch%20Tools.user.js';
 const gmFrom = (url) => ({ scriptMetaStr: `// ==UserScript==\n// @name         PokeCatch Tools\n// @version      6.12.13\n// @downloadURL ${url}\n// @updateURL ${url.replace(/\.user\.js$/, '.meta.js')}\n// ==/UserScript==\n` });
+test("build check: beside the page on Firefox with Tampermonkey, where the game's service worker answered with its kept copy, the page is loaded once more past the worker before the game starts; not again within 30 s, nor under another manager, offline, without the worker or once the game's main script is in", () => {
+  const gm = { scriptHandler: 'Tampermonkey', version: '5.5.1', script: { version: THIS }, scriptMetaStr: '' };
+  const beside = { build: null, beside: true, worker: true, gm }, off = (p) => [p.reloads.length, p.started()];
+  const first = gatePage(beside);
+  assert.deepEqual([first.reloads, first.notices(), first.timers.size], [[[true]], [], 0]);
+  // The page it asked for, come from the network: in the page, it starts and loads nothing again. The game reloaded
+  // right after comes from the worker: once more
+  const fresh = gatePage({ gm, tab: Object.fromEntries(first.session) });
+  fresh.add(scriptNode(GATE_MAIN));
+  assert.deepEqual([fresh.reloads.length, fresh.starts(), fresh.notices()], [0, 1, []]);
+  assert.equal(gatePage({ ...beside, tab: Object.fromEntries(fresh.session) }).reloads.length, 1);
+  // Beside the page all the same: no loop, the notice says what to do
+  for (const worker of [true, false]) {
+    const stuck = gatePage({ ...beside, worker, tab: Object.fromEntries(first.session), ua: 'Firefox/162.0' });
+    stuck.add(scriptNode(GATE_MAIN));
+    assert.deepEqual(off(stuck), [0, false]);
+    assert.match(stuck.notices()[0], /^PokeCatch 工具箱这次没有启动：Tampermonkey 没能把它放进游戏页面/);
+  }
+  // The next visit in the same tab, later: once more
+  assert.equal(gatePage({ ...beside, tab: { 'cc-fresh': String(GATE_AT - 30000) } }).reloads.length, 1);
+  for (const other of [{ gm: { ...gm, scriptHandler: 'Violentmonkey' } }, { gm: null }, { online: false }, { worker: false }, { nodes: [scriptNode(GATE_MAIN)] }]) {
+    assert.deepEqual(off(gatePage({ ...beside, ...other })), [0, false], JSON.stringify(other));
+  }
+  // In the page itself, as on Chrome, whatever answered
+  assert.equal(gatePage({ worker: true, gm }).reloads.length, 0);
+});
 test("build check: a copy from Greasy Fork (the @downloadURL Greasy Fork writes into its header) stays off on another game build too, asking only its own header there, once a day with the panel's check, as Greasy Fork's rules ask, and links to its own address there; one whose header names ours on GitHub asks there as before", async () => {
   const GF = GF_URL, URL0 = 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js', head = gmFrom;
   // The panel asked 3 hours ago: the next ask is due in 21

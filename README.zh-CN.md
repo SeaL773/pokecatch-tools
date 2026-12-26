@@ -82,7 +82,7 @@
 
 ## 安装
 
-1. 用 Chrome、Edge 这类浏览器（安卓手机用 Edge），装一个油猴管理器：[Tampermonkey](https://www.tampermonkey.net/) 或 [Violentmonkey](https://violentmonkey.github.io/)。Firefox 见下面的说明。
+1. 装一个油猴管理器：Chrome、Edge 这类浏览器用 [Tampermonkey](https://www.tampermonkey.net/) 或 [Violentmonkey](https://violentmonkey.github.io/)；Firefox 和用它内核的浏览器用 Tampermonkey。安卓手机可以用 Edge 或 Firefox。
 2. 点击 **[安装 PokeCatch 工具箱](https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js)**，在管理器里确认；也可以从 [Greasy Fork](https://greasyfork.org/zh-CN/scripts/611549-pokecatch-tools) 安装。
 3. 打开或刷新 [Poke'Catch](https://pokecatch-online.app/)，点右下角的红色工具箱。
 
@@ -90,7 +90,7 @@
 > Chrome 或 Edge 装完没反应：打开扩展的详情页，开启 **允许用户脚本**（Allow User Scripts）。
 
 > [!IMPORTANT]
-> Firefox 上的 Tampermonkey 和 Violentmonkey 现在用不了：2026 年 12 月底起，游戏网站的安全设置不让它们在游戏页面里运行脚本。请用 Chrome 或 Edge（安卓手机用 Edge）；想留在电脑上的 Firefox（要 154 或更新的版本），可以换成 [ScriptCat](https://addons.mozilla.org/firefox/addon/scriptcat/)，并在它的权限里允许运行用户脚本。
+> 在 Firefox 上，每次打开游戏，页面会加载两次：2026 年 12 月底起，游戏网站有了新的安全设置，Tampermonkey 只能在刚从网络加载的页面里启动插件，所以插件会让页面重新加载一次。Violentmonkey 在 Firefox 上启动不了它；电脑上还可以用 [ScriptCat](https://addons.mozilla.org/firefox/addon/scriptcat/)（Firefox 要 154 或更新的版本，并在它的权限里允许运行用户脚本）。
 
 管理器会自动更新；**设置** 里能看到版本，点 **更新** 马上装最新版，改动见 [Releases](https://github.com/SeaL773/pokecatch-tools/releases)。想更快拿到更新：在 Tampermonkey 的 **设置** → **脚本更新** 里，把 **检查间隔** 设为 **每6小时**（看不到时先把 **配置模式** 改为 **高级**）。
 
@@ -131,7 +131,7 @@
 - **游戏更新后按钮不见了：** 适配的新版一般半小时内就会发布。过一会儿点页面顶部提示里的 **更新插件**，装好后刷新游戏。新版出没出，提示自己查不到：游戏网站不让页面访问别的网站。
 - **游戏开着时才装的：** 刷新一下游戏。
 - **提示说它比游戏晚启动了：** 刷新游戏。提示还在的话：Violentmonkey 在 **设置** → **高级** 里打开 **同步 page 模式**；别的管理器，在设置里让它尽早运行。
-- **Firefox 上提示没有启动：** 游戏网站的安全设置挡住了 Tampermonkey 和 Violentmonkey，做法见 [安装](#安装)。
+- **Firefox 上提示没有启动：** 请用 Tampermonkey，不要用 Violentmonkey，并让它「设置」里「安全」一栏的选项保持默认；见 [安装](#安装)。
 - **没有按钮也没有提示：** 按 F12 打开 **控制台**（Console），以 `[PokeCatch Tools` 开头的那一行写着停用的原因和装的版本。反馈问题时请附上。
 - **哪里不对劲：** 点 **设置** 里的 **复制诊断信息**，贴到反馈里。里面是版本、打开的开关和出错的位置，不含存档。
 - **游戏在另一个标签页打开了：** 只有拿到游戏的那个标签页能用，另一个标签页的面板不保存改动。

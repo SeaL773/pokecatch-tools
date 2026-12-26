@@ -82,7 +82,7 @@ Each section's **?** explains it in full.
 
 ## Install
 
-1. In Chrome, Edge or another browser of their kind (on an Android phone, Edge), install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/). For Firefox, see the note below.
+1. Install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/) in Chrome, Edge or another browser of their kind; Tampermonkey in Firefox and browsers built on it. On an Android phone, use Edge or Firefox.
 2. Click **[Install PokeCatch Tools](https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js)** and confirm, or install it from [Greasy Fork](https://greasyfork.org/scripts/611549-pokecatch-tools).
 3. Open or refresh [Poke'Catch](https://pokecatch-online.app/) and click the red toolbox in the bottom-right corner.
 
@@ -90,7 +90,7 @@ Each section's **?** explains it in full.
 > On Chrome or Edge, if nothing appears after installing, open the extension's details page and turn on **Allow User Scripts**.
 
 > [!IMPORTANT]
-> Tampermonkey and Violentmonkey on Firefox no longer work here: since late December 2026 the game's site has a security policy that keeps them from running scripts in the game's page. Use Chrome or Edge (on an Android phone, Edge); to stay on Firefox on a computer (version 154 or later), use [ScriptCat](https://addons.mozilla.org/firefox/addon/scriptcat/) and allow it to run user scripts in its permissions.
+> On Firefox the game's page loads twice each time you open it: since late December 2026 the site has a security policy, and Tampermonkey can only start the script in a page fresh from the network, so the script asks for one. Violentmonkey can't start it there at all; on a computer, [ScriptCat](https://addons.mozilla.org/firefox/addon/scriptcat/) can (Firefox 154 or later, once you allow it to run user scripts in its permissions).
 
 Your manager keeps the script up to date; **Settings** shows the version, **Update** there gets the newest one at once, and the [Releases](https://github.com/SeaL773/pokecatch-tools/releases) page lists the changes. For quicker updates, in Tampermonkey's **Settings** under **Script Update**, set **Check Interval** to **Every 6 Hours** (set **Config mode** to **Advanced** if it isn't there).
 
@@ -131,7 +131,7 @@ Every move waits a random 1.5–4 seconds and uses the game's own controls.
 - **No button after a game update:** a version for the update is usually out within half an hour. After a while, click **Update the userscript** in the notice at the top of the page, then reload the game. The notice can't tell when it is out, as the game's site lets its page reach nothing but the game.
 - **Installed while the game was open:** refresh the game.
 - **A notice says it started after the game:** refresh the game. If the notice comes back: in Violentmonkey, turn on **Synchronous page mode** under **Settings** → **Advanced**; in another manager, set it to run as early as possible.
-- **On Firefox a notice says it did not start:** the site's security policy keeps Tampermonkey and Violentmonkey out; see [Install](#install).
+- **On Firefox a notice says it did not start:** use Tampermonkey, not Violentmonkey, with the options under Security in its Settings at their defaults; see [Install](#install).
 - **No button and no notice:** press F12 and open the **Console**: the line starting with `[PokeCatch Tools` says why it stopped and which version is installed. Include it when you report a problem.
 - **Something looks wrong:** click **Copy details** in **Settings** and paste it into your report: the version, what is switched on and where errors happened, nothing of your save.
 - **The game is open in another tab:** only the tab that has the game runs the tools; the panel in the other tab saves no changes.
