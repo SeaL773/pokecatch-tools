@@ -870,8 +870,8 @@
 .cmax-modal .cc-cm-t input::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:40px}
 .cmax-modal .cc-cm-t input::-moz-range-thumb{width:10px;height:40px;border:0}
 .cmax-modal .cc-cm-t input:focus-visible+.cc-at{outline:2px solid var(--yellow,#ffcb05);outline-offset:2px}
-.ot-link:has(>.cc-ot){flex-wrap:wrap}
-.ot-link>.cc-ot{flex:0 0 100%;text-align:center;font-size:var(--fs-caption,16px);line-height:1.35;color:var(--muted,#9aa3bb)}
+.ot-mybox>.ot-link.mini:has(>.cc-ot){padding-bottom:46px}
+.ot-link>.cc-ot{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:var(--fs-caption,16px);line-height:1.35;color:var(--muted,#9aa3bb)}
 .ot-link .cc-ot-done{color:var(--green,#4cc96a)}
 .ot-dlg .cc-otp b{color:var(--yellow-text,#ffcb05)}
 .ot-dlg .cc-otp b small{color:var(--muted,#9aa3bb)}

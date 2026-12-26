@@ -6260,13 +6260,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  // Turned off, the script touches nothing'));
-  const window = { BUILD: '3a36937a76', get top() { return window; } };
+  const window = { BUILD: '2211e63b0a', get top() { return window; } };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=3a36937a76`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=3a36937a76`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=2211e63b0a`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=2211e63b0a`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -10156,14 +10156,16 @@ function chapterRaidGame({ mons, need = () => 140, on = [0], rolls = {}, trainer
   };
   return { g, live, t0, s0 };
 }
-// Lets a search under way (btCompute) finish, yielding to the page in between
-async function searched(g) {
-  for (let i = 0; i < 2000 && g.run('!!btJob'); i++) {
+// Yields to the page, its timers run, until this holds there
+async function until(g, held, what) {
+  for (let i = 0; i < 2000 && !g.run(held); i++) {
     await new Promise((resolve) => setImmediate(resolve));
     for (const [id, t] of [...g.timers]) { g.timers.delete(id); t.fn(); }
   }
-  assert.equal(g.run('!!btJob'), false, 'the search finished');
+  assert.ok(g.run(held), what);
 }
+// Lets a search under way (btCompute) finish
+function searched(g) { return until(g, '!btJob', 'the search finished'); }
 test('Mega Raids: which fight from now drops each stone, if won, follows the game\'s rolls from the raid\'s count; its hours follow its slots, its weather and its chapter', () => {
   // Count 2: battle 2 a normal boss dropping nothing, 3 a shiny boss dropping (the shiny stone), 4 a normal one dropping
   const { g, live, t0, s0 } = chapterRaidGame({ mons: fillers(), trainer: true, on: [0, 3, 4, 5], rolls: { 'mraid:slowbronite': { 3: [0.05, 0.01], 4: [0.5, 0.02] } } });
@@ -12113,7 +12115,7 @@ test("training: the box leaves out the team's own and those the fight has no roo
   const team = Array.from(g.run('btTry.slots.map((s) => s.mon.uid)')), place = (u) => g.run(`btTry.sel = btTry.slots.findIndex((s) => s.mon.uid === '${u}'); tryDo('pick')`);
   assert.ok(team.includes('mewtwo'));
   place('mewtwo');
-  for (let i = 0; i < 50 && !g.run('!!btTry.pool'); i++) await new Promise((resolve) => setImmediate(resolve));
+  await until(g, '!!btTry.pool', 'the box was rated');
   // In Mewtwo's place Lugia may go, beside Mewtwo not
   assert.deepEqual([list().length, list().includes('lugia'), list().some((u) => team.includes(u))], [68 - team.length, true, false]);
   place(team.find((u) => u !== 'mewtwo'));
@@ -12148,7 +12150,7 @@ test("training: Undo gives a place back the Pokémon it was taken from, however 
   const team = () => Array.from(g.run('btTry.slots.map((s) => s.mon.uid)')), undo = () => g.run('!!tryWas(tryFight(btTry.key), btTry, btTry.sel)');
   const put = async (i, u) => {
     g.run(`tryDo('slot', ${i}); tryDo('pick')`);
-    for (let n = 0; n < 50 && !g.run('!!btTry.pool'); n++) await new Promise((resolve) => setImmediate(resolve));
+    await until(g, '!!btTry.pool', 'the box was rated');
     g.run(`tryList(tryFight(btTry.key), btTry); tryDo('take', '${u}')`);
     assert.equal(team()[i], u);
   };
