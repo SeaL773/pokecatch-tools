@@ -23,6 +23,7 @@
           if (isNamespace(result)) {
             NS = result;
             listening = false;
+            gate.inTime();
             if (localStorage.getItem('cc-debug') === '1') window.__ccNS = NS;
           }
         } catch {}

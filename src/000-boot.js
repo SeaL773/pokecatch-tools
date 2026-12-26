@@ -289,49 +289,50 @@
     if (other) { told = show; askAbout(window.BUILD); }
     if (document.body) show(); else document.addEventListener('DOMContentLoaded', show, { once: true });
   }
+  // Loading the page again takes nothing from the player while the game has yet to run or shows its title screen, unless
+  // it has word of a save wiped or given back (.cl-wiped), which it tells once
+  const shows = (name) => !!document.body?.classList.contains(name);
+  const untouched = () => !document.querySelector('.cl-wiped') && (shows('titled') || !shows('launching'));
   // Tampermonkey on Firefox gets a script past the page's Content-Security-Policy (the game's since its build
   // 3590dc75ba) by a pass it adds to the page's answer from the network. The game's service worker answers every visit
   // but the first from the copy it keeps, without one: there the script runs beside the page, whose window it finds as
-  // wrappedJSObject. It then loads the page once more past the worker, as Ctrl+F5 does: before the game has started,
-  // not twice in FRESH_MS without having got into the page in between (cc-fresh, which goes once it is in), and not
-  // offline, where only the kept copy opens the game.
+  // wrappedJSObject. It then loads the page once more past the worker, as Ctrl+F5 does: not twice in FRESH_MS without
+  // having got into the page in between (cc-fresh, which goes once it is in), and not offline, where only the kept copy
+  // opens the game.
   const FRESH_MS = 30000;
   const loadedFresh = () => {
     try {
       if (!window.wrappedJSObject) { sessionStorage.removeItem('cc-fresh'); return false; }
-      if (manager !== 'Tampermonkey' || !navigator.serviceWorker?.controller || navigator.onLine === false || Date.now() - sessionStorage.getItem('cc-fresh') < FRESH_MS) return false;
+      if (manager !== 'Tampermonkey' || !navigator.serviceWorker?.controller || navigator.onLine === false || !untouched() || Date.now() - sessionStorage.getItem('cc-fresh') < FRESH_MS) return false;
       sessionStorage.setItem('cc-fresh', Date.now());
     } catch { return false; }
     location.reload(true);
     return true;
   };
-  // Started after the game's main script, which Tampermonkey does in about a quarter of the loads behind another tab and
-  // hardly ever in front, the script loads the page again once it is in front, past the worker too (what Firefox needs to
-  // start it in time). Only from the game's title screen or before it, where the game has nothing of the player's running,
-  // and not over its word on a save wiped or given back (.cl-wiped), which it tells once. At most LATE_LOADS times in a
-  // row in a tab (cc-late, which goes once it started in time).
-  const LATE_MS = 10000, LATE_LOADS = 2;
+  // A manager runs a script this long some 100 ms later than a short one. When the page is loaded again the browser has
+  // the game's scripts at hand, and the game had run by then in two of five loads (Tampermonkey and Violentmonkey on
+  // Chromium 159); in the load after such a one, in one of ten. So the page is loaded again, past the worker too, which
+  // Firefox needs to be in time: LATE_LOADS times in a row in a tab at most (cc-late, which goes once the game's modules
+  // are caught).
+  const LATE_LOADS = 3;
+  let caught = false;
+  const inTime = () => { caught = true; try { sessionStorage.removeItem('cc-late'); } catch {} };
   const loadedAgain = () => {
-    const on = document.body?.classList;
-    if (!on?.contains('titled') && (on?.contains('launching') || performance.now() > LATE_MS) || document.querySelector('.cl-wiped')) return false;
     try {
       const n = +sessionStorage.getItem('cc-late') || 0;
-      if (n >= LATE_LOADS) return false;
+      if (n >= LATE_LOADS || !untouched()) return false;
       sessionStorage.setItem('cc-late', n + 1);
     } catch { return false; }
     location.reload(true);
     return true;
   };
-  // Already in: too late to hook it, unless its build is the reason to stay off anyway
-  const early = [...document.scripts].find(mainURL);
-  if (!early && loadedFresh()) return;
-  if (early) {
-    const why = refusal(mainURL(early), true), late = () => { if (!loadedAgain()) warn('late'); };
-    if (why !== null) warn(why === 'url' ? 'late' : why);
-    else if (document.hidden) document.addEventListener('visibilitychange', late, { once: true });
-    else late();
-    return;
-  }
+  // Too late (why null), or beside the page ('unread') with the game's main script in. A turn later, as the game puts
+  // .cl-wiped up a turn after it ran; and too late only once the tab is in front, as behind another the next load is too
+  const tooLate = async (why) => {
+    await new Promise((go) => setTimeout(go, 0));
+    if (why === null && document.hidden) await new Promise((go) => document.addEventListener('visibilitychange', go, { once: true }));
+    if (!caught && !(why === null ? loadedAgain() : loadedFresh())) warn(why ?? 'late');
+  };
 
   let settled = false;
   let observer = null;
@@ -342,10 +343,19 @@
     settled = true;
     if (observer) observer.disconnect();
     clearTimeout(deadline);
-    if (why !== null) { if (why !== 'quiet') warn(why, url); return; }
-    try { sessionStorage.removeItem('cc-late'); } catch {}
-    start({ BUILD, VERSION, gfURL, INSTALL_URL, newest, lastAsk, newer });
+    if (why === null) start({ BUILD, VERSION, gfURL, INSTALL_URL, newest, lastAsk, newer, inTime }); else if (why !== 'quiet') warn(why, url);
   };
+  // The main script is in already: in time all the same if the game has yet to run, which its load tells. Once it has, its
+  // title screen or its launch is up.
+  const early = [...document.scripts].find(mainURL);
+  if (!early && loadedFresh()) return;
+  if (early) {
+    const why = refusal(mainURL(early), true);
+    if (why === 'build' || why === 'url') warn(why === 'url' ? 'late' : why);
+    else if (why === null && !shows('titled') && !shows('launching')) { early.addEventListener('load', () => tooLate(null), { once: true }); finish(null); }
+    else tooLate(why);
+    return;
+  }
   // Pages without the game's boot script (such as /privacy) are not the game: stop quietly.
   const checkGamePage = () => {
     if (window.BUILD === undefined && !document.querySelector('script[src*="/boot.js"]')) finish('quiet');

@@ -4395,13 +4395,15 @@ test('markup helpers: unknown phenomenon kinds and non-numeric ids add no attrib
 });
 test('module capture never throws into the game freeze call', () => {
   const hook = source.slice(source.indexOf('  let NS = null, listening = true;'), source.indexOf('  // ---------- Text ----------'));
-  const ctx = vm.createContext({ localStorage: { getItem: () => null }, window: {} });
+  let told = 0;
+  const ctx = vm.createContext({ localStorage: { getItem: () => null }, window: {}, gate: { inTime: () => { told++; } } });
   vm.runInContext(`${hook}; globalThis.captured = () => NS;`, ctx);
   const freeze = vm.runInContext('Object.freeze', ctx);
   const hostile = vm.runInContext('new Proxy({}, { has() { throw new Error("hostile"); } })', ctx);
   assert.equal(freeze(hostile), hostile);
   const ns = vm.runInContext('({ STORY: {}, Adventure: {}, Game: {}, DAYTIME: {}, WEATHER: {} })', ctx);
   freeze(ns); assert.equal(vm.runInContext('captured()', ctx), ns);
+  assert.equal(told, 1);
 });
 test('names: language files are fetched only from the game origin, even when caching fails', async () => {
   const names = namesSection;
@@ -6182,14 +6184,14 @@ test("build check: any of the game's own bundles passes under the verified BUILD
 // then, starts counting them). gm: the manager's GM_info, none when not given; ua: the browser's user agent.
 const GATE_AT = Date.UTC(2026, 11, 14, 12), GATE_MAIN = 'https://pokecatch-online.app/bundle/app.0123456789.js';
 const MADE_FOR = source.match(/^ {2}const BUILD = '([0-9a-f]+)';$/m)[1], THIS = source.match(/^ {2}const VERSION = '([\d.]+)';$/m)[1];
-const gateNode = (tagName, props) => ({ tagName, isConnected: true, nodeType: 1, querySelectorAll: () => [], ...props });
+const gateNode = (tagName, props) => ({ tagName, isConnected: true, nodeType: 1, querySelectorAll: () => [], on: {}, addEventListener(k, fn) { this.on[k] = fn; }, ...props });
 const scriptNode = (src) => gateNode('SCRIPT', { src }), preloadNode = (href) => gateNode('LINK', { rel: 'preload', as: 'script', href });
 // The header of a version whose code is the one of low's, verified on builds
 const verHead = (ver, low, ...builds) => `// ==UserScript==\n// @name         PokeCatch Tools\n// @version      ${ver}\n// @builds       ${[low, ...builds].join(' ')}\n// ==/UserScript==\n`;
 // Among answers: an ask the page's Content-Security-Policy keeps out. It fails at once, the browser's event saying why
 // after it
 const BARRED = Symbol('barred');
-function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = [], lang = 'zh-CN', gm = null, ua = '', beside = false, worker = false, online = true, tab = {}, age = 300, hidden = false, body = [], wiped = false } = {}) {
+function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = [], lang = 'zh-CN', gm = null, ua = '', beside = false, worker = false, online = true, tab = {}, hidden = false, body = [], wiped = false } = {}) {
   const wrapper = source.slice(source.indexOf('(function (names) {'), source.indexOf('})(function (gate) {'));
   const values = new Map(Object.entries(stored)), asks = [], timers = new Map(), shown = [], warned = [], nodes = [...first];
   let id = 0, now = GATE_AT, kit = null, starts = 0, seen = null, violated = null, turned = null;
@@ -6215,7 +6217,7 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
     },
     MutationObserver: class { constructor(fn) { seen = fn; } observe() {} disconnect() { seen = null; } },
     console: { warn: (s) => warned.push(s) }, localStorage: { getItem: (k) => values.get(k) ?? null, setItem: (k, v) => values.set(k, String(v)) },
-    Date: { now: () => now }, performance: { now: () => age },
+    Date: { now: () => now },
     setTimeout: (fn, ms) => { timers.set(++id, { fn, at: now + ms }); return id; }, clearTimeout: (t) => timers.delete(t),
     fetch: async (url, opts) => {
       asks.push({ url, opts, at: now });
@@ -6245,9 +6247,9 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
   return { asks, timers, values, warned, reloads, session, advance, close, bar, front: () => { ctx.document.hidden = false; turned(); }, now: () => now, add: (...xs) => { nodes.push(...xs); seen?.([{ type: 'childList', addedNodes: xs }]); },
     notices: () => shown.map(text), links: () => shown.flatMap(hrefs), kit: () => kit, starts: () => starts, started: () => starts > 0 };
 }
-// The same with the game's main script already in, by default under another build than BUILD; loaded again as often as it
-// may be for that (cc-late)
-const refusedPage = (opts = {}) => gatePage({ build: 'ffffffffff', nodes: [scriptNode(GATE_MAIN)], tab: { 'cc-late': '2' }, ...opts });
+// The same with the game's title screen up, by default under another build than BUILD; loaded again as often as it may be
+// for coming after the game (cc-late)
+const refusedPage = (opts = {}) => gatePage({ build: 'ffffffffff', nodes: [scriptNode(GATE_MAIN)], body: ['launching', 'titled'], tab: { 'cc-late': '3' }, ...opts });
 test('build check: on another game build the script stays off, and its notice asks its own address on GitHub, as text, whether a version for that build is out: at once, then every 5 minutes; once out it says so, shown again if closed', async () => {
   const BUILD = MADE_FOR, at = GATE_AT;
   const URL0 = 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js';
@@ -6387,20 +6389,28 @@ test("build check: started after the game's main script on its build, the notice
   assert.deepEqual(late.warned, ["[PokeCatch Tools / PokeCatch 工具箱 6.12.24 · Tampermonkey 5.5.1] 已停用：启动太晚，游戏主脚本已在页面上。见页面顶部的提示。Disabled: it started too late, after the game's main script was on the page. See the notice at the top of the page."]);
   // Violentmonkey: its synchronous page mode; Tampermonkey elsewhere than Firefox, or no manager named: as early as it can
   const vmLate = refusedPage({ build: BUILD, gm: { scriptHandler: 'Violentmonkey', version: '2.31.0', script: { version: '6.12.24' } } });
+  await vmLate.advance(0);
   assert.deepEqual(vmLate.notices(), ['PokeCatch 工具箱这次没有启动：它比游戏晚启动了。刚装好或刚更新的话，刷新游戏即可；刷新后还这样，请在 Violentmonkey 的「设置」→「高级」里打开「同步 page 模式」，再刷新游戏。×']);
-  for (const p of [refusedPage({ build: BUILD, gm: tm, ua: 'Mozilla/5.0 Chrome/140.0' }), refusedPage({ build: BUILD })]) {
+  const unnamed = refusedPage({ build: BUILD });
+  for (const p of [refusedPage({ build: BUILD, gm: tm, ua: 'Mozilla/5.0 Chrome/140.0' }), unnamed]) {
+    await p.advance(0);
     assert.match(p.notices()[0], /，请在油猴管理器的设置里让它尽早运行，再刷新游戏。×$/);
   }
-  assert.match(refusedPage({ build: BUILD }).warned[0], /^\[PokeCatch Tools \/ PokeCatch 工具箱\] 已停用：启动太晚/);
+  assert.match(unnamed.warned[0], /^\[PokeCatch Tools \/ PokeCatch 工具箱\] 已停用：启动太晚/);
   // window.BUILD unread on Firefox, where the page's Content-Security-Policy can keep these two managers beside the
   // page: Tampermonkey's settings, another manager for Violentmonkey
   for (const [m, says] of [['Tampermonkey', 'Tampermonkey 没能把它放进游戏页面。请刷新一次游戏；还这样的话，把 Tampermonkey「设置」里「安全」一栏的选项改回默认，再刷新游戏，或改用 Edge。'],
     ['Violentmonkey', '游戏网站新的安全设置，不让 Firefox 上的 Violentmonkey 在游戏页面里运行脚本。请改用 Tampermonkey，在里面装好插件，再刷新游戏；你的设置都还在。']]) {
-    assert.deepEqual(refusedPage({ build: null, gm: { ...tm, scriptHandler: m }, ua: firefox }).notices(), [`PokeCatch 工具箱这次没有启动：${says}×`]);
+    const p = refusedPage({ build: null, gm: { ...tm, scriptHandler: m }, ua: firefox });
+    await p.advance(0);
+    assert.deepEqual(p.notices(), [`PokeCatch 工具箱这次没有启动：${says}×`]);
   }
-  assert.match(refusedPage({ build: null, gm: { ...tm, scriptHandler: 'ScriptCat' }, ua: firefox }).notices()[0], /油猴管理器把它放在沙盒里运行的话/);
+  const cat = refusedPage({ build: null, gm: { ...tm, scriptHandler: 'ScriptCat' }, ua: firefox });
+  await cat.advance(0);
+  assert.match(cat.notices()[0], /油猴管理器把它放在沙盒里运行的话/);
   // Elsewhere (a sandbox): Tampermonkey's Sandbox Mode, said as a maybe
   const unread = refusedPage({ build: null, gm: tm, lang: 'en-US' });
+  await unread.advance(0);
   assert.deepEqual(unread.notices(), ["PokeCatch Tools did not start: it can't read the game's version. If your userscript manager runs it in a sandbox, in Tampermonkey's Settings, under Security, set Sandbox Mode to Default and click Save (set Config mode to Advanced if it isn't there), then reload the game; if not, the game may have changed: wait for a new version.×"]);
   assert.match(unread.warned[0], /已停用：读不到游戏构建（window\.BUILD），可能没有运行在页面里。见页面顶部的提示。Disabled: it can't read the game build \(window\.BUILD\), so it may not be running in the page\. See the notice at the top of the page\.$/);
   // Another build, even started late: both builds named, and the update notice
@@ -6408,7 +6418,7 @@ test("build check: started after the game's main script on its build, the notice
   assert.match(other.warned[0], new RegExp(`已停用：游戏构建 ffffffffff，这版适配的是 ${BUILD}。请更新插件并刷新。Disabled: game build ffffffffff, this version is for ${BUILD}\\. Update the userscript and reload\\.$`));
   assert.match(other.notices()[0], /^PokeCatch 工具箱这次没有启动：游戏更新了/);
 });
-test("boot gate: Poke'Catch Keep Alive's copy of the main script (a blob: URL of the game's origin, inserted once boot.js's other scripts are in) starts it, its preload's href taken off or not; a blob: script before then, or of another origin, does not; started after the copy, or on another build, it stays off as for the main script", () => {
+test("boot gate: Poke'Catch Keep Alive's copy of the main script (a blob: URL of the game's origin, inserted once boot.js's other scripts are in) starts it, its preload's href taken off or not; a blob: script before then, or of another origin, does not; started after the copy has run, or on another build, it stays off as for the main script", async () => {
   const BUILD = MADE_FOR, script = scriptNode;
   const G = 'https://pokecatch-online.app/bundle/', vendor = `${G}vendor.1a2b3c4d5e.js`, lang = `${G}lang-fr.6f7a8b9c0d.js`;
   const kept = 'blob:https://pokecatch-online.app/0f5c3b2e-43d6-4a79-9f51-99bb3b25d000';
@@ -6431,8 +6441,11 @@ test("boot gate: Poke'Catch Keep Alive's copy of the main script (a blob: URL of
   assert.equal(q.starts(), 0);
   q.add(script(kept));
   assert.deepEqual([q.starts(), q.warned], [1, []]);
-  // Started after the copy was in: too late
-  const late = gatePage({ nodes: [...preloads(''), script(vendor), script(lang), script(kept)], tab: { 'cc-late': '2' } });
+  // Started after the copy was in: in time while it has yet to run, else too late
+  const nodes = [...preloads(''), script(vendor), script(lang), script(kept)];
+  assert.equal(gatePage({ nodes }).starts(), 1);
+  const late = refusedPage({ build: BUILD, nodes });
+  await late.advance(0);
   assert.equal(late.starts(), 0);
   assert.match(late.warned[0], /已停用：启动太晚，游戏主脚本已在页面上/);
   // Another build: off, both builds named
@@ -6452,7 +6465,7 @@ test('boot gate: every name of the language the script uses is taken from its wi
   assert.ok(used.includes('Math'));
   assert.deepEqual(used.filter((name) => !taken.has(name)), []);
 });
-test("build check: beside the page on Firefox with Tampermonkey, where the game's service worker answered with its kept copy, the page is loaded once more past the worker before the game starts; not again within 30 s, nor under another manager, offline, without the worker or once the game's main script is in", () => {
+test("build check: beside the page on Firefox with Tampermonkey, where the game's service worker answered with its kept copy, the page is loaded once more past the worker, before the game starts or from its title screen; not again within 30 s, nor under another manager, offline, without the worker or past the title screen", async () => {
   const gm = { scriptHandler: 'Tampermonkey', version: '5.5.1', script: { version: THIS }, scriptMetaStr: '' };
   const beside = { build: null, beside: true, worker: true, gm }, off = (p) => [p.reloads.length, p.started()];
   const first = gatePage(beside);
@@ -6472,30 +6485,45 @@ test("build check: beside the page on Firefox with Tampermonkey, where the game'
   }
   // The next visit in the same tab, later: once more
   assert.equal(gatePage({ ...beside, tab: { 'cc-fresh': String(GATE_AT - 30000) } }).reloads.length, 1);
-  for (const other of [{ gm: { ...gm, scriptHandler: 'Violentmonkey' } }, { gm: null }, { online: false }, { worker: false }, { nodes: [scriptNode(GATE_MAIN)] }]) {
+  // The game's main script is in: at the title screen it still is, past it or over the game's word on a wiped save not
+  const nodes = [scriptNode(GATE_MAIN)], titled = ['launching', 'titled'];
+  for (const [more, times] of [[{}, 1], [{ body: titled }, 1], [{ body: ['launching'] }, 0], [{ body: titled, wiped: true }, 0]]) {
+    const p = gatePage({ ...beside, nodes, ...more });
+    await p.advance(0);
+    assert.deepEqual([...off(p), p.notices().length], [times, false, 1 - times], JSON.stringify(more));
+  }
+  for (const other of [{ gm: { ...gm, scriptHandler: 'Violentmonkey' } }, { gm: null }, { online: false }, { worker: false }]) {
     assert.deepEqual(off(gatePage({ ...beside, ...other })), [0, false], JSON.stringify(other));
   }
   // In the page itself, as on Chrome, whatever answered
   assert.equal(gatePage({ worker: true, gm }).reloads.length, 0);
 });
-test("build check: started after the game's main script on its build, the script has the page loaded again, past the worker too, once it is in front, up to twice in a row in a tab before the notice; not on another build, past the title screen or over the game's word on a wiped save; started in time, the count goes", () => {
-  const late = (tab = {}, more = {}) => gatePage({ nodes: [scriptNode(GATE_MAIN)], tab, ...more }), seen = (p) => [p.reloads, p.notices().length, p.started()];
-  const AGAIN = [[[true]], 0, false], OFF = [[], 1, false];
-  const first = late(), second = late(Object.fromEntries(first.session)), tab = Object.fromEntries(second.session);
-  assert.deepEqual([seen(first), seen(second), seen(late(tab))], [AGAIN, AGAIN, OFF]);
+test("build check: started after the game's main script has run, the script has the page loaded again, past the worker too, once it is in front, up to three times in a row in a tab before the notice; not on another build, past the title screen or over the game's word on a wiped save", async () => {
+  const AGAIN = [[[true]], 0, false], OFF = [[], 1, false], seen = (p) => [p.reloads, p.notices().length, p.started()];
+  const late = async (tab, more) => { const p = refusedPage({ build: MADE_FOR, tab, ...more }); await p.advance(0); return p; };
+  let tab = {};
+  for (let i = 0; i < 3; i++) { const p = await late(tab); assert.deepEqual(seen(p), AGAIN); tab = Object.fromEntries(p.session); }
+  assert.deepEqual(seen(await late(tab)), OFF);
   // Behind another tab it waits, however long, for the title screen to be looked at
   for (const [at, then] of [[{}, AGAIN], [tab, OFF]]) {
-    const behind = late(at, { hidden: true, body: ['launching', 'titled'], age: 3600e3 });
+    const behind = await late(at, { hidden: true });
+    await behind.advance(3600e3);
     assert.deepEqual(seen(behind), [[], 0, false]);
     behind.front();
+    await behind.advance(0);
     assert.deepEqual(seen(behind), then);
   }
-  for (const more of [{ build: 'ffffffffff' }, { build: 'ffffffffff', hidden: true }, { body: ['launching'] }, { age: 11000 }, { body: ['launching', 'titled'], wiped: true }]) {
-    assert.deepEqual(seen(late({}, more)), OFF, JSON.stringify(more));
+  for (const more of [{ build: 'ffffffffff' }, { build: 'ffffffffff', hidden: true }, { body: ['launching'] }, { wiped: true }]) assert.deepEqual(seen(await late({}, more)), OFF, JSON.stringify(more));
+});
+test("build check: started with the game's main script in the page but not run yet, the script starts; its load tells whether the game's modules were caught, and if not the page is loaded again", async () => {
+  for (const [caught, hidden, reloads] of [[true, false, 0], [false, false, 1], [false, true, 0]]) {
+    const main = scriptNode(GATE_MAIN), p = gatePage({ nodes: [main], tab: { 'cc-late': '1' }, hidden });
+    assert.deepEqual([p.starts(), p.reloads.length], [1, 0]);
+    if (caught) p.kit().inTime();
+    main.on.load();
+    await p.advance(1000);
+    assert.deepEqual([p.starts(), p.reloads.length, p.notices(), p.session.get('cc-late')], [1, reloads, [], caught ? undefined : String(1 + reloads)]);
   }
-  const fresh = gatePage({ tab });
-  fresh.add(scriptNode(GATE_MAIN));
-  assert.deepEqual([fresh.starts(), fresh.session.size], [1, 0]);
 });
 test("build check: a copy from Greasy Fork (the @downloadURL Greasy Fork writes into its header) stays off on another game build too, asking only its own header there, once a day with the panel's check, as Greasy Fork's rules ask, and links to its own address there; one whose header names ours on GitHub asks there as before", async () => {
   const GF = GF_URL, URL0 = 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js', head = gmFrom;
