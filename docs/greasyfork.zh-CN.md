@@ -61,13 +61,15 @@
 
 ## 安装
 
-1. 装一个油猴管理器：Chrome、Edge 这类浏览器用 [Tampermonkey](https://www.tampermonkey.net/) 或 [Violentmonkey](https://violentmonkey.github.io/)；Firefox 和用它内核的浏览器用 Tampermonkey。安卓手机用 Edge 加 Tampermonkey；Firefox 和雨见（蓝、红两版）加 Tampermonkey 应该也能用。iPhone 和 iPad 上目前没有确定能用的办法。
+1. 装一个油猴管理器：Chrome、Edge 这类浏览器用 [Tampermonkey](https://www.tampermonkey.net/) 或 [Violentmonkey](https://violentmonkey.github.io/)；Firefox 和用它内核的浏览器用 Tampermonkey。安卓手机用 Edge 加 Tampermonkey；Firefox 和雨见（蓝、红两版）加 Tampermonkey 应该也能用。iPhone 和 iPad 看下面的说明。
 2. 点上方的 **安装此脚本**，在管理器里确认。
 3. 打开或刷新 [Poke'Catch](https://pokecatch-online.app/)，点右下角的红色工具箱。
 
 Chrome 或 Edge 装完没反应：打开扩展的详情页，开启 **允许用户脚本**（Allow User Scripts）。安卓版 Edge：在扩展列表里点管理器右边的 **⋮**，开启 **允许用户脚本**；没有这一项的话，点扩展页上方的设置按钮，开启开发者模式。然后重启浏览器。
 
-在 Firefox 上，每次打开游戏，页面会加载两次：2026 年 12 月底起，游戏网站有了新的安全设置，Tampermonkey 只能在刚从网络加载的页面里启动插件，所以插件会让页面重新加载一次。Violentmonkey 在 Firefox 上启动不了它；电脑上还可以用 [ScriptCat](https://addons.mozilla.org/firefox/addon/scriptcat/)（Firefox 要 154 或更新的版本；装好后点开 ScriptCat 的图标，点「请求权限」，再点「允许」，然后刷新游戏）。
+在 Firefox 上，每次打开游戏，页面会加载两次：2026 年 12 月底起，游戏网站有了新的安全设置，Tampermonkey 只能在刚从网络加载的页面里启动插件，所以插件会让页面重新加载一次。红色工具箱偶尔没出现（多半在手机上），刷新一次就好。Violentmonkey 在 Firefox 上启动不了它；电脑上还可以用 [ScriptCat](https://addons.mozilla.org/firefox/addon/scriptcat/)（Firefox 要 154 或更新的版本；装好后点开 ScriptCat 的图标，点「请求权限」，再点「允许」，然后刷新游戏）。
+
+iPhone 和 iPad：2026 年 12 月底起，因为游戏网站新的安全设置，Safari 里的 Stay、Userscripts 和 Tampermonkey 都没法再启动插件。可以试试自带脚本功能的浏览器，比如 [Gear](https://apps.apple.com/app/id1458962238)（App Store 里免费）：先在原来的浏览器里登录游戏，让存档同步；再在 Gear 里打开本页，装好插件；最后在 Gear 里打开游戏，登录同一个账号。这个办法还没在真机上试过，成不成都欢迎到 [Issues](https://github.com/SeaL773/pokecatch-tools/issues) 说一声。
 
 管理器会从 Greasy Fork 自动更新；**设置** 里能看到版本，点 **更新** 马上装最新版，改动见[更新说明](https://github.com/SeaL773/pokecatch-tools/releases)。想更快拿到更新：在 Tampermonkey 的 **设置** → **脚本更新** 里，把 **检查间隔** 设为 **每6小时**（看不到时先把 **配置模式** 改为 **高级**）。
 
@@ -108,7 +110,7 @@ Chrome 或 Edge 装完没反应：打开扩展的详情页，开启 **允许用�
 - **游戏更新后按钮不见了：** 适配的新版一般半小时内就会发布。过一会儿点页面顶部提示里的 **更新插件**，装好后刷新游戏。新版出没出，提示自己查不到：游戏网站不让页面访问别的网站。
 - **哪里不对劲：** 点 **设置** 里的 **复制诊断信息**，贴到反馈里。里面是版本、打开的开关和出错的位置，不含存档。
 - **游戏开着时才装的：** 刷新一下游戏。
-- **提示说它比游戏晚启动了：** 刷新游戏。提示还在的话：Violentmonkey 在 **设置** → **高级** 里打开 **同步 page 模式**；别的管理器，在设置里让它尽早运行。
+- **提示说它比游戏晚启动了：** 按 Ctrl+F5 刷新游戏（Mac 按 Cmd+Shift+R）；手机上关掉这个标签页，再重新打开游戏。用 Violentmonkey 经常这样的话，在 **设置** → **高级** 里打开 **同步 page 模式**。
 - **Firefox 上提示没有启动：** 请用 Tampermonkey，不要用 Violentmonkey，并让它「设置」里「安全」一栏的选项保持默认；见上面的安装。
 - **没有按钮也没有提示：** 手机上，先看管理器里插件有没有开启，再看 **允许用户脚本** 有没有打开（见上面的安装）；X浏览器要更新到 5.7.1 以上。电脑上，按 F12 打开 **控制台**（Console），以 `[PokeCatch Tools` 开头的那一行写着停用的原因和装的版本。反馈问题时请附上。
 - **游戏在另一个标签页打开了：** 只有拿到游戏的那个标签页能用，另一个标签页的面板不保存改动。

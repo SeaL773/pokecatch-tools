@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
+import { parts, source } from './source.mjs';
 
-const source = readFileSync(new URL('../pokecatch-catch-compass.user.js', import.meta.url), 'utf8');
+const built = readFileSync(new URL('../pokecatch-catch-compass.user.js', import.meta.url), 'utf8');
 // Execute the shipped state machine with an isolated game, clock and storage.
 const core = source.slice(source.indexOf('  // ---------- Read-only handle'), source.indexOf('  // ---------- Pokémon names,'));
 const tick = source.slice(source.indexOf('  function tick(force)'), source.indexOf('  const start ='));
@@ -6802,9 +6803,25 @@ test('team search: the core plays the runs of each team on their own dice, in pa
   await assert.rejects(search(job), /stopped/);
   assert.equal(job.runs, 180);
 });
-test('build: the userscript is what src/ holds, its parts in the order of their names', () => {
-  const at = (p) => new URL(`../${p}`, import.meta.url), parts = readdirSync(at('src/')).filter((f) => f.endsWith('.js')).sort();
-  assert.ok(source === parts.map((f) => readFileSync(at(`src/${f}`), 'utf8')).join(''), 'src/ changed since: run node build.mjs');
+// Read as code, each block left out of the userscript must be a comment: with a sign no code may hold in its place, the
+// part no longer compiles. Within a string or a template, where the line would be missed, it still does
+test('build: the userscript is what src/ holds, less comments, with both licences whole', () => {
+  const lines = built.split('\n');
+  let at = 0;
+  for (const [i, [name, text]] of parts.entries()) {
+    const own = text.split('\n').slice(0, -1), gone = own.map((l) => l !== lines[at] || !++at);
+    const compile = (t) => new vm.Script(i === 0 ? t + parts.at(-1)[1] : i === parts.length - 1 ? parts[0][1] + t : `(function () {${t}\n})`);
+    compile(text);
+    for (let a = gone.indexOf(true), b; a >= 0; a = gone.indexOf(true, b)) {
+      b = gone.indexOf(false, a);
+      if (b < 0) b = own.length;
+      assert.throws(() => compile([...own.slice(0, a), '@', ...own.slice(b), ''].join('\n')), SyntaxError, `src/${name}:${a + 1} is no comment, or the userscript is older than src/: run node build.mjs`);
+    }
+  }
+  assert.equal(at, lines.length - 1, 'src/ changed since: run node build.mjs');
+  const file = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'), said = (s) => s.replace(/^ *\/\/ ?/gm, '').split(/\s+/).filter(Boolean).join(' ');
+  const ofl = file('licenses/fonts/jersey-OFL.txt'), all = said(built);
+  for (const text of [file('LICENSE'), ofl.slice(ofl.indexOf('PREAMBLE'))]) assert.ok(all.includes(said(text)), text.slice(0, 30));
 });
 // Copies installed run on every build of the @builds line, so a release may only take over the line of the one before it
 // when its code is the same
@@ -6824,7 +6841,7 @@ test('build: a release takes over the builds of the one before only with the sam
     release('1.0.1');
     part('two\n'); build('--version', '1.0.2', '--build', 'cccccccccc');
     assert.equal(line(), '1.0.2 cccccccccc');
-    part('one\n'); build('--version', '1.0.2', '--build', 'cccccccccc');   // changed back before its release
+    part('  // said in a comment\none\n'); build('--version', '1.0.2', '--build', 'cccccccccc');   // changed back before its release, but for a comment
     assert.equal(line(), '1.0.0 aaaaaaaaaa bbbbbbbbbb cccccccccc');
     assert.equal(build('--check'), null);
     // The code changed with the line left as it was: no copy may take it for the same
@@ -6841,7 +6858,7 @@ test("greasy fork: every @name and @description fits Greasy Fork's limits, and t
   const keys = [...head.matchAll(/^\/\/ @(name|description)(?::[\w-]+)? +(.+)$/gm)];
   assert.ok(keys.length >= 4);
   for (const [line, key, value] of keys) assert.ok([...value].length <= { name: 100, description: 500 }[key], line.slice(0, 40));
-  assert.ok(source.length <= 2 * 1024 * 1024);
+  assert.ok(built.length <= 2 * 1024 * 1024);
 });
 // The Underground on a fake game, the game's simulate faked; every wall roll draws money or a geode of the given tier
 // alike. Each simulation yields a turn to the page in between. The game is linked to an account and, as before the solo

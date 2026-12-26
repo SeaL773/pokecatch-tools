@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { brotliDecompressSync } from 'node:zlib';
+import { source } from './source.mjs';
 
-const source = readFileSync(new URL('../pokecatch-catch-compass.user.js', import.meta.url), 'utf8');
 const from = source.indexOf("  // ---------- The panel's fonts"), to = source.indexOf("  // The game's own breakpoint");
 const part = source.slice(from, to);
 // The part run on its own: the faces it adds, and what it notes as faults

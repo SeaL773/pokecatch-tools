@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the userscript from src/: its parts one after the other, in the order of their names, nothing changed. They
+// Builds the userscript from src/: its parts one after the other, in the order of their names, less their comments. They
 // share one scope (the function 000-boot.js opens and 999-end.js closes), so a part may use what any other declares;
 // what runs at load runs in this order.
 //
@@ -18,7 +18,12 @@ import { fileURLToPath } from 'node:url';
 
 const at = (p) => new URL(p, import.meta.url);
 const NAME = 'pokecatch-catch-compass.user.js', BOOT = 'src/000-boot.js';
-const assemble = () => readdirSync(at('src/')).filter((f) => f.endsWith('.js')).sort().map((f) => readFileSync(at(`src/${f}`), 'utf8')).join('');
+// Comments with lines of their own, over a fifth of src/, stay there: the larger the script, the later a manager starts
+// it, and it has to be there before the game's own. A block of them that names a licence, a copyright or an address goes
+// along whole, and so does what stands at the start of a line, before the code.
+const COMMENTS = /(?:^ +\/\/(?: .*)?\n)+/gm, NOTICE = /licen[sc]e|copyright|©|https?:/i;
+const assemble = () => readdirSync(at('src/')).filter((f) => f.endsWith('.js')).sort().map((f) => readFileSync(at(`src/${f}`), 'utf8')).join('')
+  .replace(COMMENTS, (block) => (NOTICE.test(block) ? block : ''));
 const fail = (why) => { console.error(why); process.exit(1); };
 const option = (name) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? null : process.argv[i + 1] ?? ''; };
 

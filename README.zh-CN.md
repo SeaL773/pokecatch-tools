@@ -145,7 +145,7 @@
 
 ## 开发
 
-源码在 `src/`，`node build.mjs` 把它们按文件名顺序拼成 `pokecatch-catch-compass.user.js`，改源码，不要直接改这个文件。需要 Node 24，不用装别的依赖。
+源码在 `src/`，`node build.mjs` 把它们按文件名顺序拼成 `pokecatch-catch-compass.user.js`，并去掉许可证以外的整行注释：脚本越小，越能赶在游戏之前启动。看代码、改代码都在 `src/` 里，不要直接改这个文件。需要 Node 24，不用装别的依赖。
 
 | 命令 | 作用 |
 | --- | --- |

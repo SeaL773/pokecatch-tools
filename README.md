@@ -145,7 +145,7 @@ Every move waits a random 1.5–4 seconds and uses the game's own controls.
 
 ## Development
 
-The source is in `src/`; `node build.mjs` puts the files together, in the order of their names, into `pokecatch-catch-compass.user.js`. Change the source, not that file. It takes Node 24 and no packages.
+The source is in `src/`; `node build.mjs` puts the files together, in the order of their names, into `pokecatch-catch-compass.user.js`. It leaves out the comments that have lines of their own, all but the licenses, as a smaller script starts in time more often. Read and change the source, not that file. It takes Node 24 and no packages.
 
 | Command | What it does |
 | --- | --- |
