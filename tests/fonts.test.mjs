@@ -7,10 +7,10 @@ import { source } from './source.mjs';
 const from = source.indexOf("  // ---------- The panel's fonts"), to = source.indexOf("  // The game's own breakpoint");
 const part = source.slice(from, to);
 // The part run on its own: the faces it adds, and what it notes as faults
-function load(globals = {}) {
+function load(globals = {}, vendor = 'Google Inc.') {
   const faces = [], faults = [];
   const FontFace = class { constructor(family, data, { unicodeRange = 'U+0-10FFFF' } = {}) { Object.assign(this, { family, data, unicodeRange }); } };
-  vm.runInNewContext(part, { atob, Uint8Array, Map, FontFace, document: { fonts: { add: (f) => faces.push(f) } }, fault: (where, err) => faults.push([where, err.message]), ...globals });
+  vm.runInNewContext(part, { atob, Uint8Array, Map, FontFace, navigator: { vendor }, document: { fonts: { add: (f) => faces.push(f) } }, fault: (where, err) => faults.push([where, err.message]), ...globals });
   return { faces, faults };
 }
 
@@ -30,7 +30,7 @@ function readFont(bytes) {
     start += size;
   }
   const data = brotliDecompressSync(file.subarray(at, at + file.readUInt32BE(20)));
-  const table = (tag) => data.subarray(tables[tag][0], tables[tag][0] + tables[tag][1]);
+  const table = (tag) => tables[tag] && data.subarray(tables[tag][0], tables[tag][0] + tables[tag][1]);
   const cmap = table('cmap'), glyphs = new Map(), layered = new Set();
   for (let i = 0; i < cmap.readUInt16BE(2); i++) {
     const sub = cmap.subarray(cmap.readUInt32BE(8 + i * 8)), format = sub.readUInt16BE(0);
@@ -51,8 +51,8 @@ function readFont(bytes) {
       }
     } else assert.fail(`cmap format ${format}`);
   }
-  const colr = table('COLR'), list = colr.subarray(colr.readUInt32BE(14));
-  for (let i = 0; i < list.readUInt32BE(0); i++) layered.add(list.readUInt16BE(4 + i * 6));
+  const colr = table('COLR'), list = colr?.subarray(colr.readUInt32BE(14));
+  for (let i = 0; i < (list?.readUInt32BE(0) ?? 0); i++) layered.add(list.readUInt16BE(4 + i * 6));
   return { glyphs, layered };
 }
 const inRange = (range, c) => range.split(',').some((r) => { const [a, b = a] = r.trim().slice(2).split('-').map((x) => parseInt(x, 16)); return c >= a && c <= b; });
@@ -75,6 +75,18 @@ test('fonts: what has ink is a colour layer, a space is not', () => {
   for (const { glyphs, layered } of fonts.values()) {
     const wrong = [...glyphs].filter(([c, g]) => layered.has(g) === /\s/.test(String.fromCodePoint(c))).map(([c]) => c.toString(16));
     assert.deepEqual(wrong, []);
+  }
+});
+test("fonts: in Apple's browsers, which draw a colour layer as a solid box, the same characters come without one, all else in the file as it was", () => {
+  const apple = load({}, 'Apple Computer, Inc.');
+  assert.deepEqual(apple.faults, []);
+  assert.deepEqual(apple.faces.map((f) => [f.family, f.unicodeRange]), faces.map((f) => [f.family, f.unicodeRange]));
+  for (const [i, { data }] of apple.faces.entries()) {
+    const { glyphs, layered } = readFont(data);
+    assert.equal(layered.size, 0);
+    assert.deepEqual(glyphs, fonts.get(faces[i].data).glyphs);
+    assert.equal(data.length, faces[i].data.length);
+    assert.equal(data.filter((b, at) => b !== faces[i].data[at]).length, 1);
   }
 });
 test('fonts: without FontFace, or where it refuses, the script goes on', () => {

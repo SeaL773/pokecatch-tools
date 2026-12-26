@@ -46,7 +46,7 @@ EVERYDAY = {ord(c) for c in (ROOT / 'tools/everyday.txt').read_text('utf-8') if 
     ord(bytes((0xA0 + row, 0xA0 + cell)).decode('gb2312')) for row in (1, 3) for cell in range(1, 95)}
 # Each glyph is also a colour layer of itself, in the text's colour (COLR version 1): Windows then draws it without
 # ClearType, whose colour fringes blur every upright of a pixel font, and on whole pixels wherever the text starts.
-# Browsers that do not know the table draw the plain glyphs
+# Browsers that do not know the table draw the plain glyphs, and so do Apple's, where the script hides it (SCRIPT)
 COLOUR = True
 
 # What both Latin faces draw in CC Words and CC Title; Fusion Pixel has the rest
@@ -109,14 +109,17 @@ SCRIPT = """  // ---------- The panel's fonts ----------
 %FACES%
   ];
   // Read here, before the panel first draws, so it never shows in another font first. What the browser refuses is left to
-  // the system's font.
+  // the system's font. Apple's browsers draw a glyph whose colour layer is itself as a solid box (an iPhone, December
+  // 2026): there the table of the layers, COLR, the first in each file's list (byte 48), goes by the number of one that
+  // nothing reads, PCLT, and the plain glyphs are drawn
   function addFonts() {
-    const read = new Map();   // CC Quiet and CC Fig share the Chinese
+    const read = new Map(), apple = /^Apple/.test(navigator.vendor);   // CC Quiet and CC Fig share the Chinese
     for (const [family, text, unicodeRange = 'U+0-10FFFF', sizeAdjust = '100%'] of FONTS) {
       try {
         if (!read.has(text)) {
           const raw = atob(text), bytes = new Uint8Array(raw.length);
           for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+          if (apple) bytes[48] = 21;
           read.set(text, bytes);
         }
         document.fonts.add(new FontFace(family, read.get(text), { unicodeRange, sizeAdjust }));
@@ -227,6 +230,7 @@ def face(path, family, chars, dot, size, height, art, features, narrow={}):
     font.flavor = 'woff2'
     data = io.BytesIO()
     font.save(data)
+    assert not COLOUR or data.getvalue()[48] == 34, 'COLR is not the first table, where the script hides it from Apple'
     return data.getvalue(), set(font.getBestCmap())
 
 

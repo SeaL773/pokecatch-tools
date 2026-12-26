@@ -1941,14 +1941,17 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
     ['CC Fig', FONT_FIG, LATIN_RANGE],
   ];
   // Read here, before the panel first draws, so it never shows in another font first. What the browser refuses is left to
-  // the system's font.
+  // the system's font. Apple's browsers draw a glyph whose colour layer is itself as a solid box (an iPhone, December
+  // 2026): there the table of the layers, COLR, the first in each file's list (byte 48), goes by the number of one that
+  // nothing reads, PCLT, and the plain glyphs are drawn
   function addFonts() {
-    const read = new Map();   // CC Quiet and CC Fig share the Chinese
+    const read = new Map(), apple = /^Apple/.test(navigator.vendor);   // CC Quiet and CC Fig share the Chinese
     for (const [family, text, unicodeRange = 'U+0-10FFFF', sizeAdjust = '100%'] of FONTS) {
       try {
         if (!read.has(text)) {
           const raw = atob(text), bytes = new Uint8Array(raw.length);
           for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+          if (apple) bytes[48] = 21;
           read.set(text, bytes);
         }
         document.fonts.add(new FontFace(family, read.get(text), { unicodeRange, sizeAdjust }));
