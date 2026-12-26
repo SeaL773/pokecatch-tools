@@ -414,6 +414,23 @@ test('items: a route loot still to get, its conditions met, counts only the item
   e.run('tick()'); assert.match(e.frames.at(-1), /第 6 步之后重玩/); assert.equal(e.adv.questFrom, undefined);
   e.adv.questFrom = { 'egg:490': 5 }; e.run('tick()'); assert.match(e.frames.at(-1), /第 4 步之后重玩/);
 });
+test('items: the second Manaphy egg (v0.6.34) counts once a Manaphy was yours, one is on the road team and 100 eggs have hatched since; it is called shiny, but not while every Manaphy you have is', () => {
+  const wants = (change = () => {}) => {
+    const g = itemGame();
+    g.ns.STORY.CHAPTERS[0].steps[0].loot = { 'egg:490:shiny': { p: 1, sure: true, badge: 'B', after: 490, eggs: 100, team: [490], shiny: true, plain: 'an egg' } };
+    Object.assign(g.adv, { badges: ['B'], questFrom: { 'egg:490:shiny': 30 } });
+    Object.assign(g.state, { stats: { hatched: 130 }, dex: { 490: { n: 1 } }, mons: [{ uid: 'm', id: 490 }], team: ['m'] });
+    change(g);
+    return g.run("itemWants(0).flatMap((w) => w.loot.map(lootText)).join().replaceAll(rawName(490), 'Manaphy')");
+  };
+  assert.equal(wants(), '异色Manaphy的蛋 100%');
+  assert.equal(wants((g) => { g.run("lang = 'en'"); }), 'Shiny Manaphy Egg 100%');
+  assert.equal(wants((g) => { g.ns.Game.lacksPlain = (id) => id === 490; }), 'Manaphy的蛋 100%');
+  for (const miss of [
+    (g) => { g.state.stats.hatched = 129; }, (g) => { delete g.state.dex[490]; }, (g) => { g.state.team = []; }, (g) => { g.adv.badges = []; },
+    (g) => { g.adv.gifts = { 'egg:490:shiny': 'plain' }; },
+  ]) assert.equal(wants(miss), '');
+});
 test('items: no replay or background handoff where no route can hold an item step now', () => {
   for (const setup of [
     g => { g.adv.chapter = 1; },
@@ -6078,6 +6095,16 @@ test('eggs: server results override local predictions and linked unsettled eggs 
   assert.equal(u.run('eggResult(eggSt, { k: 5 })'), true);
   assert.equal(u.run('eggResult(eggSt, { uid: "old" })'), null);
 });
+test('eggs: one of a species never shiny by chance (PENSION.SHINY_LOCK since v0.6.34: Manaphy) is shiny only when that is fixed, whatever its roll or the server says', () => {
+  for (const linked of [true, false]) {
+    const g = eggGame([{ id: 132 }, { id: 6 }], { linked });
+    g.ns.CONFIG.PENSION = { ...EGG_PENSION, SHINY_LOCK: [490] };
+    g.run('var eggSt = eggRead(); eggSt.roll = () => 0');
+    const result = (e) => g.run(`eggResult(eggSt, ${JSON.stringify({ k: 5, ...e })})`);
+    assert.deepEqual([{ id: 490 }, { id: 490, so: 1 }, { id: 490, shiny: false, so: 1 }, { id: 490, shiny: true }, { id: 4, so: 1 }].map(result), [false, false, false, true, true]);
+    assert.equal(result({ id: 4 }), linked ? null : true);
+  }
+});
 test('eggs: malformed save entries are dropped before they reach the tab or its loops', () => {
   const g = eggGame([{ id: '6" onerror="x' }, { id: 6, uid: 'ok' }, null], { patch: (s) => {
     s.pension.eggs = [{ id: '1" onerror="x', k: 1 }, { id: 25, k: '<img src=x onerror=alert(1)>', hatchAt: 'x' }, null];
@@ -6214,13 +6241,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  // Turned off, the script touches nothing'));
-  const window = { BUILD: 'e2057e16bb', get top() { return window; } };
+  const window = { BUILD: '3a36937a76', get top() { return window; } };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=e2057e16bb`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=e2057e16bb`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=3a36937a76`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=3a36937a76`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -7471,6 +7498,11 @@ test('underground day plan: with fewer runs left than free bays, the run goes fr
     mons: [1, 2, 3].map((i) => ugMon(`s${i}`, 300)) });
   const { plan } = await ugTeamsOf(g);
   assert.deepEqual(Array.from(plan.steps, (x) => [x.bay, x.th, x.floors]), [[1, 'flooded', 30]]);
+});
+test('underground: the floors to start from follow your deepest floor, kept apart from the record since v0.6.34 (U.top, U.best)', () => {
+  const starts = (under) => Array.from(ugGame({ ug: { START_FLOORS: [25, 50, 100] }, under }).run('ugStarts(ugState())'));
+  assert.deepEqual(starts({ top: 60, best: 0 }), [1, 25, 50]);
+  assert.deepEqual(starts({ best: 60 }), [1, 25, 50]);   // as the save was before
 });
 // The geodes ahead on numbers 7 and 8, your deepest floor 100: on 7 a common geode on each floor from floor 1, from a
 // deeper start a rare one on each floor instead; on 8 a rare one on each floor from any start
@@ -11674,6 +11706,46 @@ test("trades: a shiny posted since v0.6.29 is taken at the first tick whose draw
     'world-7': { at: at + 55 * MIN, end: 'done' }, 'world-4': { at: at + 180 * MIN, end: 'back' }, 'world-8': { at: at + 180 * MIN, end: 'back' },
     'world-5': { at: at + 40 * MIN, end: 'done' },
   });
+});
+test("trades: a shiny posted for a mystery one since v0.6.34 ends as the game's own steps up to its end have it, gone through on a copy", () => {
+  const at = Date.UTC(2026, 11, 27, 9), asked = [];
+  const myst = (n, id, more) => ({ id: `world-${n}`, mon: { id, shiny: true }, myst: true, pop: 0.5, sure: false, day: '2026-12-27', at, expires: at + 180 * MIN, ...more });
+  const g = tradeGame({ worldDay: { d: '2026-12-27', ns: [0, 0, 0] }, outs: [
+    myst(1, 101), myst(2, 201, { unlucky: true }), myst(3, 102, { ready: at + 25 * MIN, anyId: 103, mb: 0, no: false }),   // the last one taken already
+  ], more: { mystTick: (o, until, pool) => {
+    asked.push([o.id, until, Array.from(pool())]);
+    Object.assign(o, { mk: 3, mt: at + 30 * MIN }, o.unlucky ? { no: true } : { ready: at + 40 * MIN, anyId: 102, mb: 0, no: false });
+  } } });
+  g.run('mystPool = (mon) => [mon.id]');
+  const before = JSON.stringify(g.state);
+  assert.deepEqual(endsOf(g, at + 20 * MIN), {
+    'world-1': { at: at + 40 * MIN, end: 'done' }, 'world-2': { at: at + 180 * MIN, end: 'back' }, 'world-3': { at: at + 25 * MIN, end: 'done' },
+  });
+  assert.deepEqual(asked, [['world-1', at + 180 * MIN, [101]], ['world-2', at + 180 * MIN, [201]]]);
+  assert.equal(JSON.stringify(g.state), before);
+});
+test('trades: a mystery shiny is one of the rarity of yours, from the open regions, that trades: of those the ones no shiny of yours is, comes from or can only evolve into, if any', () => {
+  const g = tradeGame(), G = g.ns.Game;
+  // 103 evolves into 104, 105 into 106, 110 into 111 or 112. 120 is of a region not open yet, 121 does not trade as a shiny
+  const kids = { 103: [104], 105: [106], 110: [111, 112] };
+  Object.assign(G, {
+    DEX: { ...Object.fromEntries([101, 102, 103, 104, 105, 106, 107, 110, 111, 112, 120, 121, 201, 10201].map((id) => [id, {}])), 113: { legendary: true }, 114: { mythical: true }, 115: { unique: true }, 116: { mega: true } },
+    PREVO: { 104: { from: 103 }, 106: { from: 105 }, 111: { from: 110 }, 112: { from: 110 } }, familyKids: (id) => kids[id] || [],
+    tierIndex: tradeTier, questTrade: (id, shiny) => !(id === 121 && shiny), underMons: () => [{ id: 105, shiny: true }], regionOfDex: (id) => (id >= 120 && id < 121 ? 'later' : 'kanto'),
+  });
+  g.ns.FORMS.baseOf = (id) => (id >= 10000 ? Math.floor(id / 100) : id);
+  g.ns.STORY.REGIONS = [{ key: 'kanto', dex: [1, 119], open: true }, { key: 'later', dex: [120, 120] }];
+  g.state.pension = { mons: [{ mon: { id: 104, shiny: true } }] };
+  const pool = () => Array.from(g.run('mystPool({ id: 101, shiny: true })'));
+  // Shiny 104 at the daycare takes 103 out, 105 in the Underground 106; a plain 107 takes nothing out
+  g.state.mons = [{ id: 107 }];
+  assert.deepEqual(pool(), [102, 107, 110, 111, 112]);
+  // One that evolves into either of two takes neither out; a form's shiny counts for its species
+  g.state.mons = [{ id: 110, shiny: true }, { id: 10201, shiny: true }];
+  assert.deepEqual(pool(), [107, 111, 112]);
+  // None lacked: any of them but its own
+  g.state.mons = [102, 107, 110, 111, 112].map((id) => ({ id, shiny: true }));
+  assert.deepEqual(pool(), [102, 103, 104, 105, 106, 107, 110, 111, 112]);
 });
 test("trades: a shiny's chance is that of any of its ticks taking it, over the post's jitter and the market's speed in the hour each tick starts from; one in high demand always, one nobody wants never; the post dialog gives it for each shiny it may offer", () => {
   // Tick k's chance at a demand of n bars, a quarter of it from tick `past` on (past the target); K ticks' chance

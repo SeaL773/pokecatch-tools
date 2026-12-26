@@ -304,9 +304,10 @@
     return teamUidsNow().map((u) => mons.get(u)?.id);
   }
   // A loot's conditions as the game checks them when the item step is taken (Adventure's Ye), read off the save: held
-  // (in the PC or team, the daycare or the Underground), on the road team, a badge, the step's weather, daytime, eggs
-  // hatched since that badge, fewer than upTo held, what it leads to (until) not found. The game marks where the hatching
-  // count starts (questFrom) on first asking it, so a loot not marked yet has none hatched.
+  // (in the PC or team, the daycare or the Underground), on the road team, a badge, a species had once (after), the
+  // step's weather, daytime, eggs hatched since that badge or species, fewer than upTo held, what it leads to (until) not
+  // found. The game marks where the hatching count starts (questFrom) on first asking it, so a loot not marked yet has
+  // none hatched.
   function lootOk(key, v, step, ch) {
     if (typeof v === 'number') return true;
     if (!v || typeof v !== 'object') return false;
@@ -317,7 +318,7 @@
     try { night = NS.DAYTIME.phase().key === 'night'; } catch {}
     const from = adv.questFrom?.[key];
     return (!v.upTo || (+S.items?.[key] || 0) < v.upTo) && (!v.until || !adv.gifts?.[v.until])
-      && (!v.owns || v.owns.every(held)) && (!v.badge || arr(adv.badges).includes(v.badge))
+      && (!v.owns || v.owns.every(held)) && (!v.badge || arr(adv.badges).includes(v.badge)) && (!v.after || !!S.dex?.[v.after])
       && (!v.skies || v.skies.includes(weatherAt(step, ch))) && (!v.team || v.team.every((id) => team.includes(id)))
       && (!v.day || !night) && (!v.eggs || (from != null && (+S.stats?.hatched || 0) - from >= v.eggs));
   }
@@ -334,9 +335,13 @@
   }
   // The set item a step finds, a quest find's with how many of those it takes are held
   const findText = (f) => { const name = tr(itemName(f.item)); return f.upTo ? T().findHave(name, +NS.Game.S?.items?.[f.item] || 0, f.upTo) : name; };
-  // A loot's name, an egg's after the species it holds (egg:ID), and with its chance on taking the item step
-  const lootName = (k) => (String(k).startsWith('egg:') ? T().lootEgg(rawName(+String(k).slice(4))) : tr(itemName(k)));
-  const lootText = ([k, v]) => `${lootName(k)} ${Math.round((typeof v === 'number' ? v : +v?.p || 0) * 1000) / 10}%`;
+  // A loot's name, an egg's after the species it holds (egg:ID, a second one's egg:ID:shiny), and with its chance on
+  // taking the item step. An egg fixed shiny comes plain instead (plain) while each of that species you have is shiny
+  function lootName([k, v]) {
+    const id = +(/^egg:(\d+)/.exec(k)?.[1] ?? 0);
+    return id ? T().lootEgg(rawName(id), !!v?.shiny && !(v.plain && NS.Game.lacksPlain?.(id))) : tr(itemName(k));
+  }
+  const lootText = ([k, v]) => `${lootName([k, v])} ${Math.round((typeof v === 'number' ? v : +v?.p || 0) * 1000) / 10}%`;
   // A chapter's special items still to get, by name: a quest find's with how many are held
-  const wantText = (wants) => wants.flatMap((w) => (w.quest ? [findText(w.quest)] : w.loot.map(([k]) => lootName(k)))).join(' / ');
+  const wantText = (wants) => wants.flatMap((w) => (w.quest ? [findText(w.quest)] : w.loot.map(lootName))).join(' / ');
 

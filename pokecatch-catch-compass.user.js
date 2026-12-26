@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.15.4
-// @builds       6.15.4 e2057e16bb
+// @version      6.15.5
+// @builds       6.15.5 3a36937a76
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -58,8 +58,8 @@
   const window = document.defaultView;
 
 (function runOnVerifiedBuild(start) {
-  const BUILD = 'e2057e16bb';
-  const VERSION = '6.15.4';
+  const BUILD = '3a36937a76';
+  const VERSION = '6.15.5';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -415,7 +415,7 @@
       itemLast: (s, n) => `最后道具点在第 ${s} 步，还剩 ${n} 步`, itemHere: '本步即最后道具点',
       itemNone: '本轮没有道具点', itemDone: '本轮道具点已取完', itemNoRoute: '本章路线没有道具点，不会自动重玩',
       itemPaused: (n) => `连续 ${n} 轮都没有道具点，已暂停自动重玩`,
-      itemWantNone: (x) => `本轮没有能出${x}的道具点`, itemWantPaused: (n, x) => `连续 ${n} 轮都没有能出${x}的道具点，已暂停自动重玩`, findHave: (x, n, need) => `${x}（已有 ${n}/${need}）`, lootMay: (x) => `可能出${x}`, lootEgg: (x) => `${x}的蛋`,
+      itemWantNone: (x) => `本轮没有能出${x}的道具点`, itemWantPaused: (n, x) => `连续 ${n} 轮都没有能出${x}的道具点，已暂停自动重玩`, findHave: (x, n, need) => `${x}（已有 ${n}/${need}）`, lootMay: (x) => `可能出${x}`, lootEgg: (x, shiny) => `${shiny ? '异色' : ''}${x}的蛋`,
       types: { wild: '野生', static: '定点', trainer: '训练家', item: '道具', heal: '回复', gym: '道馆', berry: '树果', gift: '礼物', riddle: '碑文' },
       qSearch: '搜索宝可梦加入队列', secQueue: '队列', qEmpty: '队列为空', qCaught: '队列里的都拿到了', qToDex: '去图鉴添加',
       qSort: '排序', qSortTip: '按地点重排整个队列：你所在的地区和章节在前',
@@ -824,7 +824,7 @@
       itemLast: (s, n) => `Last item step at step ${s}, ${n} to go`, itemHere: 'This is the last item step',
       itemNone: 'No item step on this run', itemDone: 'This run’s item steps are done', itemNoRoute: 'No route here has item steps, so it does not replay',
       itemPaused: (n) => `No item step for ${n} runs; auto replay paused`,
-      itemWantNone: (x) => `No item step on this run can give ${x}`, itemWantPaused: (n, x) => `No step for ${x} in ${n} runs; auto replay paused`, findHave: (x, n, need) => `${x} (${n}/${need} held)`, lootMay: (x) => `may give ${x}`, lootEgg: (x) => `${x} Egg`,
+      itemWantNone: (x) => `No item step on this run can give ${x}`, itemWantPaused: (n, x) => `No step for ${x} in ${n} runs; auto replay paused`, findHave: (x, n, need) => `${x} (${n}/${need} held)`, lootMay: (x) => `may give ${x}`, lootEgg: (x, shiny) => `${shiny ? 'Shiny ' : ''}${x} Egg`,
       types: { wild: 'Wild', static: 'Static', trainer: 'Trainer', item: 'Item', heal: 'Heal', gym: 'Gym', berry: 'Berry tree', gift: 'Gift', riddle: 'Inscription' },
       qSearch: 'Pokémon to queue', secQueue: 'Queue', qEmpty: 'The queue is empty', qCaught: 'Everything in the queue is caught or found', qToDex: 'Add from the Pokédex',
       qSort: 'Sort', qSortTip: 'Reorder the whole queue by place: your region and chapter first',
@@ -2017,7 +2017,7 @@
     try { night = NS.DAYTIME.phase().key === 'night'; } catch {}
     const from = adv.questFrom?.[key];
     return (!v.upTo || (+S.items?.[key] || 0) < v.upTo) && (!v.until || !adv.gifts?.[v.until])
-      && (!v.owns || v.owns.every(held)) && (!v.badge || arr(adv.badges).includes(v.badge))
+      && (!v.owns || v.owns.every(held)) && (!v.badge || arr(adv.badges).includes(v.badge)) && (!v.after || !!S.dex?.[v.after])
       && (!v.skies || v.skies.includes(weatherAt(step, ch))) && (!v.team || v.team.every((id) => team.includes(id)))
       && (!v.day || !night) && (!v.eggs || (from != null && (+S.stats?.hatched || 0) - from >= v.eggs));
   }
@@ -2029,9 +2029,12 @@
     return { ch: adv.chapter, nodes, cur: Math.max(0, adv.node | 0), last, extra: extraFor(nodes), wants, wanted, missing: wants.length > 0 && last < 0 };
   }
   const findText = (f) => { const name = tr(itemName(f.item)); return f.upTo ? T().findHave(name, +NS.Game.S?.items?.[f.item] || 0, f.upTo) : name; };
-  const lootName = (k) => (String(k).startsWith('egg:') ? T().lootEgg(rawName(+String(k).slice(4))) : tr(itemName(k)));
-  const lootText = ([k, v]) => `${lootName(k)} ${Math.round((typeof v === 'number' ? v : +v?.p || 0) * 1000) / 10}%`;
-  const wantText = (wants) => wants.flatMap((w) => (w.quest ? [findText(w.quest)] : w.loot.map(([k]) => lootName(k)))).join(' / ');
+  function lootName([k, v]) {
+    const id = +(/^egg:(\d+)/.exec(k)?.[1] ?? 0);
+    return id ? T().lootEgg(rawName(id), !!v?.shiny && !(v.plain && NS.Game.lacksPlain?.(id))) : tr(itemName(k));
+  }
+  const lootText = ([k, v]) => `${lootName([k, v])} ${Math.round((typeof v === 'number' ? v : +v?.p || 0) * 1000) / 10}%`;
+  const wantText = (wants) => wants.flatMap((w) => (w.quest ? [findText(w.quest)] : w.loot.map(lootName))).join(' / ');
 
   function normQueue() {
     if (legacyRoamLock != null && ROAM()) {
@@ -5909,8 +5912,10 @@
   const eggRateOf = (sp, bx, R = eggRates()) => Math.max(sp ? (+sp === 2 ? R.parent : R.old) : 0, R.base) * (bx ? R.berry : 1);
   const eggFormulaShiny = (st, e) => (Number.isInteger(e.k) ? st.roll(e.k) < eggRateOf(e.sp, e.bx, st.rates) : null);
   function eggResult(st, e) {
-    if (Number.isInteger(e.so)) return e.so === 1;
+    const locked = eggArr(eggPension().SHINY_LOCK).includes(e.id);
+    if (Number.isInteger(e.so) && !locked) return e.so === 1;
     if ('shiny' in e) return !!e.shiny;
+    if (locked) return false;
     if (st.server && Number.isInteger(e.k)) return null;
     return eggFormulaShiny(st, e);
   }
@@ -6033,7 +6038,7 @@
     const perDay = C.PER_BOUGHT.reduce((sum, x, i) => sum + (i < extra ? x : 0), C.PER_DAY), sent = fresh ? 0 : Math.max(0, +U.sent || 0);
     return {
       C, U, day, slots, perDay, sent, left: Math.max(0, perDay - sent), used: fresh ? {} : U.used || {},
-      best: +U.best || 0, miles: U.miles || {},
+      best: Math.max(+U.top || 0, +U.best || 0), miles: U.miles || {},
       bayCount: Math.max(C.SLOTS + extra, slots.length, ...slots.map((s) => (Number.isInteger(s.bay) ? s.bay : -1) + 1)),
     };
   }
@@ -9099,7 +9104,7 @@
         for (const id of new Set(team.map((m) => m.id))) (r.m[id] ||= [0, 0])[won ? 0 : 1]++;
       }
       function questEggs() {
-        for (const c of STORY.CHAPTERS) for (const s of c.steps || []) for (const [k, x] of Object.entries(s.loot || {})) if (x?.eggs && x.badge && adv.badges.includes(x.badge) && adv.questFrom?.[k] == null) G.questEggs(k, x.badge);
+        for (const c of STORY.CHAPTERS) for (const s of c.steps || []) for (const [k, x] of Object.entries(s.loot || {})) if (x?.eggs && x.badge && adv.badges.includes(x.badge) && adv.questFrom?.[k] == null) G.questEggs(k, x.badge, x.after);
         for (const c of LZ.eggConds?.() || []) if (adv.badges.includes(c.badge) && adv.questFrom?.[c.key] == null) G.questEggs(c.key, c.badge);
       }
       function defeat(reason) {
@@ -15104,8 +15109,30 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
     }
     return 0;
   }
+  function mystPool(mon) {
+    const G = NS.Game, S = G.S, base = (id) => NS.FORMS?.baseOf?.(id) ?? id, tier = G.tierIndex(mon.id);
+    const open = new Set(NS.STORY.REGIONS.filter((r) => r.open && r.dex).map((r) => G.regionOfDex(r.dex[0])));
+    const all = Object.keys(G.DEX).map(Number).filter((id) => {
+      const d = G.DEX[id];
+      return id < 1e4 && id !== mon.id && base(id) === id && G.tierIndex(id) === tier && open.has(G.regionOfDex(id))
+        && !(d.legendary || d.mythical || d.unique || d.mega) && G.questTrade(id, true);
+    });
+    const have = new Set([...S.mons, ...(S.pension?.mons || []).map((x) => x.mon), ...G.underMons(), mon].filter((m) => m?.shiny).flatMap((m) => [m.id, base(m.id)]));
+    for (const id of [...have]) {
+      for (let p = G.PREVO[id]?.from; p != null; p = G.PREVO[p]?.from) have.add(p);
+      for (let kids = G.familyKids(id); kids.length === 1; kids = G.familyKids(kids[0])) have.add(kids[0]);
+    }
+    const lack = all.filter((id) => !have.has(id));
+    return lack.length ? lack : all;
+  }
+  function mystReady(o) {
+    const x = { ...o };
+    NS.WorldTrade.mystTick(x, x.expires, () => mystPool(x.mon));
+    return x.ready || 0;
+  }
   function takenAt(o) {
     if (o.no) return 0;
+    if (o.myst && !o.ready) return mystReady(o);
     if (o.tx && !o.ready && o.no == null) return tickReady(o);
     if (o.ask != null && o.no == null && o.ready && o.roll >= Math.min(TAKE_MAX, o.ask * NS.WorldTrade.mood(o.ready))) return 0;
     return o.ready || 0;

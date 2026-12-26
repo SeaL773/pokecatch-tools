@@ -239,10 +239,13 @@
   // An egg without a number (laid before numbered eggs) rolls on a hash the game does not expose: unknown.
   const eggFormulaShiny = (st, e) => (Number.isInteger(e.k) ? st.roll(e.k) < eggRateOf(e.sp, e.bx, st.rates) : null);
   // Settled result: the server's answer (so), a fixed result, or the formula when the game rolls locally.
-  // null while the server has yet to settle it (serverRolls).
+  // null while the server has yet to settle it (serverRolls). Since v0.6.34 an egg of a species in SHINY_LOCK (Manaphy)
+  // is shiny only when that is fixed, as for the one a quest gives.
   function eggResult(st, e) {
-    if (Number.isInteger(e.so)) return e.so === 1;
+    const locked = eggArr(eggPension().SHINY_LOCK).includes(e.id);
+    if (Number.isInteger(e.so) && !locked) return e.so === 1;
     if ('shiny' in e) return !!e.shiny;
+    if (locked) return false;
     if (st.server && Number.isInteger(e.k)) return null;
     return eggFormulaShiny(st, e);
   }

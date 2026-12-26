@@ -164,7 +164,8 @@
   // one with none, posted before v0.6.271, on any day) comes back uncounted with its fee once its rarity's shiny trades
   // of that day are used up; traded, it is counted. One turned down or that no trainer takes comes back uncounted with
   // its fee as it expires, a shiny holding one of the shiny trades of the day it went up until then. Withdrawn, one
-  // comes back uncounted and its fee is not paid back.
+  // comes back uncounted and its fee is not paid back. A shiny posted for a mystery one since v0.6.34 (myst) has other
+  // ticks, which the game's WorldTrade.mystTick goes through (mystReady).
   const TAKE_MAX = 0.95;
   // A tick's draw (ie): FNV-1a of its text, mixed, over 2^32
   function tickDraw(s) {
@@ -186,9 +187,36 @@
     }
     return 0;
   }
+  // The species a mystery shiny traded for this one can be (Screens.trade's Xe), in its order: those of its rarity in the
+  // open regions that trade as a shiny, but its own; of them the ones no shiny of yours is, comes from or can only evolve
+  // into, if any
+  function mystPool(mon) {
+    const G = NS.Game, S = G.S, base = (id) => NS.FORMS?.baseOf?.(id) ?? id, tier = G.tierIndex(mon.id);
+    const open = new Set(NS.STORY.REGIONS.filter((r) => r.open && r.dex).map((r) => G.regionOfDex(r.dex[0])));
+    const all = Object.keys(G.DEX).map(Number).filter((id) => {
+      const d = G.DEX[id];
+      return id < 1e4 && id !== mon.id && base(id) === id && G.tierIndex(id) === tier && open.has(G.regionOfDex(id))
+        && !(d.legendary || d.mythical || d.unique || d.mega) && G.questTrade(id, true);
+    });
+    const have = new Set([...S.mons, ...(S.pension?.mons || []).map((x) => x.mon), ...G.underMons(), mon].filter((m) => m?.shiny).flatMap((m) => [m.id, base(m.id)]));
+    for (const id of [...have]) {
+      for (let p = G.PREVO[id]?.from; p != null; p = G.PREVO[p]?.from) have.add(p);
+      for (let kids = G.familyKids(id); kids.length === 1; kids = G.familyKids(kids[0])) have.add(kids[0]);
+    }
+    const lack = all.filter((id) => !have.has(id));
+    return lack.length ? lack : all;
+  }
+  // When a trainer takes a shiny posted for a mystery one, as things stand, 0 for none: the game's own steps up to its
+  // end, on a copy, as they write what they find on the offer
+  function mystReady(o) {
+    const x = { ...o };
+    NS.WorldTrade.mystTick(x, x.expires, () => mystPool(x.mon));
+    return x.ready || 0;
+  }
   // When a trainer takes an offer, 0 for none: the game's answer once it has one, else its ticks' or its roll's
   function takenAt(o) {
     if (o.no) return 0;
+    if (o.myst && !o.ready) return mystReady(o);
     if (o.tx && !o.ready && o.no == null) return tickReady(o);
     if (o.ask != null && o.no == null && o.ready && o.roll >= Math.min(TAKE_MAX, o.ask * NS.WorldTrade.mood(o.ready))) return 0;
     return o.ready || 0;
