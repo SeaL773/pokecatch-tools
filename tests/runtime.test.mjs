@@ -6281,30 +6281,36 @@ test("build check: any of the game's own bundles passes under the verified BUILD
   // Not readable (a script running outside the page sees no window.BUILD), whatever the address
   delete window.BUILD; assert.equal(refusal(new URL('https://example.com/x.js'), true), 'unread');
 });
-// The boot gate on a faked page, clock, storage and network. nodes: those in when it runs; add() inserts more as one
-// batch the MutationObserver sees, as boot.js and Poke'Catch Keep Alive insert them. What it does: the notices it puts
-// on the page as text, the lines it writes to the console, the asks it makes (each answered by the next of answers, a
-// script's text or a Response; null fails it), its timers, and what it hands the script on starting it (kit; null until
-// then, starts counting them). gm: the manager's GM_info, none when not given; ua: the browser's user agent; vendor: its
-// maker. site and framed: the page it runs on, the game's own unless given; standIn: the window the manager gives it.
+// The boot gate on a faked page, clock, storage and userscript manager. nodes: those in when it runs; add() inserts
+// more as one batch the MutationObserver sees, as boot.js and Poke'Catch Keep Alive insert them. What it does: the
+// notices it puts on the page as text, the lines it writes to the console, the asks it makes through the manager (each
+// answered by the next of answers: a file's text, of which it gets the part asked for, or the manager's whole response;
+// null finds no network, an Error fails it with its message as the manager's, TIMEOUT never answers, at REFUSED the
+// player refuses it; at SILENT the manager calls nothing back, at THROWS it throws; after(ms, x) begins that late, as
+// when the player answers a question first, far(ms, x) at once, x coming that late over the network), its timers, and
+// what it hands the script on starting it (kit; null until then, starts counting them). gm: the manager's GM_info, none
+// when not given; ua: the browser's user agent; vendor: its maker. site and framed: the page it runs on, the game's own
+// unless given; standIn: the window the manager gives it. grants: whether the manager gives it GM_xmlhttpRequest; tells:
+// whether that tells when an ask begins; allowed: whether it was allowed for good before, so the script asks by itself.
+// skip(ms): the page is busy, or the computer asleep, that long.
 const GATE_AT = Date.UTC(2026, 11, 14, 12), GATE_MAIN = 'https://pokecatch-online.app/bundle/app.0123456789.js';
 const MADE_FOR = source.match(/^ {2}const BUILD = '([0-9a-f]+)';$/m)[1], THIS = source.match(/^ {2}const VERSION = '([\d.]+)';$/m)[1];
 const gateNode = (tagName, props) => ({ tagName, isConnected: true, nodeType: 1, querySelectorAll: () => [], on: {}, addEventListener(k, fn) { this.on[k] = fn; }, ...props });
 const scriptNode = (src) => gateNode('SCRIPT', { src }), preloadNode = (href) => gateNode('LINK', { rel: 'preload', as: 'script', href });
 // The header of a version whose code is the one of low's, verified on builds
 const verHead = (ver, low, ...builds) => `// ==UserScript==\n// @name         PokeCatch Tools\n// @version      ${ver}\n// @builds       ${[low, ...builds].join(' ')}\n// ==/UserScript==\n`;
-// Among answers: an ask the page's Content-Security-Policy keeps out. It fails at once, the browser's event saying why
-// after it
-const BARRED = Symbol('barred');
-function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = [], lang = 'zh-CN', gm = null, ua = '', beside = false, worker = false, online = true, tab = {}, hidden = false, body = [], wiped = false, ran = body.length > 0, copy = false, age = 0, behind = 0, gecko = beside || /Firefox\//.test(ua), touch = 0, vendor = '', site = 'https://pokecatch-online.app', framed = false, standIn = null } = {}) {
-  const wrapper = source.slice(source.indexOf('(function (names) {'), source.indexOf('})(function (gate) {'));
-  const values = new Map(Object.entries(stored)), asks = [], timers = new Map(), shown = [], warned = [], nodes = [...first];
-  let id = 0, now = GATE_AT, kit = null, starts = 0, seen = null, violated = null, turned = null, loaded = null;
+const TIMEOUT = Symbol('timeout'), REFUSED = Symbol('refused'), SILENT = Symbol('silent'), THROWS = Symbol('throws');
+const after = (late, reply) => ({ late, reply }), far = (away, reply) => ({ away, reply });
+function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = [], lang = 'zh-CN', gm = null, ua = '', beside = false, worker = false, online = true, tab = {}, hidden = false, body = [], wiped = false, ran = body.length > 0, copy = false, age = 0, behind = 0, gecko = beside || /Firefox\//.test(ua), touch = 0, vendor = '', site = 'https://pokecatch-online.app', framed = false, standIn = null, grants = true, tells = true, allowed = true } = {}) {
+  const boot = source.slice(source.indexOf('(function (names) {'), source.indexOf('  // ---------- Read-only handle')), end = source.slice(source.lastIndexOf('});'));
+  const from = /@downloadURL (\S+)/.exec(gm?.scriptMetaStr)?.[1] ?? 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js';
+  const values = new Map(Object.entries({ ...(allowed && { 'cc-mayAsk': JSON.stringify(`${gm?.scriptHandler ?? ''} ${from}`) }), ...stored })), asks = [], timers = new Map(), shown = [], warned = [], nodes = [...first];
+  let id = 0, now = GATE_AT, kit = null, starts = 0, seen = null, turned = null, loaded = null;
   const reloads = [], session = new Map(Object.entries(tab));
   const text = (e) => (typeof e === 'string' ? e : (e.textContent || '') + e.children.map(text).join(''));
   const hrefs = (e) => (typeof e === 'string' ? [] : [...(e.href ? [e.href] : []), ...e.children.flatMap(hrefs)]);
   const el = (tag) => {
-    const e = { tag, children: [], attrs: {}, style: {}, textContent: '', listeners: {} };
+    const e = { tag, get isConnected() { return shown.includes(e); }, children: [], attrs: {}, style: {}, textContent: '', listeners: {} };
     return Object.assign(e, {
       append: (...xs) => e.children.push(...xs), setAttribute: (k, v) => { e.attrs[k] = v; }, addEventListener: (k, fn) => { e.listeners[k] = fn; },
       remove: () => { const i = shown.indexOf(e); if (i >= 0) shown.splice(i, 1); },
@@ -6317,13 +6323,13 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
   own.top = framed ? {} : own;
   const ctx = {
     window: standIn ?? own, location: { origin: site, reload: (...a) => reloads.push(a) },
-    navigator: { language: lang, userAgent: ua, vendor, maxTouchPoints: touch, onLine: online, serviceWorker: { controller: worker ? {} : null } }, URL, AbortController, TextDecoder,
+    navigator: { language: lang, userAgent: ua, vendor, maxTouchPoints: touch, onLine: online, serviceWorker: { controller: worker ? {} : null } }, URL,
     sessionStorage: { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)), removeItem: (k) => session.delete(k) },
     document: {
       defaultView: own, get scripts() { return nodes.filter((n) => n.tagName === 'SCRIPT'); },
       querySelectorAll: (sel) => nodes.filter((n) => n.tagName === 'LINK' && (!sel.endsWith('[href]') || n.href)), querySelector: (sel) => (wiped && sel === '.cl-wiped' ? {} : shown.find((e) => `.${e.className}` === sel) ?? null),
       body: { append: (e) => shown.push(e), classList: { contains: (c) => body.includes(c) } }, createElement: el, readyState: 'interactive', hidden,
-      addEventListener: (k, fn) => { if (k === 'securitypolicyviolation') violated = fn; if (k === 'visibilitychange') turned = fn; if (k === 'load') loaded = fn; },
+      addEventListener: (k, fn) => { if (k === 'visibilitychange') turned = fn; if (k === 'load') loaded = fn; },
       removeEventListener: () => { loaded = null; },
     },
     matchMedia: (q) => ({ matches: q === '(pointer:coarse)' && touch > 0 }),
@@ -6332,18 +6338,27 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
     // The computer's clock may have been set back since the browser started (behind)
     Date: { now: () => now - behind }, performance: { timeOrigin: GATE_AT - age, now: () => now - GATE_AT + age },
     setTimeout: (fn, ms) => { timers.set(++id, { fn, at: now + ms }); return id; }, clearTimeout: (t) => timers.delete(t),
-    fetch: async (url, opts) => {
-      asks.push({ url, opts, at: now });
-      const a = answers.shift();
-      if (a === BARRED) setImmediate(() => bar(url));
-      if (a == null || a === BARRED) throw new TypeError('Failed to fetch');
-      return a instanceof Response ? a : new Response(a);
-    },
+    ...(grants && { GM_xmlhttpRequest: (ask) => {
+      asks.push({ ...ask, at: now });
+      const next = answers.shift(), upTo = +/^bytes=0-(\d+)$/.exec(ask.headers.Range)[1] + 1;
+      const begin = () => { if (tells) ask.onloadstart({ readyState: 1 }); };
+      const reply = (a) => {
+        if (a == null) ask.onerror({ status: 408, statusText: 'Failed to fetch' });
+        else ask.onload(typeof a === 'string' ? { status: 206, responseText: a.slice(0, upTo) } : a);
+      };
+      const answer = (a) => {
+        if (a instanceof Error) ask.onerror({ error: a.message });
+        else if (a === REFUSED) ask.onerror({ status: 0, statusText: '', error: `Refused to connect to "${ask.url}": Request was blocked by the user` });
+        else { begin(); if (a === TIMEOUT) ctx.setTimeout(() => ask.ontimeout({}), ask.timeout); else if (a?.away) ctx.setTimeout(() => reply(a.reply), a.away); else reply(a); }
+      };
+      if (next === THROWS) throw new Error('no bridge');
+      if (next?.late) ctx.setTimeout(() => answer(next.reply), next.late);
+      else if (next !== SILENT) setImmediate(() => answer(next));
+    } }),
     start: (with_) => { kit = with_; starts++; },
     ...(gm ? { GM_info: gm } : {}),
   };
-  const bar = (blockedURI) => violated({ effectiveDirective: 'connect-src', blockedURI });
-  vm.runInNewContext(`${wrapper}})(start);\n})(globalThis);`, ctx);
+  vm.runInNewContext(`${boot}  start({ ...gate, requestAnimationFrame, cancelAnimationFrame });\n${end}`, ctx);
   // Runs the timers due within ms in their order, each ask's answer read before the next
   const settle = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
   const advance = async (ms) => {
@@ -6357,11 +6372,12 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
     now = end;
   };
   const close = () => shown[0].children.at(-1).listeners.click();
+  const press = () => shown[0].children.flatMap((e) => e.children).find((e) => e.tag === 'button').listeners.click();
   // The game's main script runs, then its load; before it, that of any other
   const runs = () => { loaded?.(); Object.freeze(page.Math); loaded?.(); };
   // Another copy's notice
   const says = (textContent) => shown.push(Object.assign(el('div'), { className: 'cc-stopped', textContent }));
-  return { asks, timers, values, warned, reloads, session, page, advance, close, bar, runs, says, front: () => { ctx.document.hidden = false; turned(); }, now: () => now, add: (...xs) => { nodes.push(...xs); seen?.([{ type: 'childList', addedNodes: xs }]); },
+  return { asks, timers, values, warned, reloads, session, page, own, advance, skip: (ms) => { now += ms; }, close, press, runs, says, front: () => { ctx.document.hidden = false; turned(); }, now: () => now, add: (...xs) => { nodes.push(...xs); seen?.([{ type: 'childList', addedNodes: xs }]); },
     notices: () => shown.map(text), links: () => shown.flatMap(hrefs), kit: () => kit, starts: () => starts, started: () => starts > 0 };
 }
 // The same with the game's title screen up, by default under another build than BUILD; loaded again as often as it may be
@@ -6376,7 +6392,7 @@ test('build check: on another game build the script stays off, and its notice as
   assert.equal(p.started(), false);
   assert.equal(p.asks.length, 1);
   assert.ok(p.asks[0].url.startsWith(`${URL0}?t=`));
-  assert.deepEqual([p.asks[0].opts.credentials, p.asks[0].opts.referrerPolicy, p.asks[0].opts.cache], ['omit', 'no-referrer', 'no-store']);
+  assert.deepEqual([p.asks[0].method, p.asks[0].anonymous, p.asks[0].timeout, { ...p.asks[0].headers }], ['GET', true, 20000, { Range: 'bytes=0-8191', 'Cache-Control': 'no-cache' }]);
   assert.deepEqual(p.notices(), ['PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布，这里每 5 分钟查一次，出来了会提示；也可以现在更新插件试试，装好后刷新游戏。×']);
   assert.deepEqual(p.links(), [URL0]);
   assert.deepEqual(JSON.parse(p.values.get('cc-update')), { ver: THIS, low: THIS, builds: [BUILD], at, ok: true });
@@ -6418,33 +6434,162 @@ test('build check: on another game build the script stays off, and its notice as
   assert.deepEqual([late.asks.length, late.timers.size, late.started()], [0, 0, false]);
   assert.match(late.notices()[0], /^PokeCatch 工具箱这次没有启动：它比游戏晚启动了。请按 Ctrl\+F5 刷新游戏。它为追捕或「等条件再抓」切换过的游戏循环可能还开着/);
 });
-test("build check: kept from asking by the page's Content-Security-Policy (the game's since build 3590dc75ba), the notice says to update after a while instead of promising to look, and asks no more until the page is loaded again", async () => {
-  const words = 'PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布，过一会儿更新插件，装好后刷新游戏。×';
-  const p = refusedPage({ answers: [BARRED] });
-  assert.match(p.notices()[0], /这里每 5 分钟查一次/);
-  await p.advance(0);
-  assert.deepEqual([p.notices(), p.links()], [[words], ['https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js']]);
+test("build check: under a manager with no function to ask with, the notice says to update after a while instead of promising to look, and nothing is asked", async () => {
+  const p = refusedPage({ grants: false });
   await p.advance(60 * 60000);
-  assert.deepEqual([p.asks.length, p.timers.size], [1, 0]);
-  assert.deepEqual(JSON.parse(p.values.get('cc-update')), { at: GATE_AT, ok: false, barred: true });
-  // Loaded again within the 5 minutes: the same words at once, one more ask when it is due, and closed it stays closed
-  const kept = Object.fromEntries(p.values), again = refusedPage({ stored: kept, answers: [BARRED], lang: 'en-US' });
-  assert.deepEqual(again.notices(), ['PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour: in a while, update the userscript, then reload the game.×']);
-  again.close();
-  await again.advance(60 * 60000);
-  assert.deepEqual([again.asks.length, again.asks[0].at - GATE_AT, again.notices(), again.timers.size], [1, 5 * 60000, [], 0]);
-  // The page letting it ask again, it finds the version and no longer counts as kept out
-  const open = refusedPage({ stored: kept, answers: [verHead('99.0.1', '99.0.1', 'ffffffffff')] });
-  await open.advance(5 * 60000);
-  assert.match(open.notices()[0], /^PokeCatch 工具箱新版 v99\.0\.1 已适配这次游戏更新/);
-  assert.equal('barred' in JSON.parse(open.values.get('cc-update')), false);
-  // Something else the policy keeps out (a worker, another add-on's address) says nothing of its own asks: one that
-  // fails is made again 5 minutes later, as before
-  const other = refusedPage({ answers: [null, null] });
-  other.bar('blob'); other.bar('https://example.com/x');
-  await other.advance(5 * 60000);
-  assert.equal(other.asks.length, 2);
+  assert.deepEqual([p.notices(), p.links()], [['PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布，过一会儿更新插件，装好后刷新游戏。×'], ['https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js']]);
+  assert.deepEqual([p.timers.size, p.values.has('cc-update')], [0, false]);
+  assert.deepEqual(refusedPage({ grants: false, lang: 'en-US' }).notices(), ['PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour: in a while, update the userscript, then reload the game.×']);
+  // On its build it starts all the same
+  const on = gatePage({ grants: false });
+  on.add(scriptNode(GATE_MAIN));
+  assert.deepEqual([on.starts(), on.own.__pcTools], [1, THIS]);
+  // What a version before this one kept, the page having stopped its asks, keeps this one from none
+  const after = refusedPage({ stored: { 'cc-update': JSON.stringify({ at: GATE_AT, ok: false, barred: true }) }, answers: [verHead('99.0.1', '99.0.1', 'ffffffffff')] });
+  assert.match(after.notices()[0], /这里每 5 分钟查一次/);
+  await after.advance(5 * 60000);
+  assert.match(after.notices()[0], /^PokeCatch 工具箱新版 v99\.0\.1 已适配这次游戏更新/);
+});
+test("build check: a manager that puts its question to the player first is made to only by the notice's button; once allowed for good the notice asks by itself, until a refusal", async () => {
+  const gm = { scriptHandler: 'Tampermonkey', scriptMetaStr: '' }, own = verHead(THIS, THIS, MADE_FOR);
+  const off = 'PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布，过一会儿更新插件，装好后刷新游戏。';
+  const note = '，检查时油猴管理器会问一次能不能访问 GitHub，请选「总是允许」。×';
+  const p = refusedPage({ gm, allowed: false, answers: [REFUSED, after(4000, null), after(4000, own), far(5000, own), REFUSED] });
+  await p.advance(60 * 60000);
+  assert.deepEqual([p.asks.length, p.timers.size, p.notices()], [0, 0, [`${off}检查更新${note}`]]);
+  // Refused, or without a network: nothing more until the next press
+  for (const n of [1, 2]) {
+    p.press();
+    assert.deepEqual([p.asks.length, p.notices()], [n, [`${off}${n > 1 ? '没查成。' : ''}检查中…${note}`]]);
+    await p.advance(60 * 60000);
+    assert.deepEqual([p.asks.length, p.timers.size, p.notices()], [n, 0, [`${off}没查成。检查更新${note}`]]);
+  }
+  // Let through, and once more at once, which begins with no time for a question, however far the network
+  p.press();
+  await p.advance(9000);
+  assert.match(p.notices()[0], /这里每 5 分钟查一次/);
+  await p.advance(5 * 60000);
+  assert.deepEqual([p.asks.map((a) => a.timeout), p.timers.size, p.notices()], [[60000, 60000, 60000, 60000, 20000], 0, [`${off}没查成。检查更新${note}`]]);
+  await p.advance(60 * 60000);
+  assert.equal(p.asks.length, 5);
+  // Closed, a refusal does not bring it back
+  const shut = refusedPage({ gm, answers: [REFUSED] });
+  shut.close();
+  await shut.advance(0);
+  assert.deepEqual([shut.asks.length, shut.notices()], [1, []]);
+  // ScriptCat's words for a refusal or no answer; a lost connection, whatever is said of it, is neither
+  for (const [says, asks] of [['permission not allowed', 1], ['permission denied', 1], ['permission confirm timeout', 1], ['NetworkError when attempting to fetch resource.', 2], ['', 2]]) {
+    const q = refusedPage({ gm, answers: [new Error(says)] });
+    await q.advance(5 * 60000);
+    assert.equal(q.asks.length, asks, says);
+  }
+  // What one manager let through says nothing of another; Violentmonkey never asks the player
+  const kept = { 'cc-mayAsk': refusedPage({ gm }).values.get('cc-mayAsk') };
+  const cat = refusedPage({ gm: { ...gm, scriptHandler: 'ScriptCat' }, stored: kept, lang: 'en-US' });
+  await cat.advance(0);
+  assert.equal(cat.asks.length, 0);
+  assert.match(cat.notices()[0], /Check now\. When it checks, your userscript manager asks once whether the script may reach GitHub: choose Permanent, then Allow\.×$/);
+  assert.match(refusedPage({ allowed: false }).notices()[0], /检查时油猴管理器可能会问一次/);
+  const violent = refusedPage({ gm: { ...gm, scriptHandler: 'Violentmonkey' }, allowed: false, answers: [own] });
+  await violent.advance(0);
+  assert.equal(violent.asks.length, 1);
+  assert.match(violent.notices()[0], /这里每 5 分钟查一次/);
+  assert.match(refusedPage({ gm: { ...gmFrom(GF_URL), scriptHandler: 'Tampermonkey' }, allowed: false }).notices()[0], /能不能访问 Greasy Fork，/);
+});
+test("build check: no question of the manager's comes up but at a press: an ask the player let through alone is followed by one more at once, which tells; one that comes up by itself, the leave having run out, is the last, and so is a refusal that comes after the script gave up on it, or in another tab", async () => {
+  const gm = { scriptHandler: 'ScriptCat' }, own = verHead(THIS, THIS, MADE_FOR), button = /检查更新，检查时油猴管理器会问一次能不能访问 GitHub，请选「永久」，再点「允许」。×$/;
+  // The second question answered as the first, refused, left open, or answered with the network gone: the first answer
+  // counts, there at once, and none is asked later
+  for (const second of [after(1000, own), REFUSED, SILENT, after(1000, null)]) {
+    const p = refusedPage({ gm, allowed: false, answers: [after(2000, own), second] });
+    p.press();
+    await p.advance(2000);
+    assert.equal(JSON.parse(p.values.get('cc-update')).ok, true);
+    await p.advance(60 * 60000);
+    assert.deepEqual([p.asks.length, p.timers.size, JSON.parse(p.values.get('cc-update')).at], [2, 0, GATE_AT + 2000]);
+    assert.match(p.notices()[0], /刷新游戏。上次查时新版还没出。检查更新，/);
+    assert.match(p.notices()[0], button);
+  }
+  // Allowed for good already, or a manager that never puts a question and tells of no beginning: one ask is enough
+  for (const [opts, answer] of [[{ gm }, far(5000, own)], [{ gm }, far(5000, null)], [{ gm: { scriptHandler: 'Via' }, tells: false }, after(5000, own)]]) {
+    const p = refusedPage({ ...opts, allowed: false, answers: [answer] });
+    p.press();
+    await p.advance(5000);
+    assert.deepEqual([p.asks.length, p.timers.size], [1, 1]);
+    assert.match(p.notices()[0], /这里每 5 分钟查一次/);
+  }
+  // By itself: a manager that has to wake up first is no question, nor is a page too busy to hear of the beginning; the
+  // leave run out and given again, for that once, is one
+  const woke = refusedPage({ gm, answers: [after(4000, own), after(6000, own), after(6000, own)] });
+  await woke.advance(4000);
+  await woke.advance(5 * 60000);
+  woke.skip(8000);
+  await woke.advance(0);
+  assert.deepEqual([woke.asks.length, woke.timers.size], [2, 1]);
+  assert.match(woke.notices()[0], /这里每 5 分钟查一次/);
+  await woke.advance(60 * 60000);
+  assert.deepEqual([woke.asks.length, woke.timers.size], [3, 0]);
+  assert.match(woke.notices()[0], button);
+  // ScriptCat 0.16.13 tells of the beginning once more as an ask ends, here with no answer in 20 seconds
+  const old = refusedPage({ gm, answers: [TIMEOUT, own] });
+  await old.advance(19000);
+  old.asks[0].onloadstart({});
+  await old.advance(1000 + 5 * 60000);
+  assert.deepEqual([old.asks.length, old.timers.size], [2, 1]);
+  // A question left open: the script's clock ends its ask after 21 seconds, the manager refuses it after 40
+  const late = refusedPage({ gm, answers: [after(40000, REFUSED)] });
+  await late.advance(60 * 60000);
+  assert.deepEqual([late.asks.length, late.timers.size], [1, 0]);
+  assert.match(late.notices()[0], button);
+  const during = refusedPage({ gm, answers: [after(2000, own)] });
+  await during.advance(1000);
+  during.values.set('cc-mayAsk', 'false');
+  await during.advance(60 * 60000);
+  assert.deepEqual([during.asks.length, during.timers.size], [1, 0]);
+  const other = refusedPage({ gm, answers: [own] });
+  await other.advance(0);
   assert.match(other.notices()[0], /这里每 5 分钟查一次/);
+  other.values.set('cc-mayAsk', 'false');
+  await other.advance(60 * 60000);
+  assert.deepEqual([other.asks.length, other.timers.size], [1, 0]);
+  assert.match(other.notices()[0], button);
+});
+test("build check: an ask that finds no network, gets no answer in 20 seconds, or an answer that is no script or stops within its header, keeps what was read before and is made again after 5 minutes", async () => {
+  const before = { ver: THIS, low: THIS, builds: [MADE_FOR] }, good = verHead('99.0.1', '99.0.1', 'ffffffffff');
+  // Cut within its version, which reads as another one then
+  const p = refusedPage({ stored: { 'cc-update': JSON.stringify({ ...before, at: GATE_AT - 60 * 60000, ok: true }) }, answers: [null, '404: Not Found', good.slice(0, good.indexOf('.1\n')), TIMEOUT, good] });
+  const kept = () => JSON.parse(p.values.get('cc-update'));
+  for (let i = 0; i < 3; i++) {
+    await p.advance(i && 5 * 60000);
+    assert.deepEqual([p.asks.length, kept()], [i + 1, { ...before, at: GATE_AT + i * 5 * 60000, ok: false }]);
+  }
+  await p.advance(5 * 60000 + 20000 - 1);
+  assert.deepEqual([p.asks.length, kept().at], [4, GATE_AT + 10 * 60000]);
+  await p.advance(1);
+  assert.deepEqual(kept(), { ...before, at: GATE_AT + 15 * 60000 + 20000, ok: false });
+  assert.match(p.notices()[0], /这里每 5 分钟查一次/);
+  await p.advance(5 * 60000);
+  assert.match(p.notices()[0], /^PokeCatch 工具箱新版 v99\.0\.1 已适配这次游戏更新/);
+  assert.deepEqual([p.asks.length, p.timers.size], [5, 0]);
+});
+test("build check: a manager that calls nothing back, or throws, as a phone's browser that runs userscripts itself may, leaves no ask hanging: a pressed one ends after 61 seconds, one by itself after 21", async () => {
+  const gm = { scriptHandler: 'Via' }, again = /没查成。检查更新，检查时油猴管理器可能会问一次能不能访问 GitHub，请选「总是允许」。×$/;
+  const p = refusedPage({ gm, allowed: false, answers: [SILENT, THROWS] });
+  p.press();
+  await p.advance(61000 - 1);
+  assert.match(p.notices()[0], /检查中…，/);
+  await p.advance(1);
+  assert.match(p.notices()[0], again);
+  p.press();
+  await p.advance(0);
+  assert.match(p.notices()[0], again);
+  assert.deepEqual([p.asks.length, p.timers.size, JSON.parse(p.values.get('cc-update'))], [2, 0, { at: GATE_AT + 61000, ok: false }]);
+  // Where it may ask by itself it does so again 5 minutes later
+  const own = refusedPage({ gm, answers: [SILENT, THROWS, verHead('99.0.1', '99.0.1', 'ffffffffff')] });
+  for (const wait of [21000, 5 * 60000, 5 * 60000]) await own.advance(wait);
+  assert.deepEqual(own.asks.map((a) => a.at - GATE_AT), [0, 21000 + 5 * 60000, 21000 + 10 * 60000]);
+  assert.match(own.notices()[0], /^PokeCatch 工具箱新版 v99\.0\.1 已适配这次游戏更新/);
+  assert.equal(own.timers.size, 0);
 });
 test('build check: a later version that changed nothing but the build it names lets this one run on that build too, once its header has said so: at once when the answer comes before the main script, else from the next load; one with other code does not', async () => {
   const bundle = 'https://pokecatch-online.app/bundle/', preloads = [preloadNode(`${bundle}vendor.1a2b3c4d5e.js`), preloadNode(GATE_MAIN)];
@@ -6486,14 +6631,12 @@ test('build check: a later version that changed nothing but the build it names l
   later.add(scriptNode(GATE_MAIN));
   assert.equal(later.starts(), 1);
 });
-test("build check: from GitHub the script is read no further than its header's end", async () => {
-  let sent = 0;
-  const part = (s) => new TextEncoder().encode(s), head = verHead('99.0.1', '99.0.1', 'ffffffffff');
-  const body = new ReadableStream({ pull(c) { c.enqueue(part(sent++ ? `// ${'x'.repeat(1000)}\n` : head)); } }, { highWaterMark: 0 });
-  const p = refusedPage({ answers: [new Response(body)] });
+test("build check: of a whole file sent in answer to the ask for its first part, only the header counts", async () => {
+  const body = `// @version      98.0.0\n// @builds       ${THIS} ffffffffff\n`;
+  const p = refusedPage({ answers: [{ status: 200, responseText: `// ==UserScript==\n// @version      99.0.1\n// ==/UserScript==\n${body.repeat(9999)}` }] });
   await p.advance(0);
-  assert.match(p.notices()[0], /v99\.0\.1 已适配这次游戏更新/);
-  assert.deepEqual([sent, p.asks[0].opts.signal.aborted], [1, true]);
+  assert.deepEqual(JSON.parse(p.values.get('cc-update')), { ver: '99.0.1', low: '', builds: [], at: GATE_AT, ok: true });
+  assert.match(p.notices()[0], /这里每 5 分钟查一次/);
 });
 test("build check: started after the game's main script on its build, the notice says how to load the game so that it is in time, on Firefox with Tampermonkey the setting that keeps it late, and the console says why with the version and manager; a build it can't read, the sandbox setting", async () => {
   const BUILD = MADE_FOR;
@@ -6624,6 +6767,18 @@ test("boot gate: it runs on the game's own page alone, and reads the page's wind
     assert.equal(p.started(), !says);
     assert.ok(says ? says.test(p.notices()[0]) : !p.notices().length);
   }
+});
+test("boot gate: the page's own frames are the ones asked for, even when replaced after the script starts", () => {
+  const standIn = {}, p = gatePage({ standIn }), asked = [];
+  p.add(scriptNode(GATE_MAIN));
+  assert.deepEqual([p.starts(), p.own.__catchCompass, p.own.__pcTools, '__pcTools' in standIn], [1, true, THIS, false]);
+  // Poke'Catch Keep Alive may replace them later
+  for (const id of [7, 8]) {
+    p.own.requestAnimationFrame = (fn) => { asked.push(fn); return id; };
+    p.own.cancelAnimationFrame = (n) => asked.push(n);
+    p.kit().cancelAnimationFrame(p.kit().requestAnimationFrame('frame'));
+  }
+  assert.deepEqual(asked, ['frame', 7, 'frame', 8]);
 });
 // Any other name goes through the manager's stand-in for the window: 10 s instead of 0.6 for 10^8 rounds
 test('boot gate: every name of the language the script uses is taken from its window once', () => {
@@ -6779,7 +6934,7 @@ test("build check: a copy from Greasy Fork (the @downloadURL Greasy Fork writes 
   const p = refusedPage({ gm: head(GF), stored: { 'cc-update': JSON.stringify({ ver: THIS, low: THIS, builds: [MADE_FOR], at: GATE_AT - 3 * 3600e3, ok: true }) }, answers: [null, verHead('99.0.1', THIS, MADE_FOR, 'ffffffffff')] });
   await p.advance(21 * 3600e3 - 1);
   assert.deepEqual([p.asks.length, p.started()], [0, false]);
-  assert.deepEqual(p.notices(), ['PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布，过一会儿更新插件，装好后刷新游戏。×']);
+  assert.deepEqual(p.notices(), ['PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布，过一会儿更新插件，装好后刷新游戏。检查更新×']);
   assert.deepEqual(p.links(), [GF]);
   await p.advance(1);
   assert.deepEqual(p.asks.map((a) => a.url), ['https://update.greasyfork.org/scripts/612345/PokeCatch%20Tools.meta.js']);
@@ -6789,7 +6944,21 @@ test("build check: a copy from Greasy Fork (the @downloadURL Greasy Fork writes 
   assert.deepEqual([p.asks.length, p.timers.size, p.notices()], [2, 0, ['PokeCatch 工具箱已核对过这次游戏更新，不用更新插件，刷新游戏就能用。×']]);
   const en = refusedPage({ gm: head(GF), lang: 'en-US' });
   await en.advance(0);
-  assert.deepEqual(en.notices(), ['PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour: in a while, update the userscript, then reload the game.×']);
+  assert.deepEqual(en.notices(), ['PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour: in a while, update the userscript, then reload the game.Check now×']);
+  // Pressed, however often, it says what came of it, and still looks by itself once a day
+  const again = refusedPage({ gm: head(GF), answers: [null, verHead(THIS, THIS, MADE_FOR), null] });
+  await again.advance(0);
+  for (const says of [/刷新游戏。上次查时新版还没出。检查更新×$/, /刷新游戏。没查成。检查更新×$/]) {
+    await again.advance(3600e3);
+    again.press();
+    await again.advance(0);
+    assert.match(again.notices()[0], says);
+  }
+  assert.deepEqual([again.asks.length, again.timers.size], [3, 1]);
+  await again.advance(24 * 3600e3 - 1);
+  assert.equal(again.asks.length, 3);
+  await again.advance(1);
+  assert.equal(again.asks.length, 4);
   const gh = refusedPage({ gm: head(URL0) });
   await gh.advance(0);
   assert.equal(gh.asks.length, 1);
@@ -6802,8 +6971,11 @@ function updatePanel(opts) {
   const p = gatePage(opts), toasts = [], kept = new Map();
   p.add(scriptNode(GATE_MAIN));
   const block = source.slice(source.indexOf('  // A newer version, as the last ask found it'), source.indexOf('  function mountUI(root) {'));
-  const t = { updFail: 'fail', updBarred: 'barred', updToast: (v) => `toast ${v}`, updUpToDate: (v) => `latest ${v}` };
-  const api = vm.runInNewContext(`${block}; ({ checkUpdate, newVersion })`, { ...p.kit(), Date: { now: p.now }, T: () => t, showToast: (s) => toasts.push(s), render() {},
+  // The settings as shown: the version, Check now, why there is none beside the links, and what the manager will ask
+  const row = source.slice(source.indexOf('    const nv = newVersion(), blind'), source.indexOf('    els.report.textContent'));
+  const t = { updFail: 'fail', updToast: (v) => `toast ${v}`, updUpToDate: (v) => `latest ${v}`, updChip: (v) => `chip ${v}`, updTip: () => '', updLatest: 'latest', updNow: 'now', updAsking: 'asking', updBlind: 'blind', updBarred: 'barred' };
+  const settings = `() => { const t = T(), els = { upd: {}, ver: {}, updNow: {}, updAsk: {}, updRow: {}, updWhy: {}, updNotes: {} };\n${row}\nreturn [els.ver.textContent, els.updNow.hidden ? null : els.updNow.textContent, els.updRow.hidden ? null : els.updWhy.textContent, els.updAsk.hidden ? null : els.updAsk.textContent]; }`;
+  const api = vm.runInNewContext(`${block}; ({ checkUpdate, newVersion, settings: ${settings} })`, { ...p.kit(), lang: 'en', Date: { now: p.now }, T: () => t, showToast: (s) => toasts.push(s), render() {},
     store: { get: (k, d) => (kept.has(k) ? kept.get(k) : d), set: (k, v) => kept.set(k, v) } });
   return { ...p, ...api, toasts };
 }
@@ -6813,7 +6985,7 @@ test("updates: a copy from GitHub reads the header of the script there at most e
   const gh = updatePanel({ answers: [at('99.0.1'), at('99.0.2'), null] });
   gh.checkUpdate(); await gh.advance(0);
   assert.deepEqual([gh.asks.length, gh.asks[0].url.startsWith(`${URL0}?t=`)], [1, true]);
-  assert.deepEqual([gh.asks[0].opts.credentials, gh.asks[0].opts.referrerPolicy], ['omit', 'no-referrer']);
+  assert.equal(gh.asks[0].anonymous, true);
   assert.deepEqual([gh.newVersion(), gh.toasts], ['99.0.1', ['toast 99.0.1']]);
   assert.equal(gh.kit().INSTALL_URL, URL0);
   await gh.advance(6 * 3600e3 - 1); gh.checkUpdate(); await gh.advance(0);
@@ -6834,12 +7006,39 @@ test("updates: a copy from GitHub reads the header of the script there at most e
   await gf.advance(24 * 3600e3); gf.checkUpdate(); await gf.advance(0);
   assert.deepEqual([gf.asks.length, gf.newVersion()], [3, '99.0.3']);
   assert.ok(gf.asks.every((a) => a.url.startsWith('https://update.greasyfork.org/')));
-  // Kept out by the page: Check now says so, and the ask by itself says nothing
-  const out = updatePanel({ answers: [BARRED, BARRED] });
+  // The settings: the version, Check now, and the links to a newer version
+  assert.deepEqual([...gf.settings()], [`${THIS} → 99.0.3`, 'now', '', null]);
+  const row = updatePanel({ answers: [at(THIS), null] });
+  row.checkUpdate(true);
+  assert.deepEqual([...row.settings()], [THIS, 'asking', null, null]);
+  await row.advance(0);
+  assert.deepEqual([[...row.settings()], row.toasts], [[`${THIS} · latest`, 'now', null, null], [`latest ${THIS}`]]);
+  row.checkUpdate(true); await row.advance(0);
+  assert.deepEqual([[...row.settings()], row.toasts.at(-1)], [[THIS, 'now', null, null], 'fail']);
+  // A manager with no function to ask with: nothing asked, and the settings give the link instead of Check now
+  const out = updatePanel({ grants: false });
   out.checkUpdate(); await out.advance(0);
-  assert.deepEqual([out.newVersion(), out.toasts], [null, []]);
-  out.checkUpdate(true); await out.advance(0);
-  assert.deepEqual([out.asks.length, out.newVersion(), out.toasts], [2, null, ['barred']]);
+  assert.deepEqual([out.newVersion(), out.toasts, [...out.settings()], out.values.has('cc-update')], [null, [], [THIS, null, 'blind', null], false]);
+  // A manager that puts its question to the player first: nothing asked before Check now, beside which the settings say
+  // so, nor after a refusal, nor once an ask was let through alone; allowed for good, every 6 hours by itself, a network
+  // gone meanwhile or not
+  const note = 'When it checks, your userscript manager may ask once whether the script may reach GitHub: choose Always allow';
+  const held = updatePanel({ allowed: false, answers: [REFUSED, after(2000, at(THIS)), after(2000, at(THIS)), after(2000, at(THIS)), at(THIS), null, REFUSED] }), later = async () => { await held.advance(6 * 3600e3); held.checkUpdate(); await held.advance(0); };
+  await later();
+  assert.deepEqual([held.asks.length, [...held.settings()]], [0, [THIS, 'now', null, note]]);
+  held.checkUpdate(true); await held.advance(0);
+  await later();
+  assert.deepEqual([held.asks.length, held.toasts, held.settings()[3]], [1, ['fail'], note]);
+  held.checkUpdate(true); await held.advance(4000);
+  await later();
+  assert.deepEqual([held.asks.length, held.toasts.at(-1), [...held.settings()]], [3, `latest ${THIS}`, [THIS, 'now', null, note]]);
+  held.checkUpdate(true); await held.advance(2000);
+  assert.deepEqual([held.asks.length, held.toasts.at(-1), [...held.settings()]], [5, `latest ${THIS}`, [`${THIS} · latest`, 'now', null, null]]);
+  await later();
+  await later();
+  assert.deepEqual([held.asks.map((a) => a.timeout), held.settings()[3]], [[60000, 60000, 60000, 60000, 60000, 20000, 20000], note]);
+  await later();
+  assert.deepEqual([held.asks.length, held.toasts.length], [7, 3]);
   // Only the build moved on: nothing to update to, and the builds it is good on are kept for the next loads
   const same = updatePanel({ answers: [verHead('99.0.1', THIS, MADE_FOR, 'ffffffffff')] });
   same.checkUpdate(true); await same.advance(0);

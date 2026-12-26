@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.15.5
-// @builds       6.15.5 3a36937a76
+// @version      6.16.0
+// @builds       6.16.0 3a36937a76
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -11,7 +11,7 @@
 // @copyright    2026, SeaL773 (https://github.com/SeaL773)
 // @match        https://pokecatch-online.app/*
 // @icon         https://pokecatch-online.app/assets/items/poke-ball.png
-// @grant        none
+// @grant        GM_xmlhttpRequest
 // @run-at       document-start
 // @noframes
 // @homepageURL  https://github.com/SeaL773/pokecatch-tools
@@ -58,16 +58,18 @@
   // page's, which fail the script where it runs beside the page (on Firefox)
   const { Array, Boolean, Date, Error, Float64Array, Infinity, Int32Array, Intl, JSON, Map, Math, NaN, Number, Object, Promise,
     Proxy, Reflect, RegExp, Set, String, Uint8Array, WeakMap, WeakSet, document, globalThis, parseFloat, parseInt, undefined } = names;
-  // The page's own window, taken from its document: a manager may give the script a stand-in for it, as Gear's, a browser
-  // for iPhones, may be, which lacks what the page set there
+  // The page's own window, taken from its document: a manager gives the script a stand-in for it, which lacks what the
+  // page set there
   const window = document.defaultView;
+  // The page's at each call: Poke'Catch Keep Alive puts its own there, which go on while the tab is hidden
+  const requestAnimationFrame = (fn) => window.requestAnimationFrame(fn), cancelAnimationFrame = (id) => window.cancelAnimationFrame(id);
 
 (function runOnVerifiedBuild(start) {
   // Start only when the game's main script is inserted under a verified build (checked), before it executes; Poke'Catch
   // Keep Alive's copy of it (keptCopy) counts as it. BUILD, the one this version was made for, and URL are deployment
   // identifiers, not a digest of the response bytes.
   const BUILD = '3a36937a76';
-  const VERSION = '6.15.5';
+  const VERSION = '6.16.0';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -119,7 +121,7 @@
     stoppedNotice(why);
   };
   // A copy from Greasy Fork: its address there, the @downloadURL Greasy Fork writes in place of ours into the header of
-  // the copies it serves, as the manager keeps that header (GM_info, given under @grant none too); else null. Such a
+  // the copies it serves, as the manager keeps that header (GM_info, given without a @grant); else null. Such a
   // copy updates from Greasy Fork only, as its rules ask: it never asks GitHub, and every link to update it goes there.
   let gfURL = null;
   try { gfURL = /^\/\/ @downloadURL +(https:\/\/(?:update\.)?greasyfork\.org\/\S+\.user\.js)\s*$/m.exec(GM_info.scriptMetaStr)?.[1] || null; } catch {}
@@ -148,7 +150,7 @@
   // So the header's @builds line gives the lowest version whose code is this one's, then the game builds that code is
   // verified on, and a copy installed before runs on them too, once it has read that line.
   // The newest version as last read: its number (ver), its @builds line (low, builds), when it was asked (at) and
-  // whether that ask got through (ok) or the page kept it out (barred); null before the first
+  // whether that ask got through (ok); null before the first
   const lastAsk = () => { const v = stored('cc-update'); return Number.isFinite(v?.at) ? v : null; };
   const sameCode = (v) => VER.test(v?.ver) && VER.test(v.low) && byVersion(v.low, VERSION) <= 0 && byVersion(VERSION, v.ver) <= 0;
   // Its number when it is newer than this one with other code, else null
@@ -159,66 +161,95 @@
     const own = stored('cc-builds');
     return own?.v === VERSION && Array.isArray(own.builds) && own.builds.includes(build);
   };
-  // Since its build 3590dc75ba the game lets its page reach nothing but the game itself (its Content-Security-Policy):
-  // the browser refuses such an ask at once and says in an event of its own, which may come just after, that the page's
-  // rules did it. None gets through then until the page is loaded again (shut).
-  const originOf = (url) => { try { return new URL(url).origin; } catch { return null; } };
-  let shut = false;
-  const onViolation = (e) => { if (originOf(e.blockedURI) === originOf(INSTALL_URL)) shut = true; };
-  // Asks for the newest version: its header at this copy's own address, fetched as text without cookies or referrer,
-  // from GitHub no further than where it ends, and only read, never run (Greasy Fork serves the header by itself, as
-  // .meta.js). Gives what lastAsk does from then on; a failed ask keeps what the one before it read.
-  async function newest() {
-    document.addEventListener('securitypolicyviolation', onViolation);   // added again, it stays the one
-    const ctl = new AbortController(), cut = setTimeout(() => ctl.abort(), 20000);
-    let ok = false, last = lastAsk();
+  // Whether the manager has no function to ask with. The page has none either: since its build 3590dc75ba the game lets
+  // its page reach nothing but the game itself (its Content-Security-Policy).
+  const barred = typeof GM_xmlhttpRequest !== 'function';
+  // Violentmonkey lets a script ask anywhere; the other managers may put it to the player first, in a tab of their own.
+  // That question is not to come up by itself, so there the script asks by itself only once it is allowed for good, kept
+  // for that manager and address (cc-mayAsk), and no more after a refusal, until the next press (newest).
+  const LEAVE = `${manager} ${INSTALL_URL}`;
+  const mayAsk = () => !barred && (manager === 'Violentmonkey' || stored('cc-mayAsk') === LEAVE);
+  // What the player is told of that question, beside the button that brings it up
+  const askNote = (zh) => {
+    const site = gfURL ? 'Greasy Fork' : 'GitHub', cat = manager === 'ScriptCat', sure = cat || manager === 'Tampermonkey';
+    return zh ? `检查时油猴管理器${sure ? '会' : '可能会'}问一次能不能访问 ${site}，请选${cat ? '「永久」，再点「允许」' : '「总是允许」'}`
+      : `When it checks, your userscript manager ${sure ? 'asks' : 'may ask'} once whether the script may reach ${site}: choose ${cat ? 'Permanent, then Allow' : 'Always allow'}`;
+  };
+  // What Tampermonkey and ScriptCat say of an ask the player refused or left open; a lost connection reads differently
+  // in every manager and browser
+  const REFUSED = /^Refused to connect|permission (denied|not allowed|confirm timeout)/;
+  // Reads the newest version's header, the first part of the file at this copy's own address (Greasy Fork serves the
+  // header by itself, as .meta.js): the manager asks, without cookies, and the answer is only read as text, never run;
+  // null when none came. The script's own clock ends it too, as some phones' browsers may throw or never answer.
+  // Tampermonkey and ScriptCat tell when an ask begins, let through but not yet on the network: within QUICK_MS no
+  // question was answered first (quick). Twice LATE_MS after, more than a manager takes to wake up, one probably was, by
+  // a player who may have let it through that once alone: the script asks no more by itself. Two timers, one after the
+  // other, as in a page busy for seconds, or on a computer that slept, one would be up before the word of the beginning.
+  const QUICK_MS = 500, LATE_MS = 2500;
+  const ask = (timeout) => new Promise((done) => {
+    const from = Date.now(), cut = setTimeout(() => end(null), timeout + 1000);
+    let quick = null, late = false, wait = setTimeout(() => { wait = setTimeout(() => { late = true; }, LATE_MS); }, LATE_MS);
+    const end = (text) => { clearTimeout(cut); clearTimeout(wait); done({ text, quick: quick ?? (text != null) }); };
     try {
-      const res = await fetch(gfURL ? gfURL.replace(/\.user\.js$/, '.meta.js') : `${INSTALL_URL}?t=${Date.now()}`,
-        { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: ctl.signal });
-      let head = '';
-      if (res.ok) {
-        const reader = res.body.getReader(), text = new TextDecoder();
-        for (let part; !head.includes('// ==/UserScript==') && !(part = await reader.read()).done;) head += text.decode(part.value, { stream: true });
-      }
-      const line = (key) => (new RegExp(`^// @${key} +(.+?)\\s*$`, 'm').exec(head)?.[1] ?? '').split(/\s+/);
-      const [ver] = line('version'), [low, ...builds] = line('builds');
-      if (VER.test(ver)) { last = { ver, low, builds }; ok = true; }
-    } catch {} finally { clearTimeout(cut); ctl.abort(); }
-    if (!ok) await new Promise((r) => setTimeout(r, 0));   // that event
-    last = { ver: last?.ver, low: last?.low, builds: last?.builds, at: Date.now(), ok, ...(!ok && shut && { barred: true }) };
+      GM_xmlhttpRequest({
+        method: 'GET', url: gfURL ? gfURL.replace(/\.user\.js$/, '.meta.js') : `${INSTALL_URL}?t=${Date.now()}`,
+        headers: { Range: 'bytes=0-8191', 'Cache-Control': 'no-cache' }, anonymous: true, timeout,
+        onloadstart: () => {
+          if (quick !== null) return;   // ScriptCat 0.16.13 says it again at the end
+          quick = Date.now() - from < QUICK_MS;
+          if (late) keep('cc-mayAsk', false);
+        },
+        onload: (res) => end(res.responseText || ''), ontimeout: () => end(null),
+        onerror: (res) => { if (REFUSED.test(res?.error)) keep('cc-mayAsk', false); end(null); },
+      });
+    } catch { end(null); }
+  });
+  // Asks for the newest version and gives what lastAsk does from then on; an ask that fails, or whose answer stops
+  // before the header ends, keeps what the one before it read. A pressed one leaves the player a minute for the
+  // manager's question, the most Tampermonkey gives; let through, but not quick, it is followed by one more at once,
+  // which is if the player's word holds from now on.
+  async function newest(pressed = false) {
+    const { text, quick } = await ask(pressed ? 60000 : 20000);
+    const head = text?.slice(0, Math.max(0, text.indexOf('// ==/UserScript=='))) ?? '';
+    const line = (key) => (new RegExp(`^// @${key} +(.+?)\\s*$`, 'm').exec(head)?.[1] ?? '').split(/\s+/);
+    const [ver] = line('version'), [low, ...builds] = line('builds'), ok = VER.test(ver), was = lastAsk();
+    const last = { ...(ok ? { ver, low, builds } : { ver: was?.ver, low: was?.low, builds: was?.builds }), at: Date.now(), ok };
     keep('cc-update', last);
-    if (ok && sameCode(last)) keep('cc-builds', { v: VERSION, builds: last.builds });
+    if (ok && sameCode(last)) keep('cc-builds', { v: VERSION, builds });
+    if (pressed && (quick || (text != null && (await ask(60000)).quick))) keep('cc-mayAsk', LEAVE);
     return last;
   }
   // On a game build this version is not checked against, whether that has changed (answer): 'same' once its code turned
   // out to run there as it is, the number of a newer version once one is out for it. The last ask tells it while it is
-  // recent; then it is asked at once and every RECHECK_MS while the page stays open, until there is an answer (told) or
-  // the page keeps the ask out, which is told as well when the last one did not find so. The first ask starts as soon as
-  // the build is seen, so 'same' may still come in time to start (inspect).
-  let answer = null, told = null, asking = false;
+  // recent; then, for as long as the script may ask by itself, it is asked at once and every RECHECK_MS while the page
+  // stays open, until there is an answer. The first ask starts as soon as the build is seen, so 'same' may still come in
+  // time to start (inspect). look asks at once, for the notice's button; told hears of what changes the notice.
+  let answer = null, told = null, look = null;
   function askAbout(build) {
-    if (asking) return;
-    asking = true;
+    if (look) return;
+    let next = 0;
     const read = () => {
       const v = lastAsk();
       answer = !v?.builds?.includes(build) ? null : checked(build) ? 'same' : newer(v);
       return !!answer;
     };
-    const ask = async () => {
-      const known = lastAsk()?.barred, { barred } = await newest();
-      if (read() || (barred && !known)) told?.();
-      else if (!barred) setTimeout(ask, RECHECK_MS);
+    look = async (pressed) => {
+      if (pressed || mayAsk()) await newest(pressed);
+      clearTimeout(next);
+      if (!read() && mayAsk()) next = setTimeout(look, RECHECK_MS);
+      if (answer || pressed || !mayAsk()) told?.();
     };
-    if (read()) return;
+    if (read() || !mayAsk()) return;
     const last = lastAsk(), wait = last ? Math.min(RECHECK_MS, Math.max(0, last.at + RECHECK_MS - Date.now())) : 0;
-    if (wait) setTimeout(ask, wait); else ask();
+    if (wait) next = setTimeout(look, wait); else look();
   }
   // Turned off, the script touches nothing of the game; the page says so where it matters. Under a game build it is not
-  // checked against (boot.js's window.BUILD), with a link to update the userscript; once there is an answer (askAbout),
-  // the notice gives it, shown again if it was closed. Started after the game, or unable to read its build, with how to
-  // have it start, as that can repeat on every load. While a backup of game loops it switched (for hunting with the tab
-  // hidden, or a held shiny waiting) is still stored, as it cannot put them back and the game goes on looping as they
-  // were left.
+  // checked against (boot.js's window.BUILD), with a link to update the userscript, and a button to ask for a new
+  // version where the script may not ask by itself, or once a day only (from Greasy Fork); once there is an answer
+  // (askAbout), the notice gives it, shown again if it was closed. Started after the game, or unable to read its build,
+  // with how to have it start, as that can repeat on every load. While a backup of game loops it switched (for hunting
+  // with the tab hidden, or a held shiny waiting) is still stored, as it cannot put them back and the game goes on
+  // looping as they were left.
   function stoppedNotice(why) {
     const other = why === 'build', setup = why === 'late' || why === 'unread';
     let zh = /^zh/i.test(navigator.language || ''), loops = false;
@@ -230,7 +261,7 @@
     // Firefox's engine, told by what only it has: a player can set another user agent, as in 雨见, a browser built on it.
     // Safari's, which every browser on an iPhone or iPad has, told by the maker it names.
     const gecko = 'mozInnerScreenX' in window, webkit = /^Apple/.test(navigator.vendor), agent = navigator.userAgent || '';
-    let box = null;
+    let box = null, tried = false;
     const show = () => {
       const ready = other && answer;
       if (!document.body) return;
@@ -248,11 +279,12 @@
         p.append(...parts);
         box.append(p);
       };
+      const linkCss = `color:${ready ? '#8be8a8' : '#ffcb05'};text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px`;
       const link = (text) => {
         const a = document.createElement('a');
         a.href = INSTALL_URL; a.target = '_blank'; a.rel = 'noopener noreferrer';
         a.textContent = text;
-        a.style.cssText = `color:${ready ? '#8be8a8' : '#ffcb05'};text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px`;
+        a.style.cssText = linkCss;
         return a;
       };
       if (ready === 'same') {
@@ -262,8 +294,15 @@
           link(zh ? '更新插件' : 'Update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
       } else if (other) {
         const head = zh ? 'PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布' : 'PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour';
-        if (gfURL || lastAsk()?.barred) line(head + (zh ? '，过一会儿' : ': in a while, '), link(zh ? '更新插件' : 'update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
+        if (gfURL || !mayAsk()) line(head + (zh ? '，过一会儿' : ': in a while, '), link(zh ? '更新插件' : 'update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
         else line(head + (zh ? '，这里每 5 分钟查一次，出来了会提示；也可以现在' : '; this notice checks every 5 minutes and says so once it is out. You can also '), link(zh ? '更新插件' : 'update the userscript'), zh ? '试试，装好后刷新游戏。' : ' now, then reload the game.');
+        if (!barred && (gfURL || !mayAsk())) {
+          const check = document.createElement('button');
+          check.type = 'button'; check.textContent = zh ? '检查更新' : 'Check now';
+          check.style.cssText = `padding:0;border:0;background:none;font:inherit;cursor:pointer;${linkCss}`;
+          check.addEventListener('click', () => { tried = check.disabled = true; check.textContent = zh ? '检查中…' : 'Checking…'; look(true); });
+          line(!tried ? '' : lastAsk()?.ok ? (zh ? '上次查时新版还没出。' : 'It was not out at the last check. ') : (zh ? '没查成。' : 'Could not check. '), check, mayAsk() ? '' : zh ? `，${askNote(zh)}。` : `. ${askNote(zh)}.`);
+        }
       } else if (why === 'late' && (manager === 'Via' || manager === 'XMonkey')) {
         // Phone browsers with scripts built in (XMonkey is X浏览器's), with no setting for when they start
         line(zh ? 'PokeCatch 工具箱这次没有启动：它比游戏晚启动了。请再刷新一两次游戏；还这样的话，把浏览器更新到最新版，或改用 Edge 加 Tampermonkey。'
@@ -319,7 +358,7 @@
       box.append(x);
       document.body.append(box);
     };
-    if (other) { told = show; askAbout(window.BUILD); }
+    if (other) { told = () => { if (answer || box?.isConnected) show(); }; askAbout(window.BUILD); }
     if (document.body) show(); else document.addEventListener('DOMContentLoaded', show, { once: true });
   }
   // The page's own window, which a script beside the page on Firefox has in wrappedJSObject.
@@ -401,7 +440,7 @@
     settled = true;
     if (observer) observer.disconnect();
     clearTimeout(deadline);
-    if (why === null) start({ BUILD, VERSION, gfURL, INSTALL_URL, newest, lastAsk, newer, inTime }); else if (why !== 'quiet') warn(why, url);
+    if (why === null) start({ BUILD, VERSION, gfURL, INSTALL_URL, barred, mayAsk, askNote, newest, lastAsk, newer, inTime }); else if (why !== 'quiet') warn(why, url);
   };
   // The main script is in already: in time all the same if the game has yet to run, which its load tells. Nothing to do
   // for a second copy of this script, once another has the page.

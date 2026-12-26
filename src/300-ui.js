@@ -5,18 +5,19 @@
   const MODES = ['off', 'chapter', 'items', 'steps', 'queue'];
   // A newer version, as the last ask found it (newest and lastAsk, from the boot gate, which asks a copy from Greasy
   // Fork's own header there and never GitHub, as its rules ask): asked at most every UPDATE_EVERY (from Greasy Fork once a
-  // day, the most its rules allow; a failed ask waits as long); Check now asks at once. One whose code is this one's is
-  // none. A newer version is told once in a toast, the first time it is seen, and stays in the head's chip, which opens
-  // the install link where the userscript manager offers the update. While the game's page keeps the asks out (barred),
-  // the settings have that link in place of Check now.
+  // day, the most its rules allow; a failed ask waits as long), where the script may ask by itself (mayAsk); Check now
+  // asks at once, the settings saying what the manager will ask then (askNote). One whose code is this one's is none. A
+  // newer version is told once in a toast, the first time it is seen, and stays in the head's chip, which opens the
+  // install link where the userscript manager offers the update. Under a manager that can't ask (barred), the settings
+  // have that link in place of Check now.
   const REPO = 'SeaL773/pokecatch-tools', UPDATE_EVERY = (gfURL ? 24 : 6) * 3600e3;
   let update = lastAsk(), updateAsking = false;
   let updateFailed = false;   // whether Check now's last ask failed
   const newVersion = () => newer(update);
   function checkUpdate(now = false) {
-    if (updateAsking || (!now && update && Math.abs(Date.now() - update.at) < UPDATE_EVERY)) return;
+    if (updateAsking || (!now && ((update && Math.abs(Date.now() - update.at) < UPDATE_EVERY) || !mayAsk()))) return;
     updateAsking = true;
-    newest().then((found) => {
+    newest(now).then((found) => {
       updateAsking = false;
       update = found;
       if (now) updateFailed = !found.ok;
@@ -27,7 +28,7 @@
   // The toast: a newer version the first time it is seen; to Check now, its answer whatever it is
   function tellUpdate(now) {
     const t = T(), nv = newVersion();
-    if (now && updateFailed) showToast(update.barred ? t.updBarred : t.updFail);
+    if (now && updateFailed) showToast(t.updFail);
     else if (nv && (now || store.get('updateTold', '') !== nv)) { store.set('updateTold', nv); showToast(t.updToast(nv)); }
     else if (now) showToast(t.updUpToDate(VERSION));
   }
@@ -53,6 +54,7 @@
   <div class="cc-poprow"><span data-t="setLang"></span><span class="cc-seg"><button type="button" data-l="zh">中文</button><button type="button" data-l="en">English</button></span></div>
   <div class="cc-poprow"><span data-t="extra"></span><span><input class="cc-num" type="number" min="0" max="20" data-min><span class="cc-dim">–</span><input class="cc-num" type="number" min="0" max="20" data-max><span class="cc-dim" data-t="extraUnit"></span></span></div>
   <div class="cc-poprow"><span data-t="setVer"></span><span><span data-ver></span><button type="button" class="cc-link" data-updnow></button></span></div>
+  <div class="cc-dim" data-updask hidden></div>
   <div class="cc-poprow" data-updrow hidden><span data-updwhy></span><span><a class="cc-link" href="${INSTALL_URL}" target="_blank" rel="noopener" data-t="updGo"></a><a class="cc-link" target="_blank" rel="noopener" data-updnotes data-t="updNotes"></a></span></div>
   <div class="cc-poprow"><span data-t="setRisk"></span><span><button type="button" class="cc-link" data-riskshow data-t="riskShow"></button></span></div>
   <div class="cc-poprow"><span data-t="setReport"></span><span><button type="button" class="cc-link" data-report></button></span></div>
@@ -78,6 +80,7 @@
     els.set = panel.querySelector('[data-set]');
     els.upd = panel.querySelector('[data-upd]');
     els.ver = panel.querySelector('[data-ver]');
+    els.updAsk = panel.querySelector('[data-updask]');
     els.updRow = panel.querySelector('[data-updrow]');
     els.updWhy = panel.querySelector('[data-updwhy]');
     els.updNotes = panel.querySelector('[data-updnotes]');
@@ -107,7 +110,7 @@
       if (btnPos) place(btn, +btnPos.x || 0, +btnPos.y || 0);
     };
     const toFront = () => { window.__pcZ = (window.__pcZ || 100000) + 1; panel.style.zIndex = window.__pcZ; toastOver(); };
-    addEventListener('resize', keepOnScreen);
+    window.addEventListener('resize', keepOnScreen);
     panel.addEventListener('pointerdown', toFront);
     // Closed from the keyboard (byKey) it leaves the focus on its button; closed with the pointer, on the page, so the next
     // key is the game's. On a phone that button lies where a message's Undo is, which goes with the panel
@@ -293,7 +296,7 @@
         if (view) { btView = oneOf(view, BT_VIEWS, 'raid'); store.set('btView', btView); }
         if (reg) { btReg = reg; store.set('btReg', btReg); }
         goTab(go.dataset.goto);
-        if (fight) body.querySelector(`[data-bt-calc="${CSS.escape(fight)}"]`)?.closest('.cc-bt').scrollIntoView();
+        if (fight) body.querySelector(`[data-bt-calc="${window.CSS.escape(fight)}"]`)?.closest('.cc-bt').scrollIntoView();
         return;
       }
       // The 自动 card: 重玩本章 picks the replay condition last used; the paused choice resumes; 关 is a real off

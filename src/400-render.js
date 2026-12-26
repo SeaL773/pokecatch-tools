@@ -116,18 +116,20 @@
     els.set.title = t.setTitle;
     els.set.setAttribute('aria-label', t.setTitle);
     // A newer version: the head's chip, and in the settings the version with links to update and to what's new; Check
-    // now says so while it asks. None known as the page keeps the asks out: those links, to look for yourself
+    // now says so while it asks. None known as the manager can't ask: those links, to look for yourself
     checkUpdate();
-    const nv = newVersion(), barred = !nv && !!update?.barred;
+    const nv = newVersion(), blind = barred && !nv, may = mayAsk();
     els.upd.hidden = !nv;
     if (nv) { els.upd.textContent = t.updChip(nv); els.upd.title = t.updTip(nv, VERSION); }
-    els.ver.textContent = nv ? `${VERSION} → ${nv}` : `${VERSION}${update?.ver && !updateFailed && !barred ? ` · ${t.updLatest}` : ''}`;
+    els.ver.textContent = nv ? `${VERSION} → ${nv}` : `${VERSION}${update?.ver && !updateFailed && may ? ` · ${t.updLatest}` : ''}`;
     els.updNow.textContent = updateAsking ? t.updAsking : t.updNow;
     els.updNow.disabled = updateAsking;
     els.updNow.hidden = barred;
+    els.updAsk.hidden = barred || may;
+    els.updAsk.textContent = askNote(lang === 'zh');
     els.updRow.hidden = !nv && !barred;
-    els.updWhy.textContent = barred ? t.updBlind : '';
-    els.updWhy.title = barred ? t.updBarred : '';
+    els.updWhy.textContent = blind ? t.updBlind : '';
+    els.updWhy.title = blind ? t.updBarred : '';
     els.updNotes.href = `https://github.com/${REPO}/releases${nv ? `/tag/v${nv}` : ''}`;
     els.report.textContent = t.reportCopy(faults.length);
     qtop.hidden = !(tab === 'queue' || (tab === 'shiny' && shinyView === 'wild' && shSearchOpen));

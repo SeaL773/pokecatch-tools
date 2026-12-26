@@ -1,4 +1,4 @@
-  const { BUILD, VERSION, gfURL, INSTALL_URL, newest, lastAsk, newer } = gate;   // from the boot gate
+  const { BUILD, VERSION, gfURL, INSTALL_URL, barred, mayAsk, askNote, newest, lastAsk, newer } = gate;   // from the boot gate
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   // Egg Stargazing, now the Eggs tab, stands down when it sees either flag

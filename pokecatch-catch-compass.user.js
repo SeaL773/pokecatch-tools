@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.15.5
-// @builds       6.15.5 3a36937a76
+// @version      6.16.0
+// @builds       6.16.0 3a36937a76
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -11,7 +11,7 @@
 // @copyright    2026, SeaL773 (https://github.com/SeaL773)
 // @match        https://pokecatch-online.app/*
 // @icon         https://pokecatch-online.app/assets/items/poke-ball.png
-// @grant        none
+// @grant        GM_xmlhttpRequest
 // @run-at       document-start
 // @noframes
 // @homepageURL  https://github.com/SeaL773/pokecatch-tools
@@ -56,10 +56,11 @@
   const { Array, Boolean, Date, Error, Float64Array, Infinity, Int32Array, Intl, JSON, Map, Math, NaN, Number, Object, Promise,
     Proxy, Reflect, RegExp, Set, String, Uint8Array, WeakMap, WeakSet, document, globalThis, parseFloat, parseInt, undefined } = names;
   const window = document.defaultView;
+  const requestAnimationFrame = (fn) => window.requestAnimationFrame(fn), cancelAnimationFrame = (id) => window.cancelAnimationFrame(id);
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '3a36937a76';
-  const VERSION = '6.15.5';
+  const VERSION = '6.16.0';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -121,48 +122,63 @@
     const own = stored('cc-builds');
     return own?.v === VERSION && Array.isArray(own.builds) && own.builds.includes(build);
   };
-  const originOf = (url) => { try { return new URL(url).origin; } catch { return null; } };
-  let shut = false;
-  const onViolation = (e) => { if (originOf(e.blockedURI) === originOf(INSTALL_URL)) shut = true; };
-  async function newest() {
-    document.addEventListener('securitypolicyviolation', onViolation);   // added again, it stays the one
-    const ctl = new AbortController(), cut = setTimeout(() => ctl.abort(), 20000);
-    let ok = false, last = lastAsk();
+  const barred = typeof GM_xmlhttpRequest !== 'function';
+  const LEAVE = `${manager} ${INSTALL_URL}`;
+  const mayAsk = () => !barred && (manager === 'Violentmonkey' || stored('cc-mayAsk') === LEAVE);
+  const askNote = (zh) => {
+    const site = gfURL ? 'Greasy Fork' : 'GitHub', cat = manager === 'ScriptCat', sure = cat || manager === 'Tampermonkey';
+    return zh ? `检查时油猴管理器${sure ? '会' : '可能会'}问一次能不能访问 ${site}，请选${cat ? '「永久」，再点「允许」' : '「总是允许」'}`
+      : `When it checks, your userscript manager ${sure ? 'asks' : 'may ask'} once whether the script may reach ${site}: choose ${cat ? 'Permanent, then Allow' : 'Always allow'}`;
+  };
+  const REFUSED = /^Refused to connect|permission (denied|not allowed|confirm timeout)/;
+  const QUICK_MS = 500, LATE_MS = 2500;
+  const ask = (timeout) => new Promise((done) => {
+    const from = Date.now(), cut = setTimeout(() => end(null), timeout + 1000);
+    let quick = null, late = false, wait = setTimeout(() => { wait = setTimeout(() => { late = true; }, LATE_MS); }, LATE_MS);
+    const end = (text) => { clearTimeout(cut); clearTimeout(wait); done({ text, quick: quick ?? (text != null) }); };
     try {
-      const res = await fetch(gfURL ? gfURL.replace(/\.user\.js$/, '.meta.js') : `${INSTALL_URL}?t=${Date.now()}`,
-        { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: ctl.signal });
-      let head = '';
-      if (res.ok) {
-        const reader = res.body.getReader(), text = new TextDecoder();
-        for (let part; !head.includes('// ==/UserScript==') && !(part = await reader.read()).done;) head += text.decode(part.value, { stream: true });
-      }
-      const line = (key) => (new RegExp(`^// @${key} +(.+?)\\s*$`, 'm').exec(head)?.[1] ?? '').split(/\s+/);
-      const [ver] = line('version'), [low, ...builds] = line('builds');
-      if (VER.test(ver)) { last = { ver, low, builds }; ok = true; }
-    } catch {} finally { clearTimeout(cut); ctl.abort(); }
-    if (!ok) await new Promise((r) => setTimeout(r, 0));   // that event
-    last = { ver: last?.ver, low: last?.low, builds: last?.builds, at: Date.now(), ok, ...(!ok && shut && { barred: true }) };
+      GM_xmlhttpRequest({
+        method: 'GET', url: gfURL ? gfURL.replace(/\.user\.js$/, '.meta.js') : `${INSTALL_URL}?t=${Date.now()}`,
+        headers: { Range: 'bytes=0-8191', 'Cache-Control': 'no-cache' }, anonymous: true, timeout,
+        onloadstart: () => {
+          if (quick !== null) return;   // ScriptCat 0.16.13 says it again at the end
+          quick = Date.now() - from < QUICK_MS;
+          if (late) keep('cc-mayAsk', false);
+        },
+        onload: (res) => end(res.responseText || ''), ontimeout: () => end(null),
+        onerror: (res) => { if (REFUSED.test(res?.error)) keep('cc-mayAsk', false); end(null); },
+      });
+    } catch { end(null); }
+  });
+  async function newest(pressed = false) {
+    const { text, quick } = await ask(pressed ? 60000 : 20000);
+    const head = text?.slice(0, Math.max(0, text.indexOf('// ==/UserScript=='))) ?? '';
+    const line = (key) => (new RegExp(`^// @${key} +(.+?)\\s*$`, 'm').exec(head)?.[1] ?? '').split(/\s+/);
+    const [ver] = line('version'), [low, ...builds] = line('builds'), ok = VER.test(ver), was = lastAsk();
+    const last = { ...(ok ? { ver, low, builds } : { ver: was?.ver, low: was?.low, builds: was?.builds }), at: Date.now(), ok };
     keep('cc-update', last);
-    if (ok && sameCode(last)) keep('cc-builds', { v: VERSION, builds: last.builds });
+    if (ok && sameCode(last)) keep('cc-builds', { v: VERSION, builds });
+    if (pressed && (quick || (text != null && (await ask(60000)).quick))) keep('cc-mayAsk', LEAVE);
     return last;
   }
-  let answer = null, told = null, asking = false;
+  let answer = null, told = null, look = null;
   function askAbout(build) {
-    if (asking) return;
-    asking = true;
+    if (look) return;
+    let next = 0;
     const read = () => {
       const v = lastAsk();
       answer = !v?.builds?.includes(build) ? null : checked(build) ? 'same' : newer(v);
       return !!answer;
     };
-    const ask = async () => {
-      const known = lastAsk()?.barred, { barred } = await newest();
-      if (read() || (barred && !known)) told?.();
-      else if (!barred) setTimeout(ask, RECHECK_MS);
+    look = async (pressed) => {
+      if (pressed || mayAsk()) await newest(pressed);
+      clearTimeout(next);
+      if (!read() && mayAsk()) next = setTimeout(look, RECHECK_MS);
+      if (answer || pressed || !mayAsk()) told?.();
     };
-    if (read()) return;
+    if (read() || !mayAsk()) return;
     const last = lastAsk(), wait = last ? Math.min(RECHECK_MS, Math.max(0, last.at + RECHECK_MS - Date.now())) : 0;
-    if (wait) setTimeout(ask, wait); else ask();
+    if (wait) next = setTimeout(look, wait); else look();
   }
   function stoppedNotice(why) {
     const other = why === 'build', setup = why === 'late' || why === 'unread';
@@ -173,7 +189,7 @@
     } catch {}
     if (!other && !setup && !loops) return;
     const gecko = 'mozInnerScreenX' in window, webkit = /^Apple/.test(navigator.vendor), agent = navigator.userAgent || '';
-    let box = null;
+    let box = null, tried = false;
     const show = () => {
       const ready = other && answer;
       if (!document.body) return;
@@ -189,11 +205,12 @@
         p.append(...parts);
         box.append(p);
       };
+      const linkCss = `color:${ready ? '#8be8a8' : '#ffcb05'};text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px`;
       const link = (text) => {
         const a = document.createElement('a');
         a.href = INSTALL_URL; a.target = '_blank'; a.rel = 'noopener noreferrer';
         a.textContent = text;
-        a.style.cssText = `color:${ready ? '#8be8a8' : '#ffcb05'};text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px`;
+        a.style.cssText = linkCss;
         return a;
       };
       if (ready === 'same') {
@@ -203,8 +220,15 @@
           link(zh ? '更新插件' : 'Update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
       } else if (other) {
         const head = zh ? 'PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布' : 'PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour';
-        if (gfURL || lastAsk()?.barred) line(head + (zh ? '，过一会儿' : ': in a while, '), link(zh ? '更新插件' : 'update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
+        if (gfURL || !mayAsk()) line(head + (zh ? '，过一会儿' : ': in a while, '), link(zh ? '更新插件' : 'update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
         else line(head + (zh ? '，这里每 5 分钟查一次，出来了会提示；也可以现在' : '; this notice checks every 5 minutes and says so once it is out. You can also '), link(zh ? '更新插件' : 'update the userscript'), zh ? '试试，装好后刷新游戏。' : ' now, then reload the game.');
+        if (!barred && (gfURL || !mayAsk())) {
+          const check = document.createElement('button');
+          check.type = 'button'; check.textContent = zh ? '检查更新' : 'Check now';
+          check.style.cssText = `padding:0;border:0;background:none;font:inherit;cursor:pointer;${linkCss}`;
+          check.addEventListener('click', () => { tried = check.disabled = true; check.textContent = zh ? '检查中…' : 'Checking…'; look(true); });
+          line(!tried ? '' : lastAsk()?.ok ? (zh ? '上次查时新版还没出。' : 'It was not out at the last check. ') : (zh ? '没查成。' : 'Could not check. '), check, mayAsk() ? '' : zh ? `，${askNote(zh)}。` : `. ${askNote(zh)}.`);
+        }
       } else if (why === 'late' && (manager === 'Via' || manager === 'XMonkey')) {
         line(zh ? 'PokeCatch 工具箱这次没有启动：它比游戏晚启动了。请再刷新一两次游戏；还这样的话，把浏览器更新到最新版，或改用 Edge 加 Tampermonkey。'
           : 'PokeCatch Tools did not start: it started after the game. Reload the game once or twice; if this shows again, update your browser, or use Edge with Tampermonkey.');
@@ -247,7 +271,7 @@
       box.append(x);
       document.body.append(box);
     };
-    if (other) { told = show; askAbout(window.BUILD); }
+    if (other) { told = () => { if (answer || box?.isConnected) show(); }; askAbout(window.BUILD); }
     if (document.body) show(); else document.addEventListener('DOMContentLoaded', show, { once: true });
   }
   const page = window.wrappedJSObject || window;
@@ -303,7 +327,7 @@
     settled = true;
     if (observer) observer.disconnect();
     clearTimeout(deadline);
-    if (why === null) start({ BUILD, VERSION, gfURL, INSTALL_URL, newest, lastAsk, newer, inTime }); else if (why !== 'quiet') warn(why, url);
+    if (why === null) start({ BUILD, VERSION, gfURL, INSTALL_URL, barred, mayAsk, askNote, newest, lastAsk, newer, inTime }); else if (why !== 'quiet') warn(why, url);
   };
   const early = [...document.scripts].find(mainURL);
   if (!early && loadedFresh()) return;
@@ -351,7 +375,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', checkGamePage, { once: true });
   else checkGamePage();
 })(function (gate) {
-  const { BUILD, VERSION, gfURL, INSTALL_URL, newest, lastAsk, newer } = gate;   // from the boot gate
+  const { BUILD, VERSION, gfURL, INSTALL_URL, barred, mayAsk, askNote, newest, lastAsk, newer } = gate;   // from the boot gate
   if (window.__catchCompass) return;
   window.__catchCompass = true;
   window.__pcTools = VERSION;
@@ -401,7 +425,7 @@
       riskTitle: '游戏规则风险', riskText: '游戏 v0.6.0 起，替你玩或提前读取抽取结果都算作弊，本工具两样都有。确认作弊会清空存档；再犯，或清空的存档又回来，永久封号。首次确认后，已开启的自动操作才会运行。', riskOk: '我知道了', setRisk: '游戏规则', riskShow: '风险说明',
       updChip: (v) => `新版本 ${v}`, updGo: '更新', updTip: (v, cur) => `点击安装 ${v}（当前 ${cur}）`,
       updToast: (v) => `PokeCatch 工具箱有新版本 ${v}，点面板顶部的「新版本 ${v}」更新`, updUpToDate: (v) => `已是最新版本 ${v}`, updFail: '检查更新失败，请稍后再试',
-      updBlind: '这里查不了新版', updBarred: '游戏网站不让插件联网查新版，点「更新」可以打开最新版',
+      updBlind: '这里查不了新版', updBarred: '油猴管理器不让插件联网查新版，点「更新」可以打开最新版',
       willReplay: (s) => `本轮会在第 ${s} 步之后重玩`, itemNext: (s, d) => `下个道具点在第 ${num(s)} 步 · 还剩 ${num(d)} 步`, replayIn: (d) => `还剩 ${num(d)} 步重玩`,
       special: '出来后，这里显示本章的路线', placeBall: (p, n) => `每球 ${p} 抓到 · 已扔 ${n} 球`, placeWins: (p) => `胜率 ${p}%`, specialWait: '在活动、联盟、塔或传说区里，出来后继续',
       loading: '等待游戏加载…', noHook: '未能连接游戏，请刷新页面', paused: '连续几轮路线里都没有目标，已暂停自动重玩',
@@ -810,7 +834,7 @@
       riskTitle: "The game's rules", riskText: 'Since v0.6.0, the game counts playing for you or reading draws in advance as cheating. This tool does both. Confirmed cheating resets your save; a repeat or a restored reset save means a permanent ban. Enabled automatic actions run only after you acknowledge these rules.', riskOk: 'Got it', setRisk: 'Game rules', riskShow: 'Risk note',
       updChip: (v) => `Update ${v}`, updGo: 'Update', updTip: (v, cur) => `Click to install ${v} (you have ${cur})`,
       updToast: (v) => `PokeCatch Tools ${v} is out: click "Update ${v}" at the top of the panel`, updUpToDate: (v) => `Up to date: ${v}`, updFail: 'Could not check for updates; try again later',
-      updBlind: "Can't check here", updBarred: "The game's site keeps the script from checking for updates: Update opens the newest version",
+      updBlind: "Can't check here", updBarred: "Your userscript manager doesn't let the script check for updates: Update opens the newest version",
       willReplay: (s) => `This run replays after step ${s}`, itemNext: (s, d) => `Next item step ${num(s)} · ${num(d)} to go`, replayIn: (d) => `Replays in ${num(d)} steps`,
       special: 'Once you leave, this shows the chapter’s run', placeBall: (p, n) => `${p} per Ball · ${n} thrown`, placeWins: (p) => `wins ${p}%`, specialWait: 'Goes on once you leave this event, league, tower or zone',
       loading: 'Waiting for the game…', noHook: 'Could not attach to the game. Reload the page.', paused: 'No targets for several runs; auto replay paused',
@@ -14289,9 +14313,9 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
   let updateFailed = false;   // whether Check now's last ask failed
   const newVersion = () => newer(update);
   function checkUpdate(now = false) {
-    if (updateAsking || (!now && update && Math.abs(Date.now() - update.at) < UPDATE_EVERY)) return;
+    if (updateAsking || (!now && ((update && Math.abs(Date.now() - update.at) < UPDATE_EVERY) || !mayAsk()))) return;
     updateAsking = true;
-    newest().then((found) => {
+    newest(now).then((found) => {
       updateAsking = false;
       update = found;
       if (now) updateFailed = !found.ok;
@@ -14301,7 +14325,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
   }
   function tellUpdate(now) {
     const t = T(), nv = newVersion();
-    if (now && updateFailed) showToast(update.barred ? t.updBarred : t.updFail);
+    if (now && updateFailed) showToast(t.updFail);
     else if (nv && (now || store.get('updateTold', '') !== nv)) { store.set('updateTold', nv); showToast(t.updToast(nv)); }
     else if (now) showToast(t.updUpToDate(VERSION));
   }
@@ -14327,6 +14351,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
   <div class="cc-poprow"><span data-t="setLang"></span><span class="cc-seg"><button type="button" data-l="zh">中文</button><button type="button" data-l="en">English</button></span></div>
   <div class="cc-poprow"><span data-t="extra"></span><span><input class="cc-num" type="number" min="0" max="20" data-min><span class="cc-dim">–</span><input class="cc-num" type="number" min="0" max="20" data-max><span class="cc-dim" data-t="extraUnit"></span></span></div>
   <div class="cc-poprow"><span data-t="setVer"></span><span><span data-ver></span><button type="button" class="cc-link" data-updnow></button></span></div>
+  <div class="cc-dim" data-updask hidden></div>
   <div class="cc-poprow" data-updrow hidden><span data-updwhy></span><span><a class="cc-link" href="${INSTALL_URL}" target="_blank" rel="noopener" data-t="updGo"></a><a class="cc-link" target="_blank" rel="noopener" data-updnotes data-t="updNotes"></a></span></div>
   <div class="cc-poprow"><span data-t="setRisk"></span><span><button type="button" class="cc-link" data-riskshow data-t="riskShow"></button></span></div>
   <div class="cc-poprow"><span data-t="setReport"></span><span><button type="button" class="cc-link" data-report></button></span></div>
@@ -14352,6 +14377,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
     els.set = panel.querySelector('[data-set]');
     els.upd = panel.querySelector('[data-upd]');
     els.ver = panel.querySelector('[data-ver]');
+    els.updAsk = panel.querySelector('[data-updask]');
     els.updRow = panel.querySelector('[data-updrow]');
     els.updWhy = panel.querySelector('[data-updwhy]');
     els.updNotes = panel.querySelector('[data-updnotes]');
@@ -14376,7 +14402,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
       if (btnPos) place(btn, +btnPos.x || 0, +btnPos.y || 0);
     };
     const toFront = () => { window.__pcZ = (window.__pcZ || 100000) + 1; panel.style.zIndex = window.__pcZ; toastOver(); };
-    addEventListener('resize', keepOnScreen);
+    window.addEventListener('resize', keepOnScreen);
     panel.addEventListener('pointerdown', toFront);
     const setOpen = (on, byKey = false) => {
       if (!on && matchMedia(PHONE).matches && toastEl?.classList.contains('cc-undo')) hideToast();
@@ -14537,7 +14563,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
         if (view) { btView = oneOf(view, BT_VIEWS, 'raid'); store.set('btView', btView); }
         if (reg) { btReg = reg; store.set('btReg', btReg); }
         goTab(go.dataset.goto);
-        if (fight) body.querySelector(`[data-bt-calc="${CSS.escape(fight)}"]`)?.closest('.cc-bt').scrollIntoView();
+        if (fight) body.querySelector(`[data-bt-calc="${window.CSS.escape(fight)}"]`)?.closest('.cc-bt').scrollIntoView();
         return;
       }
       const mode = e.target.closest('[data-mode]');
@@ -17522,16 +17548,18 @@ ${prizes}`;
     els.set.title = t.setTitle;
     els.set.setAttribute('aria-label', t.setTitle);
     checkUpdate();
-    const nv = newVersion(), barred = !nv && !!update?.barred;
+    const nv = newVersion(), blind = barred && !nv, may = mayAsk();
     els.upd.hidden = !nv;
     if (nv) { els.upd.textContent = t.updChip(nv); els.upd.title = t.updTip(nv, VERSION); }
-    els.ver.textContent = nv ? `${VERSION} → ${nv}` : `${VERSION}${update?.ver && !updateFailed && !barred ? ` · ${t.updLatest}` : ''}`;
+    els.ver.textContent = nv ? `${VERSION} → ${nv}` : `${VERSION}${update?.ver && !updateFailed && may ? ` · ${t.updLatest}` : ''}`;
     els.updNow.textContent = updateAsking ? t.updAsking : t.updNow;
     els.updNow.disabled = updateAsking;
     els.updNow.hidden = barred;
+    els.updAsk.hidden = barred || may;
+    els.updAsk.textContent = askNote(lang === 'zh');
     els.updRow.hidden = !nv && !barred;
-    els.updWhy.textContent = barred ? t.updBlind : '';
-    els.updWhy.title = barred ? t.updBarred : '';
+    els.updWhy.textContent = blind ? t.updBlind : '';
+    els.updWhy.title = blind ? t.updBarred : '';
     els.updNotes.href = `https://github.com/${REPO}/releases${nv ? `/tag/v${nv}` : ''}`;
     els.report.textContent = t.reportCopy(faults.length);
     qtop.hidden = !(tab === 'queue' || (tab === 'shiny' && shinyView === 'wild' && shSearchOpen));
