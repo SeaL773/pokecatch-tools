@@ -54,14 +54,13 @@
   // one before. Of the box given (the gym planner's, trained), else of yours.
   async function btRated(f, foes, job, box = null) {
     const G = NS.Game, away = new Set(btAwayMons().map((m) => m?.uid)), uids = new Set(), out = [];
-    let slice = Date.now();
     for (const m of box || [...G.allMons(), ...btAwayMons(), ...btLent(f)]) {
       if (job.stop) throw new Error('stopped');
       if (!m || uids.has(m.uid) || !btCan(f, m)) continue;
       uids.add(m.uid);
       const p = btParts(btAtTier(f, m), foes);
       out.push({ mon: m, out: away.has(m.uid), value: +p.value || 0, dot: +p.dot || 0, para: +p.para || 0, legend: !!G.isLegend(m.id) });
-      if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); }
+      if (btDue()) await btYield();
     }
     return out.sort((a, b) => b.value - a.value || !!b.mon.shiny - !!a.mon.shiny);
   }
@@ -273,12 +272,15 @@
     // of yours), so the team in place is weighed as it is; null once the core is off (btPlayer)
     const quick = () => !!play.core?.(), foes = btFoes(f), outs = new Set(btAwayMons().map((m) => m?.uid));
     const hunt = async () => {
+      // The fight was laid out just now (btArena), some tens of ms in one go
+      await btYield();
       const rest = [...new Set(starts.flat())].filter((u) => !inPool.has(u)).map((u) => mons.get(u));
       const list = [...pool, ...rest.map((mon) => ({ mon, value: +btParts(btAtTier(f, mon), foes).value || 0, legend: !!G.isLegend(mon.id), out: outs.has(mon.uid) }))], uids = list.map((p) => p.mon.uid), at = new Map(uids.map((u, i) => [u, i]));
       const stats = btStats(list, f), apart = new Map(), less = list.map((p) => (p.mon.lent ? BT_HUNT.lent : 0) + (p.out ? BT_HUNT.out : 0));
       const field = (k) => btField({
         nodes: play.core().course.nodes, less: (t) => t.reduce((s, i) => s + less[i], 0),
-        legal: (a, b) => { const k = a < b ? a * uids.length + b : b * uids.length + a; return apart.get(k) ?? apart.set(k, btFits(f, [uids[a], uids[b]], box)).get(k); },
+        // Asked of a box of the two alone, as the game looks each of a team up in its box again and again
+        legal: (a, b) => { const k = a < b ? a * uids.length + b : b * uids.length + a; return apart.get(k) ?? apart.set(k, btFits(f, [uids[a], uids[b]], [list[a].mon, list[b].mon])).get(k); },
         play: async (teams, from, n) => { const got = await play.many(teams.map((x) => x.map((i) => uids[i])), btSeq(BT_HUNT_AT * (k + 1) + from, n)); if (!quick()) throw new Error('core off'); return got; },
       });
       try {
@@ -296,7 +298,7 @@
     if (quick()) {
       nf = BT_CORE_FINAL;
       const team = await hunt();
-      if (team && btFits(f, team, box)) { job.total = job.runs + finals(team); top = await final(team); if (!play.sure(team, 1000)) top = null; }
+      if (team && btFits(f, team, box)) { job.total = job.runs + finals(team); top = await final(team); if (!(await play.sure(team, 1000))) top = null; }
       if (!quick()) nf = BT_FINAL;
     }
     if (!top) { const team = await climb(); job.total = job.runs + finals(team); top = await final(team); }
@@ -405,7 +407,6 @@
   function btPlayer(f, job, base, mons = null, when = null, kept = {}) {
     mons ||= new Map([...btOwn(base), ...btLent(f)].map((m) => [m.uid, m]));
     const runs = (kept.runs ||= new Map()), share = (kept.share ||= new Map()), laid = (kept.laid ||= { arena: undefined, dice: new Map() });
-    let slice = Date.now();
     const runsOf = (team) => { const key = team.join(); return runs.get(key) || runs.set(key, []).get(key); };
     const stateOf = (team) => {
       const held = btTeamMons(base, mons, team), uids = held.slice(0, team.length).map((m) => m.uid);
@@ -418,9 +419,16 @@
       if (laid.arena === undefined) try { laid.arena = btArena(f, base, when); } catch (e) { off(e); }
       return laid.arena;
     };
-    const same = (team, i) => {
+    // Whether the game's steps end a run of the core's the same. A run in them takes tens of ms in one go, so each has a
+    // turn for the page before it
+    const same = async (team, i) => {
       const r = runsOf(team)[i], plain = (x) => [x.win, x.prog, x.left, x.steps].join(), state = stateOf(team);
-      for (let k = 0; k < 2; k++) if (r.ties || plain(btTrialRun(f, JSON.parse(state), i, when)) === plain(r)) return true;
+      for (let k = 0; k < 2; k++) {
+        if (r.ties) return true;
+        await btYield();
+        if (job.stop) throw new Error('stopped');
+        if (plain(btTrialRun(f, JSON.parse(state), i, when)) === plain(r)) return true;
+      }
       return false;
     };
     // The dice of some runs, one after another, as the core takes them
@@ -431,7 +439,7 @@
     };
     const byCore = async (teams, seeds) => {
       const A = arena(), by = new Map();
-      for (const u of new Set(teams.flat())) { A.place(mons.get(u)); if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); } }
+      for (const u of new Set(teams.flat())) { A.place(mons.get(u)); if (btDue()) await btYield(); }
       for (const team of teams) { const rs = runsOf(team), miss = seeds.filter((i) => !rs[i]), k = miss.join(); if (k) (by.get(k) || by.set(k, { miss, list: [] }).get(k)).list.push(team); }
       for (const { miss, list } of by.values()) {
         const out = await btCorePlay(job, A, list.map((team) => team.map((u) => A.place(mons.get(u)))), rolls(miss), miss.length);
@@ -439,9 +447,8 @@
         for (const team of list) { const rs = runsOf(team); for (const i of miss) { const win = out[o] > 0; rs[i] = { win, prog: win ? 1 : out[o + 1], left: win ? out[o + 1] : undefined, steps: out[o + 2], ties: out[o + 3] }; o += 5; } }
       }
       for (let n = btCoreRuns[f.kind] || 0; n < BT_CORE_FIRST; n++) {
-        if (!same(teams[n % teams.length], seeds[n % seeds.length])) return off('ended apart from the game');
+        if (!(await same(teams[n % teams.length], seeds[n % seeds.length]))) return off('ended apart from the game');
         btCoreRuns[f.kind] = n + 1;
-        await btYield();
       }
     };
     const many = async (teams, seeds) => {
@@ -455,13 +462,13 @@
           state ||= stateOf(team);
           rs[i] = f.kind === 'candy' ? await btFloorTrial(f, job, state, i) : btTrial(f.kind, (s, use) => btTrialRun(f, s, i, when, use), () => JSON.parse(state), share);
           job.runs++;
-          if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); }
+          if (btDue()) await btYield();
         }
       }
       return teams.map((team) => { const rs = runsOf(team); return seeds.map((i) => rs[i]); });
     };
     const at = async (team, seeds) => (await many([team], seeds))[0], play = (team, from, n) => at(team, btSeq(from, n));
-    Object.assign(play, { at, many, core: arena, sure: (team, i) => { if (!arena() || same(team, i)) return true; off('ended apart from the game'); return false; } });
+    Object.assign(play, { at, many, core: arena, sure: async (team, i) => { if (!arena() || (await same(team, i))) return true; off('ended apart from the game'); return false; } });
     play.tally = (team, from, n) => {
       const A = arena(), sums = new Float64Array(3 * team.length);
       if (!A) return null;

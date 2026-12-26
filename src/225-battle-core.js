@@ -1,9 +1,8 @@
   // ---- The battle core ----
   // A fight's runs on plain numbers: the turns the battle port plays (world, 230-battle-port.js), action for action and
-  // draw for draw, without its objects and events, so that a run of a legend's fight takes some 40 µs in place of
+  // draw for draw, without its objects and events, so that a run of a legend's fight takes some 10 µs in place of
   // milliseconds. What a run depends on is read off the game once (btArena) and handed in as plain data: the constants
-  // (K, btCoreK), the Pokémon (btFighter) and the fight, stage after stage. Nothing else of the page or of this script is
-  // used in here, as the same code also plays in workers, made there from this function's own text (btCrew).
+  // (K, btCoreK), the Pokémon (btFighter) and the fight, stage after stage.
   // runs plays a team (list, its Pokémon in their places) through a course on n runs, the dice of each given by 4
   // numbers (dice, awayDice's state), and writes 5 numbers a run into out: won (1), the share of the team's health left
   // (lost: how far it got), the game's steps, the turn orders a speed tie left unset (unset, in the port) and the turns
@@ -11,293 +10,344 @@
   // as the game's own meter counts it (what a burn or a poison takes is of the one that last inflicted it), its attacks
   // that do damage, and how many of these hit.
   function btCore(K) {
+    // One core does for all fights on the same constants, as the browser makes faster code of functions there is one of
+    const like = JSON.stringify(K);
+    if (btCore.like === like) return btCore.core;
     const { CHART, EFF_MIN, EFF_MAX, GAP, CRIT, CRIT_MULT, ODDS, TEAM, WA, WS, WD, WP, THAW, FULL_PARA, SELF_HIT, STATUS_MOVE, PARA_TURNS, DOT_TURNS, BOSS_DOT, LOCK_MAX, LOCK_CD, PARA_BLOCK, RESISTED, RESIST_STEP, RESIST_FLOOR,
       FADE, STALL, ROUNDS, RAGE, RAGE_TEAM, COUNTER, BURST, ZONE_TOTAL, NIGHT_SLEEP, XP_ON, XP_BUDDY, AUTO, WAYS } = K;
-    const BURN = 1, POISON = 2, PARA = 3, SLEEP = 4, FREEZE = 5, CONFUSED = 6, TRI = 7, MOST = 32, NO_MOVE = 1e3;
-    let s0 = 0, s1 = 0, s2 = 0, s3 = 0;
-    const rnd = () => {
-      const x = (s0 + s1 | 0) + s3 | 0;
-      s3 = s3 + 1 | 0; s0 = s1 ^ s1 >>> 9; s1 = s2 + (s2 << 3) | 0; s2 = (s2 << 21 | s2 >>> 11) + x | 0;
-      return (x >>> 0) / 4294967296;
-    };
+    const BURN = 1, POISON = 2, PARA = 3, SLEEP = 4, FREEZE = 5, CONFUSED = 6, TRI = 7, MOST = 32, NO_MOVE = 1e3, DRAWS = 64;
+    // The dice (sfc32, at state), DRAWS numbers at a time (drawn, the first of them used). What changes all the time and
+    // is shared by functions is a var in here, as each read of a let costs a check whether it is set yet
+    const state = new Int32Array(4), drawn = new Float64Array(DRAWS);
+    var used = DRAWS;
+    function draw() {
+      let s0 = state[0], s1 = state[1], s2 = state[2], s3 = state[3];
+      for (let i = 0; i < DRAWS; i++) {
+        const x = (s0 + s1 | 0) + s3 | 0;
+        s3 = s3 + 1 | 0; s0 = s1 ^ s1 >>> 9; s1 = s2 + (s2 << 3) | 0; s2 = (s2 << 21 | s2 >>> 11) + x | 0;
+        drawn[i] = (x >>> 0) / 4294967296;
+      }
+      state[0] = s0; state[1] = s1; state[2] = s2; state[3] = s3;
+      used = 0;
+    }
+    function rnd() { if (used === DRAWS) draw(); return drawn[used++]; }
+    // n of them left unread
+    function pass(n) { for (let i = 0; i < n; i++) { if (used === DRAWS) draw(); used++; } }
 
     // ---- What two Pokémon come to ----
-    // An attacker's moves on a target under a weather (W, by type), kept for all runs: how each works there, and by the
-    // status of either (cases, made as it is met) what each is worth (worth: the most damage expected picks best) and
-    // the damage it does before its crit and roll (does). A Ditto fights as its target's species does: yours as each of
-    // the foes' (as), a foe's (by its number, cp) as the one of yours it meets tells (copy, of that one as sent: own)
-    const typeEff = (type, on) => { let m = 1; for (const t of on) m *= CHART[type][t]; return m; };
-    const kept = new Map(), within = (map, k, make) => { let v = map.get(k); if (!v) map.set(k, (v = make())); return v; };
+    // Each Pokémon as the fight goes by it, made once for a course from what it is handed in as (raw). One of yours holds
+    // what it comes to with each foe there (vs, by the foe's number, at; met), a foe the weather it is met under (W, by
+    // type)
+    const fighter = (raw, at, W, vs) => ({ raw, at, W, vs, hp: raw.hp, spe: raw.spe, boss: +raw.boss, er: raw.er, up: raw.up, burst: raw.burst, goal: raw.goal || 0, grows: +!!raw.next });
+    // The course under way (lay): its stages, how many foes it has (foes) and those of yours that came so far (known)
+    let trip = null;
+    function yours(raw) { let f = trip.known.get(raw); if (!f) trip.known.set(raw, (f = fighter(raw, -1, null, new Array(trip.foes).fill(null)))); return f; }
+    // An attacker's moves on a target, kept for all runs: how each works there, and by the status of either (cases, made
+    // as it is met) what each is worth (worth: the most damage expected picks best) and what it does (blows). A Ditto
+    // fights as its target's species does: yours as each of the foes' (as), a foe's (by its number, cp) as the one of
+    // yours it meets tells (copy, of that one as sent: own)
+    function typeEff(type, on) { let m = 1; for (const t of on) m *= CHART[type][t]; return m; }
     const copied = ({ kinds, by }, cp, lv) => { const [k, atk, spa] = by[cp]; return { ...kinds[k], lv, atk, spa }; };
-    const pairOf = (att, def, W, own) => within(within(within(kept, W, () => new Map()), att, () => new Map()), def, () => {
-      const a = att.cp >= 0 && own?.copy ? copied(own.copy, att.cp, att.lv) : att.as?.[def.id] || att, raw = Float64Array.from(a.moves, (m) => (m.tl ? 1 : typeEff(m.t, def.t)));
-      return { a, d: def, W, raw, eff: raw.map((x) => Math.min(EFF_MAX, Math.max(EFF_MIN, x))), gap: GAP ** (a.lv - def.lv), cases: new Array(36).fill(null), mid: -1, ail: att.ail.filter((x) => typeEff(x.t, def.t) !== 0) };
-    });
+    function pairOf(att, def, W, own) {
+      const a = att.cp >= 0 && own.copy ? copied(own.copy, att.cp, att.lv) : att.as?.[def.id] || att, raw = Float64Array.from(a.moves, (m) => (m.tl ? 1 : typeEff(m.t, def.t)));
+      return { a, d: def, W, raw, eff: raw.map((x) => Math.min(EFF_MAX, Math.max(EFF_MIN, x))), gap: GAP ** (a.lv - def.lv), cases: new Array(36).fill(null), ail: att.ail.filter((x) => typeEff(x.t, def.t) !== 0 && !def.no[x.s]) };
+    }
     const damage = (p, c, i, pow) => {
       const m = p.a.moves[i];
       return ((2 * p.a.lv / 5 + 2) * pow * (m.ph ? c.atk : c.spa) / (m.ph ? c.def : c.spd) / 50 + 2) * (m.tl ? 1 : m.st * p.W[m.t]) * p.eff[i] * p.gap;
     };
     function caseOf(p, sa, sd) {
       const { a, d } = p, L = 2 * a.lv / 5 + 2, worth = new Float64Array(a.n);
-      const c = { atk: a.atk * WA[sa], spa: a.spa * WS[sa], def: d.def * WD[sd], spd: d.spd * WP[sd], best: a.none, worth, does: null, sure: null, off: -1 };
+      const c = { atk: a.atk * WA[sa], spa: a.spa * WS[sa], def: d.def * WD[sd], spd: d.spd * WP[sd], pick: a.none, worth, blows: new Array(a.moves.length).fill(null), best: null, back: null, mid: null, sure: null, least: null, top: -1 };
       let top = 0;
       for (let i = 0; i < a.n; i++) {
         const m = a.moves[i], v = worth[i] = (L * m.p * (m.ph ? c.atk : c.spa) / Math.max(1, m.ph ? c.def : c.spd) / 50 + 2) * (m.acc / 100 * m.st * p.W[m.t]) * p.eff[i];
-        if (v > top) { top = v; c.best = i; }
+        if (v > top) { top = v; c.pick = i; }
       }
-      if (a.n && !(top > 0)) c.best = a.struggle;
-      c.does = Float64Array.from(a.moves, (m, i) => damage(p, c, i, m.hp));
-      return c;
+      if (a.n && !(top > 0)) c.pick = a.struggle;
+      c.best = blowOf(p, c, c.pick);
+      return (p.cases[sa * 6 + sd] = c);
     }
-    // The moves with the least damage each does there, in the order one that surely knocks the target out is taken: the
-    // most accurate first, then the strongest, less those doing no more than one before them (knocks); two entries each
+    // One move there: the damage it does before its roll, without a crit and with one (does, crit; of a move whose hits
+    // differ each hit's, list), how many hits (n, below 0: drawn), its kind (0: does none, 1: does not work there, 2: one
+    // hit, 3: several), and whether it does more than damage (more)
+    function blowOf(p, c, i) {
+      if (c.blows[i]) return c.blows[i];
+      const m = p.a.moves[i], does = damage(p, c, i, m.hp);
+      return (c.blows[i] = { m, kind: !(m.p > 0) ? 0 : p.eff[i] === 0 ? 1 : m.n ? 3 : 2, acc: m.acc, n: m.n, does, crit: does * CRIT_MULT, list: m.ps ? Float64Array.from(m.ps, (pow) => damage(p, c, i, pow)) : null, tl: m.tl, more: +!!(m.dr || m.fs || m.fire) });
+    }
+    // The moves with the least damage each does there (least, the last does the most: top), in the order one that surely
+    // knocks the target out is taken: the most accurate first, then the strongest, less those doing no more than one
+    // before them
     function sureOf(p, c) {
       const M = p.a.moves, list = [];
       for (let i = 0; i < p.a.n; i++) if (p.eff[i] !== 0) list.push([i, Math.max(1, Math.floor(damage(p, c, i, M[i].lo) * 0.85))]);
-      let top = 0;
-      return (c.sure = list.sort(([x], [y]) => M[y].acc - M[x].acc || M[y].p - M[x].p).filter(([, dmg]) => dmg > top && (top = dmg)).flat());
+      c.top = 0;
+      const some = list.sort(([x], [y]) => M[y].acc - M[x].acc || M[y].p - M[x].p).filter(([, dmg]) => dmg > c.top && (c.top = dmg));
+      c.sure = some.map(([i]) => blowOf(p, c, i));
+      c.least = Int32Array.from(some, ([, dmg]) => dmg);
     }
-    // What a legend strikes back with: its weakest move of another type than its own (moveFor), or its middling one of
-    // its own (midMove)
-    function offOf(p, c) {
-      const M = p.a.moves, all = [];
-      for (let i = 0; i < p.a.n; i++) if (i !== c.best && p.raw[i] !== 0) all.push(i);
-      const off = all.filter((i) => M[i].st === 1);
-      return (c.off = (off.length ? off : all).sort((x, y) => M[x].p - M[y].p)[0] ?? c.best);
+    // What a legend strikes back with: its own counter, or its weakest move of another type than its own (moveFor), or
+    // in some zones (mid) its middling one of its own (midMove)
+    function backOf(p, c, mid) {
+      const { a, raw } = p, M = a.moves, all = [], weaker = (x, y) => M[x].p - M[y].p;
+      for (let i = 0; i < a.n; i++) if (raw[i] !== 0) all.push(i);
+      const own = all.filter((i) => M[i].st !== 1).sort(weaker), rest = all.filter((i) => i !== c.pick), off = rest.filter((i) => M[i].st === 1);
+      const i = a.counter >= 0 && raw[a.counter] !== 0 ? a.counter : a.counter < 0 && mid && own.length ? own[(own.length - 1) >> 1] : (off.length ? off : rest).sort(weaker)[0] ?? c.pick;
+      return (c[mid ? 'mid' : 'back'] = blowOf(p, c, i));
     }
-    function midOf(p, c) {
-      if (p.mid === -1) {
-        const M = p.a.moves, own = [];
-        for (let i = 0; i < p.a.n; i++) if (M[i].st !== 1 && p.raw[i] !== 0) own.push(i);
-        p.mid = own.length ? own.sort((x, y) => M[x].p - M[y].p)[(own.length - 1) >> 1] : -2;
-      }
-      return p.mid >= 0 ? p.mid : c.off < 0 ? offOf(p, c) : c.off;
+    // One of yours and a foe: each on the other (to, from), and their matchup at the foe's full health (full; weigh)
+    function meeting(x, y) { return x.f.vs[y.f.at] = { to: pairOf(x.f.raw, y.f.raw, y.f.W, x.own.raw), from: pairOf(y.f.raw, x.f.raw, y.f.W, x.own.raw), full: -1, edge: 0.5, taken: 0.5, dealt: 0.5, weak: 0.5 }; }
+    function met(x, y) { const b = x.f.vs[y.f.at]; return b !== null ? b : meeting(x, y); }
+    // How many hits of its best move one needs on a target's health
+    function hitsOn(p, health) {
+      const c = p.cases[0] || caseOf(p, 0, 0), i = c.pick, m = p.a.moves[i];
+      const per = m.p > 0 && p.eff[i] ? Math.max(1, Math.floor(damage(p, c, i, m.p) * 0.925)) * m.acc / 100 : 0;
+      return per > 0 ? Math.max(1, health / per) : NO_MOVE;
+    }
+    // The hits one of yours stands over those it needs (edge), what one hit takes of either's health (taken, dealt), and
+    // how weak it is to the foe's best move
+    function weigh(b, health, full) {
+      const stands = hitsOn(b.from, health), needs = hitsOn(b.to, full), i = b.from.cases[0].pick;
+      b.full = full;
+      b.edge = Math.log2(stands / needs);
+      b.taken = 1 / stands;
+      b.dealt = 1 / needs;
+      b.weak = b.from.a.moves[i].p > 0 ? b.from.eff[i] : 0;
     }
 
     // ---- The fight on ----
-    // Its Pokémon, yours first (to nA), then the foes (to nF), and what each stands at: health, status (st; slept, lost,
-    // bit, cap, lock: the port's sleep, lost, bit, stCap and lockCd), confusion, statuses landed (landedN), whether its
-    // next attack does not miss (sure), whether it still acts this turn (due) and is on the field (on)
-    const who = new Array(MOST).fill(null), pairs = new Array(MOST * MOST).fill(null), meets = new Float64Array(MOST * MOST).fill(NaN);
-    const [hp, full, spe, edge, xp] = Array.from({ length: 5 }, () => new Float64Array(MOST)), sums = new Float64Array(128);
-    const [st, slept, lost, bit, conf, landedN, sure, cap, lock, due, on, inA, inF, queue, field, hit, rank, want, burnt] = Array.from({ length: 19 }, () => new Int32Array(MOST));
-    let S = null, W = null, own = [], power = 1, back = 1, nA = 0, nF = 0, sentA = 0, sentF = 0, turn = 0, calm = 0, rage = 0, q = 0, qn = 0, over = 0, ties = 0, changed = false, sorted = false, tally = null;
-    const pair = (x, y) => pairs[x * MOST + y] || (pairs[x * MOST + y] = pairOf(who[x], who[y], W, own[y]));
-    const at = (p, x, y) => { const k = st[x] * 6 + st[y]; return p.cases[k] || (p.cases[k] = caseOf(p, st[x], st[y])); };
-    const isUp = (from, to) => { for (let i = from; i < to; i++) if (hp[i] > 0) return true; return false; };
-    // One of yours (x below nA) or a foe takes its place: what it comes to with the other side is looked up afresh
-    function put(x, f, most) {
-      if (who[x] === f && full[x] === most) return;
-      who[x] = f;
-      full[x] = most;
-      for (let j = x < nA ? nA : 0, to = x < nA ? MOST : nA; j < to; j++) { pairs[x * MOST + j] = pairs[j * MOST + x] = null; meets[x * MOST + j] = meets[j * MOST + x] = NaN; }
-    }
+    // Its Pokémon, each in a seat: yours first (to nA), then the foes (to nF), and what each stands at: who it is (f;
+    // own: as sent), health and its most (whole numbers, as all damage is), status (st; slept, lost, bit, cap, lock: the
+    // port's sleep, lost, bit, stCap and lockCd), who burnt or poisoned it (burnt), confusion, statuses landed (landed),
+    // whether its next attack does not miss (sure), whether it still acts this turn (due) and is on the field (on). What
+    // is asked at every turn is told as 0 or 1, as comparing numbers is quicker than asking whether something is true
+    const seats = Array.from({ length: MOST }, (_, i) => ({ i, mine: 0, f: null, own: null, hp: 0, full: 0, st: 0, slept: 0, lost: 0, bit: 0, cap: 0, lock: 0, burnt: 0, conf: 0, landed: 0, sure: 0, due: 0, on: 0 }));
+    // The seats on either side of the field (null: empty), the turn's order, yours still standing, and those to come in
+    const [inA, inF, queue, field, want, there] = Array.from({ length: 6 }, () => new Array(MOST).fill(null));
+    // By seat: its speed as the order goes by it, its matchup, its experience
+    const spe = new Float64Array(MOST), edge = new Float64Array(MOST), xp = new Float64Array(MOST), sums = new Float64Array(128), resists = [];
+    var S = null, power = 1, counter = 1, burst = 1, nA = 0, nF = 0, sentA = 0, sentF = 0, turn = 0, calm = 0, struck = 0, fills = 0, q = 0, qn = 0, over = 0, ties = 0, standing = -1, changed = 0, sorted = 0, tally = null;
+    function isUp(from, to) { for (let i = from; i < to; i++) if (seats[i].hp > 0) return true; return false; }
+    function caseAt(p, x, y) { const c = p.cases[x.st * 6 + y.st]; return c !== null ? c : caseOf(p, x.st, y.st); }
 
     // Statuses: a boss's resistance growing with each landed, its sleep and freeze fading
-    const chance = (y, s) => who[y].er * (RESISTED[s] ? Math.max(RESIST_FLOOR, RESIST_STEP ** landedN[y]) : 1);
-    const canGet = (y, s) => (s === CONFUSED ? !conf[y] : !(st[y] || ((s === SLEEP || s === FREEZE) && lock[y] > 0)) && !who[y].no[s]);
-    function wake(x) { st[x] = 0; slept[x] = 0; lost[x] = 0; cap[x] = 0; if (who[x].boss) lock[x] = LOCK_CD + 1; }
+    function resist(n) { while (resists.length <= n) resists.push(Math.max(RESIST_FLOOR, RESIST_STEP ** resists.length)); return resists[n]; }
+    function chance(y, s) { return y.f.er * (RESISTED[s] ? resist(y.landed) : 1); }
+    function open(y, s) { return s === CONFUSED ? y.conf === 0 : !(y.st > 0 || ((s === SLEEP || s === FREEZE) && y.lock > 0)); }
+    function wake(x) { x.st = x.slept = x.lost = x.cap = 0; if (x.f.boss > 0) x.lock = LOCK_CD + 1; }
     function inflict(y, s) {
-      if (s === CONFUSED) conf[y] = 2 + Math.floor(rnd() * 4);
-      else { st[y] = s; if (s === PARA) sorted = false; lost[y] = 0; bit[y] = 0; cap[y] = 0; if (s === SLEEP) slept[y] = 1 + Math.floor(rnd() * 3); }
+      if (s === CONFUSED) y.conf = 2 + Math.floor(rnd() * 4);
+      else { y.st = s; if (s === PARA) sorted = 0; y.lost = y.bit = y.cap = 0; if (s === SLEEP) y.slept = 1 + Math.floor(rnd() * 3); }
     }
     function landStatus(y, s, x) {
       inflict(y, s);
-      if (s === BURN || s === POISON) burnt[y] = x;
+      if (s === BURN || s === POISON) y.burnt = x.i;
       if (!RESISTED[s]) return;
-      const n = ++landedN[y], f = who[y].boss && FADE[s], most = f?.length ? f[Math.min(n, f.length) - 1] : 0;
-      if (most) { cap[y] = most; if (s === SLEEP) slept[y] = 1 + Math.floor(rnd() * most); }
+      const n = ++y.landed, f = y.f.boss > 0 && FADE[s], most = f?.length ? f[Math.min(n, f.length) - 1] : 0;
+      if (most) { y.cap = most; if (s === SLEEP) y.slept = 1 + Math.floor(rnd() * most); }
     }
-    const hurt = (x, n) => { hp[x] = Math.max(0, hp[x] - n); };
+    function hurt(x, n) { x.hp = x.hp > n ? x.hp - n : 0; }
     // One down: its side's last ends the fight, else the next comes in
     function down(x) {
-      if (hp[x] > 0 || over) return;
-      changed = true;
-      if (x < nA ? !isUp(0, nA) : !isUp(nA, nF)) over = x < nA ? 2 : 1;
+      if (x.hp > 0 || over > 0) return;
+      changed = 1;
+      if (x.mine > 0) { standing = -1; if (!isUp(0, nA)) over = 2; } else if (!isUp(nA, nF)) over = 1;
     }
 
+    // Damage scaled, rounded as the game does, and one hit's: with its crit and its spread
+    function scaled(n, k) { return Math.max(1, n * k + 0.5 | 0); }
+    function one(does, crit) { return Math.max(1, (rnd() < CRIT ? crit : does) * (0.85 + rnd() * 0.15) | 0); }
     // One move's roll on a target, scaled (k), hits past the target's fall left out: the damage, 0 for a miss. by: the
     // one whose misses are kept, as one that missed does not miss its next attack
-    function roll(p, c, i, by, y, k) {
-      const m = p.a.moves[i];
-      if (m.p <= 0) return 0;
-      if (by >= 0 && sure[by]) sure[by] = 0;
-      else if (rnd() * 100 > m.acc) { if (by >= 0) sure[by] = 1; return 0; }
-      if (p.eff[i] === 0) return 0;
-      if (!m.n) {
-        const crit = rnd() < CRIT, n = Math.max(1, Math.floor(c.does[i] * (crit ? CRIT_MULT : 1) * (0.85 + rnd() * 0.15)));
-        return k === 1 ? n : Math.max(1, Math.round(n * k));
-      }
-      let hits = m.n;
+    function roll(b, by, y, k) {
+      if (b.kind === 0) return 0;
+      if (by !== null && by.sure > 0) by.sure = 0;
+      else if (rnd() * 100 > b.acc) { if (by !== null) by.sure = 1; return 0; }
+      return b.kind === 2 ? scaled(one(b.does, b.crit), k) : b.kind === 1 ? 0 : many(b, y, k);
+    }
+    function many(b, y, k) {
+      let hits = b.n, sum = 0, left = y.hp;
       if (hits < 0) { hits = 2; let v = rnd(); for (let r = 0; r < ODDS.length && (v -= ODDS[r]) > 0; r++) hits = r + 3; }
-      let sum = 0, left = hp[y];
       for (let h = 0; h < hits; h++) {
-        const crit = rnd() < CRIT;
-        let n = Math.max(1, Math.floor((m.ps ? damage(p, c, i, m.ps[h]) : c.does[i]) * (crit ? CRIT_MULT : 1) * (0.85 + rnd() * 0.15)));
-        if (k !== 1) n = Math.max(1, Math.round(n * k));
+        const n = scaled(b.list ? one(b.list[h], b.list[h] * CRIT_MULT) : one(b.does, b.crit), k);
         if (left > 0) { left -= n; sum += n; }
       }
       return sum;
     }
-    // Damage landed: some of it back to a draining attacker, then the move's status
-    function land(x, y, m, n) {
-      const was = hp[y];
-      hurt(y, n);
+    // What a move that did damage does besides: some of it back to a draining attacker (was: the target's health before),
+    // then its status
+    function after(x, y, m, was) {
       if (m.dr) {
-        const got = Math.min(full[x] - hp[x], Math.max(1, Math.ceil(full[x] * m.dr)));
-        if (was > 0 && hp[x] > 0 && got > 0) hp[x] += got;
+        const got = Math.min(x.full - x.hp, Math.max(1, Math.ceil(x.full * m.dr)));
+        if (was > 0 && x.hp > 0 && got > 0) x.hp += got;
       }
-      if (!(hp[y] > 0)) return;
-      if (st[y] === FREEZE && m.fire) wake(y);
+      if (!(y.hp > 0)) return;
+      if (y.st === FREEZE && m.fire) wake(y);
       if (!m.fs) return;
       let s = m.fs;
       if (s === TRI) { const v = Math.floor(rnd() * 3); s = v === 0 ? BURN : v === 1 ? PARA : FREEZE; }
-      if (rnd() * 100 < m.fc * chance(y, s) && canGet(y, s)) landStatus(y, s, x);
+      if (rnd() * 100 < m.fc * chance(y, s) && !y.f.raw.no[s] && open(y, s)) landStatus(y, s, x);
     }
-    const ailOf = (p, y) => { for (const x of p.ail) if (canGet(y, x.s)) return x; return null; };
+    function ailOf(p, y) { for (let i = 0; i < p.ail.length; i++) if (open(y, p.ail[i].s)) return p.ail[i]; return null; }
     // An attack: the move that surely knocks the target out, else a status move by its odds, else the best
-    function attack(x, y, k) {
-      const p = pair(x, y), c = at(p, x, y), list = c.sure || sureOf(p, c), least = (j) => (k === 1 ? list[j] : Math.max(1, Math.round(list[j] * k)));
-      let i = -1;
-      if (list.length && least(list.length - 1) >= hp[y]) for (let j = 1; i < 0; j += 2) if (least(j) >= hp[y]) i = list[j - 1];
-      if (i < 0 && p.ail.length) {
-        const s = ailOf(p, y);
-        if (s && (rnd() < STATUS_MOVE || p.a.moves[c.best].tl)) {
+    function attack(x, y, p, k) {
+      const c = caseAt(p, x, y);
+      let b = null;
+      if (c.top < 0) sureOf(p, c);
+      if (scaled(c.top, k) >= y.hp && c.top > 0) { let j = 0; while (scaled(c.least[j], k) < y.hp) j++; b = c.sure[j]; }
+      if (b === null) {
+        b = c.best;
+        const s = p.ail.length ? ailOf(p, y) : null;
+        if (s !== null && (rnd() < STATUS_MOVE || b.tl)) {
           if (rnd() * 100 < s.c * chance(y, s.s)) { landStatus(y, s.s, x); calm = 0; }
           return 0;
         }
       }
-      if (i < 0) i = c.best;
-      const n = roll(p, c, i, x, y, k);
-      if (tally && x < nA) { tally[3 * x] += n; tally[3 * x + 1]++; tally[3 * x + 2] += +(n > 0); }
-      if (n) { calm = 0; land(x, y, p.a.moves[i], n); down(y); }
+      const n = roll(b, x, y, k);
+      if (tally !== null && x.mine > 0) { tally[3 * x.i] += n; tally[3 * x.i + 1]++; tally[3 * x.i + 2] += +(n > 0); }
+      if (n > 0) {
+        const was = y.hp;
+        calm = 0;
+        hurt(y, n);
+        if (b.more > 0) after(x, y, b.m, was);
+        down(y);
+      }
       return n;
     }
-    // Yours standing on the field, in their places (field), and how many
-    function mine() { let n = 0; for (let i = 0; i < sentA; i++) { const x = inA[i]; if (x >= 0 && hp[x] > 0) field[n++] = x; } return n; }
+    // Yours standing on the field, in their places (field), and how many: looked up again once one falls or comes in
+    function mine() {
+      if (standing < 0) { standing = 0; for (let i = 0; i < sentA; i++) { const x = inA[i]; if (x !== null && x.hp > 0) field[standing++] = x; } }
+      return standing;
+    }
     // The move a foe picks for the whole field: the most damage expected in all
     function bestOn(x, n) {
-      const a = who[x];
+      const a = x.f.raw;
       let best = a.none, top = 0;
       for (let i = 0; i < a.n; i++) sums[i] = 0;
-      for (let j = 0; j < n; j++) { const y = field[j], v = at(pair(x, y), x, y).worth; for (let i = 0; i < a.n; i++) sums[i] += v[i]; }
+      for (let j = 0; j < n; j++) { const y = field[j], v = caseAt(met(y, x).from, x, y).worth; for (let i = 0; i < a.n; i++) sums[i] += v[i]; }
       for (let i = 0; i < a.n; i++) if (sums[i] > top) { top = sums[i]; best = i; }
       return a.n && !(top > 0) ? a.struggle : best;
     }
+    function anyOf(n) { return field[rnd() * n | 0]; }
     // A foe striking a full field at once (aoe)
     function sweep(x, n) {
-      const p0 = pair(x, field[0]), one = () => attack(x, field[Math.floor(rnd() * n)], power);
-      if (ailOf(p0, field[0]) && rnd() < STATUS_MOVE) return one();
-      const i = bestOn(x, n), m = who[x].moves[i], k = power * (ZONE_TOTAL / n);
-      if (m.p <= 0) return one();
-      for (let j = 0; j < n; j++) hit[j] = field[j];
+      const i = ailOf(met(field[0], x).from, field[0]) && rnd() < STATUS_MOVE ? -1 : bestOn(x, n), m = i < 0 ? null : x.f.raw.moves[i], k = power * (ZONE_TOTAL / n);
+      if (!m || m.p <= 0) { const y = anyOf(n); attack(x, y, met(y, x).from, power); return; }
       for (let j = 0; j < n; j++) {
-        const y = hit[j], p = pair(x, y), d = roll(p, at(p, x, y), i, -1, y, k);
-        if (d) { calm = 0; land(x, y, m, d); }
+        const y = field[j], p = met(y, x).from, d = roll(blowOf(p, caseAt(p, x, y), i), null, y, k), was = y.hp;
+        if (d > 0) { calm = 0; hurt(y, d); after(x, y, m, was); }
       }
-      for (let j = 0; j < n; j++) down(hit[j]);
-      return 0;
+      for (let j = 0; j < n; j++) down(field[j]);
     }
-    // The legend's rage: hit, it strikes one back, or all of them once it is full
-    function strike(x, y, i, k) {
-      const p = pair(x, y), n = roll(p, at(p, x, y), i, x, y, back * k);
-      if (n) { calm = 0; hurt(y, n); }
-    }
-    function backMove(x, y) {
-      const p = pair(x, y), c = at(p, x, y), a = p.a;
-      if (a.counter >= 0 && p.raw[a.counter] !== 0) return a.counter;
-      return a.counter < 0 && S.mid ? midOf(p, c) : c.off < 0 ? offOf(p, c) : c.off;
+    // The legend's rage: hit, it strikes one back, or all of them once it is full, at the hit (struck) that fills it
+    // (fills). What scales these strikes is reckoned as the fight begins (counter, burst)
+    function strike(x, y, b, k) {
+      const n = roll(b, x, y, k);
+      if (n > 0) { calm = 0; hurt(y, n); }
     }
     function strikeBack() {
-      let x = -1;
-      for (let i = 0; i < sentF && x < 0; i++) if (inF[i] >= 0 && hp[inF[i]] > 0 && who[inF[i]].boss) x = inF[i];
-      if (x < 0 || st[x] === SLEEP || st[x] === FREEZE) return;
-      if (st[x] === PARA && rnd() < PARA_BLOCK) return;
-      rage = Math.min(RAGE, rage + TEAM / (RAGE_TEAM && nA ? Math.min(TEAM, nA) : TEAM));
-      const full = rage >= RAGE - 1e-9, n = mine();
-      if (!n) return;
-      if (!full) { const y = field[Math.floor(rnd() * n)]; strike(x, y, backMove(x, y), COUNTER); down(y); return; }
-      const own = who[x].burst, all = own < 0 ? bestOn(x, n) : -1;
-      for (let j = 0; j < n; j++) hit[j] = field[j];
-      for (let j = 0; j < n; j++) { const y = hit[j], p = pair(x, y); strike(x, y, own < 0 ? all : p.raw[own] !== 0 ? own : at(p, x, y).best, BURST); }
-      rage = 0;
-      for (let j = 0; j < n; j++) down(hit[j]);
+      let x = null;
+      for (let i = 0; i < sentF && x === null; i++) if (inF[i] !== null && inF[i].hp > 0 && inF[i].f.boss > 0) x = inF[i];
+      if (x === null || x.st === SLEEP || x.st === FREEZE) return;
+      if (x.st === PARA && rnd() < PARA_BLOCK) return;
+      struck++;
+      const n = mine();
+      if (n === 0) return;
+      if (struck < fills) {
+        const y = anyOf(n), p = met(y, x).from, c = caseAt(p, x, y), b = S.mid > 0 ? c.mid : c.back;
+        strike(x, y, b !== null ? b : backOf(p, c, S.mid), counter);
+        down(y);
+        return;
+      }
+      const own = x.f.burst, all = own < 0 ? bestOn(x, n) : -1;
+      for (let j = 0; j < n; j++) { const y = field[j], p = met(y, x).from, c = caseAt(p, x, y); strike(x, y, own < 0 ? blowOf(p, c, all) : p.raw[own] !== 0 ? blowOf(p, c, own) : c.best, burst); }
+      struck = 0;
+      for (let j = 0; j < n; j++) down(field[j]);
     }
 
-    // Who is on the field: yours by their matchup on the foes there, those already in a little ahead, the foes as they
-    // come (sendIn). Tells whether one came in, which takes a step of its own
-    function hitsOn(x, y) {
-      const p = pair(x, y), c = p.cases[0] || (p.cases[0] = caseOf(p, 0, 0)), m = p.a.moves[c.best];
-      const per = m.p > 0 && p.eff[c.best] ? Math.max(1, Math.floor(damage(p, c, c.best, m.p) * 0.925)) * m.acc / 100 : 0;
-      return per > 0 ? Math.max(1, full[y] / per) : NO_MOVE;
-    }
-    const meet = (x, y) => { const k = x * MOST + y; if (Number.isNaN(meets[k])) meets[k] = Math.log2(hitsOn(y, x) / hitsOn(x, y)); return meets[k]; };
-    // The matchup of one of yours on the n foes there (hit). On one: the hits it stands over those it needs. On several
-    // (since v0.6.33): the hits it stands from them all at once over the fewest it needs on any of them, less where one's
-    // best move is of a type it is weak to
+    // The matchup of one of yours on the n foes there. On one: the hits it stands over those it needs. On several (since
+    // v0.6.33): the hits it stands from them all at once over the fewest it needs on any of them, less where one's best
+    // move is of a type it is weak to
     function edgeOn(x, n) {
-      if (n < 2) return meet(x, hit[0]);
       let taken = 0, dealt = 0, weak = 0;
       for (let j = 0; j < n; j++) {
-        const y = hit[j], p = pair(y, x);
-        taken += 1 / hitsOn(y, x);
-        dealt = Math.max(dealt, 1 / hitsOn(x, y));
-        const { best } = p.cases[0];
-        if (p.a.moves[best].p > 0) weak = Math.max(weak, p.eff[best]);
+        const y = there[j], b = met(x, y);
+        if (b.full !== y.full) weigh(b, x.full, y.full);
+        if (n === 1) return b.edge;
+        taken += b.taken;
+        dealt = Math.max(dealt, b.dealt);
+        weak = Math.max(weak, b.weak);
       }
       return Math.log2(dealt / taken) - (weak >= 4 ? 1.5 : weak >= 2 ? 0.5 : 0);
     }
-    const has = (list, n, x) => { for (let i = 0; i < n; i++) if (list[i] === x) return true; return false; };
-    let filled = 0, came = false;
-    function fill(list, n, wanted, size) {
+    function has(list, n, x) { for (let i = 0; i < n; i++) if (list[i] === x) return true; return false; }
+    // The seats of a side (list, n of them) filled with those wanted, as many as it has room for (size): how many it has
+    let came = 0;
+    function fill(list, n, some, wanted, size) {
+      if (n === 0) { for (; n < wanted; n++) { list[n] = some[n]; some[n].on = came = 1; } return n; }
       for (let i = 0; i < size; i++) {
-        const cur = i < n ? list[i] : -1;
-        if (cur >= 0 && has(want, wanted, cur)) continue;
-        let next = -1;
-        for (let j = 0; j < wanted && next < 0; j++) if (!has(list, n, want[j])) next = want[j];
-        if (next < 0 && cur < 0) continue;
-        while (n <= i) list[n++] = -1;
+        const cur = i < n ? list[i] : null;
+        if (cur !== null && has(some, wanted, cur)) continue;
+        let next = null;
+        for (let j = 0; j < wanted && next === null; j++) if (!has(list, n, some[j])) next = some[j];
+        if (next === null && cur === null) continue;
+        while (n <= i) list[n++] = null;
         list[i] = next;
-        if (cur >= 0) { on[cur] = 0; due[cur] = 0; if (cur < nA) conf[cur] = 0; }
-        if (next >= 0) { on[next] = 1; came = true; }
+        if (cur !== null) { cur.on = cur.due = 0; if (cur.mine > 0) cur.conf = 0; }
+        if (next !== null) { next.on = 1; came = 1; }
       }
-      while (n && list[n - 1] < 0) n--;
-      filled = n;
+      while (n && list[n - 1] === null) n--;
+      return n;
     }
+    // Who is on the field: yours by their matchup on the foes there, those already in a little ahead, the foes as they
+    // come. Tells whether one came in, which takes a step of its own
     function sendIn() {
-      changed = sorted = came = false;
+      changed = came = 0;
+      standing = -1;
       // With all of both sides on the field already, the fallen only leave it
-      if (sentA === nA && sentF === nF - nA) { for (let i = 0; i < nF; i++) if (!(hp[i] > 0)) on[i] = due[i] = 0; return false; }
-      let foes = 0, up = 0;
-      for (let i = nA; i < nF && foes < S.foeSlots; i++) if (hp[i] > 0) hit[foes++] = i;
-      for (let i = 0; i < nA; i++) if (hp[i] > 0) rank[up++] = i;
-      if (AUTO && foes) {
-        for (let j = 0; j < up; j++) edge[rank[j]] = edgeOn(rank[j], foes) + (has(inA, sentA, rank[j]) ? 0.1 : 0);
-        for (let j = 1; j < up; j++) { const x = rank[j]; let k = j; while (k > 0 && edge[rank[k - 1]] < edge[x]) { rank[k] = rank[k - 1]; k--; } rank[k] = x; }
+      if (sentA === nA && sentF === nF - nA) { for (let i = 0; i < nF; i++) { const x = seats[i]; if (!(x.hp > 0)) x.on = x.due = 0; } return 0; }
+      sorted = 0;
+      let foes = 0, n = 0;
+      for (let i = nA; i < nF && foes < S.foeSlots; i++) if (seats[i].hp > 0) there[foes++] = seats[i];
+      // The best of yours as they come, as many as there is room for
+      for (let i = 0; i < nA; i++) {
+        const x = seats[i];
+        if (!(x.hp > 0)) continue;
+        const v = edge[i] = AUTO && foes ? edgeOn(x, foes) + (x.on > 0 ? 0.1 : 0) : 0;
+        let j = n < S.slots ? n++ : n;
+        for (; j > 0 && edge[want[j - 1].i] < v; j--) if (j < n) want[j] = want[j - 1];
+        if (j < n) want[j] = x;
       }
-      const n = Math.min(S.slots, up);
-      for (let j = 0; j < n; j++) want[j] = rank[j];
-      fill(inA, sentA, n, S.slots); sentA = filled;
-      for (let j = 0; j < foes; j++) want[j] = hit[j];
-      fill(inF, sentF, foes, S.foeSlots); sentF = filled;
+      sentA = fill(inA, sentA, want, n, S.slots);
+      sentF = fill(inF, sentF, there, foes, S.foeSlots);
       return came;
     }
     // The turn's order, the fastest first, kept while nothing it turns on changes. A tie is drawn on as this browser's
     // sort compares (WAYS, sortAs in the port), and counted where that leaves the order unset (unset)
     function order() {
       q = 0;
-      if (sorted) { for (let i = 0; i < qn; i++) due[queue[i]] = 1; return; }
-      let n = 0, tied = false;
-      for (let i = 0; i < sentA; i++) { const x = inA[i]; if (x >= 0 && hp[x] > 0) queue[n++] = x; }
-      for (let i = 0; i < sentF; i++) { const x = inF[i]; if (x >= 0 && hp[x] > 0) queue[n++] = x; }
-      qn = n;
-      for (let i = 0; i < n; i++) { const x = queue[i]; spe[x] = who[x].spe * (st[x] === PARA ? 0.25 : 1); due[x] = 1; for (let j = 0; j < i && !tied; j++) tied = spe[queue[j]] === spe[x]; }
-      if (!tied) {
-        for (let i = 1; i < n; i++) { const x = queue[i], v = spe[x]; let j = i; while (j > 0 && spe[queue[j - 1]] < v) { queue[j] = queue[j - 1]; j--; } queue[j] = x; }
-        sorted = true;
-        return;
-      }
-      const way = WAYS[Math.min(n, WAYS.length - 1)], cmp = (x, y) => spe[y] - spe[x] || rnd() - 0.5;
+      if (sorted > 0) return;
+      sorted = 1;
+      qn = 0;
+      for (let i = 0; i < sentA; i++) if (inA[i] !== null && inA[i].hp > 0) line(inA[i]);
+      for (let i = 0; i < sentF; i++) if (inF[i] !== null && inF[i].hp > 0) line(inF[i]);
+      if (sorted === 0) tie();
+    }
+    // One more in the order, behind any as fast as it
+    function line(x) {
+      const v = spe[x.i] = x.f.spe * (x.st === PARA ? 0.25 : 1);
+      let j = qn++;
+      x.due = 1;
+      while (j > 0 && spe[queue[j - 1].i] < v) { queue[j] = queue[j - 1]; j--; }
+      queue[j] = x;
+      if (j > 0 && spe[queue[j - 1].i] === v) sorted = 0;
+    }
+    function tie() {
+      let n = 0;
+      for (let i = 0; i < sentA; i++) if (inA[i] !== null && inA[i].hp > 0) queue[n++] = inA[i];
+      for (let i = 0; i < sentF; i++) if (inF[i] !== null && inF[i].hp > 0) queue[n++] = inF[i];
+      const way = WAYS[Math.min(n, WAYS.length - 1)], cmp = (x, y) => spe[y.i] - spe[x.i] || rnd() - 0.5;
       let i = 1;
       if (way === 'run' && n > 1) {
         const desc = cmp(queue[1], queue[0]) < 0;
@@ -314,75 +364,108 @@
         queue[lo] = x;
       }
       if (way === 'linear') return;
-      for (let j = 0; j < n; j++) { let same = 0; for (let k = 0; k < n; k++) if (spe[queue[k]] === spe[queue[j]]) same++; if (same > (way === 'binary' ? 2 : 1)) { ties++; return; } }
+      for (let j = 0; j < n; j++) { let same = 0; for (let k = 0; k < n; k++) if (spe[queue[k].i] === spe[queue[j].i]) same++; if (same > (way === 'binary' ? 2 : 1)) { ties++; return; } }
     }
-    // The foe one of yours goes for: a draw each
+    // The foe one of yours goes for: a draw each, which tells nothing where there is but one
     function target(x) {
-      let y = -1, top = -1;
+      if (sentF === 1) { pass(1); return inF[0]; }
+      let y = null, top = -1;
       for (let i = 0; i < sentF; i++) {
         const z = inF[i];
-        if (z < 0 || !(hp[z] > 0)) continue;
-        const p = pair(x, z), b = at(p, x, z).best, m = p.a.moves[b], v = Math.max(0, m.p) * (m.tl ? 1 : p.eff[b]) / Math.max(1, hp[z]) * (0.95 + rnd() * 0.1);
-        if (y < 0 || v > top) { top = v; y = z; }
+        if (z === null || !(z.hp > 0)) continue;
+        const p = met(x, z).to, c = caseAt(p, x, z), m = c.best.m, v = Math.max(0, m.p) * (m.tl ? 1 : p.eff[c.pick]) / Math.max(1, z.hp) * (0.95 + rnd() * 0.1);
+        if (y === null || v > top) { top = v; y = z; }
       }
       return y;
     }
-    // One's action: what its status does first (before), then its attack, then what its burn or its poison takes (after)
-    // and what a legend struck gives back
+    // What one's status does first: whether it keeps it from acting (held; before, in the port)
+    function held(x) {
+      const s = x.st;
+      if ((s === SLEEP || s === FREEZE) && x.f.boss > 0) {
+        if (x.lost < Math.min(LOCK_MAX, x.cap || Infinity) && (s === SLEEP ? x.lost < x.slept : rnd() >= THAW)) { x.lost++; return true; }
+        wake(x);
+      } else if (s === SLEEP) {
+        if (x.slept > 0) { x.slept--; return true; }
+        x.st = 0;
+      } else if (s === FREEZE) {
+        if (rnd() >= THAW) return true;
+        x.st = 0;
+      } else if (s === PARA) { x.bit++; return rnd() < FULL_PARA; }
+      return false;
+    }
+    // What its paralysis, its burn or its poison does last (after, in the port)
+    function wear(x) {
+      if (x.st === PARA) { const n = x.cap || PARA_TURNS; if (n && x.bit >= n) { x.st = x.bit = x.cap = 0; sorted = 0; } } else if (x.st === BURN || x.st === POISON) {
+        const big = x.mine === 0 && (S.boss > 0 || x.f.boss > 0), turns = big ? BOSS_DOT : DOT_TURNS, n = Math.max(1, Math.floor(x.full / (big ? x.f.raw.hurt : 8)));
+        calm = 0;
+        if (tally !== null && x.mine === 0) tally[3 * x.burnt] += n;
+        hurt(x, n);
+        down(x);
+        x.bit++;
+        if (turns && x.bit >= turns && x.hp > 0) x.st = x.bit = 0;
+      }
+    }
+    // One's action, and what a legend struck gives back
     function act(x) {
-      const f = who[x], boss = f.boss, s = st[x];
       let skip = false, done = 0;
-      if ((s === SLEEP || s === FREEZE) && boss) {
-        if (lost[x] < Math.min(LOCK_MAX, cap[x] || Infinity) && (s === SLEEP ? lost[x] < slept[x] : rnd() >= THAW)) { lost[x]++; skip = true; } else wake(x);
-      } else if (s === SLEEP) { if (slept[x] > 0) { slept[x]--; skip = true; } else st[x] = 0; } else if (s === FREEZE) { if (rnd() >= THAW) skip = true; else st[x] = 0; } else if (s === PARA) { bit[x]++; skip = rnd() < FULL_PARA; }
-      if (!skip && conf[x] && --conf[x] > 0 && rnd() < SELF_HIT) { calm = 0; hurt(x, f.self); down(x); skip = true; }
-      if (!skip && x < nA) done = attack(x, target(x), 1);
-      else if (!skip) { const n = mine(); if (S.sweeps && n > 1) sweep(x, n); else attack(x, field[Math.floor(rnd() * n)], power); }
-      if (!over && hp[x] > 0) {
-        if (st[x] === PARA) { const n = cap[x] || PARA_TURNS; if (n && bit[x] >= n) { st[x] = 0; bit[x] = 0; cap[x] = 0; sorted = false; } } else if (st[x] === BURN || st[x] === POISON) {
-          const big = x >= nA && (S.boss || boss), turns = big ? BOSS_DOT : DOT_TURNS, n = Math.max(1, Math.floor(full[x] / (big ? f.hurt : 8)));
-          calm = 0;
-          if (tally && x >= nA) tally[3 * burnt[x]] += n;
-          hurt(x, n);
-          down(x);
-          bit[x]++;
-          if (turns && bit[x] >= turns && hp[x] > 0) { st[x] = 0; bit[x] = 0; }
+      if (x.st > 0) skip = held(x);
+      if (x.conf > 0 && !skip && --x.conf > 0 && rnd() < SELF_HIT) { calm = 0; hurt(x, x.f.raw.self); down(x); skip = true; }
+      if (!skip) {
+        if (x.mine > 0) { const y = target(x); done = attack(x, y, met(x, y).to, 1); } else {
+          const n = mine();
+          if (S.sweeps > 0 && n > 1) sweep(x, n); else { const y = anyOf(n); attack(x, y, met(y, x).from, power); }
         }
       }
-      if (x < nA && S.rages && !over && done) strikeBack();
+      if (x.st !== 0 && over === 0 && x.hp > 0) wear(x);
+      if (done > 0 && S.rages > 0 && over === 0) strikeBack();
     }
 
     // ---- A run ----
+    // A course as the runs go by it, its foes made ready, each numbered by the weather it is met under
+    const trips = new WeakMap();
+    function lay(x) {
+      const seen = x.skies.map(() => new Map());
+      let foes = 0;
+      const stages = x.stages.map((s) => {
+        const of = seen[s.sky], foe = (raw) => { let f = of.get(raw); if (!f) of.set(raw, (f = fighter(raw, foes++, x.skies[s.sky], null))); return f; };
+        return { ...s, boss: +s.boss, rages: +s.rages, mid: +s.mid, sweeps: +s.sweeps, foes: s.foes.map(foe), way: s.way && { ...s.way, list: s.way.list.map((e) => ({ w: e.w, f: e.f.map(foe) })) } };
+      });
+      const laid = { stages, foes, known: new Map() };
+      trips.set(x, laid);
+      return laid;
+    }
+    const lone = [null];
     // A stage's foes met, as the game's step sets the fight up: a wild one on a zone's way drawn first (way: wayFoe in
     // the port: the species, its level, its form, what making it draws, and whether it sleeps at night). A legend's
     // health and damage grow with your team (lift: the port's aura and meet), as it stands by then
-    function begin(stage, sky) {
+    function begin(stage) {
       S = stage;
       const L = S.lift;
-      let most = 0;
+      let most = 0, back = S.back;
       power = S.power;
-      back = S.back;
       if (L) {
-        for (let i = 0; i < nA; i++) most += who[i].up;
+        for (let i = 0; i < nA; i++) most += seats[i].f.up;
         const up = L.aura ? (most / nA) ** L.aura : 1, p = L.power * up ** 2 || 1;
         most = Math.floor(L.hp * (L.wide * (L.health * up)));
         power = L.on * p;
         back = L.back * p;
       }
-      if (W !== sky) { W = sky; pairs.fill(null); meets.fill(NaN); }
+      counter = back * COUNTER;
+      burst = back * BURST;
       let foes = S.foes, naps = false;
       if (S.way) {
         let v = rnd() * S.way.total, f = S.way.list[0].f[0];
         for (const e of S.way.list) if ((v -= e.w) <= 0) { f = e.f[Math.floor(rnd() * e.f.length)]; break; }
-        for (let i = 0; i < S.way.draws + (f.more ? 1 : 0); i++) rnd();
-        foes = [f];
-        naps = f.naps && rnd() < NIGHT_SLEEP;
+        pass(S.way.draws + (f.raw.more ? 1 : 0));
+        lone[0] = f;
+        foes = lone;
+        naps = f.raw.naps && rnd() < NIGHT_SLEEP;
       }
       nF = nA + foes.length;
-      for (let i = 0; i < foes.length; i++) { const x = nA + i; put(x, foes[i], most || foes[i].hp); hp[x] = full[x]; st[x] = slept[x] = lost[x] = bit[x] = sure[x] = cap[x] = lock[x] = 0; }
-      for (let i = 0; i < nF; i++) on[i] = due[i] = conf[i] = landedN[i] = 0;
-      if (naps) inflict(nA, SLEEP);
-      sentA = sentF = turn = calm = rage = over = 0;
+      for (let i = 0; i < foes.length; i++) { const x = seats[nA + i]; x.f = foes[i]; x.hp = x.full = most || x.f.hp; x.st = x.slept = x.lost = x.bit = x.sure = x.cap = x.lock = 0; }
+      for (let i = 0; i < nF; i++) { const x = seats[i]; x.on = x.due = x.conf = x.landed = 0; }
+      if (naps) inflict(seats[nA], SLEEP);
+      sentA = sentF = turn = calm = struck = over = 0;
       sendIn();
       order();
     }
@@ -390,60 +473,70 @@
     // 3 drawn out
     function play(max) {
       let steps = 0;
-      while (!over && steps < max) {
+      while (over === 0 && steps < max) {
         steps++;
-        if (changed && sendIn()) continue;
-        for (let acted = false; !acted && !over;) {
-          if (q >= qn) {
+        if (changed > 0 && sendIn() > 0) continue;
+        let x = null;
+        do {
+          if (q === qn) {
             turn++;
-            for (let i = nA; i < nF; i++) if (lock[i] > 0) lock[i]--;
-            if (++calm > STALL || turn > ROUNDS) { over = 3; break; }
+            for (let i = nA; i < nF; i++) if (seats[i].lock > 0) seats[i].lock--;
+            if (++calm > STALL || turn > ROUNDS) { over = 3; return steps; }
             order();
           }
-          const x = queue[q++];
-          if (due[x] && hp[x] > 0 && on[x]) { due[x] = 0; act(x); acted = true; }
-        }
+          x = queue[q++];
+        } while (x.due === 0 || x.hp === 0);
+        act(x);
       }
       return steps;
     }
     // Experience one of yours gets, and the levels it gains with it, where the fight can give it any (next: as it is a
     // level up, need: what that takes; gainXp in the port)
     let kos = 0;
-    function feed(i, n) {
-      const was = who[i], most = full[i];
+    function feed(x, n) {
+      const i = x.i, was = x.f;
       let f = was;
-      for (xp[i] += n; f.next && xp[i] >= f.need; f = f.next) xp[i] -= f.need;
+      for (xp[i] += n; f.grows > 0 && xp[i] >= f.raw.need; f = yours(f.raw.next)) xp[i] -= f.raw.need;
       if (f === was) return;
-      put(i, f, f.hp);
-      if (hp[i] > 0) hp[i] += f.hp - most;
+      x.f = f;
+      x.full = f.hp;
+      if (x.hp > 0) x.hp += f.hp - was.hp;
     }
     // A foe down that gives some (S.more): what each gets, then the candy of your companion, once enough are down (goal)
     // since its last (kos; the game's buddyKo)
     function gain(foe) {
-      for (let i = 0; i < nA; i++) if (who[i].next) feed(i, Math.round(foe.xp * (on[i] ? XP_ON : 1) * (who[i].buddy ? XP_BUDDY : 1) * S.more));
-      for (let i = 0; i < nA; i++) if (who[i].goal && ++kos >= who[i].goal) { kos = 0; if (who[i].next) feed(i, who[i].candy); }
+      for (let i = 0; i < nA; i++) { const x = seats[i]; if (x.f.grows > 0) feed(x, Math.round(foe.raw.xp * (x.on > 0 ? XP_ON : 1) * (x.f.raw.buddy ? XP_BUDDY : 1) * S.more)); }
+      for (let i = 0; i < nA; i++) { const x = seats[i]; if (x.f.goal && ++kos >= x.f.goal) { kos = 0; if (x.f.grows > 0) feed(x, x.f.raw.candy); } }
     }
-    const share = (from, to) => { let left = 0, all = 0; for (let i = from; i < to; i++) { left += hp[i]; all += full[i]; } return left / (all || 1); };
-    const heal = () => { for (let i = 0; i < nA; i++) hp[i] = full[i], st[i] = slept[i] = lost[i] = bit[i] = conf[i] = cap[i] = 0; };
+    function share(from, to) { let left = 0, all = 0; for (let i = from; i < to; i++) { left += seats[i].hp; all += seats[i].full; } return left / (all || 1); }
+    function heal() { for (let i = 0; i < nA; i++) { const x = seats[i]; x.hp = x.full; x.st = x.slept = x.lost = x.bit = x.conf = x.cap = 0; } }
     function runs(list, course, dice, n, out, o = 0, sums = null) {
+      trip = trips.get(course) || lay(course);
       tally = sums;
-      own = list;
-      if (list.length !== nA) { nA = list.length; who.fill(null); pairs.fill(null); meets.fill(NaN); }
+      nA = list.length;
+      for (let i = 0; i < MOST; i++) seats[i].mine = +(i < nA);
+      for (let i = 0; i < nA; i++) seats[i].own = yours(list[i]);
+      // As many hits as fill the rage
+      const each = TEAM / (RAGE_TEAM && nA ? Math.min(TEAM, nA) : TEAM);
+      fills = 0;
+      for (let rage = 0; rage < RAGE - 1e-9; rage += each) fills++;
       for (let r = 0; r < n; r++, o += 5) {
-        s0 = dice[4 * r]; s1 = dice[4 * r + 1]; s2 = dice[4 * r + 2]; s3 = dice[4 * r + 3];
+        for (let i = 0; i < 4; i++) state[i] = dice[4 * r + i];
+        used = DRAWS;
         ties = 0;
-        for (let i = 0; i < nA; i++) { put(i, list[i], list[i].hp); sure[i] = lock[i] = 0; xp[i] = list[i].xp; }
+        for (let i = 0; i < nA; i++) { const x = seats[i]; x.f = x.own; x.full = x.f.hp; x.sure = x.lock = 0; xp[i] = x.f.raw.xp; }
         heal();
         let steps = 0, won = 1, far = 0;
         kos = course.ko;
-        for (const stage of course.stages) {
+        for (let i = 0; i < trip.stages.length; i++) {
+          const stage = trip.stages[i];
           if (stage.heal) heal();
-          for (let i = 0; i < stage.draws; i++) rnd();
-          begin(stage, course.skies[stage.sky]);
+          pass(stage.draws);
+          begin(stage);
           steps += stage.steps + play(20000);
           // A fight drawn out goes to the side with more health left, its foe down as any other
           const down = over === 1 || (over === 3 && !stage.hard && share(0, nA) > share(nA, nF));
-          if (down && S.more) gain(who[nA]);
+          if (down && S.more) gain(seats[nA].f);
           if (down || (over === 3 && stage.passes)) continue;
           won = 0;
           far = Math.min(1, Math.max(0, (stage.at + (1 - share(nA, nF))) / course.nodes));
@@ -451,9 +544,11 @@
         }
         out[o] = won; out[o + 1] = won ? share(0, nA) : far; out[o + 2] = steps; out[o + 3] = ties; out[o + 4] = turn;
       }
+      trip = null;
       return out;
     }
-    return { runs };
+    btCore.like = like;
+    return (btCore.core = { runs });
   }
   // The statuses by the number the core has for them ('tri': one of three, drawn as it lands)
   const BT_STATUS = ['', 'burn', 'poison', 'paralysis', 'sleep', 'freeze', 'confusion', 'tri'];
@@ -643,103 +738,22 @@
       known.set(m, i);
       return i;
     };
-    return { K, box, place, course: { stages, skies, nodes: stages.at(-1).at + 1, ko: state.buddy?.ko || 0 }, core: null, sent: new Map() };
-  }
-  // ---- More hands ----
-  // The core also plays in workers (btHand), each made from its own text, one for each of the device's cores but one,
-  // BT_CREW at most: made as a search first asks for more than BT_PART runs at once, and ended BT_CREW_REST ms after the
-  // last. ask has some teams (their places in the arena's box) played on dice; it fails when they cannot (no workers in
-  // this browser, or the page's rules keep them out, as the game's do since build 3590dc75ba: none has answered
-  // BT_CREW_UP ms after they were made), for good on this page, and the page plays them itself (btCorePlay). Only one
-  // that had come up and fails is an error to report.
-  const BT_CREW = 4, BT_PART = 240, BT_CREW_REST = 60000, BT_CREW_UP = 5000;
-  let btCrewOn = null, btCrewOff = false;
-  function btHand(make) {
-    let core = null, course = null, box = [];
-    self.onmessage = ({ data: x }) => {
-      if (x.K) { core = make(x.K); course = JSON.parse(x.course); box = []; }
-      if (x.more) box.push(...JSON.parse(x.more));
-      const out = new Float64Array(x.teams.length * x.n * 5);
-      x.teams.forEach((team, t) => core.runs(team.map((i) => box[i]), course, x.dice, x.n, out, t * x.n * 5));
-      self.postMessage(out, [out.buffer]);
-    };
-    self.postMessage(null);
-  }
-  function btCrew() {
-    if (btCrewOn || btCrewOff) return btCrewOn;
-    const size = Math.min(BT_CREW, (navigator.hardwareConcurrency || 1) - 1), hands = [], queue = [];
-    if (size < 1 || typeof Worker !== 'function') { btCrewOff = true; return null; }
-    let up = false, rest = 0;
-    const end = (e) => {
-      if (btCrewOn !== crew) return;
-      btCrewOn = null;
-      clearTimeout(rest);
-      for (const h of hands) h.w.terminate();
-      if (!e) return;
-      btCrewOff = true;
-      if (up) fault('workers', e);
-      for (const p of [...hands.flatMap((h) => h.parts), ...queue]) p.no(e);
-    };
-    // Each has a part under way and the next one waiting. A fight's stages go to a hand new to it, its Pokémon as they
-    // are added, each text made once for all hands (sent)
-    const pump = () => {
-      for (const deep of [1, 2]) for (const h of hands) {
-        if (!queue.length) return;
-        if (!h.up || h.parts.length >= deep) continue;
-        const p = queue.shift(), A = p.arena, x = { teams: p.teams, dice: p.dice, n: p.n }, text = (k, v) => A.sent.get(k) || A.sent.set(k, JSON.stringify(v())).get(k);
-        if (h.arena !== A) { h.arena = A; h.box = 0; x.K = A.K; x.course = text('course', () => A.course); }
-        if (h.box < A.box.length) { x.more = text(`${h.box}|${A.box.length}`, () => A.box.slice(h.box)); h.box = A.box.length; }
-        h.parts.push(p);
-        h.w.postMessage(x);
-      }
-    };
-    const crew = {
-      ask: (arena, teams, dice, n) => new Promise((ok, no) => {
-        clearTimeout(rest);
-        queue.push({ arena, teams, dice, n, ok, no });
-        pump();
-      }),
-    };
-    btCrewOn = crew;
-    try {
-      const url = URL.createObjectURL(new Blob([`(${btHand})(${btCore});`], { type: 'text/javascript' }));
-      for (let i = 0; i < size; i++) {
-        const h = { w: new Worker(url), up: false, arena: null, box: 0, parts: [] };
-        h.w.onerror = (e) => { e.preventDefault?.(); end(e.message || 'worker'); };
-        h.w.onmessage = ({ data }) => {
-          if (data) h.parts.shift().ok(data); else h.up = up = true;
-          pump();
-          if (!queue.length && hands.every((x) => !x.parts.length)) { clearTimeout(rest); rest = setTimeout(end, BT_CREW_REST); }
-        };
-        hands.push(h);
-      }
-      // Safari reads the text after the call, so it is let go once they run
-      setTimeout(() => { URL.revokeObjectURL(url); if (!up) end('no worker started'); }, BT_CREW_UP);
-    } catch (e) { end(e); }
-    return btCrewOn;
+    return { K, box, place, course: { stages, skies, nodes: stages.at(-1).at + 1, ko: state.buddy?.ko || 0 }, core: null };
   }
   // Some teams (their places in the arena's box) on n runs, their dice given: 5 numbers a run (btCore's runs), team after
-  // team. In parts of BT_PART runs in the workers, else here, the page having its turn in between
+  // team, BT_PART runs at a time, the page having its turn in between
+  const BT_PART = 30;
   async function btCorePlay(job, arena, teams, dice, n) {
-    const out = new Float64Array(teams.length * n * 5), each = Math.min(n, BT_PART), few = Math.max(1, Math.floor(BT_PART / each)), parts = [];
-    for (let t = 0; t < teams.length; t += few) for (let r = 0; r < n; r += each) parts.push({ t, r, n: Math.min(each, n - r), teams: teams.slice(t, t + few) });
-    const crew = parts.length > 1 ? btCrew() : null, put = (p, got) => {
-      p.teams.forEach((_, k) => out.set(got.subarray(k * p.n * 5, (k + 1) * p.n * 5), ((p.t + k) * n + p.r) * 5));
-      job.runs += p.teams.length * p.n;
-    };
-    let left = parts, slice = Date.now();
-    if (crew) {
-      const done = await Promise.allSettled(parts.map(async (p) => put(p, await crew.ask(arena, p.teams, dice.slice(p.r * 4, (p.r + p.n) * 4), p.n))));
-      left = parts.filter((_, i) => done[i].status === 'rejected');
+    const out = new Float64Array(teams.length * n * 5), core = (arena.core ||= btCore(arena.K));
+    for (const [t, team] of teams.entries()) {
+      const list = team.map((i) => arena.box[i]);
+      for (let r = 0; r < n; r += BT_PART) {
+        const m = Math.min(BT_PART, n - r);
+        core.runs(list, arena.course, dice.subarray(r * 4, (r + m) * 4), m, out, (t * n + r) * 5);
+        job.runs += m;
+        if (btDue()) await btYield();
+        if (job.stop) throw new Error('stopped');
+      }
     }
-    if (left.length) arena.core ||= btCore(arena.K);
-    for (const p of left) for (let k = 0; k < p.teams.length; k++) for (let r = 0; r < p.n; r += 30) {
-      if (job.stop) throw new Error('stopped');
-      const m = Math.min(30, p.n - r), at = p.r + r;
-      arena.core.runs(p.teams[k].map((i) => arena.box[i]), arena.course, dice.subarray(at * 4, (at + m) * 4), m, out, ((p.t + k) * n + at) * 5);
-      job.runs += m;
-      if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); }
-    }
-    if (job.stop) throw new Error('stopped');
     return out;
   }

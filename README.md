@@ -90,7 +90,7 @@ Each section's **?** explains it in full.
 > On Chrome or Edge, if nothing appears after installing, open the extension's details page and turn on **Allow User Scripts**.
 
 > [!IMPORTANT]
-> On Firefox the game's page loads twice each time you open it: since late December 2026 the site has a security policy, and Tampermonkey can only start the script in a page fresh from the network, so the script asks for one. Violentmonkey can't start it there at all; on a computer, [ScriptCat](https://addons.mozilla.org/firefox/addon/scriptcat/) can (Firefox 154 or later, once you allow it to run user scripts in its permissions).
+> On Firefox the game's page loads twice each time you open it: since late December 2026 the site has a security policy, and Tampermonkey can only start the script in a page fresh from the network, so the script asks for one. Violentmonkey can't start it there at all; on a computer, [ScriptCat](https://addons.mozilla.org/firefox/addon/scriptcat/) can (Firefox 154 or later; after installing, click ScriptCat's icon, then Request Permission, then Allow, and reload the game).
 
 Your manager keeps the script up to date; **Settings** shows the version, **Update** there gets the newest one at once, and the [Releases](https://github.com/SeaL773/pokecatch-tools/releases) page lists the changes. For quicker updates, in Tampermonkey's **Settings** under **Script Update**, set **Check Interval** to **Every 6 Hours** (set **Config mode** to **Advanced** if it isn't there).
 
@@ -114,7 +114,7 @@ Every move waits a random 1.5–4 seconds and uses the game's own controls.
 - **Automation leaves a trail.** The save the game syncs records every run, item and catch.
 - **So do withdrawals.** The save keeps your last trades, withdrawals among them: withdrawing just the offers nobody will take shows there.
 - **It can stand out.** Replaying much faster than by hand shows, and random waits do not hide it; steering restarts chapters many times.
-- **It can be seen.** The script's hook, its panel, what it adds to the game's windows (the button on Pokédex cards, the forecast in the Tastes window, the bar in the Candy window, the market's next 24 hours and the lines under your offers in Trade, the forecast on the title screen), its storage keys, and what the site stops it from doing (looking for a newer version, starting the background threads it would play battles in) are visible to any code on the page.
+- **It can be seen.** The script's hook, its panel, what it adds to the game's windows (the button on Pokédex cards, the forecast in the Tastes window, the bar in the Candy window, the market's next 24 hours and the lines under your offers in Trade, the forecast on the title screen), its storage keys, and what the site stops it from doing (looking for a newer version) are visible to any code on the page.
 - **No guarantees.** What the server checks is not visible from the client; nothing here guarantees against detection or penalties.
 - **Server warnings.** When the game shows a red banner counting down to a ban, the script does not stop on its own; whether to go on is your call.
 

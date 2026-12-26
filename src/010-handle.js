@@ -1,4 +1,3 @@
-  'use strict';
   const { BUILD, VERSION, gfURL, INSTALL_URL, newest, lastAsk, newer } = gate;   // from the boot gate
   if (window.__catchCompass) return;
   window.__catchCompass = true;

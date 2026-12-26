@@ -6189,10 +6189,10 @@ const verHead = (ver, low, ...builds) => `// ==UserScript==\n// @name         Po
 // Among answers: an ask the page's Content-Security-Policy keeps out. It fails at once, the browser's event saying why
 // after it
 const BARRED = Symbol('barred');
-function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = [], lang = 'zh-CN', gm = null, ua = '', beside = false, worker = false, online = true, tab = {} } = {}) {
-  const wrapper = source.slice(source.indexOf('(function runOnVerifiedBuild(start) {'), source.indexOf('})(function (gate) {'));
+function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = [], lang = 'zh-CN', gm = null, ua = '', beside = false, worker = false, online = true, tab = {}, age = 300, hidden = false, body = [], wiped = false } = {}) {
+  const wrapper = source.slice(source.indexOf('(function (names) {'), source.indexOf('})(function (gate) {'));
   const values = new Map(Object.entries(stored)), asks = [], timers = new Map(), shown = [], warned = [], nodes = [...first];
-  let id = 0, now = GATE_AT, kit = null, starts = 0, seen = null, violated = null;
+  let id = 0, now = GATE_AT, kit = null, starts = 0, seen = null, violated = null, turned = null;
   const reloads = [], session = new Map(Object.entries(tab));
   const text = (e) => (typeof e === 'string' ? e : (e.textContent || '') + e.children.map(text).join(''));
   const hrefs = (e) => (typeof e === 'string' ? [] : [...(e.href ? [e.href] : []), ...e.children.flatMap(hrefs)]);
@@ -6209,12 +6209,13 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
     sessionStorage: { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)), removeItem: (k) => session.delete(k) },
     document: {
       get scripts() { return nodes.filter((n) => n.tagName === 'SCRIPT'); },
-      querySelectorAll: (sel) => nodes.filter((n) => n.tagName === 'LINK' && (!sel.endsWith('[href]') || n.href)), querySelector: () => null,
-      body: { append: (e) => shown.push(e) }, createElement: el, readyState: 'interactive', addEventListener: (k, fn) => { if (k === 'securitypolicyviolation') violated = fn; },
+      querySelectorAll: (sel) => nodes.filter((n) => n.tagName === 'LINK' && (!sel.endsWith('[href]') || n.href)), querySelector: (sel) => (wiped && sel === '.cl-wiped' ? {} : null),
+      body: { append: (e) => shown.push(e), classList: { contains: (c) => body.includes(c) } }, createElement: el, readyState: 'interactive', hidden,
+      addEventListener: (k, fn) => { if (k === 'securitypolicyviolation') violated = fn; if (k === 'visibilitychange') turned = fn; },
     },
     MutationObserver: class { constructor(fn) { seen = fn; } observe() {} disconnect() { seen = null; } },
     console: { warn: (s) => warned.push(s) }, localStorage: { getItem: (k) => values.get(k) ?? null, setItem: (k, v) => values.set(k, String(v)) },
-    Date: { now: () => now },
+    Date: { now: () => now }, performance: { now: () => age },
     setTimeout: (fn, ms) => { timers.set(++id, { fn, at: now + ms }); return id; }, clearTimeout: (t) => timers.delete(t),
     fetch: async (url, opts) => {
       asks.push({ url, opts, at: now });
@@ -6227,7 +6228,7 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
     ...(gm ? { GM_info: gm } : {}),
   };
   const bar = (blockedURI) => violated({ effectiveDirective: 'connect-src', blockedURI });
-  vm.runInNewContext(`${wrapper}})(start);`, ctx);
+  vm.runInNewContext(`${wrapper}})(start);\n})(globalThis);`, ctx);
   // Runs the timers due within ms in their order, each ask's answer read before the next
   const settle = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
   const advance = async (ms) => {
@@ -6241,11 +6242,12 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
     now = end;
   };
   const close = () => shown[0].children.at(-1).listeners.click();
-  return { asks, timers, values, warned, reloads, session, advance, close, bar, now: () => now, add: (...xs) => { nodes.push(...xs); seen?.([{ type: 'childList', addedNodes: xs }]); },
+  return { asks, timers, values, warned, reloads, session, advance, close, bar, front: () => { ctx.document.hidden = false; turned(); }, now: () => now, add: (...xs) => { nodes.push(...xs); seen?.([{ type: 'childList', addedNodes: xs }]); },
     notices: () => shown.map(text), links: () => shown.flatMap(hrefs), kit: () => kit, starts: () => starts, started: () => starts > 0 };
 }
-// The same with the game's main script already in, by default under another build than BUILD
-const refusedPage = (opts = {}) => gatePage({ build: 'ffffffffff', nodes: [scriptNode(GATE_MAIN)], ...opts });
+// The same with the game's main script already in, by default under another build than BUILD; loaded again as often as it
+// may be for that (cc-late)
+const refusedPage = (opts = {}) => gatePage({ build: 'ffffffffff', nodes: [scriptNode(GATE_MAIN)], tab: { 'cc-late': '2' }, ...opts });
 test('build check: on another game build the script stays off, and its notice asks its own address on GitHub, as text, whether a version for that build is out: at once, then every 5 minutes; once out it says so, shown again if closed', async () => {
   const BUILD = MADE_FOR, at = GATE_AT;
   const URL0 = 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js';
@@ -6430,7 +6432,7 @@ test("boot gate: Poke'Catch Keep Alive's copy of the main script (a blob: URL of
   q.add(script(kept));
   assert.deepEqual([q.starts(), q.warned], [1, []]);
   // Started after the copy was in: too late
-  const late = gatePage({ nodes: [...preloads(''), script(vendor), script(lang), script(kept)] });
+  const late = gatePage({ nodes: [...preloads(''), script(vendor), script(lang), script(kept)], tab: { 'cc-late': '2' } });
   assert.equal(late.starts(), 0);
   assert.match(late.warned[0], /已停用：启动太晚，游戏主脚本已在页面上/);
   // Another build: off, both builds named
@@ -6442,6 +6444,14 @@ test("boot gate: Poke'Catch Keep Alive's copy of the main script (a blob: URL of
 // The manager's GM_info of a copy whose header names url to update from: ours on GitHub, or the one Greasy Fork writes
 const GF_URL = 'https://update.greasyfork.org/scripts/612345/PokeCatch%20Tools.user.js';
 const gmFrom = (url) => ({ scriptMetaStr: `// ==UserScript==\n// @name         PokeCatch Tools\n// @version      6.12.13\n// @downloadURL ${url}\n// @updateURL ${url.replace(/\.user\.js$/, '.meta.js')}\n// ==/UserScript==\n` });
+// Any other name goes through the manager's stand-in for the window: 10 s instead of 0.6 for 10^8 rounds
+test('boot gate: every name of the language the script uses is taken from its window once', () => {
+  const taken = new Set(/^ {2}const \{([^}]+)\} = names;$/m.exec(source)[1].split(',').map((s) => s.trim()));
+  const code = source.slice(source.indexOf('(function runOnVerifiedBuild')).replace(/^\s*\/\/.*$/gm, '');
+  const used = [...vm.runInNewContext('Object.getOwnPropertyNames(globalThis)')].filter((name) => name !== 'console' && new RegExp(`(?<![\\w$.'"-])${name}(?=[.(]|\\?\\.)|(?:new|instanceof) ${name}\\b`).test(code));
+  assert.ok(used.includes('Math'));
+  assert.deepEqual(used.filter((name) => !taken.has(name)), []);
+});
 test("build check: beside the page on Firefox with Tampermonkey, where the game's service worker answered with its kept copy, the page is loaded once more past the worker before the game starts; not again within 30 s, nor under another manager, offline, without the worker or once the game's main script is in", () => {
   const gm = { scriptHandler: 'Tampermonkey', version: '5.5.1', script: { version: THIS }, scriptMetaStr: '' };
   const beside = { build: null, beside: true, worker: true, gm }, off = (p) => [p.reloads.length, p.started()];
@@ -6467,6 +6477,25 @@ test("build check: beside the page on Firefox with Tampermonkey, where the game'
   }
   // In the page itself, as on Chrome, whatever answered
   assert.equal(gatePage({ worker: true, gm }).reloads.length, 0);
+});
+test("build check: started after the game's main script on its build, the script has the page loaded again, past the worker too, once it is in front, up to twice in a row in a tab before the notice; not on another build, past the title screen or over the game's word on a wiped save; started in time, the count goes", () => {
+  const late = (tab = {}, more = {}) => gatePage({ nodes: [scriptNode(GATE_MAIN)], tab, ...more }), seen = (p) => [p.reloads, p.notices().length, p.started()];
+  const AGAIN = [[[true]], 0, false], OFF = [[], 1, false];
+  const first = late(), second = late(Object.fromEntries(first.session)), tab = Object.fromEntries(second.session);
+  assert.deepEqual([seen(first), seen(second), seen(late(tab))], [AGAIN, AGAIN, OFF]);
+  // Behind another tab it waits, however long, for the title screen to be looked at
+  for (const [at, then] of [[{}, AGAIN], [tab, OFF]]) {
+    const behind = late(at, { hidden: true, body: ['launching', 'titled'], age: 3600e3 });
+    assert.deepEqual(seen(behind), [[], 0, false]);
+    behind.front();
+    assert.deepEqual(seen(behind), then);
+  }
+  for (const more of [{ build: 'ffffffffff' }, { build: 'ffffffffff', hidden: true }, { body: ['launching'] }, { age: 11000 }, { body: ['launching', 'titled'], wiped: true }]) {
+    assert.deepEqual(seen(late({}, more)), OFF, JSON.stringify(more));
+  }
+  const fresh = gatePage({ tab });
+  fresh.add(scriptNode(GATE_MAIN));
+  assert.deepEqual([fresh.starts(), fresh.session.size], [1, 0]);
 });
 test("build check: a copy from Greasy Fork (the @downloadURL Greasy Fork writes into its header) stays off on another game build too, asking only its own header there, once a day with the panel's check, as Greasy Fork's rules ask, and links to its own address there; one whose header names ours on GitHub asks there as before", async () => {
   const GF = GF_URL, URL0 = 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js', head = gmFrom;
@@ -6541,27 +6570,22 @@ test("updates: a copy from GitHub reads the header of the script there at most e
   assert.deepEqual([same.newVersion(), same.toasts], [null, [`latest ${THIS}`]]);
   assert.deepEqual(JSON.parse(same.values.get('cc-builds')), { v: THIS, builds: [MADE_FOR, 'ffffffffff'] });
 });
-test("team search: where the page keeps workers out (the game's Content-Security-Policy since build 3590dc75ba) it plays every run itself, the same, tries no worker again and reports no error; workers that came up and then fail are one", async () => {
-  const block = source.slice(source.indexOf('  const BT_CREW = 4'), source.indexOf('  // ---- The battle port'));
-  const n = 500, dice = Float64Array.from({ length: n * 4 }, (_, i) => i);
-  const search = async (born) => {
-    const made = [], faults = [];
-    class Worker {
-      constructor() { made.push(this); setImmediate(() => born(this)); }
-      postMessage() { setImmediate(() => this.onerror({ message: 'boom' })); }
-      terminate() {}
-    }
-    // A core whose run gives its first Pokémon and its dice back
-    const { btCorePlay } = vm.runInNewContext(`const btCore = () => ({ runs(team, course, dice, n, out, at) { for (let i = 0; i < n; i++) out[at + i * 5] = team[0] + dice[i * 4]; } });\n${block}\n({ btCorePlay })`,
-      { navigator: { hardwareConcurrency: 8 }, Worker, URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} }, Blob, setTimeout: () => 0, clearTimeout() {}, fault: (where, e) => faults.push(`${where}: ${e}`), btYield: async () => {} });
-    const arena = { K: {}, box: [10000, 20000], course: {}, sent: new Map(), core: null }, job = { runs: 0 }, got = [];
-    for (let i = 0; i < 2; i++) got.push(await btCorePlay(job, arena, [[0], [1]], dice, n));
-    for (const out of got) assert.deepEqual([out.length, out[0], out[499 * 5], out[500 * 5], out[999 * 5]], [5000, 10000, 10000 + 499 * 4, 20000, 20000 + 499 * 4]);
-    assert.deepEqual([job.runs, made.length], [2000, 4]);
-    return faults;
+test('team search: the core plays the runs of each team on their own dice, in parts, the page having its turn whenever one is due; stopped in such a turn, it plays no more', async () => {
+  const block = source.slice(source.indexOf('  const BT_PART = '), source.indexOf('  // ---- The battle port')), n = 500, dice = Int32Array.from({ length: n * 4 }, (_, i) => i);
+  const search = async (job) => {
+    let most = 0, since = 0, turns = 0;
+    // A core whose run gives its first Pokémon and its dice back; a turn is due once 60 runs were played
+    const btCore = () => ({ runs(team, course, own, k, out, at) { for (let i = 0; i < k; i++) out[at + i * 5] = team[0] + own[i * 4]; most = Math.max(most, since += k); } });
+    const { btCorePlay } = vm.runInNewContext(`${block}\n({ btCorePlay })`, { btCore, btDue: () => since >= 60, btYield: async () => { since = 0; if (++turns === 3 && job.stops) job.stop = true; } });
+    const out = await btCorePlay(job, { K: {}, box: [10000, 20000], course: {}, core: null }, [[0], [1]], dice, n);
+    return { out, most, turns };
   };
-  assert.deepEqual(await search((w) => w.onerror({})), []);
-  assert.deepEqual(await search((w) => w.onmessage({ data: null })), ['workers: boom']);
+  const { out, most, turns } = await search({ runs: 0 });
+  assert.deepEqual([out.length, out[0], out[499 * 5], out[500 * 5], out[999 * 5]], [5000, 10000, 10000 + 499 * 4, 20000, 20000 + 499 * 4]);
+  assert.ok(most < 90 && turns > 10, `${most} runs without a turn, ${turns} turns`);
+  const job = { runs: 0, stops: true };
+  await assert.rejects(search(job), /stopped/);
+  assert.equal(job.runs, 180);
 });
 test('build: the userscript is what src/ holds, its parts in the order of their names', () => {
   const at = (p) => new URL(`../${p}`, import.meta.url), parts = readdirSync(at('src/')).filter((f) => f.endsWith('.js')).sort();
@@ -11688,8 +11712,19 @@ test("title: left at a ✦, the line under Continue says from when on the time a
     set();
     assert.equal((await from(left + (i % 2 ? 4 : 1)))[1], i % 2 ? '这次离线抓不到' : '现在进，一定抓到');
   }
-  // An Elite tier is not played while away; nor is anything said with the port off
+  // On a chapter nothing is told but of a roaming legend on its way, not caught yet: the time away never meets it
   t.asked.length = n;
+  Object.assign(t.g.adv, { zone: null, nodes: [node, { type: 'wild', roamer: 244 }] });
+  assert.deepEqual([await from(left), t.head()], [['cc-cast', '离线时碰不到，开着游戏才会遇到', '不用等，随时可以进'], '离线预测 · 244']);
+  t.g.state.roam.caught = [244];
+  assert.equal(await from(left + 1), null);
+  // Left in the middle of its fight, which the time away ends
+  Object.assign(t.g.state.roam, { caught: [] });
+  t.g.adv.battle = { roam: 244 };
+  assert.deepEqual(await from(left), ['cc-cast', '正在打的这场会打完，之后离线碰不到', '不用等，随时可以进']);
+  t.g.adv.battle = null;
+  t.g.state.roam.caught = [244];
+  // An Elite tier is not played while away; nor is anything said with the port off
   t.g.adv.zone = { id: 145, foe: 145, elite: 1 };
   assert.equal(await from(left), null);
   t.g.adv.zone = { id: 145, foe: 145, chroma: 2 };
@@ -11870,6 +11905,8 @@ test("battles: the cards of a legend's zone, Arceus's capture and a raid have th
   // 302.5 fights in 8 hours: 1 - (252/255) ** 302.5, 1 - 0.98 ** 100.8; a raid's 100.8 thrown, 150 of them or 60 to go
   const zone = { kind: 'zone', id: 145, foe: 145 }, wbz = { kind: 'wbz', id: 493, foe: 493 }, raid = { kind: 'raid', reg: 'kalos', date: 'd', pity: 0 };
   at({});
+  const roam = { kind: 'roam', id: 244, foe: 244 };
+  assert.deepEqual([row(roam), row(roam, team(30))], ['', [null, '离线时碰不到，开着游戏才会遇到']]);
   assert.deepEqual([row(zone), row(zone, team(60)), row(wbz, team(20)), row(raid, team(20)), row({ ...raid, pity: 90 }, team(20)), row(raid, team(0))],
     ['', [off, odds(97), later], [off, odds(87), later], [off, odds(64), later], [off, odds(99), later], [off, odds(0), later]]);
   // Balls missed before raise the later ones at a legend's zone, by its own foe, over the 100.8 or the 5 thrown; not

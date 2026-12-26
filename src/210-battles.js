@@ -61,9 +61,13 @@
   const btFightTier = (f) => (f.tier === BT_CHROMA ? 5 : f.tier === BT_MCAP ? 1 : f.tier);
   // The fights the game's Event page holds, the week's Legendary Mega Raid among them
   const btHub = (f) => f.kind === 'wb' || f.kind === 'wbz' || f.kind === 'raid' || f.kind === 'mraid' || f.kind === 'bloc' || f.kind === 'candy' || f.kind === 'tower';
-  // A turn for the page between two runs of the search under way, or two pieces of a long one, which waits there while
-  // none may be played (simWait); and the clock its time limits go by, which stands still in that wait
-  const btYield = async () => { await new Promise((resolve) => setTimeout(resolve, 0)); if (btJob) await simWait(btJob); };
+  // A turn for the page (ugTask) between two runs of the search under way, or two pieces of a long one, which waits there
+  // while none may be played (simWait), and whether one is due, BT_TURN ms after the last; and the clock its time limits
+  // go by, which stands still in that wait
+  const BT_TURN = 30;
+  let btTurnAt = 0;
+  const btYield = async () => { await ugTask(); if (btJob) await simWait(btJob); btTurnAt = Date.now(); };
+  const btDue = () => Date.now() - btTurnAt > BT_TURN;
   const btClock = () => Date.now() - (btJob?.held || 0);
   // The Elite tier an area fights next: the one after the best beaten, or past Elite V the ✦ step while the game holds
   // it (its chroma stage 2, the shiny to catch: one Ball on each win); in a zone of one of a legend's forms (chromaOf)

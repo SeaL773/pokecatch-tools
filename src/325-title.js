@@ -26,9 +26,11 @@
   // What the save was left at, null when the time away is not played there or goes by more than its dice: the Elite tiers
   // and the leagues wait or are left, and the wild ones of a chapter are met on draws of the moment. kind: 'catch', the
   // legend or the boss (id, shiny, star: at its ✦); 'gem', a chapter's Mega Raid while it has a stone left to give; 'run',
-  // of the Battle Tower or the Candy Factory (run). ends: when the game shuts it to one coming in (castEnds); shut: it has
-  // by now. Read only: the Tower's module drops a run of a week gone by from the save when asked for it, which the game
-  // still tells of as it plays the time away
+  // of the Battle Tower or the Candy Factory (run); 'roam', a roaming legend on the way of the chapter it was left at,
+  // which the time away never meets: the game has a wild one in its place then; 'fight', the same left in the middle of
+  // its fight, which the time away ends. ends: when the game shuts it to one coming in (castEnds); shut: it has by now.
+  // Read only: the Tower's module drops a run of a week gone by from the save when asked for it, which the game still
+  // tells of as it plays the time away
   function castAt() {
     const { LegendZones: LZ, MegaRaid: MR, Raids: RD, Tower: TW } = NS, S = NS.Game.S, { zone: z, event: v, tower } = S.adv;
     const at = (x) => ({ kind: 'catch', id: null, shiny: false, star: false, run: null, ends: Infinity, shut: false, ...x });
@@ -38,7 +40,11 @@
       return on?.week === TW.weekKey() ? at({ kind: 'run', run, ends: TW.weekEnds() }) : null;
     }
     if (v) return v.raid && !v.fete && !S.raids?.done?.[`${v.reg}|${v.date}`] ? at({ id: RD.formOf(v.id, v.reg, v.date), shiny: true, ends: castEnds('raid', v.date) }) : null;
-    const zone = z && LZ.get(z.id);
+    if (!z) {
+      const met = S.adv.battle?.roam, id = met || S.adv.nodes.find((n) => n.roamer && !S.roam?.caught?.includes(n.roamer))?.roamer;
+      return id ? at({ kind: met ? 'fight' : 'roam', id, shut: true }) : null;
+    }
+    const zone = LZ.get(z.id);
     if (!zone || z.won || z.riddle) return null;
     if (z.mch) {
       const left = raidStones(z.mch);
@@ -234,9 +240,10 @@
   // r: the fight worked out, if it is. Its odds are of the longest time away, or up to when the game shuts it where that
   // is sooner. Where the game is not at it the button is off, with why under it. With the title screen up it says what
   // stands there; with the port off, no hour. A stone and a run have no odds to tell, so theirs is there only where the
-  // game is at them
+  // game is at them. A roaming legend's, once worked out, says that the time away never meets it
   function castRowHTML(f, r) {
     const t = T(), kind = castKind(f), on = !!btEngine(), here = on && !!kind && castHere(f), best = kind === 'catch' && r?.best?.n ? r.best : null;
+    if (f.kind === 'roam') return r?.best?.n ? `<div class="cc-btcast"><b>${t.castName}</b><span>${t.castOver('roam')}</span></div>` : '';
     if (!here && !best) return '';
     const lines = [], why = here && !cast && kind !== 'run' ? castHalt(kind) : '';
     if (best) {
