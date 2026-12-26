@@ -7,7 +7,6 @@
     const BB = NS.BlocBoss, pool = await btPool(f, btFoes(f), job), size = Math.min(btSize(f), pool.length), now = btTeamNow(f);
     if (!size) return { none: true, at: Date.now() };
     const done = new Map();
-    let slice = Date.now();
     const play = async (team) => {
       const key = team.join();
       if (!done.has(key)) {
@@ -15,7 +14,7 @@
         const r = BB.plan(team.map(btMon), f.day);
         done.set(key, { uids: team, step: r.step, pct: r.pct, dmg: r.dmg, items: r.items || {} });
         job.runs++;
-        if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); }
+        if (btDue()) await btYield();
       }
       return done.get(key);
     };
@@ -161,7 +160,6 @@
     const saveOf = (t) => ({ ...base, mons: btTeamMons(base, mons, t.mine), team: [...t.mine], road: null, muted: true, eventTeams: { [f.team]: [...t.mine, ...t.lent] }, fl: { ...base.fl, copies: lentTo(t.lent) } });
     const keyOf = (t) => [t.mine, t.lent].map((us) => [...us].sort().join()).join('|');
     const runs = new Map();
-    let slice = Date.now();
     const play = async (t, from, n) => {
       const key = keyOf(t), rs = runs.get(key) || runs.set(key, []).get(key);
       let state = null;
@@ -172,7 +170,7 @@
         rs[i] = btTrial(f.kind, (s, use) => btRaidTrial(f, s, i, clock, use), () => JSON.parse(state));
         if (!rs[i]) throw new Error('the raid would not start');
         job.runs++;
-        if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); }
+        if (btDue()) await btYield();
       }
       return rs.slice(from, from + n);
     };

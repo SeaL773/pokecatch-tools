@@ -82,10 +82,12 @@
     function sureOf(p, c) {
       const M = p.a.moves, list = [];
       for (let i = 0; i < p.a.n; i++) if (p.eff[i] !== 0) list.push([i, Math.max(1, Math.floor(damage(p, c, i, M[i].lo) * 0.85))]);
-      c.top = 0;
-      const some = list.sort(([x], [y]) => M[y].acc - M[x].acc || M[y].p - M[x].p).filter(([, dmg]) => dmg > c.top && (c.top = dmg));
+      let top = 0;
+      const some = list.sort(([x], [y]) => M[y].acc - M[x].acc || M[y].p - M[x].p).filter(([, dmg]) => dmg > top && (top = dmg));
       c.sure = some.map(([i]) => blowOf(p, c, i));
       c.least = Int32Array.from(some, ([, dmg]) => dmg);
+      // Last, as it tells that the two before it are there
+      c.top = top;
     }
     // What a legend strikes back with: its own counter, or its weakest move of another type than its own (moveFor), or
     // in some zones (mid) its middling one of its own (midMove)
@@ -514,37 +516,39 @@
       trip = trips.get(course) || lay(course);
       tally = sums;
       nA = list.length;
-      for (let i = 0; i < MOST; i++) seats[i].mine = +(i < nA);
-      for (let i = 0; i < nA; i++) seats[i].own = yours(list[i]);
-      // As many hits as fill the rage
-      const each = TEAM / (RAGE_TEAM && nA ? Math.min(TEAM, nA) : TEAM);
-      fills = 0;
-      for (let rage = 0; rage < RAGE - 1e-9; rage += each) fills++;
-      for (let r = 0; r < n; r++, o += 5) {
-        for (let i = 0; i < 4; i++) state[i] = dice[4 * r + i];
-        used = DRAWS;
-        ties = 0;
-        for (let i = 0; i < nA; i++) { const x = seats[i]; x.f = x.own; x.full = x.f.hp; x.sure = x.lock = 0; xp[i] = x.f.raw.xp; }
-        heal();
-        let steps = 0, won = 1, far = 0;
-        kos = course.ko;
-        for (let i = 0; i < trip.stages.length; i++) {
-          const stage = trip.stages[i];
-          if (stage.heal) heal();
-          pass(stage.draws);
-          begin(stage);
-          steps += stage.steps + play(20000);
-          // A fight drawn out goes to the side with more health left, its foe down as any other
-          const down = over === 1 || (over === 3 && !stage.hard && share(0, nA) > share(nA, nF));
-          if (down && S.more) gain(seats[nA].f);
-          if (down || (over === 3 && stage.passes)) continue;
-          won = 0;
-          far = Math.min(1, Math.max(0, (stage.at + (1 - share(nA, nF))) / course.nodes));
-          break;
+      // The course is let go of after the runs, one that fails too: the core is kept, and would keep all known of it
+      try {
+        for (let i = 0; i < MOST; i++) seats[i].mine = +(i < nA);
+        for (let i = 0; i < nA; i++) seats[i].own = yours(list[i]);
+        // As many hits as fill the rage
+        const each = TEAM / (RAGE_TEAM && nA ? Math.min(TEAM, nA) : TEAM);
+        fills = 0;
+        for (let rage = 0; rage < RAGE - 1e-9; rage += each) fills++;
+        for (let r = 0; r < n; r++, o += 5) {
+          for (let i = 0; i < 4; i++) state[i] = dice[4 * r + i];
+          used = DRAWS;
+          ties = 0;
+          for (let i = 0; i < nA; i++) { const x = seats[i]; x.f = x.own; x.full = x.f.hp; x.sure = x.lock = 0; xp[i] = x.f.raw.xp; }
+          heal();
+          let steps = 0, won = 1, far = 0;
+          kos = course.ko;
+          for (let i = 0; i < trip.stages.length; i++) {
+            const stage = trip.stages[i];
+            if (stage.heal) heal();
+            pass(stage.draws);
+            begin(stage);
+            steps += stage.steps + play(20000);
+            // A fight drawn out goes to the side with more health left, its foe down as any other
+            const down = over === 1 || (over === 3 && !stage.hard && share(0, nA) > share(nA, nF));
+            if (down && S.more) gain(seats[nA].f);
+            if (down || (over === 3 && stage.passes)) continue;
+            won = 0;
+            far = Math.min(1, Math.max(0, (stage.at + (1 - share(nA, nF))) / course.nodes));
+            break;
+          }
+          out[o] = won; out[o + 1] = won ? share(0, nA) : far; out[o + 2] = steps; out[o + 3] = ties; out[o + 4] = turn;
         }
-        out[o] = won; out[o + 1] = won ? share(0, nA) : far; out[o + 2] = steps; out[o + 3] = ties; out[o + 4] = turn;
-      }
-      trip = null;
+      } finally { trip = null; }
       return out;
     }
     btCore.like = like;

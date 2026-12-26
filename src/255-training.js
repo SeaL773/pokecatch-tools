@@ -422,13 +422,12 @@
     const hand = now.map((s) => { const sig = trySig([s]); return (of.get(s.mon.uid) || []).find((u) => names[u] === sig); }), begin = [fill(from), fill(now.map((s) => s.mon.uid)), hand.includes(undefined) ? [] : hand];
     const hunt = async (tried, starts = begin, held = tryHave) => {
       const value = [], stat = [], legend = [], stats = core ? null : btStats(tried.map((u) => ({ mon: { ...mons.get(names[u]), uid: u } })), f);
-      let slice = Date.now();
       for (const u of tried) {
         const m = mons.get(names[u]), b = core?.box[core.place(m)];
         value[u] = +btParts(btAtTier(f, m), foes).value || 0;
         stat[u] = b ? b.hp / 3 + b.atk + b.def + b.spa + b.spd + b.spe : stats.get(u);
         legend[u] = !!NS.Game.isLegend(m.id);
-        if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); }
+        if (btDue()) await btYield();
       }
       const those = new Set(tried), ways = new Map([...of.values()].map((own) => [own, own.filter((u) => those.has(u))]));
       return btHunt(field, {

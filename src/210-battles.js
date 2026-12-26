@@ -700,6 +700,7 @@
   async function btTowerSearch(f, job) {
     const G = NS.Game, base = btTowerPlain(), t0 = btClock(), under = G.S.tower?.run?.week === f.week;
     const bans = under ? null : btTowerBans(base);
+    // Counted apart from the turns btFloorRun gives (btDue): so one follows each run, as the next starts with a long piece
     let slice = Date.now();
     const series = async (fresh, until, state = base, min = BT_TOWER_MIN, max = BT_TOWER_RUNS) => {
       const rs = [];

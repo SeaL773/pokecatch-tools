@@ -292,8 +292,9 @@
       } catch (e) { if (job.stop || quick()) throw e; return null; }
     };
     // Played on runs not used to pick: the runs won and how close the others come; for the Candy Factory the floor
-    // reached on average and at best
-    const final = (team) => play.final(team, nf);
+    // reached on average and at best. extra: a team more than reckoned (finals), one played before taking no more runs
+    const shown = new Set(), final = (team) => { shown.add(team.join()); return play.final(team, nf); };
+    const extra = (team) => { if (!shown.has(team.join())) job.total += nf; return final(team); };
     let top = null;
     if (quick()) {
       nf = BT_CORE_FINAL;
@@ -338,8 +339,7 @@
     for (let i = 0; i < top.uids.length; i++) {
       const s = copyOf(top.uids[i], top.uids), team = s && top.uids.map((u, j) => (j === i ? s : u));
       if (!team || !btFits(f, team, box) || costOf(team) > costOf(top.uids)) continue;
-      job.total += nf;
-      const alt = await final(team);
+      const alt = await extra(team);
       if (level(alt, top)) top = alt;
     }
     // A friend's Pokémon makes way for yours that does as well on these runs: the one of its kind, or the strongest
@@ -347,8 +347,7 @@
       if (!mons.get(u)?.lent) continue;
       const kin = G.speciesOf(mons.get(u)), mine = pool.filter((p) => !p.mon.lent && !p.out && !top.uids.includes(p.mon.uid)).sort((a, b) => (G.speciesOf(b.mon) === kin) - (G.speciesOf(a.mon) === kin));
       const teams = mine.map((p) => top.uids.map((x, j) => (j === i ? p.mon.uid : x))).filter((team) => btFits(f, team, box)).slice(0, BT_KEEP);
-      job.total += teams.length * nf;
-      for (const team of teams) { const alt = await final(team); if (level(alt, top)) { top = alt; break; } }
+      for (const team of teams) { const alt = await extra(team); if (level(alt, top)) { top = alt; break; } }
     }
     // Moves set aside for the best (btBanTry): a fight with one foe, played with your box as it is; not for the queue,
     // which puts teams in without them. Offered, the team shows its chance without them on the same fresh runs as the
@@ -356,7 +355,11 @@
     if (base && !box && !cost && !use.home && !use.after && btBanFight(f) && top.wins <= nf - BT_BAN_GAIN * nf) {
       const x = await btBanTry(f, job, base, mons, top.uids, nf, clock, top.wins, kept.laid);
       if (x) {
-        if (cur) cur = { ...(cur.uids.join() === top.uids.join() ? x.plain : await play.final(cur.uids, x.plain.n, BT_BAN_FRESH)), won: cur.won, held };
+        if (cur) {
+          const same = cur.uids.join() === top.uids.join();
+          if (!same) job.total += x.plain.n;
+          cur = { ...(same ? x.plain : await play.final(cur.uids, x.plain.n, BT_BAN_FRESH)), won: cur.won, held };
+        }
         top = { ...x.plain, won: top.won, ban: x.ban };
       }
     }

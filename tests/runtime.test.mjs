@@ -8454,6 +8454,29 @@ test('battles: moves set aside for the best team are offered when it wins more w
   assert.equal(lucky.best.ban, undefined);
   assert.deepEqual([lucky.best.wins, lucky.best.n], [30, 60]);
 });
+test('battles: the runs a search tells it takes are those it plays, whether a cut of moves is kept, kept and not offered, or none is, and with one of yours taking the place of a borrowed one', async () => {
+  // Whether bans are offered, and the runs told less those played
+  const ends = async (g) => {
+    g.run('globalThis.asked = { runs: 0, stop: false }');
+    let r = null;
+    g.run('btSearch(btFights()[0], asked)').then((x) => { r = x; });
+    for (let i = 0; i < 2000 && !r; i++) {
+      await new Promise((resolve) => setImmediate(resolve));
+      for (const [id, t] of [...g.timers]) { g.timers.delete(id); t.fn(); }
+    }
+    return [!!r.best.ban, g.run('asked.total - asked.runs')];
+  };
+  assert.deepEqual(await ends(banGame(() => 0)), [false, 0], 'none kept');
+  assert.deepEqual(await ends(banGame((seed) => (seed < 2000 ? 30 : 0))), [false, 0], 'kept, not offered');
+  assert.deepEqual(await ends(banGame(() => 30)), [true, 0], 'offered');
+  // The team in place, another than the best, is played beside it on the fresh runs too
+  const g = banGame(() => 30);
+  g.state.eventTeams = { 'zone:145': ['f1', 'f2'] };
+  assert.deepEqual(await ends(g), [true, 0], 'offered, with a team in place');
+  const lent = lentMon(100), h = battleGame({ mons: [...fillers(), { uid: 'own', id: 381, level: 100, power: 100 }], need: () => 140, zoneTeam: [lent.uid, 'f1', 'f2', 'f3', 'f4', 'f5'] });
+  h.state.fl = { used: {}, copies: { [lent.uid]: lent } };
+  assert.deepEqual(await ends(h), [false, 0], 'the first of yours tried does as well');
+});
 test('battles: bans are offered only when clearly better on the fresh runs and by five of them at least', async () => {
   // Past the shown runs, slash banned wins some even runs the team without loses, and loses some odd ones it wins
   const offered = async (won, lost) => !!(await battleOf(banGame((seed) => (seed < 2000 ? 30 : seed % 2 ? (seed < 2000 + 2 * lost ? -30 : 0) : seed < 2000 + 2 * won ? 30 : 0)))).best.ban;

@@ -9323,6 +9323,7 @@
   async function btTowerSearch(f, job) {
     const G = NS.Game, base = btTowerPlain(), t0 = btClock(), under = G.S.tower?.run?.week === f.week;
     const bans = under ? null : btTowerBans(base);
+    // Counted apart from the turns btFloorRun gives (btDue): so one follows each run, as the next starts with a long piece
     let slice = Date.now();
     const series = async (fresh, until, state = base, min = BT_TOWER_MIN, max = BT_TOWER_RUNS) => {
       const rs = [];
@@ -9694,8 +9695,9 @@
       } catch (e) { if (job.stop || quick()) throw e; return null; }
     };
     // Played on runs not used to pick: the runs won and how close the others come; for the Candy Factory the floor
-    // reached on average and at best
-    const final = (team) => play.final(team, nf);
+    // reached on average and at best. extra: a team more than reckoned (finals), one played before taking no more runs
+    const shown = new Set(), final = (team) => { shown.add(team.join()); return play.final(team, nf); };
+    const extra = (team) => { if (!shown.has(team.join())) job.total += nf; return final(team); };
     let top = null;
     if (quick()) {
       nf = BT_CORE_FINAL;
@@ -9740,8 +9742,7 @@
     for (let i = 0; i < top.uids.length; i++) {
       const s = copyOf(top.uids[i], top.uids), team = s && top.uids.map((u, j) => (j === i ? s : u));
       if (!team || !btFits(f, team, box) || costOf(team) > costOf(top.uids)) continue;
-      job.total += nf;
-      const alt = await final(team);
+      const alt = await extra(team);
       if (level(alt, top)) top = alt;
     }
     // A friend's Pokémon makes way for yours that does as well on these runs: the one of its kind, or the strongest
@@ -9749,8 +9750,7 @@
       if (!mons.get(u)?.lent) continue;
       const kin = G.speciesOf(mons.get(u)), mine = pool.filter((p) => !p.mon.lent && !p.out && !top.uids.includes(p.mon.uid)).sort((a, b) => (G.speciesOf(b.mon) === kin) - (G.speciesOf(a.mon) === kin));
       const teams = mine.map((p) => top.uids.map((x, j) => (j === i ? p.mon.uid : x))).filter((team) => btFits(f, team, box)).slice(0, BT_KEEP);
-      job.total += teams.length * nf;
-      for (const team of teams) { const alt = await final(team); if (level(alt, top)) { top = alt; break; } }
+      for (const team of teams) { const alt = await extra(team); if (level(alt, top)) { top = alt; break; } }
     }
     // Moves set aside for the best (btBanTry): a fight with one foe, played with your box as it is; not for the queue,
     // which puts teams in without them. Offered, the team shows its chance without them on the same fresh runs as the
@@ -9758,7 +9758,11 @@
     if (base && !box && !cost && !use.home && !use.after && btBanFight(f) && top.wins <= nf - BT_BAN_GAIN * nf) {
       const x = await btBanTry(f, job, base, mons, top.uids, nf, clock, top.wins, kept.laid);
       if (x) {
-        if (cur) cur = { ...(cur.uids.join() === top.uids.join() ? x.plain : await play.final(cur.uids, x.plain.n, BT_BAN_FRESH)), won: cur.won, held };
+        if (cur) {
+          const same = cur.uids.join() === top.uids.join();
+          if (!same) job.total += x.plain.n;
+          cur = { ...(same ? x.plain : await play.final(cur.uids, x.plain.n, BT_BAN_FRESH)), won: cur.won, held };
+        }
         top = { ...x.plain, won: top.won, ban: x.ban };
       }
     }
@@ -10181,10 +10185,12 @@
     function sureOf(p, c) {
       const M = p.a.moves, list = [];
       for (let i = 0; i < p.a.n; i++) if (p.eff[i] !== 0) list.push([i, Math.max(1, Math.floor(damage(p, c, i, M[i].lo) * 0.85))]);
-      c.top = 0;
-      const some = list.sort(([x], [y]) => M[y].acc - M[x].acc || M[y].p - M[x].p).filter(([, dmg]) => dmg > c.top && (c.top = dmg));
+      let top = 0;
+      const some = list.sort(([x], [y]) => M[y].acc - M[x].acc || M[y].p - M[x].p).filter(([, dmg]) => dmg > top && (top = dmg));
       c.sure = some.map(([i]) => blowOf(p, c, i));
       c.least = Int32Array.from(some, ([, dmg]) => dmg);
+      // Last, as it tells that the two before it are there
+      c.top = top;
     }
     // What a legend strikes back with: its own counter, or its weakest move of another type than its own (moveFor), or
     // in some zones (mid) its middling one of its own (midMove)
@@ -10613,37 +10619,39 @@
       trip = trips.get(course) || lay(course);
       tally = sums;
       nA = list.length;
-      for (let i = 0; i < MOST; i++) seats[i].mine = +(i < nA);
-      for (let i = 0; i < nA; i++) seats[i].own = yours(list[i]);
-      // As many hits as fill the rage
-      const each = TEAM / (RAGE_TEAM && nA ? Math.min(TEAM, nA) : TEAM);
-      fills = 0;
-      for (let rage = 0; rage < RAGE - 1e-9; rage += each) fills++;
-      for (let r = 0; r < n; r++, o += 5) {
-        for (let i = 0; i < 4; i++) state[i] = dice[4 * r + i];
-        used = DRAWS;
-        ties = 0;
-        for (let i = 0; i < nA; i++) { const x = seats[i]; x.f = x.own; x.full = x.f.hp; x.sure = x.lock = 0; xp[i] = x.f.raw.xp; }
-        heal();
-        let steps = 0, won = 1, far = 0;
-        kos = course.ko;
-        for (let i = 0; i < trip.stages.length; i++) {
-          const stage = trip.stages[i];
-          if (stage.heal) heal();
-          pass(stage.draws);
-          begin(stage);
-          steps += stage.steps + play(20000);
-          // A fight drawn out goes to the side with more health left, its foe down as any other
-          const down = over === 1 || (over === 3 && !stage.hard && share(0, nA) > share(nA, nF));
-          if (down && S.more) gain(seats[nA].f);
-          if (down || (over === 3 && stage.passes)) continue;
-          won = 0;
-          far = Math.min(1, Math.max(0, (stage.at + (1 - share(nA, nF))) / course.nodes));
-          break;
+      // The course is let go of after the runs, one that fails too: the core is kept, and would keep all known of it
+      try {
+        for (let i = 0; i < MOST; i++) seats[i].mine = +(i < nA);
+        for (let i = 0; i < nA; i++) seats[i].own = yours(list[i]);
+        // As many hits as fill the rage
+        const each = TEAM / (RAGE_TEAM && nA ? Math.min(TEAM, nA) : TEAM);
+        fills = 0;
+        for (let rage = 0; rage < RAGE - 1e-9; rage += each) fills++;
+        for (let r = 0; r < n; r++, o += 5) {
+          for (let i = 0; i < 4; i++) state[i] = dice[4 * r + i];
+          used = DRAWS;
+          ties = 0;
+          for (let i = 0; i < nA; i++) { const x = seats[i]; x.f = x.own; x.full = x.f.hp; x.sure = x.lock = 0; xp[i] = x.f.raw.xp; }
+          heal();
+          let steps = 0, won = 1, far = 0;
+          kos = course.ko;
+          for (let i = 0; i < trip.stages.length; i++) {
+            const stage = trip.stages[i];
+            if (stage.heal) heal();
+            pass(stage.draws);
+            begin(stage);
+            steps += stage.steps + play(20000);
+            // A fight drawn out goes to the side with more health left, its foe down as any other
+            const down = over === 1 || (over === 3 && !stage.hard && share(0, nA) > share(nA, nF));
+            if (down && S.more) gain(seats[nA].f);
+            if (down || (over === 3 && stage.passes)) continue;
+            won = 0;
+            far = Math.min(1, Math.max(0, (stage.at + (1 - share(nA, nF))) / course.nodes));
+            break;
+          }
+          out[o] = won; out[o + 1] = won ? share(0, nA) : far; out[o + 2] = steps; out[o + 3] = ties; out[o + 4] = turn;
         }
-        out[o] = won; out[o + 1] = won ? share(0, nA) : far; out[o + 2] = steps; out[o + 3] = ties; out[o + 4] = turn;
-      }
-      trip = null;
+      } finally { trip = null; }
       return out;
     }
     btCore.like = like;
@@ -12219,7 +12227,8 @@
     const ways = team.map((u) => { const m = mons.get(u); return [u, m && !m.lent ? btBanWays(f, m, own(u)) : []]; });
     const tries = ways.reduce((s, [, w]) => s + w.length, 0);
     if (!tries) return null;
-    job.total = job.runs + (tries + 4) * nf;
+    // The runs of the cuts alone, until one is kept
+    job.total = job.runs + tries * nf;
     // Each set of cuts on a player of its own, as a player keeps a team's runs whatever its Pokémon hold
     const final = (cut, from, n = nf) => {
       const held = new Map(mons);
@@ -12236,8 +12245,11 @@
       }
       if (pick && pick.n >= now + BT_BAN_GAIN * nf) { cut = pick.c; now = pick.n; }
     }
-    if (!Object.keys(cut).length) return null;
-    const n = 2 * nf, fresh = await final(cut, BT_BAN_FRESH, n), plain = await final({}, BT_BAN_FRESH, n);
+    // Less than reckoned where the time ran out
+    const n = 2 * nf, some = Object.keys(cut).length > 0;
+    job.total = job.runs + (some ? 2 * n : 0);
+    if (!some) return null;
+    const fresh = await final(cut, BT_BAN_FRESH, n), plain = await final({}, BT_BAN_FRESH, n);
     if (fresh.wins < plain.wins + BT_BAN_LEAST * n || !btClear(fresh, plain)) return null;
     const bans = Object.fromEntries(Object.entries(cut).map(([u, w]) => [u, { ban: [...new Set([...own(u), ...w.ban])], cut: w.ban, k: w.k, keep: w.keep }]));
     return { ban: { bans, wins: fresh.wins, n }, plain };
@@ -12465,7 +12477,6 @@
     const BB = NS.BlocBoss, pool = await btPool(f, btFoes(f), job), size = Math.min(btSize(f), pool.length), now = btTeamNow(f);
     if (!size) return { none: true, at: Date.now() };
     const done = new Map();
-    let slice = Date.now();
     const play = async (team) => {
       const key = team.join();
       if (!done.has(key)) {
@@ -12473,7 +12484,7 @@
         const r = BB.plan(team.map(btMon), f.day);
         done.set(key, { uids: team, step: r.step, pct: r.pct, dmg: r.dmg, items: r.items || {} });
         job.runs++;
-        if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); }
+        if (btDue()) await btYield();
       }
       return done.get(key);
     };
@@ -12619,7 +12630,6 @@
     const saveOf = (t) => ({ ...base, mons: btTeamMons(base, mons, t.mine), team: [...t.mine], road: null, muted: true, eventTeams: { [f.team]: [...t.mine, ...t.lent] }, fl: { ...base.fl, copies: lentTo(t.lent) } });
     const keyOf = (t) => [t.mine, t.lent].map((us) => [...us].sort().join()).join('|');
     const runs = new Map();
-    let slice = Date.now();
     const play = async (t, from, n) => {
       const key = keyOf(t), rs = runs.get(key) || runs.set(key, []).get(key);
       let state = null;
@@ -12630,7 +12640,7 @@
         rs[i] = btTrial(f.kind, (s, use) => btRaidTrial(f, s, i, clock, use), () => JSON.parse(state));
         if (!rs[i]) throw new Error('the raid would not start');
         job.runs++;
-        if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); }
+        if (btDue()) await btYield();
       }
       return rs.slice(from, from + n);
     };
@@ -13419,13 +13429,12 @@
     const hand = now.map((s) => { const sig = trySig([s]); return (of.get(s.mon.uid) || []).find((u) => names[u] === sig); }), begin = [fill(from), fill(now.map((s) => s.mon.uid)), hand.includes(undefined) ? [] : hand];
     const hunt = async (tried, starts = begin, held = tryHave) => {
       const value = [], stat = [], legend = [], stats = core ? null : btStats(tried.map((u) => ({ mon: { ...mons.get(names[u]), uid: u } })), f);
-      let slice = Date.now();
       for (const u of tried) {
         const m = mons.get(names[u]), b = core?.box[core.place(m)];
         value[u] = +btParts(btAtTier(f, m), foes).value || 0;
         stat[u] = b ? b.hp / 3 + b.atk + b.def + b.spa + b.spd + b.spe : stats.get(u);
         legend[u] = !!NS.Game.isLegend(m.id);
-        if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); }
+        if (btDue()) await btYield();
       }
       const those = new Set(tried), ways = new Map([...of.values()].map((own) => [own, own.filter((u) => those.has(u))]));
       return btHunt(field, {

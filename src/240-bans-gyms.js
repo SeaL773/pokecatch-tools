@@ -40,7 +40,8 @@
     const ways = team.map((u) => { const m = mons.get(u); return [u, m && !m.lent ? btBanWays(f, m, own(u)) : []]; });
     const tries = ways.reduce((s, [, w]) => s + w.length, 0);
     if (!tries) return null;
-    job.total = job.runs + (tries + 4) * nf;
+    // The runs of the cuts alone, until one is kept
+    job.total = job.runs + tries * nf;
     // Each set of cuts on a player of its own, as a player keeps a team's runs whatever its Pokémon hold
     const final = (cut, from, n = nf) => {
       const held = new Map(mons);
@@ -57,8 +58,11 @@
       }
       if (pick && pick.n >= now + BT_BAN_GAIN * nf) { cut = pick.c; now = pick.n; }
     }
-    if (!Object.keys(cut).length) return null;
-    const n = 2 * nf, fresh = await final(cut, BT_BAN_FRESH, n), plain = await final({}, BT_BAN_FRESH, n);
+    // Less than reckoned where the time ran out
+    const n = 2 * nf, some = Object.keys(cut).length > 0;
+    job.total = job.runs + (some ? 2 * n : 0);
+    if (!some) return null;
+    const fresh = await final(cut, BT_BAN_FRESH, n), plain = await final({}, BT_BAN_FRESH, n);
     if (fresh.wins < plain.wins + BT_BAN_LEAST * n || !btClear(fresh, plain)) return null;
     const bans = Object.fromEntries(Object.entries(cut).map(([u, w]) => [u, { ban: [...new Set([...own(u), ...w.ban])], cut: w.ban, k: w.k, keep: w.keep }]));
     return { ban: { bans, wins: fresh.wins, n }, plain };
