@@ -506,7 +506,7 @@
       zoneDrops: (names, n) => `${names ? `队伍里的${names}` : `队伍里有 ${n} 只`}现在上不了场（不在电脑里，或这个地区不让上），一进区域游戏就会把它们移出队伍`,
       zoneBare: '区域没单独配队，进去会用主队伍', zoneDropsFix: '；队列会先模拟，胜率够就换上能上场的最佳队伍再进', zoneDropsAside: (why) => `；${why}，这一小时先不去`,
       howGift: (p) => `剧情赠送 · ${p}`, howEgg: (p) => `剧情赠蛋 · ${p}`, howFossil: (i, p) => `复活${i} · ${p}`,
-      howDrop: (p, c) => `路线拾获的蛋 · ${p}${c ? ` · ${c}` : ''}`, howAfter: (b) => `获得${b}后`, howEggs: (n) => `培育屋孵化 ${n} 个蛋`,
+      howDrop: (p, c, shiny) => `路线拾获的${shiny ? '异色' : ''}蛋 · ${p}${c ? ` · ${c}` : ''}`, howAfter: (b) => `获得${b}后`, howEggs: (n) => `培育屋孵化 ${n} 个蛋`, howTeam: (n) => `队伍中带着${n}`,
       howTrade: (p, n) => `交换 · ${p} · 以${n}交换`, howCasino: (c, n) => `${c} · ${n} 代币`,
       howLays: (n) => `培育屋：${n}产的蛋`, howFamily: (n) => `培育屋：${n}一族产的蛋`, howHatch: (n, w) => `培育屋孵化${n}的蛋 · 点孵化时培育屋公园${w}`,
       howHoney: '甜甜蜜树 · 每日更换地点', howDaily: '每日在不同地点出现', howPlate: (p) => `在阿尔宙斯详情页交予${p}`,
@@ -721,7 +721,7 @@
       otDone: (at) => `${at} 会被接受`,
       otCap: (at) => `${at} 次数用完，会退回`,
       otBack: (at) => `${at} 没人接，到期退回`,
-      otTip: '交换的结果在挂出时就由游戏定好了',
+      otTip: '交换的结果在挂出时就由游戏定好了', otMyst: '按你现在有的异色算出；之后再得到同稀有度的异色，结果可能会变',
       otTips: { cap: '那时这档今天的异色交换已用完：连同手续费退回，不算次数', back: '没有训练家会接：到期连同手续费退回，不算次数。今天挂的异色在那之前占着今天的一次异色交换；撤回能空出来，但手续费不退' },
       otAsk: '接受率',
       otAskTip: '挂出后训练家按需求隔一阵来看一次，每次有一定概率接下，看得越多概率越低；市场越热闹（每小时一换，人人相同）来得越勤。需求高的一定有人接。没人接的话，到期连同手续费退回。同种同级的这种异色你有好几只时，给出它们的范围。后面是今后 24 小时里最适合挂出的时间',
@@ -915,7 +915,7 @@
       zoneDrops: (names, n) => `${names || `${n} Pokémon`} in its team can’t go in now (not in your PC, or kept out of this region), and going in would drop them from the team for good`,
       zoneBare: 'The zone has no team of its own, so going in would send your main team', zoneDropsFix: '; the queue first works out the best team that can go in, and puts it in when it wins often enough', zoneDropsAside: (why) => `; ${why}, so not this hour`,
       howGift: (p) => `Story gift · ${p}`, howEgg: (p) => `Story egg · ${p}`, howFossil: (i, p) => `Revive the ${i} · ${p}`,
-      howDrop: (p, c) => `Egg found on a route · ${p}${c ? ` · ${c}` : ''}`, howAfter: (b) => `after ${b}`, howEggs: (n) => `hatch ${n} eggs at the daycare`,
+      howDrop: (p, c, shiny) => `${shiny ? 'Shiny egg' : 'Egg'} found on a route · ${p}${c ? ` · ${c}` : ''}`, howAfter: (b) => `after ${b}`, howEggs: (n) => `hatch ${n} eggs at the daycare`, howTeam: (n) => `with ${n} in your team`,
       howTrade: (p, n) => `Trade · ${p} · for your ${n}`, howCasino: (c, n) => `${c} · ${n} coins`,
       howLays: (n) => `Daycare: an egg laid by ${n}`, howFamily: (n) => `Daycare: ${n} family egg`, howHatch: (n, w) => `Hatch a ${n} egg at the daycare · ${w} at the Day-Care Park when you tap to hatch`,
       howHoney: 'Honey trees · a different place each day', howDaily: 'Appears in a different place each day', howPlate: (p) => `Give an Arceus the ${p} · from its page`,
@@ -1130,7 +1130,7 @@
       otDone: (at) => `Accepted at ${at}`,
       otCap: (at) => `Back at ${at}: trades used up`,
       otBack: (at) => `Back at ${at}: no taker`,
-      otTip: 'The game sets how a trade ends as you post it',
+      otTip: 'The game sets how a trade ends as you post it', otMyst: 'Worked out from the shinies you have now; getting another of its rarity may change it',
       otTips: { cap: "Today's shiny trades of its rarity will be used up by then: it comes back with its fee, not counted", back: "No trainer will take it: it comes back with its fee as it expires, not counted. Posted today, a shiny holds one of today's shiny trades until then; withdrawing it frees that, but its fee is not paid back" },
       otAsk: 'Chance',
       otAskTip: "Once posted, trainers come by now and then as its demand sets, each with some chance to take it, lower the more have come; the busier the market (it changes every hour, the same for everyone), the more often. One in high demand is always taken. Nobody takes it: it comes back with its fee as it expires. Holding several such shinies of this level, you get their range. After it, the best hour of the next 24 to post at",
@@ -2029,10 +2029,12 @@
     return { ch: adv.chapter, nodes, cur: Math.max(0, adv.node | 0), last, extra: extraFor(nodes), wants, wanted, missing: wants.length > 0 && last < 0 };
   }
   const findText = (f) => { const name = tr(itemName(f.item)); return f.upTo ? T().findHave(name, +NS.Game.S?.items?.[f.item] || 0, f.upTo) : name; };
-  function lootName([k, v]) {
-    const id = +(/^egg:(\d+)/.exec(k)?.[1] ?? 0);
-    return id ? T().lootEgg(rawName(id), !!v?.shiny && !(v.plain && NS.Game.lacksPlain?.(id))) : tr(itemName(k));
+  const lootEggId = (k) => +(/^egg:(\d+)/.exec(k)?.[1] ?? 0);
+  function lootEggShiny(k, v) {
+    const got = ADV()?.gifts?.[k];
+    return !!v?.shiny && !(got ? got === 'plain' : v.plain && NS.Game.lacksPlain?.(lootEggId(k)));
   }
+  const lootName = ([k, v]) => (lootEggId(k) ? T().lootEgg(rawName(lootEggId(k)), lootEggShiny(k, v)) : tr(itemName(k)));
   const lootText = ([k, v]) => `${lootName([k, v])} ${Math.round((typeof v === 'number' ? v : +v?.p || 0) * 1000) / 10}%`;
   const wantText = (wants) => wants.flatMap((w) => (w.quest ? [findText(w.quest)] : w.loot.map(lootName))).join(' / ');
 
@@ -2251,7 +2253,7 @@
       } else give(gift);
       if (s.kind === 'egg') for (const id of [].concat(s.id)) add(id, { k: 'egg', ch, s, once: s.once, choices: [].concat(s.id) });
       if (s.kind === 'trade') for (const [item, id] of s.offers || []) add(id, { k: 'fossil', ch, s, item });
-      if (s.kind === 'route') for (const [key, e] of Object.entries(s.loot || {})) { const m = /^egg:(\d+)$/.exec(key); if (m && e) add(+m[1], { k: 'drop', ch, s, e, once: key, badge: e.badge }); }
+      if (s.kind === 'route') for (const [key, e] of Object.entries(s.loot || {})) { const id = lootEggId(key); if (id && e) add(id, { k: 'drop', ch, s, e, once: key, badge: e.badge }); }
     }));
     for (const [place, list] of Object.entries(NS.STORY.TOWN_TRADES || {})) {
       const ch = CH.findIndex((c) => c?.steps?.some((s) => s.kind === 'heal' && s.name === place));
@@ -2287,7 +2289,7 @@
     return map;
   }
   function howOf(id) {
-    const list = [...(howIndex().get(id) || [])], later = laterIndex().get(id);
+    const list = (howIndex().get(id) || []).filter((h) => !h.e?.after || NS.Game.S.dex?.[h.e.after]), later = laterIndex().get(id);
     if (later) list.push(later);
     const C = NS.CONFIG || {}, base = NS.FORMS?.baseOf?.(id) ?? id, form = (NS.FORMS?.LIST || []).find((f) => f.id === id);
     const honey = (C.DAILY_SPOTS || []).filter((d) => d.honey);
@@ -15142,8 +15144,8 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
   function worldEnds(now = Date.now()) {
     const S = NS.Game.S, W = NS.WorldTrade, caps = W.caps(), today = parisDay(now), outs = S.worldOuts || [];
     const used = S.worldReset1912 && S.worldDay?.d === today ? S.worldDay.ns : [0, 0, 0];
-    const left = new Map(), ends = new Map(), at = new Map(outs.map((o) => [o, takenAt(o)]));
-    for (const o of outs) if (!at.get(o)) ends.set(o.id, { at: o.expires, end: 'back' });
+    const left = new Map(), ends = new Map(), at = new Map(outs.map((o) => [o, takenAt(o)])), open = (o) => o.myst && !o.ready && !o.no && { myst: true };
+    for (const o of outs) if (!at.get(o)) ends.set(o.id, { at: o.expires, end: 'back', ...open(o) });
     for (const o of outs.filter((x) => at.get(x)).sort((a, b) => at.get(a) - at.get(b))) {
       const ready = at.get(o);
       let end = 'done';
@@ -15154,7 +15156,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
         end = n <= 0 ? 'cap' : 'done';
         left.set(key, end === 'cap' ? n : n - 1);
       }
-      ends.set(o.id, { at: ready, end });
+      ends.set(o.id, { at: ready, end, ...open(o) });
     }
     return ends;
   }
@@ -15250,7 +15252,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
       el.dataset.state = state;
       el.className = `cc-ot cc-ot-${end.end}`;
       const t = T();
-      el.title = t.otTips[end.end] ? `${t.otTip}\n${t.otTips[end.end]}` : t.otTip;
+      el.title = [end.myst ? t.otMyst : t.otTip, t.otTips[end.end]].filter(Boolean).join('\n');
       el.textContent = worldEndText(end);
     }
     const dem = document.querySelector('.ot-dlg .dc-facts .ot-dem:not(.d0)'), dlg = dem?.closest('.ot-dlg');
@@ -15648,7 +15650,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
       case 'gift': return t.howGift(at());
       case 'egg': return t.howEgg(at());
       case 'fossil': return t.howFossil(itemName(h.item), at());
-      case 'drop': return t.howDrop(at(), [h.e.badge && t.howAfter(tr(h.e.badge)), h.e.eggs && t.howEggs(h.e.eggs), h.e.skies?.map((k) => cond(k).name).join(' / ')].filter(Boolean).join(' · '));
+      case 'drop': return t.howDrop(at(), [h.e.badge && t.howAfter(tr(h.e.badge)), h.e.eggs && t.howEggs(h.e.eggs), h.e.team && t.howTeam(h.e.team.map(rawName).join(' / ')), h.e.skies?.map((k) => cond(k).name).join(' / ')].filter(Boolean).join(' · '), lootEggShiny(h.once, h.e));
       case 'trade': return t.howTrade(tr(h.place), rawName(h.give));
       case 'casino': return t.howCasino(tr(h.name), h.price);
       case 'lays': return t.howLays(rawName(h.from));

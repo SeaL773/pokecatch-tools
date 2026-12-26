@@ -335,12 +335,16 @@
   }
   // The set item a step finds, a quest find's with how many of those it takes are held
   const findText = (f) => { const name = tr(itemName(f.item)); return f.upTo ? T().findHave(name, +NS.Game.S?.items?.[f.item] || 0, f.upTo) : name; };
-  // A loot's name, an egg's after the species it holds (egg:ID, a second one's egg:ID:shiny), and with its chance on
-  // taking the item step. An egg fixed shiny comes plain instead (plain) while each of that species you have is shiny
-  function lootName([k, v]) {
-    const id = +(/^egg:(\d+)/.exec(k)?.[1] ?? 0);
-    return id ? T().lootEgg(rawName(id), !!v?.shiny && !(v.plain && NS.Game.lacksPlain?.(id))) : tr(itemName(k));
+  // The species in an egg a route holds, by its loot key (egg:ID, a second one's egg:ID:shiny), 0 for another loot; and
+  // whether it is a shiny one: fixed so, but plain instead (plain) while each of that species you have is shiny, and
+  // once given as the save tells
+  const lootEggId = (k) => +(/^egg:(\d+)/.exec(k)?.[1] ?? 0);
+  function lootEggShiny(k, v) {
+    const got = ADV()?.gifts?.[k];
+    return !!v?.shiny && !(got ? got === 'plain' : v.plain && NS.Game.lacksPlain?.(lootEggId(k)));
   }
+  // A loot's name, an egg's after its species, and with its chance on taking the item step
+  const lootName = ([k, v]) => (lootEggId(k) ? T().lootEgg(rawName(lootEggId(k)), lootEggShiny(k, v)) : tr(itemName(k)));
   const lootText = ([k, v]) => `${lootName([k, v])} ${Math.round((typeof v === 'number' ? v : +v?.p || 0) * 1000) / 10}%`;
   // A chapter's special items still to get, by name: a quest find's with how many are held
   const wantText = (wants) => wants.flatMap((w) => (w.quest ? [findText(w.quest)] : w.loot.map(lootName))).join(' / ');

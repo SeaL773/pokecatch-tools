@@ -56,7 +56,7 @@
       case 'gift': return t.howGift(at());
       case 'egg': return t.howEgg(at());
       case 'fossil': return t.howFossil(itemName(h.item), at());
-      case 'drop': return t.howDrop(at(), [h.e.badge && t.howAfter(tr(h.e.badge)), h.e.eggs && t.howEggs(h.e.eggs), h.e.skies?.map((k) => cond(k).name).join(' / ')].filter(Boolean).join(' · '));
+      case 'drop': return t.howDrop(at(), [h.e.badge && t.howAfter(tr(h.e.badge)), h.e.eggs && t.howEggs(h.e.eggs), h.e.team && t.howTeam(h.e.team.map(rawName).join(' / ')), h.e.skies?.map((k) => cond(k).name).join(' / ')].filter(Boolean).join(' · '), lootEggShiny(h.once, h.e));
       case 'trade': return t.howTrade(tr(h.place), rawName(h.give));
       case 'casino': return t.howCasino(tr(h.name), h.price);
       case 'lays': return t.howLays(rawName(h.from));

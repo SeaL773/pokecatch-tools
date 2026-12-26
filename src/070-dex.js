@@ -158,7 +158,7 @@
       } else give(gift);
       if (s.kind === 'egg') for (const id of [].concat(s.id)) add(id, { k: 'egg', ch, s, once: s.once, choices: [].concat(s.id) });
       if (s.kind === 'trade') for (const [item, id] of s.offers || []) add(id, { k: 'fossil', ch, s, item });
-      if (s.kind === 'route') for (const [key, e] of Object.entries(s.loot || {})) { const m = /^egg:(\d+)$/.exec(key); if (m && e) add(+m[1], { k: 'drop', ch, s, e, once: key, badge: e.badge }); }
+      if (s.kind === 'route') for (const [key, e] of Object.entries(s.loot || {})) { const id = lootEggId(key); if (id && e) add(id, { k: 'drop', ch, s, e, once: key, badge: e.badge }); }
     }));
     for (const [place, list] of Object.entries(NS.STORY.TOWN_TRADES || {})) {
       const ch = CH.findIndex((c) => c?.steps?.some((s) => s.kind === 'heal' && s.name === place));
@@ -199,7 +199,8 @@
     return map;
   }
   function howOf(id) {
-    const list = [...(howIndex().get(id) || [])], later = laterIndex().get(id);
+    // A second egg of a species (its loot's after) once the first was had: until then it is no way to it
+    const list = (howIndex().get(id) || []).filter((h) => !h.e?.after || NS.Game.S.dex?.[h.e.after]), later = laterIndex().get(id);
     if (later) list.push(later);
     const C = NS.CONFIG || {}, base = NS.FORMS?.baseOf?.(id) ?? id, form = (NS.FORMS?.LIST || []).find((f) => f.id === id);
     // A honey tree's pool, or since v0.6.24 its table for a weather (when: Cherrim's Sunshine Form in sun)

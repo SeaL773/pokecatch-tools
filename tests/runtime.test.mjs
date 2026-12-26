@@ -1086,6 +1086,25 @@ test('Pokédex: since v0.6.21 the Spiky-eared Pichu (PENSION.ONE_ONLY) comes fro
   assert.match(g.run('dexMethodText(howOf(17201)[0])'), /同色只能有一只，再孵出的转为经验/);
   assert.deepEqual(Array.from(g.run('howOf(490).map(h => h.k)')), ['unique']);
 });
+test('Pokédex: a second egg of a species (v0.6.34: Manaphy) is told once the first was yours, with whom it takes on your team, and as shiny or plain as it comes or came', () => {
+  const g = dexGame(), badge = 'Maître Sinnoh';
+  g.ns.STORY.CHAPTERS[0].steps.push({ kind: 'route', name: 'Chenal', wild: 0, loot: {
+    'egg:490': { p: 1, badge, eggs: 20 }, 'egg:490:shiny': { p: 1, sure: true, badge, after: 490, eggs: 100, team: [490], shiny: true, plain: 'an egg' },
+  } });
+  const ways = () => Array.from(g.run('howOf(490).map((h) => howText([h]))'));
+  assert.equal(ways().length, 1);
+  assert.match(ways()[0], /^路线拾获的蛋 · .*孵化 20 个蛋/);
+  g.state.dex[490] = { n: 1 }; g.adv.gifts = { 'egg:490': true };
+  assert.equal(ways().length, 2);
+  assert.match(ways()[0], new RegExp(`^路线拾获的异色蛋 · .*获得${badge}后 · 培育屋孵化 100 个蛋 · 队伍中带着${g.run('rawName(490)')} · `));
+  g.ns.Game.lacksPlain = (id) => id === 490;
+  assert.match(ways()[0], /^路线拾获的蛋 · .*孵化 100 个蛋/);
+  // Given: as it came, whatever you have now
+  const given = (as) => { g.adv.gifts['egg:490:shiny'] = as; return ways().find((x) => /孵化 100 个蛋/.test(x)); };
+  assert.match(given(true), /^路线拾获的异色蛋/);
+  g.ns.Game.lacksPlain = () => false;
+  assert.match(given('plain'), /^路线拾获的蛋/);
+});
 // Shapes copied from the game's own tables (Mega.DROPS/SPOTS/RANK_GEMS/TOWER_GEM/NURSE, MegaChapters.RAIDS, the Kalos
 // story's starter-branched stone gift and a calmed boss's reward) and the Coin Pusher's Alakazite with its medal counter.
 // Mega's, MegaRaid's and Tower's getters write the save.
@@ -11719,7 +11738,7 @@ test("trades: a shiny posted for a mystery one since v0.6.34 ends as the game's 
   g.run('mystPool = (mon) => [mon.id]');
   const before = JSON.stringify(g.state);
   assert.deepEqual(endsOf(g, at + 20 * MIN), {
-    'world-1': { at: at + 40 * MIN, end: 'done' }, 'world-2': { at: at + 180 * MIN, end: 'back' }, 'world-3': { at: at + 25 * MIN, end: 'done' },
+    'world-1': { at: at + 40 * MIN, end: 'done', myst: true }, 'world-2': { at: at + 180 * MIN, end: 'back', myst: true }, 'world-3': { at: at + 25 * MIN, end: 'done' },
   });
   assert.deepEqual(asked, [['world-1', at + 180 * MIN, [101]], ['world-2', at + 180 * MIN, [201]]]);
   assert.equal(JSON.stringify(g.state), before);

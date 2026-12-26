@@ -151,7 +151,7 @@
     el.innerHTML = tasteHTML(cardMon.id, m);
   }
 
-  // ---------- Trades: how each world offer ends, set by the game as it goes up ----------
+  // ---------- Trades: how each world offer ends ----------
   // The game's world trade (build 921f27e475: Screens.trade's Oa) sets an offer's end as it goes up. A normal one: when
   // a trainer takes it (ready; none when that comes after it expires). A shiny: ticks from when it went up (at), the
   // first t0 minutes on (tx when none) and then every tx, each over the market's speed in the hour it starts from
@@ -223,15 +223,16 @@
   }
   let parisDays = null;
   const parisDay = (ms) => (parisDays ||= new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' })).format(ms);
-  // Each world offer's end by its id, { at, end } with end 'done', 'cap' or 'back': the shinies taken settle in the
-  // order of their ready times, each that counts using one of its rarity's shiny trades left on the day it settles on.
+  // Each world offer's end by its id, { at, end } with end 'done', 'cap' or 'back', and myst for one that may still
+  // change (mystReady): the shinies taken settle in the order of their ready times, each that counts using one of its
+  // rarity's shiny trades left on the day it settles on.
   // The day's count is the save's as WorldTrade.day (which writes it) reads it: on this build that starts the day over
   // once (worldReset1912)
   function worldEnds(now = Date.now()) {
     const S = NS.Game.S, W = NS.WorldTrade, caps = W.caps(), today = parisDay(now), outs = S.worldOuts || [];
     const used = S.worldReset1912 && S.worldDay?.d === today ? S.worldDay.ns : [0, 0, 0];
-    const left = new Map(), ends = new Map(), at = new Map(outs.map((o) => [o, takenAt(o)]));
-    for (const o of outs) if (!at.get(o)) ends.set(o.id, { at: o.expires, end: 'back' });
+    const left = new Map(), ends = new Map(), at = new Map(outs.map((o) => [o, takenAt(o)])), open = (o) => o.myst && !o.ready && !o.no && { myst: true };
+    for (const o of outs) if (!at.get(o)) ends.set(o.id, { at: o.expires, end: 'back', ...open(o) });
     for (const o of outs.filter((x) => at.get(x)).sort((a, b) => at.get(a) - at.get(b))) {
       const ready = at.get(o);
       let end = 'done';
@@ -242,7 +243,7 @@
         end = n <= 0 ? 'cap' : 'done';
         left.set(key, end === 'cap' ? n : n - 1);
       }
-      ends.set(o.id, { at: ready, end });
+      ends.set(o.id, { at: ready, end, ...open(o) });
     }
     return ends;
   }
@@ -360,7 +361,7 @@
       el.dataset.state = state;
       el.className = `cc-ot cc-ot-${end.end}`;
       const t = T();
-      el.title = t.otTips[end.end] ? `${t.otTip}\n${t.otTips[end.end]}` : t.otTip;
+      el.title = [end.myst ? t.otMyst : t.otTip, t.otTips[end.end]].filter(Boolean).join('\n');
       el.textContent = worldEndText(end);
     }
     const dem = document.querySelector('.ot-dlg .dc-facts .ot-dem:not(.d0)'), dlg = dem?.closest('.ot-dlg');
