@@ -56,6 +56,9 @@
   // page's, which fail the script where it runs beside the page (on Firefox)
   const { Array, Boolean, Date, Error, Float64Array, Infinity, Int32Array, Intl, JSON, Map, Math, NaN, Number, Object, Promise,
     Proxy, Reflect, RegExp, Set, String, Uint8Array, WeakMap, WeakSet, document, globalThis, parseFloat, parseInt, undefined } = names;
+  // The page's own window, taken from its document: a manager may give the script a stand-in for it, as Gear's, a browser
+  // for iPhones, may be, which lacks what the page set there
+  const window = document.defaultView;
 
 (function runOnVerifiedBuild(start) {
   // Start only when the game's main script is inserted under a verified build (checked), before it executes; Poke'Catch
@@ -66,6 +69,9 @@
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
+  // Nowhere but on the game's own page, as the header says (@match, @noframes): a browser that runs userscripts itself
+  // may not go by that
+  if (location.origin !== GAME_ORIGIN || window.top !== window) return;
   // Covers slow CSS, vendor and language downloads plus boot.js's bounded waits.
   const MAX_WAIT_MS = 180000;
   const mainURL = (node) => {
@@ -220,9 +226,8 @@
     } catch {}
     if (!other && !setup && !loops) return;
     // Firefox's engine, told by what only it has: a player can set another user agent, as in 雨见, a browser built on it.
-    // An iPad may call itself a Macintosh, which has no touch screen.
-    const gecko = 'mozInnerScreenX' in window, agent = navigator.userAgent || '';
-    const apple = !gecko && (/iPhone|iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1));
+    // Safari's, which every browser on an iPhone or iPad has, told by the maker it names.
+    const gecko = 'mozInnerScreenX' in window, webkit = /^Apple/.test(navigator.vendor), agent = navigator.userAgent || '';
     let box = null;
     const show = () => {
       const ready = other && answer;
@@ -276,9 +281,14 @@
         line(zh ? `PokeCatch 工具箱这次没有启动：它比游戏晚启动了。${doZh}` : `PokeCatch Tools did not start: it started after the game. ${doEn}`,
           manager !== 'Violentmonkey' ? '' : zh ? '经常这样的话，在 Violentmonkey 的「设置」→「高级」里打开「同步 page 模式」。'
             : " If it happens often, turn on Synchronous page mode in Violentmonkey's Settings, under Advanced.");
-      } else if (why === 'unread' && apple) {
-        line(zh ? 'PokeCatch 工具箱这次没有启动：游戏网站的安全设置让它目前在 iPhone 和 iPad 上运行不了。请用安卓手机上的 Edge 加 Tampermonkey，或用电脑。'
-          : "PokeCatch Tools did not start: the security policy of the game's site keeps it from running on iPhone and iPad for now. Use Edge with Tampermonkey on an Android phone, or a computer.");
+      } else if (why === 'unread' && webkit) {
+        // Safari's managers insert a script into the page as an element, which its Content-Security-Policy refuses there
+        // from an extension too. A browser that runs userscripts itself can start it in the page. An iPad may call itself
+        // a Macintosh, which has no touch screen
+        const [doZh, doEn] = /Macintosh/.test(agent) && !(navigator.maxTouchPoints > 1) ? ['请改用 Chrome、Edge 或 Firefox 加 Tampermonkey。', 'Use Chrome, Edge or Firefox with Tampermonkey instead.']
+          : ['可以试试 Gear 浏览器（App Store 里免费，自带脚本功能），或用安卓手机上的 Edge 加 Tampermonkey，或用电脑。', 'Try Gear, a free browser in the App Store that runs userscripts itself, or use Edge with Tampermonkey on an Android phone, or a computer.'];
+        line(zh ? `PokeCatch 工具箱这次没有启动：游戏网站新的安全设置，不让 Safari 上的油猴管理器在游戏页面里运行脚本。${doZh}`
+          : `PokeCatch Tools did not start: the game's site has a new security policy that keeps Safari's userscript managers from running scripts in the game's page. ${doEn}`);
       } else if (why === 'unread' && gecko && manager === 'Tampermonkey') {
         // Loaded past the worker (loadedFresh) and beside the page all the same, or not to be loaded so
         line(zh ? 'PokeCatch 工具箱这次没有启动：Tampermonkey 没能把它放进游戏页面。请刷新一次游戏；还这样的话，把 Tampermonkey「设置」里「安全」一栏的选项改回默认，再刷新游戏，或改用 Edge。'

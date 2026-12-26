@@ -56,6 +56,9 @@
   // page's, which fail the script where it runs beside the page (on Firefox)
   const { Array, Boolean, Date, Error, Float64Array, Infinity, Int32Array, Intl, JSON, Map, Math, NaN, Number, Object, Promise,
     Proxy, Reflect, RegExp, Set, String, Uint8Array, WeakMap, WeakSet, document, globalThis, parseFloat, parseInt, undefined } = names;
+  // The page's own window, taken from its document: a manager may give the script a stand-in for it, as Gear's, a browser
+  // for iPhones, may be, which lacks what the page set there
+  const window = document.defaultView;
 
 (function runOnVerifiedBuild(start) {
   // Start only when the game's main script is inserted under a verified build (checked), before it executes; Poke'Catch
@@ -66,6 +69,9 @@
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
+  // Nowhere but on the game's own page, as the header says (@match, @noframes): a browser that runs userscripts itself
+  // may not go by that
+  if (location.origin !== GAME_ORIGIN || window.top !== window) return;
   // Covers slow CSS, vendor and language downloads plus boot.js's bounded waits.
   const MAX_WAIT_MS = 180000;
   const mainURL = (node) => {
@@ -220,9 +226,8 @@
     } catch {}
     if (!other && !setup && !loops) return;
     // Firefox's engine, told by what only it has: a player can set another user agent, as in 雨见, a browser built on it.
-    // An iPad may call itself a Macintosh, which has no touch screen.
-    const gecko = 'mozInnerScreenX' in window, agent = navigator.userAgent || '';
-    const apple = !gecko && (/iPhone|iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1));
+    // Safari's, which every browser on an iPhone or iPad has, told by the maker it names.
+    const gecko = 'mozInnerScreenX' in window, webkit = /^Apple/.test(navigator.vendor), agent = navigator.userAgent || '';
     let box = null;
     const show = () => {
       const ready = other && answer;
@@ -276,9 +281,14 @@
         line(zh ? `PokeCatch 工具箱这次没有启动：它比游戏晚启动了。${doZh}` : `PokeCatch Tools did not start: it started after the game. ${doEn}`,
           manager !== 'Violentmonkey' ? '' : zh ? '经常这样的话，在 Violentmonkey 的「设置」→「高级」里打开「同步 page 模式」。'
             : " If it happens often, turn on Synchronous page mode in Violentmonkey's Settings, under Advanced.");
-      } else if (why === 'unread' && apple) {
-        line(zh ? 'PokeCatch 工具箱这次没有启动：游戏网站的安全设置让它目前在 iPhone 和 iPad 上运行不了。请用安卓手机上的 Edge 加 Tampermonkey，或用电脑。'
-          : "PokeCatch Tools did not start: the security policy of the game's site keeps it from running on iPhone and iPad for now. Use Edge with Tampermonkey on an Android phone, or a computer.");
+      } else if (why === 'unread' && webkit) {
+        // Safari's managers insert a script into the page as an element, which its Content-Security-Policy refuses there
+        // from an extension too. A browser that runs userscripts itself can start it in the page. An iPad may call itself
+        // a Macintosh, which has no touch screen
+        const [doZh, doEn] = /Macintosh/.test(agent) && !(navigator.maxTouchPoints > 1) ? ['请改用 Chrome、Edge 或 Firefox 加 Tampermonkey。', 'Use Chrome, Edge or Firefox with Tampermonkey instead.']
+          : ['可以试试 Gear 浏览器（App Store 里免费，自带脚本功能），或用安卓手机上的 Edge 加 Tampermonkey，或用电脑。', 'Try Gear, a free browser in the App Store that runs userscripts itself, or use Edge with Tampermonkey on an Android phone, or a computer.'];
+        line(zh ? `PokeCatch 工具箱这次没有启动：游戏网站新的安全设置，不让 Safari 上的油猴管理器在游戏页面里运行脚本。${doZh}`
+          : `PokeCatch Tools did not start: the game's site has a new security policy that keeps Safari's userscript managers from running scripts in the game's page. ${doEn}`);
       } else if (why === 'unread' && gecko && manager === 'Tampermonkey') {
         // Loaded past the worker (loadedFresh) and beside the page all the same, or not to be loaded so
         line(zh ? 'PokeCatch 工具箱这次没有启动：Tampermonkey 没能把它放进游戏页面。请刷新一次游戏；还这样的话，把 Tampermonkey「设置」里「安全」一栏的选项改回默认，再刷新游戏，或改用 Edge。'
@@ -16265,7 +16275,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
 :is(#cc-btn,.dexcard .cc-dexadd,#cc-toast button)::before{content:"";position:absolute;inset:var(--cc-so) calc(-1*var(--cc-so)) calc(-1*var(--cc-so)) var(--cc-so);pointer-events:none;background:var(--cc-sh);clip-path:polygon(0 calc(100% - var(--cc-so)),calc(100% - var(--cc-so) - 6px) calc(100% - var(--cc-so)),calc(100% - var(--cc-so) - 6px) calc(100% - var(--cc-so) - 2px),calc(100% - var(--cc-so) - 2px) calc(100% - var(--cc-so) - 2px),calc(100% - var(--cc-so) - 2px) calc(100% - var(--cc-so) - 6px),calc(100% - var(--cc-so)) calc(100% - var(--cc-so) - 6px),calc(100% - var(--cc-so)) 0,100% 0,100% 100%,0 100%);mask:repeating-conic-gradient(#000 0 25%,transparent 0 50%) 0 0/4px 4px,linear-gradient(#000 0 0) 6px 0/calc(100% - 12px) 100% no-repeat,linear-gradient(#000 0 0) 2px 2px/calc(100% - 4px) calc(100% - 4px) no-repeat,linear-gradient(#000 0 0) 0 6px/100% calc(100% - 12px) no-repeat;mask-composite:intersect,add,add,add}
 :is(#cc-btn,.dexcard .cc-dexadd,#cc-toast button):active{--cc-hi:var(--cc-lo);--cc-foot:0px;--cc-so:2px;translate:2px 0}
 [data-theme=light] :is(#cc-btn,.dexcard .cc-dexadd){--cc-lo:color-mix(in srgb,var(--cc-fill) 84%,#000);--cc-sh:rgba(40,60,130,.3)}
-#cc-btn{position:fixed;right:76px;bottom:18px;z-index:99998;width:48px;height:48px;padding:0;display:grid;place-items:center;touch-action:none;user-select:none}
+#cc-btn{position:fixed;right:76px;bottom:18px;z-index:99998;width:48px;height:48px;padding:0;display:grid;place-items:center;touch-action:none;-webkit-user-select:none;user-select:none}
 #cc-btn:hover,.dexcard .cc-dexadd:hover{--cc-fill:color-mix(in srgb,var(--panel-2,#252a3d) 92%,#fff)}
 #cc-btn:focus-visible{outline:2px solid #f6c445;outline-offset:2px}
 #cc-btn>img{width:32px;height:32px;image-rendering:pixelated}
@@ -16320,7 +16330,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
 #cc-panel .cc-statebar[data-state="warn"] .cc-stat,#cc-panel .cc-statebar[data-state="paused"] .cc-stat{color:var(--shiny)}
 #cc-panel .cc-statebar[data-state="bad"] .cc-stat{color:var(--bad)}
 #cc-panel .cc-power{flex:none}
-#cc-panel .cc-head{display:flex;align-items:center;gap:4px;height:44px;padding:0 calc(var(--gap) - 6px) 0 var(--gap);background:var(--head);cursor:move;user-select:none;touch-action:none}
+#cc-panel .cc-head{display:flex;align-items:center;gap:4px;height:44px;padding:0 calc(var(--gap) - 6px) 0 var(--gap);background:var(--head);cursor:move;-webkit-user-select:none;user-select:none;touch-action:none}
 #cc-panel .cc-logo{width:32px;height:32px;flex:none;margin-right:4px}
 #cc-panel .cc-title{min-width:0;font:var(--title);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #cc-panel .cc-head:has(.cc-updchip:not([hidden])) .cc-title{font:var(--words);white-space:normal;word-break:keep-all}
@@ -16334,7 +16344,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
 #cc-panel .cc-resize{position:absolute;left:14px;right:14px;bottom:0;height:7px;padding:0;border:0;background:none;cursor:ns-resize;touch-action:none;z-index:1}
 #cc-panel .cc-resize::after{content:"";position:absolute;left:50%;bottom:2px;width:38px;height:2px;margin-left:-19px;background:var(--line2);opacity:0;transition:opacity .15s}
 #cc-panel:hover .cc-resize::after{opacity:1}
-#cc-panel .cc-tabs{display:grid;grid-template-columns:repeat(${TABS.length},minmax(min-content,1fr));gap:2px;padding:0 8px 7px;background:var(--head);border-bottom:2px solid var(--line);user-select:none}
+#cc-panel .cc-tabs{display:grid;grid-template-columns:repeat(${TABS.length},minmax(min-content,1fr));gap:2px;padding:0 8px 7px;background:var(--head);border-bottom:2px solid var(--line);-webkit-user-select:none;user-select:none}
 #cc-panel .cc-tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;height:54px;padding:0 2px;border:0;border-radius:2px;background:none;color:var(--dim);line-height:14px;cursor:pointer;transition:background .15s,color .15s}
 #cc-panel .cc-tabi{position:relative;display:grid;place-items:center;width:32px;height:32px;flex:none}
 #cc-panel .cc-qbadge{position:absolute;top:-1px;right:-7px;min-width:16px;height:16px;padding:0 4px;border-radius:2px;box-shadow:0 0 0 2px var(--head);box-sizing:content-box;background:var(--acc);color:var(--ink);font:var(--fig);line-height:16px;text-align:center}
@@ -16482,7 +16492,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
 #cc-panel :is(.cc-dextop,.cc-trybox) option:checked{color:var(--acc)}
 #cc-panel :is(.cc-dextop,.cc-trybox) option::checkmark{color:var(--acc)}
 }}
-#cc-panel .cc-dexforms{position:relative;display:inline-flex;align-items:center;gap:4px;flex:none;height:34px;padding:0 11px;color:var(--soft);cursor:pointer;white-space:nowrap;user-select:none}
+#cc-panel .cc-dexforms{position:relative;display:inline-flex;align-items:center;gap:4px;flex:none;height:34px;padding:0 11px;color:var(--soft);cursor:pointer;white-space:nowrap;-webkit-user-select:none;user-select:none}
 #cc-panel .cc-dexforms:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:1px}
 #cc-panel .cc-dexforms input{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
 #cc-panel .cc-dexforms .cc-ico{display:none}
@@ -16508,7 +16518,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
 #cc-panel .cc-qi.cc-dragging{--e:var(--line2);position:relative;z-index:2;background:var(--card);box-shadow:inset 0 0 0 1px var(--e),0 4px rgba(0,0,0,.5)}
 #cc-panel .cc-qi.cc-before{box-shadow:inset 0 2px var(--acc)}
 #cc-panel .cc-qi.cc-after{box-shadow:inset 0 -2px var(--acc)}
-#cc-panel .cc-grip{align-self:stretch;padding:0;border:0;border-radius:2px;background:none;display:flex;align-items:center;justify-content:center;color:var(--faint);cursor:grab;user-select:none;touch-action:none}
+#cc-panel .cc-grip{align-self:stretch;padding:0;border:0;border-radius:2px;background:none;display:flex;align-items:center;justify-content:center;color:var(--faint);cursor:grab;-webkit-user-select:none;user-select:none;touch-action:none}
 #cc-panel .cc-qi[data-qi]{grid-template-columns:18px var(--pic) minmax(0,1fr) auto;gap:6px;padding-right:4px}
 @media (pointer:coarse){#cc-panel .cc-qi[data-qi]{grid-template-columns:32px var(--pic) minmax(0,1fr) auto}}
 #cc-panel .cc-sp{display:flex;align-items:center;justify-content:center}

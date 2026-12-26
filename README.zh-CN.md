@@ -83,7 +83,7 @@
 
 ## 安装
 
-1. 装一个油猴管理器：Chrome、Edge 这类浏览器用 [Tampermonkey](https://www.tampermonkey.net/) 或 [Violentmonkey](https://violentmonkey.github.io/)；Firefox 和用它内核的浏览器用 Tampermonkey。安卓手机用 Edge 加 Tampermonkey；Firefox 和雨见（蓝、红两版）加 Tampermonkey 应该也能用。iPhone 和 iPad 上目前没有确定能用的办法。
+1. 装一个油猴管理器：Chrome、Edge 这类浏览器用 [Tampermonkey](https://www.tampermonkey.net/) 或 [Violentmonkey](https://violentmonkey.github.io/)；Firefox 和用它内核的浏览器用 Tampermonkey。安卓手机用 Edge 加 Tampermonkey；Firefox 和雨见（蓝、红两版）加 Tampermonkey 应该也能用。iPhone 和 iPad 看下面的说明。
 2. 点击 **[安装 PokeCatch 工具箱](https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js)**，在管理器里确认；也可以从 [Greasy Fork](https://greasyfork.org/zh-CN/scripts/611549-pokecatch-tools) 安装。
 3. 打开或刷新 [Poke'Catch](https://pokecatch-online.app/)，点右下角的红色工具箱。
 
@@ -91,7 +91,10 @@
 > Chrome 或 Edge 装完没反应：打开扩展的详情页，开启 **允许用户脚本**（Allow User Scripts）。安卓版 Edge：在扩展列表里点管理器右边的 **⋮**，开启 **允许用户脚本**；没有这一项的话，点扩展页上方的设置按钮，开启开发者模式。然后重启浏览器。
 
 > [!IMPORTANT]
-> 在 Firefox 上，每次打开游戏，页面会加载两次：2026 年 12 月底起，游戏网站有了新的安全设置，Tampermonkey 只能在刚从网络加载的页面里启动插件，所以插件会让页面重新加载一次。Violentmonkey 在 Firefox 上启动不了它；电脑上还可以用 [ScriptCat](https://addons.mozilla.org/firefox/addon/scriptcat/)（Firefox 要 154 或更新的版本；装好后点开 ScriptCat 的图标，点「请求权限」，再点「允许」，然后刷新游戏）。
+> 在 Firefox 上，每次打开游戏，页面会加载两次：2026 年 12 月底起，游戏网站有了新的安全设置，Tampermonkey 只能在刚从网络加载的页面里启动插件，所以插件会让页面重新加载一次。红色工具箱偶尔没出现（多半在手机上），刷新一次就好。Violentmonkey 在 Firefox 上启动不了它；电脑上还可以用 [ScriptCat](https://addons.mozilla.org/firefox/addon/scriptcat/)（Firefox 要 154 或更新的版本；装好后点开 ScriptCat 的图标，点「请求权限」，再点「允许」，然后刷新游戏）。
+
+> [!NOTE]
+> **iPhone 和 iPad**：2026 年 12 月底起，因为游戏网站新的安全设置，Safari 里的 Stay、Userscripts 和 Tampermonkey 都没法再启动插件。可以试试自带脚本功能的浏览器，比如 [Gear](https://apps.apple.com/app/id1458962238)（App Store 里免费）：先在原来的浏览器里登录游戏，让存档同步；再在 Gear 里打开上面的安装链接，装好插件；最后在 Gear 里打开游戏，登录同一个账号。这个办法还没在真机上试过，成不成都欢迎到 [Issues](https://github.com/SeaL773/pokecatch-tools/issues) 说一声。
 
 管理器会自动更新；**设置** 里能看到版本，点 **更新** 马上装最新版，改动见 [Releases](https://github.com/SeaL773/pokecatch-tools/releases)。想更快拿到更新：在 Tampermonkey 的 **设置** → **脚本更新** 里，把 **检查间隔** 设为 **每6小时**（看不到时先把 **配置模式** 改为 **高级**）。
 

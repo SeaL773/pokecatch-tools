@@ -6213,7 +6213,7 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  // Turned off, the script touches nothing'));
-  const window = { BUILD: 'e2057e16bb' };
+  const window = { BUILD: 'e2057e16bb', get top() { return window; } };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
@@ -6238,7 +6238,8 @@ test("build check: any of the game's own bundles passes under the verified BUILD
 // batch the MutationObserver sees, as boot.js and Poke'Catch Keep Alive insert them. What it does: the notices it puts
 // on the page as text, the lines it writes to the console, the asks it makes (each answered by the next of answers, a
 // script's text or a Response; null fails it), its timers, and what it hands the script on starting it (kit; null until
-// then, starts counting them). gm: the manager's GM_info, none when not given; ua: the browser's user agent.
+// then, starts counting them). gm: the manager's GM_info, none when not given; ua: the browser's user agent; vendor: its
+// maker. site and framed: the page it runs on, the game's own unless given; standIn: the window the manager gives it.
 const GATE_AT = Date.UTC(2026, 11, 14, 12), GATE_MAIN = 'https://pokecatch-online.app/bundle/app.0123456789.js';
 const MADE_FOR = source.match(/^ {2}const BUILD = '([0-9a-f]+)';$/m)[1], THIS = source.match(/^ {2}const VERSION = '([\d.]+)';$/m)[1];
 const gateNode = (tagName, props) => ({ tagName, isConnected: true, nodeType: 1, querySelectorAll: () => [], on: {}, addEventListener(k, fn) { this.on[k] = fn; }, ...props });
@@ -6248,7 +6249,7 @@ const verHead = (ver, low, ...builds) => `// ==UserScript==\n// @name         Po
 // Among answers: an ask the page's Content-Security-Policy keeps out. It fails at once, the browser's event saying why
 // after it
 const BARRED = Symbol('barred');
-function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = [], lang = 'zh-CN', gm = null, ua = '', beside = false, worker = false, online = true, tab = {}, hidden = false, body = [], wiped = false, ran = body.length > 0, copy = false, age = 0, behind = 0, gecko = beside || /Firefox\//.test(ua), touch = 0 } = {}) {
+function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = [], lang = 'zh-CN', gm = null, ua = '', beside = false, worker = false, online = true, tab = {}, hidden = false, body = [], wiped = false, ran = body.length > 0, copy = false, age = 0, behind = 0, gecko = beside || /Firefox\//.test(ua), touch = 0, vendor = '', site = 'https://pokecatch-online.app', framed = false, standIn = null } = {}) {
   const wrapper = source.slice(source.indexOf('(function (names) {'), source.indexOf('})(function (gate) {'));
   const values = new Map(Object.entries(stored)), asks = [], timers = new Map(), shown = [], warned = [], nodes = [...first];
   let id = 0, now = GATE_AT, kit = null, starts = 0, seen = null, violated = null, turned = null, loaded = null;
@@ -6265,12 +6266,14 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
   // What the page's own window has: its Math, frozen once the game has run, and the mark of another copy that started. A
   // script beside the page finds it in wrappedJSObject only
   const page = { Math: ran ? Object.freeze({}) : {}, ...(copy ? { __catchCompass: true } : {}) };
+  const own = { BUILD: build, ...(beside ? { Math: {}, wrappedJSObject: page } : page), ...(gecko ? { mozInnerScreenX: 0 } : {}) };
+  own.top = framed ? {} : own;
   const ctx = {
-    window: { BUILD: build, ...(beside ? { Math: {}, wrappedJSObject: page } : page), ...(gecko ? { mozInnerScreenX: 0 } : {}) }, location: { origin: 'https://pokecatch-online.app', reload: (...a) => reloads.push(a) },
-    navigator: { language: lang, userAgent: ua, maxTouchPoints: touch, onLine: online, serviceWorker: { controller: worker ? {} : null } }, URL, AbortController, TextDecoder,
+    window: standIn ?? own, location: { origin: site, reload: (...a) => reloads.push(a) },
+    navigator: { language: lang, userAgent: ua, vendor, maxTouchPoints: touch, onLine: online, serviceWorker: { controller: worker ? {} : null } }, URL, AbortController, TextDecoder,
     sessionStorage: { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)), removeItem: (k) => session.delete(k) },
     document: {
-      get scripts() { return nodes.filter((n) => n.tagName === 'SCRIPT'); },
+      defaultView: own, get scripts() { return nodes.filter((n) => n.tagName === 'SCRIPT'); },
       querySelectorAll: (sel) => nodes.filter((n) => n.tagName === 'LINK' && (!sel.endsWith('[href]') || n.href)), querySelector: (sel) => (wiped && sel === '.cl-wiped' ? {} : shown.find((e) => `.${e.className}` === sel) ?? null),
       body: { append: (e) => shown.push(e), classList: { contains: (c) => body.includes(c) } }, createElement: el, readyState: 'interactive', hidden,
       addEventListener: (k, fn) => { if (k === 'securitypolicyviolation') violated = fn; if (k === 'visibilitychange') turned = fn; if (k === 'load') loaded = fn; },
@@ -6494,15 +6497,17 @@ test("build check: started after the game's main script on its build, the notice
     for (const ua of [chrome, phone]) assert.equal(await said({ build, ua, gecko: true }), own);
     assert.notEqual(await said({ build, ua: firefox, gecko: false }), own);
   }
-  // iPhone and iPad, which may call itself a Macintosh: no manager runs it in the page there. Started late, the notice is
-  // the one of its manager
-  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.1 Safari/605.1.15';
-  for (const more of [{ ua: phone }, { ua: phone.replaceAll('iPhone', 'iPad') }, { ua: mac, touch: 5 }]) for (const scriptHandler of ['Tampermonkey', 'Violentmonkey', 'Userscripts']) {
-    assert.equal(await said({ build: null, gm: { ...tm, scriptHandler }, ...more }), 'PokeCatch 工具箱这次没有启动：游戏网站的安全设置让它目前在 iPhone 和 iPad 上运行不了。请用安卓手机上的 Edge 加 Tampermonkey，或用电脑。×');
+  // Safari's engine, whatever its user agent: no manager runs it in the page there. On an iPhone or iPad, which may call
+  // itself a Macintosh, another browser may; on a Mac others do. Started late, the notice is the one of its manager
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.1 Safari/605.1.15', vendor = 'Apple Computer, Inc.';
+  for (const more of [{ ua: phone }, { ua: phone.replaceAll('iPhone', 'iPad') }, { ua: mac, touch: 5 }, { ua: chrome }]) for (const scriptHandler of ['Tampermonkey', 'tamp', 'Userscripts']) {
+    assert.equal(await said({ build: null, vendor, gm: { ...tm, scriptHandler }, ...more }), 'PokeCatch 工具箱这次没有启动：游戏网站新的安全设置，不让 Safari 上的油猴管理器在游戏页面里运行脚本。可以试试 Gear 浏览器（App Store 里免费，自带脚本功能），或用安卓手机上的 Edge 加 Tampermonkey，或用电脑。×');
   }
-  assert.equal(await said({ build: null, ua: phone, lang: 'en-US' }), "PokeCatch Tools did not start: the security policy of the game's site keeps it from running on iPhone and iPad for now. Use Edge with Tampermonkey on an Android phone, or a computer.×");
-  assert.match(await said({ build: null, ua: mac }), /Sandbox Mode/);
-  assert.match(await said({ build: BUILD, ua: phone }), /它比游戏晚启动了/);
+  assert.equal(await said({ build: null, vendor, ua: phone, lang: 'en-US' }), "PokeCatch Tools did not start: the game's site has a new security policy that keeps Safari's userscript managers from running scripts in the game's page. Try Gear, a free browser in the App Store that runs userscripts itself, or use Edge with Tampermonkey on an Android phone, or a computer.×");
+  assert.match(await said({ build: null, vendor, ua: mac }), /不让 Safari 上的油猴管理器在游戏页面里运行脚本。请改用 Chrome、Edge 或 Firefox 加 Tampermonkey。×$/);
+  assert.match(await said({ build: null, vendor, ua: mac, lang: 'en-US' }), /in the game's page\. Use Chrome, Edge or Firefox with Tampermonkey instead\.×$/);
+  assert.match(await said({ build: null, ua: macs, vendor: 'Google Inc.' }), /Sandbox Mode/);
+  assert.match(await said({ build: BUILD, vendor, ua: phone }), /它比游戏晚启动了/);
   // Via's and X浏览器's own scripts have no setting for when they start
   for (const scriptHandler of ['Via', 'XMonkey']) {
     const gm = { ...tm, scriptHandler };
@@ -6554,6 +6559,25 @@ test("boot gate: Poke'Catch Keep Alive's copy of the main script (a blob: URL of
 // The manager's GM_info of a copy whose header names url to update from: ours on GitHub, or the one Greasy Fork writes
 const GF_URL = 'https://update.greasyfork.org/scripts/612345/PokeCatch%20Tools.user.js';
 const gmFrom = (url) => ({ scriptMetaStr: `// ==UserScript==\n// @name         PokeCatch Tools\n// @version      6.12.13\n// @downloadURL ${url}\n// @updateURL ${url.replace(/\.user\.js$/, '.meta.js')}\n// ==/UserScript==\n` });
+// As browsers that run userscripts themselves may do: every site and frame given it, whatever the header says, or a
+// window of the manager's own, in which nothing the page set is seen
+test("boot gate: it runs on the game's own page alone, and reads the page's window whatever window the manager gives it", async () => {
+  for (const more of [{ site: 'https://example.com' }, { framed: true }]) for (const build of [MADE_FOR, null, 'ffffffffff']) {
+    for (const nodes of [[], [scriptNode(GATE_MAIN)], [scriptNode('https://example.com/bundle/app.js')]]) {
+      const p = gatePage({ build, nodes, stored: { 'cc-loopsBackup': '{}' }, ...more });
+      p.add(scriptNode(GATE_MAIN));
+      await p.advance(60 * 60000);
+      assert.deepEqual([p.started(), p.notices(), p.warned, p.asks, p.reloads, p.timers.size], [false, [], [], [], [], 0]);
+    }
+  }
+  for (const [build, says] of [[MADE_FOR, null], ['ffffffffff', /游戏更新了/]]) {
+    const p = gatePage({ build, standIn: {} });
+    p.add(scriptNode(GATE_MAIN));
+    await p.advance(0);
+    assert.equal(p.started(), !says);
+    assert.ok(says ? says.test(p.notices()[0]) : !p.notices().length);
+  }
+});
 // Any other name goes through the manager's stand-in for the window: 10 s instead of 0.6 for 10^8 rounds
 test('boot gate: every name of the language the script uses is taken from its window once', () => {
   const taken = new Set(/^ {2}const \{([^}]+)\} = names;$/m.exec(source)[1].split(',').map((s) => s.trim()));
