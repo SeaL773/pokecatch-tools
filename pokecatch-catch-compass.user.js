@@ -96,7 +96,8 @@
       (!url.search || (script && url.search === '?r=' + window.BUILD))) ? null : 'url';
   // Off, the console says why, with this version and its manager, for reports: started after the game's main script
   // ('late'), the game build unread or another one, an unexpected main script, or none in MAX_WAIT_MS
-  const warn = (why, url) => {
+  const warn = async (why, url) => {
+    if (why === 'unread' && (await taken())) return;
     const [zh, en] = {
       late: ['启动太晚，游戏主脚本已在页面上', "it started too late, after the game's main script was on the page"],
       unread: ['读不到游戏构建（window.BUILD），可能没有运行在页面里', "it can't read the game build (window.BUILD), so it may not be running in the page"],
@@ -206,10 +207,10 @@
   }
   // Turned off, the script touches nothing of the game; the page says so where it matters. Under a game build it is not
   // checked against (boot.js's window.BUILD), with a link to update the userscript; once there is an answer (askAbout),
-  // the notice gives it, shown again if it was closed. Started after the game, or unable to read its build, with the
-  // manager's setting that fixes it, as that repeats on every load. While a backup of game loops it switched (for
-  // hunting with the tab hidden, or a held shiny waiting) is still stored, as it cannot put them back and the game goes
-  // on looping as they were left.
+  // the notice gives it, shown again if it was closed. Started after the game, or unable to read its build, with how to
+  // have it start, as that can repeat on every load. While a backup of game loops it switched (for hunting with the tab
+  // hidden, or a held shiny waiting) is still stored, as it cannot put them back and the game goes on looping as they
+  // were left.
   function stoppedNotice(why) {
     const other = why === 'build', setup = why === 'late' || why === 'unread';
     let zh = /^zh/i.test(navigator.language || ''), loops = false;
@@ -218,12 +219,17 @@
       if (loops) zh = /^"?zh/.test(localStorage.getItem('cc-lang') || localStorage.getItem('pokecatch.lang') || navigator.language || '');
     } catch {}
     if (!other && !setup && !loops) return;
+    // Firefox's engine, told by what only it has: a player can set another user agent, as in 雨见, a browser built on it.
+    // An iPad may call itself a Macintosh, which has no touch screen.
+    const gecko = 'mozInnerScreenX' in window, agent = navigator.userAgent || '';
+    const apple = !gecko && (/iPhone|iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1));
     let box = null;
     const show = () => {
       const ready = other && answer;
       if (!document.body) return;
-      if (box) box.remove();
+      document.querySelector('.cc-stopped')?.remove();   // its own, or another copy's
       box = document.createElement('div');
+      box.className = 'cc-stopped';
       const x = document.createElement('button');
       box.setAttribute('role', 'alert');
       // The game's own type, as the script's faces are not in the page: system type at 14px where even its stylesheet is
@@ -251,25 +257,37 @@
         const head = zh ? 'PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布' : 'PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour';
         if (gfURL || lastAsk()?.barred) line(head + (zh ? '，过一会儿' : ': in a while, '), link(zh ? '更新插件' : 'update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
         else line(head + (zh ? '，这里每 5 分钟查一次，出来了会提示；也可以现在' : '; this notice checks every 5 minutes and says so once it is out. You can also '), link(zh ? '更新插件' : 'update the userscript'), zh ? '试试，装好后刷新游戏。' : ' now, then reload the game.');
-      } else if (why === 'late') {
+      } else if (why === 'late' && (manager === 'Via' || manager === 'XMonkey')) {
+        // Phone browsers with scripts built in (XMonkey is X浏览器's), with no setting for when they start
+        line(zh ? 'PokeCatch 工具箱这次没有启动：它比游戏晚启动了。请再刷新一两次游戏；还这样的话，把浏览器更新到最新版，或改用 Edge 加 Tampermonkey。'
+          : 'PokeCatch Tools did not start: it started after the game. Reload the game once or twice; if this shows again, update your browser, or use Edge with Tampermonkey.');
+      } else if (why === 'late' && gecko && manager === 'Tampermonkey') {
         // Tampermonkey on Firefox sets up UserScripts API Dynamic's scripts from the page's answer from the network: on
         // the page the game's service worker answers from the copy it kept (every visit but the first) it runs them only
         // once the page has loaded. Its default UserScripts API runs them once the page is parsed, before boot.js
         // inserts the main script.
-        const fix = manager === 'Tampermonkey' && /Firefox\//.test(navigator.userAgent || '')
-          ? (zh ? '在 Tampermonkey 的「设置」里把「配置模式」改为「高级」，再在「安全」里把「Content Script API」设为默认的「UserScripts API」（设成「UserScripts API Dynamic」的话，它要等游戏加载完才启动），点「保存」' : "in Tampermonkey's Settings set Config mode to Advanced, then under Security set Content Script API to UserScripts API, the default (UserScripts API Dynamic starts it only after the game has loaded), and click Save")
-          : manager === 'Violentmonkey' ? (zh ? '在 Violentmonkey 的「设置」→「高级」里打开「同步 page 模式」' : "in Violentmonkey's Settings, under Advanced, turn on Synchronous page mode")
-            : (zh ? '在油猴管理器的设置里让它尽早运行' : 'set your userscript manager to run it as early as possible');
-        line(zh ? `PokeCatch 工具箱这次没有启动：它比游戏晚启动了。刚装好或刚更新的话，刷新游戏即可；刷新后还这样，请${fix}，再刷新游戏。`
-          : `PokeCatch Tools did not start: it started after the game. If you just installed or updated it, reload the game; if this shows again, ${fix}, then reload the game.`);
-      } else if (why === 'unread' && /Firefox\//.test(navigator.userAgent || '') && manager === 'Tampermonkey') {
+        line(zh ? 'PokeCatch 工具箱这次没有启动：它比游戏晚启动了。请在 Tampermonkey 的「设置」里把「配置模式」改为「高级」，再在「安全」里把「Content Script API」设为默认的「UserScripts API」（设成「UserScripts API Dynamic」的话，它要等游戏加载完才启动），点「保存」，再刷新游戏。'
+          : "PokeCatch Tools did not start: it started after the game. In Tampermonkey's Settings set Config mode to Advanced, then under Security set Content Script API to UserScripts API, the default (UserScripts API Dynamic starts it only after the game has loaded), and click Save, then reload the game.");
+      } else if (why === 'late') {
+        // Loaded by these keys the page has no service worker, which the game waits for before it runs: the script was in
+        // time in 10 of 10 loads (Tampermonkey on Chromium 159). Where the finger is the pointer, there are no such keys
+        const [doZh, doEn] = matchMedia('(pointer:coarse)').matches ? ['请关掉这个标签页，再重新打开游戏。', 'Close this tab and open the game again.']
+          : /Macintosh/.test(agent) ? ['请按 Cmd+Shift+R 刷新游戏。', 'Press Cmd+Shift+R to reload the game.'] : ['请按 Ctrl+F5 刷新游戏。', 'Press Ctrl+F5 to reload the game.'];
+        line(zh ? `PokeCatch 工具箱这次没有启动：它比游戏晚启动了。${doZh}` : `PokeCatch Tools did not start: it started after the game. ${doEn}`,
+          manager !== 'Violentmonkey' ? '' : zh ? '经常这样的话，在 Violentmonkey 的「设置」→「高级」里打开「同步 page 模式」。'
+            : " If it happens often, turn on Synchronous page mode in Violentmonkey's Settings, under Advanced.");
+      } else if (why === 'unread' && apple) {
+        line(zh ? 'PokeCatch 工具箱这次没有启动：游戏网站的安全设置让它目前在 iPhone 和 iPad 上运行不了。请用安卓手机上的 Edge 加 Tampermonkey，或用电脑。'
+          : "PokeCatch Tools did not start: the security policy of the game's site keeps it from running on iPhone and iPad for now. Use Edge with Tampermonkey on an Android phone, or a computer.");
+      } else if (why === 'unread' && gecko && manager === 'Tampermonkey') {
         // Loaded past the worker (loadedFresh) and beside the page all the same, or not to be loaded so
         line(zh ? 'PokeCatch 工具箱这次没有启动：Tampermonkey 没能把它放进游戏页面。请刷新一次游戏；还这样的话，把 Tampermonkey「设置」里「安全」一栏的选项改回默认，再刷新游戏，或改用 Edge。'
           : "PokeCatch Tools did not start: Tampermonkey could not put it into the game's page. Reload the game; if this shows again, set the options under Security in Tampermonkey's Settings back to their defaults and reload, or use Edge.");
-      } else if (why === 'unread' && /Firefox\//.test(navigator.userAgent || '') && manager === 'Violentmonkey') {
-        // It adds no such pass, whatever its settings
-        line(zh ? 'PokeCatch 工具箱这次没有启动：游戏网站新的安全设置，不让 Firefox 上的 Violentmonkey 在游戏页面里运行脚本。请改用 Tampermonkey，在里面装好插件，再刷新游戏；你的设置都还在。'
-          : "PokeCatch Tools did not start: the game's site has a new security policy that keeps Violentmonkey on Firefox from running scripts in the game's page. Install Tampermonkey and this userscript in it, then reload the game; your settings stay.");
+      } else if (why === 'unread' && gecko && manager === 'Violentmonkey') {
+        // It adds no such pass, whatever its settings. Its copy may stay: it does nothing, and says nothing once one runs
+        // under Tampermonkey (taken)
+        line(zh ? 'PokeCatch 工具箱这次没有启动：游戏网站新的安全设置，不让 Firefox 上的 Violentmonkey 在游戏页面里运行脚本。请改用 Tampermonkey，在里面装好并启用插件，再刷新游戏；你的设置都还在。'
+          : "PokeCatch Tools did not start: the game's site has a new security policy that keeps Violentmonkey on Firefox from running scripts in the game's page. Use Tampermonkey instead, with this userscript installed and turned on in it, then reload the game; your settings stay.");
       } else if (why === 'unread') {
         const fix = manager === 'Tampermonkey'
           ? (zh ? '在 Tampermonkey 的「设置」→「安全」里把「Sandbox Mode」设为「默认」，点「保存」（看不到时先把「配置模式」改为「高级」）' : "in Tampermonkey's Settings, under Security, set Sandbox Mode to Default and click Save (set Config mode to Advanced if it isn't there)")
@@ -292,32 +310,55 @@
     if (other) { told = show; askAbout(window.BUILD); }
     if (document.body) show(); else document.addEventListener('DOMContentLoaded', show, { once: true });
   }
-  // The game freezes Math first thing as it runs: the page's own, which a script beside the page has in wrappedJSObject.
-  // Loading the page again takes nothing from the player before that and on the title screen after it, unless the game has
-  // word of a save wiped or given back (.cl-wiped), which it tells once.
-  const ran = () => Object.isFrozen((window.wrappedJSObject || window).Math);
+  // The page's own window, which a script beside the page on Firefox has in wrappedJSObject.
+  const page = window.wrappedJSObject || window;
+  // The game freezes the page's Math first thing as it runs. Loading the page again takes nothing from the player before
+  // that and on the title screen after it, unless the game has word of a save wiped or given back (.cl-wiped), which it
+  // tells once.
+  const ran = () => Object.isFrozen(page.Math);
   const untouched = () => (!ran() || document.body.classList.contains('titled')) && !document.querySelector('.cl-wiped');
   // Tampermonkey on Firefox gets a script past the page's Content-Security-Policy (the game's since its build
   // 3590dc75ba) by a pass it adds to the page's answer from the network. The game's service worker answers every visit
   // but the first from the copy it keeps, without one: there the script runs beside the page, whose window it finds as
   // wrappedJSObject. It then loads the page once more past the worker, as Ctrl+F5 does: not from a page that began to load
   // within FRESH_MS of the last time, unless the script got into one in between (cc-fresh, which goes then), and not
-  // offline, where only the kept copy opens the game.
+  // offline, where only the kept copy opens the game. The mark is from the clock timeOrigin goes by, which a computer's
+  // clock set back leaves ahead of Date.now().
   const FRESH_MS = 30000;
   if (!window.wrappedJSObject) try { sessionStorage.removeItem('cc-fresh'); } catch {}
   const loadedFresh = () => {
     try {
       if (!window.wrappedJSObject || manager !== 'Tampermonkey' || !navigator.serviceWorker?.controller || navigator.onLine === false || !untouched() || performance.timeOrigin - sessionStorage.getItem('cc-fresh') < FRESH_MS) return false;
-      sessionStorage.setItem('cc-fresh', Date.now());
+      sessionStorage.setItem('cc-fresh', performance.timeOrigin + performance.now());
     } catch { return false; }
     location.reload(true);
     return true;
   };
-  // A manager runs a script this long some 100 ms later than a short one. When the page is loaded again the browser has
-  // the game's scripts at hand, and the game had run by then in two of five loads (Tampermonkey and Violentmonkey on
-  // Chromium 159); in the load after such a one, in one of ten. So the page is loaded again, past the worker too, which
-  // Firefox needs to be in time: LATE_LOADS times in a row in a tab at most (cc-late, which goes once the game's modules
-  // are caught).
+  // Beside the page on Firefox, whether another copy of the script sees to it, so that this one has nothing to say: the
+  // notice there leads Violentmonkey's players to Tampermonkey, and their first copy often stays. A copy in the page is
+  // there (__catchCompass) by the time the game has run, not before that for sure. Tampermonkey's may be about to load the
+  // page again (cc-fresh, marked on this very page), or say itself why it is off (.cc-stopped): the others leave it
+  // OTHER_MS for that.
+  const OTHER_MS = 3000;
+  const taken = async () => {
+    if (page === window) return false;
+    if (!ran()) await new Promise((go) => {
+      const loaded = () => { if (ran()) { document.removeEventListener('load', loaded, true); go(); } };
+      document.addEventListener('load', loaded, true);   // of any script, the game's among them
+    });
+    if (manager !== 'Tampermonkey') {
+      await new Promise((go) => setTimeout(go, OTHER_MS));
+      if (document.querySelector('.cc-stopped')) return true;
+      try { if (sessionStorage.getItem('cc-fresh') >= performance.timeOrigin) return true; } catch {}
+    }
+    return !!page.__catchCompass;
+  };
+  // Tampermonkey asks its background for the script once the page has begun, and has it running 100 to 300 ms later, the
+  // longer the script the later. On a page loaded again the browser has the game's scripts at hand, all but boot.js,
+  // which it asks the server about each time: the later that answer, the more often the script is in before the game runs
+  // (Chromium 159, one load each: of 54 in 18 with the answer at once, of 26 in 24 with it 40 ms later). So the page is
+  // loaded again, past the worker too, which Firefox needs to be in time: LATE_LOADS times in a row in a tab at most
+  // (cc-late, which goes once the game's modules are caught).
   const LATE_LOADS = 3;
   let caught = false;
   const inTime = () => { caught = true; try { sessionStorage.removeItem('cc-late'); } catch {} };
@@ -354,7 +395,7 @@
   const early = [...document.scripts].find(mainURL);
   if (!early && loadedFresh()) return;
   if (early) {
-    if (window.__catchCompass) return;
+    if (page.__catchCompass) return;
     const why = refusal(mainURL(early), true);
     if (why === 'build' || why === 'url') warn(why === 'url' ? 'late' : why);
     else if (why === null && !ran()) { early.addEventListener('load', () => tooLate(null), { once: true }); finish(null); }

@@ -6248,10 +6248,10 @@ const verHead = (ver, low, ...builds) => `// ==UserScript==\n// @name         Po
 // Among answers: an ask the page's Content-Security-Policy keeps out. It fails at once, the browser's event saying why
 // after it
 const BARRED = Symbol('barred');
-function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = [], lang = 'zh-CN', gm = null, ua = '', beside = false, worker = false, online = true, tab = {}, hidden = false, body = [], wiped = false, ran = body.length > 0, copy = false, age = 0 } = {}) {
+function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = [], lang = 'zh-CN', gm = null, ua = '', beside = false, worker = false, online = true, tab = {}, hidden = false, body = [], wiped = false, ran = body.length > 0, copy = false, age = 0, behind = 0, gecko = beside || /Firefox\//.test(ua), touch = 0 } = {}) {
   const wrapper = source.slice(source.indexOf('(function (names) {'), source.indexOf('})(function (gate) {'));
   const values = new Map(Object.entries(stored)), asks = [], timers = new Map(), shown = [], warned = [], nodes = [...first];
-  let id = 0, now = GATE_AT, kit = null, starts = 0, seen = null, violated = null, turned = null;
+  let id = 0, now = GATE_AT, kit = null, starts = 0, seen = null, violated = null, turned = null, loaded = null;
   const reloads = [], session = new Map(Object.entries(tab));
   const text = (e) => (typeof e === 'string' ? e : (e.textContent || '') + e.children.map(text).join(''));
   const hrefs = (e) => (typeof e === 'string' ? [] : [...(e.href ? [e.href] : []), ...e.children.flatMap(hrefs)]);
@@ -6262,21 +6262,25 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
       remove: () => { const i = shown.indexOf(e); if (i >= 0) shown.splice(i, 1); },
     });
   };
-  // The page's Math, frozen once the game has run
-  const pageMath = ran ? Object.freeze({}) : {};
+  // What the page's own window has: its Math, frozen once the game has run, and the mark of another copy that started. A
+  // script beside the page finds it in wrappedJSObject only
+  const page = { Math: ran ? Object.freeze({}) : {}, ...(copy ? { __catchCompass: true } : {}) };
   const ctx = {
-    window: { BUILD: build, Math: pageMath, ...(copy ? { __catchCompass: true } : {}), ...(beside ? { Math: {}, wrappedJSObject: { Math: pageMath } } : {}) }, location: { origin: 'https://pokecatch-online.app', reload: (...a) => reloads.push(a) },
-    navigator: { language: lang, userAgent: ua, onLine: online, serviceWorker: { controller: worker ? {} : null } }, URL, AbortController, TextDecoder,
+    window: { BUILD: build, ...(beside ? { Math: {}, wrappedJSObject: page } : page), ...(gecko ? { mozInnerScreenX: 0 } : {}) }, location: { origin: 'https://pokecatch-online.app', reload: (...a) => reloads.push(a) },
+    navigator: { language: lang, userAgent: ua, maxTouchPoints: touch, onLine: online, serviceWorker: { controller: worker ? {} : null } }, URL, AbortController, TextDecoder,
     sessionStorage: { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)), removeItem: (k) => session.delete(k) },
     document: {
       get scripts() { return nodes.filter((n) => n.tagName === 'SCRIPT'); },
-      querySelectorAll: (sel) => nodes.filter((n) => n.tagName === 'LINK' && (!sel.endsWith('[href]') || n.href)), querySelector: (sel) => (wiped && sel === '.cl-wiped' ? {} : null),
+      querySelectorAll: (sel) => nodes.filter((n) => n.tagName === 'LINK' && (!sel.endsWith('[href]') || n.href)), querySelector: (sel) => (wiped && sel === '.cl-wiped' ? {} : shown.find((e) => `.${e.className}` === sel) ?? null),
       body: { append: (e) => shown.push(e), classList: { contains: (c) => body.includes(c) } }, createElement: el, readyState: 'interactive', hidden,
-      addEventListener: (k, fn) => { if (k === 'securitypolicyviolation') violated = fn; if (k === 'visibilitychange') turned = fn; },
+      addEventListener: (k, fn) => { if (k === 'securitypolicyviolation') violated = fn; if (k === 'visibilitychange') turned = fn; if (k === 'load') loaded = fn; },
+      removeEventListener: () => { loaded = null; },
     },
+    matchMedia: (q) => ({ matches: q === '(pointer:coarse)' && touch > 0 }),
     MutationObserver: class { constructor(fn) { seen = fn; } observe() {} disconnect() { seen = null; } },
     console: { warn: (s) => warned.push(s) }, localStorage: { getItem: (k) => values.get(k) ?? null, setItem: (k, v) => values.set(k, String(v)) },
-    Date: { now: () => now }, performance: { timeOrigin: GATE_AT - age },
+    // The computer's clock may have been set back since the browser started (behind)
+    Date: { now: () => now - behind }, performance: { timeOrigin: GATE_AT - age, now: () => now - GATE_AT + age },
     setTimeout: (fn, ms) => { timers.set(++id, { fn, at: now + ms }); return id; }, clearTimeout: (t) => timers.delete(t),
     fetch: async (url, opts) => {
       asks.push({ url, opts, at: now });
@@ -6303,7 +6307,11 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
     now = end;
   };
   const close = () => shown[0].children.at(-1).listeners.click();
-  return { asks, timers, values, warned, reloads, session, advance, close, bar, front: () => { ctx.document.hidden = false; turned(); }, now: () => now, add: (...xs) => { nodes.push(...xs); seen?.([{ type: 'childList', addedNodes: xs }]); },
+  // The game's main script runs, then its load; before it, that of any other
+  const runs = () => { loaded?.(); Object.freeze(page.Math); loaded?.(); };
+  // Another copy's notice
+  const says = (textContent) => shown.push(Object.assign(el('div'), { className: 'cc-stopped', textContent }));
+  return { asks, timers, values, warned, reloads, session, page, advance, close, bar, runs, says, front: () => { ctx.document.hidden = false; turned(); }, now: () => now, add: (...xs) => { nodes.push(...xs); seen?.([{ type: 'childList', addedNodes: xs }]); },
     notices: () => shown.map(text), links: () => shown.flatMap(hrefs), kit: () => kit, starts: () => starts, started: () => starts > 0 };
 }
 // The same with the game's title screen up, by default under another build than BUILD; loaded again as often as it may be
@@ -6358,7 +6366,7 @@ test('build check: on another game build the script stays off, and its notice as
   const late = refusedPage({ build: BUILD, stored: { 'cc-loopsBackup': '[2]', 'cc-lang': '"zh"' } });
   await late.advance(60 * 60000);
   assert.deepEqual([late.asks.length, late.timers.size, late.started()], [0, 0, false]);
-  assert.match(late.notices()[0], /^PokeCatch 工具箱这次没有启动：它比游戏晚启动了。[^]*再刷新游戏。它为追捕或「等条件再抓」切换过的游戏循环可能还开着/);
+  assert.match(late.notices()[0], /^PokeCatch 工具箱这次没有启动：它比游戏晚启动了。请按 Ctrl\+F5 刷新游戏。它为追捕或「等条件再抓」切换过的游戏循环可能还开着/);
 });
 test("build check: kept from asking by the page's Content-Security-Policy (the game's since build 3590dc75ba), the notice says to update after a while instead of promising to look, and asks no more until the page is loaded again", async () => {
   const words = 'PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布，过一会儿更新插件，装好后刷新游戏。×';
@@ -6437,29 +6445,35 @@ test("build check: from GitHub the script is read no further than its header's e
   assert.match(p.notices()[0], /v99\.0\.1 已适配这次游戏更新/);
   assert.deepEqual([sent, p.asks[0].opts.signal.aborted], [1, true]);
 });
-test("build check: started after the game's main script on its build, the notice names the manager's setting that fixes it, and the console says why with the version and manager; a build it can't read, the sandbox setting", async () => {
+test("build check: started after the game's main script on its build, the notice says how to load the game so that it is in time, on Firefox with Tampermonkey the setting that keeps it late, and the console says why with the version and manager; a build it can't read, the sandbox setting", async () => {
   const BUILD = MADE_FOR;
   const tm = { scriptHandler: 'Tampermonkey', version: '5.5.1', script: { version: '6.12.24' }, scriptMetaStr: '' };
   const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0';
   const late = refusedPage({ build: BUILD, gm: tm, ua: firefox, lang: 'en-US' });
   await late.advance(60 * 60000);
   assert.deepEqual([late.asks.length, late.timers.size, late.started()], [0, 0, false]);
-  assert.deepEqual(late.notices(), ["PokeCatch Tools did not start: it started after the game. If you just installed or updated it, reload the game; if this shows again, in Tampermonkey's Settings set Config mode to Advanced, then under Security set Content Script API to UserScripts API, the default (UserScripts API Dynamic starts it only after the game has loaded), and click Save, then reload the game.×"]);
+  assert.deepEqual(late.notices(), ["PokeCatch Tools did not start: it started after the game. In Tampermonkey's Settings set Config mode to Advanced, then under Security set Content Script API to UserScripts API, the default (UserScripts API Dynamic starts it only after the game has loaded), and click Save, then reload the game.×"]);
   assert.deepEqual(late.warned, ["[PokeCatch Tools / PokeCatch 工具箱 6.12.24 · Tampermonkey 5.5.1] 已停用：启动太晚，游戏主脚本已在页面上。见页面顶部的提示。Disabled: it started too late, after the game's main script was on the page. See the notice at the top of the page."]);
-  // Violentmonkey: its synchronous page mode; Tampermonkey elsewhere than Firefox, or no manager named: as early as it can
-  const vmLate = refusedPage({ build: BUILD, gm: { scriptHandler: 'Violentmonkey', version: '2.31.0', script: { version: '6.12.24' } } });
-  await vmLate.advance(0);
-  assert.deepEqual(vmLate.notices(), ['PokeCatch 工具箱这次没有启动：它比游戏晚启动了。刚装好或刚更新的话，刷新游戏即可；刷新后还这样，请在 Violentmonkey 的「设置」→「高级」里打开「同步 page 模式」，再刷新游戏。×']);
-  const unnamed = refusedPage({ build: BUILD });
-  for (const p of [refusedPage({ build: BUILD, gm: tm, ua: 'Mozilla/5.0 Chrome/140.0' }), unnamed]) {
-    await p.advance(0);
-    assert.match(p.notices()[0], /，请在油猴管理器的设置里让它尽早运行，再刷新游戏。×$/);
+  // Elsewhere: the keys that load the page past its service worker, or on a phone or tablet a new tab, whatever the user
+  // agent says; with Violentmonkey its synchronous page mode besides
+  const vm = { scriptHandler: 'Violentmonkey', version: '2.31.0', script: { version: '6.12.24' } }, windows = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0', macs = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/140.0';
+  for (const [more, zh, en] of [[{ ua: windows }, '请按 Ctrl+F5 刷新游戏。', 'Press Ctrl+F5 to reload the game.'], [{ ua: macs }, '请按 Cmd+Shift+R 刷新游戏。', 'Press Cmd+Shift+R to reload the game.'],
+    [{ ua: windows, touch: 5 }, '请关掉这个标签页，再重新打开游戏。', 'Close this tab and open the game again.'], [{ ua: macs, touch: 5 }, '请关掉这个标签页，再重新打开游戏。', 'Close this tab and open the game again.']]) {
+    for (const [gm, moreZh, moreEn] of [[tm, '', ''], [null, '', ''], [vm, '经常这样的话，在 Violentmonkey 的「设置」→「高级」里打开「同步 page 模式」。', " If it happens often, turn on Synchronous page mode in Violentmonkey's Settings, under Advanced."]]) {
+      for (const [lang, says] of [['zh-CN', `PokeCatch 工具箱这次没有启动：它比游戏晚启动了。${zh}${moreZh}×`], ['en-US', `PokeCatch Tools did not start: it started after the game. ${en}${moreEn}×`]]) {
+        const p = refusedPage({ build: BUILD, gm, lang, ...more });
+        await p.advance(0);
+        assert.deepEqual(p.notices(), [says]);
+      }
+    }
   }
+  const unnamed = refusedPage({ build: BUILD });
+  await unnamed.advance(0);
   assert.match(unnamed.warned[0], /^\[PokeCatch Tools \/ PokeCatch 工具箱\] 已停用：启动太晚/);
   // window.BUILD unread on Firefox, where the page's Content-Security-Policy can keep these two managers beside the
   // page: Tampermonkey's settings, another manager for Violentmonkey
   for (const [m, says] of [['Tampermonkey', 'Tampermonkey 没能把它放进游戏页面。请刷新一次游戏；还这样的话，把 Tampermonkey「设置」里「安全」一栏的选项改回默认，再刷新游戏，或改用 Edge。'],
-    ['Violentmonkey', '游戏网站新的安全设置，不让 Firefox 上的 Violentmonkey 在游戏页面里运行脚本。请改用 Tampermonkey，在里面装好插件，再刷新游戏；你的设置都还在。']]) {
+    ['Violentmonkey', '游戏网站新的安全设置，不让 Firefox 上的 Violentmonkey 在游戏页面里运行脚本。请改用 Tampermonkey，在里面装好并启用插件，再刷新游戏；你的设置都还在。']]) {
     const p = refusedPage({ build: null, gm: { ...tm, scriptHandler: m }, ua: firefox });
     await p.advance(0);
     assert.deepEqual(p.notices(), [`PokeCatch 工具箱这次没有启动：${says}×`]);
@@ -6472,6 +6486,30 @@ test("build check: started after the game's main script on its build, the notice
   await unread.advance(0);
   assert.deepEqual(unread.notices(), ["PokeCatch Tools did not start: it can't read the game's version. If your userscript manager runs it in a sandbox, in Tampermonkey's Settings, under Security, set Sandbox Mode to Default and click Save (set Config mode to Advanced if it isn't there), then reload the game; if not, the game may have changed: wait for a new version.×"]);
   assert.match(unread.warned[0], /已停用：读不到游戏构建（window\.BUILD），可能没有运行在页面里。见页面顶部的提示。Disabled: it can't read the game build \(window\.BUILD\), so it may not be running in the page\. See the notice at the top of the page\.$/);
+  // The browser is told by its engine, not by the user agent, which a player can set (雨见, built on Firefox's)
+  const chrome = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36', phone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1';
+  const said = async (more) => { const p = refusedPage({ gm: tm, ...more }); await p.advance(0); return p.notices()[0]; };
+  for (const build of [BUILD, null]) {
+    const own = await said({ build, ua: firefox });
+    for (const ua of [chrome, phone]) assert.equal(await said({ build, ua, gecko: true }), own);
+    assert.notEqual(await said({ build, ua: firefox, gecko: false }), own);
+  }
+  // iPhone and iPad, which may call itself a Macintosh: no manager runs it in the page there. Started late, the notice is
+  // the one of its manager
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.1 Safari/605.1.15';
+  for (const more of [{ ua: phone }, { ua: phone.replaceAll('iPhone', 'iPad') }, { ua: mac, touch: 5 }]) for (const scriptHandler of ['Tampermonkey', 'Violentmonkey', 'Userscripts']) {
+    assert.equal(await said({ build: null, gm: { ...tm, scriptHandler }, ...more }), 'PokeCatch 工具箱这次没有启动：游戏网站的安全设置让它目前在 iPhone 和 iPad 上运行不了。请用安卓手机上的 Edge 加 Tampermonkey，或用电脑。×');
+  }
+  assert.equal(await said({ build: null, ua: phone, lang: 'en-US' }), "PokeCatch Tools did not start: the security policy of the game's site keeps it from running on iPhone and iPad for now. Use Edge with Tampermonkey on an Android phone, or a computer.×");
+  assert.match(await said({ build: null, ua: mac }), /Sandbox Mode/);
+  assert.match(await said({ build: BUILD, ua: phone }), /它比游戏晚启动了/);
+  // Via's and X浏览器's own scripts have no setting for when they start
+  for (const scriptHandler of ['Via', 'XMonkey']) {
+    const gm = { ...tm, scriptHandler };
+    assert.equal(await said({ build: BUILD, gm, ua: chrome }), 'PokeCatch 工具箱这次没有启动：它比游戏晚启动了。请再刷新一两次游戏；还这样的话，把浏览器更新到最新版，或改用 Edge 加 Tampermonkey。×');
+    assert.equal(await said({ build: BUILD, gm, ua: chrome, lang: 'en-US' }), 'PokeCatch Tools did not start: it started after the game. Reload the game once or twice; if this shows again, update your browser, or use Edge with Tampermonkey.×');
+    assert.match(await said({ build: null, gm, ua: chrome }), /请在油猴管理器的设置里让它在页面里运行/);
+  }
   // Another build, even started late: both builds named, and the update notice
   const other = refusedPage({ gm: tm });
   assert.match(other.warned[0], new RegExp(`已停用：游戏构建 ffffffffff，这版适配的是 ${BUILD}。请更新插件并刷新。Disabled: game build ffffffffff, this version is for ${BUILD}\\. Update the userscript and reload\\.$`));
@@ -6539,9 +6577,14 @@ test("build check: beside the page on Firefox with Tampermonkey, where the game'
   for (const worker of [true, false]) {
     const stuck = gatePage({ ...beside, worker, tab: Object.fromEntries(first.session), ua: 'Firefox/162.0' });
     stuck.add(scriptNode(GATE_MAIN));
+    stuck.runs();
+    await stuck.advance(0);
     assert.deepEqual(off(stuck), [0, false]);
     assert.match(stuck.notices()[0], /^PokeCatch 工具箱这次没有启动：Tampermonkey 没能把它放进游戏页面/);
   }
+  // Nor a loop with the computer's clock set back since the browser started
+  const back = gatePage({ ...beside, behind: 60000 });
+  assert.deepEqual([back, gatePage({ ...beside, behind: 60000, tab: Object.fromEntries(back.session) })].map((p) => p.reloads.length), [1, 0]);
   // The next visit in the same tab, later: once more
   assert.equal(gatePage({ ...beside, tab: { 'cc-fresh': String(GATE_AT - 30000) } }).reloads.length, 1);
   // The game's main script is in: at the title screen it still is; past it, launching or in play, or over the game's word
@@ -6549,6 +6592,8 @@ test("build check: beside the page on Firefox with Tampermonkey, where the game'
   const nodes = [scriptNode(GATE_MAIN)], titled = ['launching', 'titled'], slow = { tab: { 'cc-fresh': String(GATE_AT - 35000) }, age: 34990 };
   for (const [more, times] of [[{}, 1], [{ body: titled }, 1], [{ body: ['launching'] }, 0], [{ ran: true }, 0], [{ body: titled, wiped: true }, 0], [slow, 0]]) {
     const p = gatePage({ ...beside, nodes, ...more });
+    await p.advance(0);
+    p.runs();
     await p.advance(0);
     assert.deepEqual([...off(p), p.notices().length], [times, false, 1 - times], JSON.stringify(more));
   }
@@ -6558,6 +6603,55 @@ test("build check: beside the page on Firefox with Tampermonkey, where the game'
   // In the page itself, as on Chrome, whatever answered; there, the next visit may ask again, the main script in or not
   assert.equal(gatePage({ worker: true, gm }).reloads.length, 0);
   for (const first of [[], nodes]) assert.equal(gatePage({ gm, nodes: first, tab: { 'cc-fresh': String(GATE_AT) } }).session.size, 0);
+});
+test("build check: beside the page on Firefox with Violentmonkey, the notice comes up once the game has run without another copy of the script, 3 s later; not while one runs in the page, loads it again or says itself why it is off", async () => {
+  const gm = { scriptHandler: 'Violentmonkey', version: '2.50.0', script: { version: THIS }, scriptMetaStr: '' };
+  const visit = (more) => gatePage({ build: null, beside: true, worker: true, gm, ua: 'Firefox/162.0', ...more });
+  const said = (p) => [p.notices().length, p.warned.length, p.reloads.length, p.started()], NONE = [0, 0, 0, false], OWN = [1, 1, 0, false];
+  // Alone: nothing before the game has run, as another copy may still start; a page loaded again before is no other copy
+  for (const tab of [{}, { 'cc-fresh': String(GATE_AT - 40) }]) {
+    const alone = visit({ tab });
+    alone.add(preloadNode(GATE_MAIN));
+    alone.add(scriptNode(GATE_MAIN));
+    await alone.advance(3600e3);
+    assert.deepEqual(said(alone), NONE);
+    alone.runs();
+    await alone.advance(2999);
+    assert.deepEqual(said(alone), NONE);
+    await alone.advance(1);
+    assert.deepEqual(said(alone), OWN);
+    assert.match(alone.notices()[0], /请改用 Tampermonkey，在里面装好并启用插件/);
+  }
+  // Another copy: in the page, started after this one; Tampermonkey's, loading the page again from its start, or late,
+  // while the game goes on in the old page; or with a notice of its own
+  const inPage = (p) => { p.page.__catchCompass = true; }, asks = (p) => p.session.set('cc-fresh', String(p.now())), tells = (p) => p.says('Tampermonkey');
+  for (const [before, after, shown] of [[inPage, null, 0], [asks, null, 0], [null, asks, 0], [null, tells, 1], [tells, null, 1]]) {
+    const p = visit();
+    p.add(scriptNode(GATE_MAIN));
+    before?.(p);
+    p.runs();
+    await p.advance(1000);
+    after?.(p);
+    await p.advance(3600e3);
+    assert.deepEqual(said(p), [shown, 0, 0, false], `${before?.name} ${after?.name}`);
+  }
+  // Started after the game: the same
+  for (const [copy, then] of [[true, NONE], [false, OWN]]) {
+    const p = visit({ nodes: [scriptNode(GATE_MAIN)], body: ['launching', 'titled'], copy });
+    await p.advance(3000);
+    assert.deepEqual(said(p), then);
+  }
+  // Nor does Tampermonkey's load the page again over a copy that runs in it
+  const over = visit({ gm: { ...gm, scriptHandler: 'Tampermonkey' }, nodes: [scriptNode(GATE_MAIN)], body: ['launching', 'titled'], copy: true });
+  await over.advance(0);
+  assert.deepEqual(said(over), NONE);
+  // A notice that comes after another copy's takes its place: Tampermonkey's says the more of the two
+  const late = visit({ gm: { ...gm, scriptHandler: 'Tampermonkey' }, tab: { 'cc-fresh': String(GATE_AT - 40) } });
+  late.says('Violentmonkey');
+  late.add(scriptNode(GATE_MAIN));
+  late.runs();
+  await late.advance(0);
+  assert.deepEqual([late.notices().length, /Tampermonkey 没能把它放进游戏页面/.test(late.notices()[0])], [1, true]);
 });
 test("build check: started after the game's main script has run, the script has the page loaded again, past the worker too, once it is in front, up to three times in a row in a tab before the notice; not on another build, past the title screen or over the game's word on a wiped save", async () => {
   const AGAIN = [[[true]], 0, false], OFF = [[], 1, false], seen = (p) => [p.reloads, p.notices().length, p.started()];
