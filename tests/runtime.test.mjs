@@ -6191,7 +6191,7 @@ const verHead = (ver, low, ...builds) => `// ==UserScript==\n// @name         Po
 // Among answers: an ask the page's Content-Security-Policy keeps out. It fails at once, the browser's event saying why
 // after it
 const BARRED = Symbol('barred');
-function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = [], lang = 'zh-CN', gm = null, ua = '', beside = false, worker = false, online = true, tab = {}, hidden = false, body = [], wiped = false } = {}) {
+function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = [], lang = 'zh-CN', gm = null, ua = '', beside = false, worker = false, online = true, tab = {}, hidden = false, body = [], wiped = false, ran = body.length > 0, copy = false, age = 0 } = {}) {
   const wrapper = source.slice(source.indexOf('(function (names) {'), source.indexOf('})(function (gate) {'));
   const values = new Map(Object.entries(stored)), asks = [], timers = new Map(), shown = [], warned = [], nodes = [...first];
   let id = 0, now = GATE_AT, kit = null, starts = 0, seen = null, violated = null, turned = null;
@@ -6205,8 +6205,10 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
       remove: () => { const i = shown.indexOf(e); if (i >= 0) shown.splice(i, 1); },
     });
   };
+  // The page's Math, frozen once the game has run
+  const pageMath = ran ? Object.freeze({}) : {};
   const ctx = {
-    window: { BUILD: build, ...(beside ? { wrappedJSObject: {} } : {}) }, location: { origin: 'https://pokecatch-online.app', reload: (...a) => reloads.push(a) },
+    window: { BUILD: build, Math: pageMath, ...(copy ? { __catchCompass: true } : {}), ...(beside ? { Math: {}, wrappedJSObject: { Math: pageMath } } : {}) }, location: { origin: 'https://pokecatch-online.app', reload: (...a) => reloads.push(a) },
     navigator: { language: lang, userAgent: ua, onLine: online, serviceWorker: { controller: worker ? {} : null } }, URL, AbortController, TextDecoder,
     sessionStorage: { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)), removeItem: (k) => session.delete(k) },
     document: {
@@ -6217,7 +6219,7 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
     },
     MutationObserver: class { constructor(fn) { seen = fn; } observe() {} disconnect() { seen = null; } },
     console: { warn: (s) => warned.push(s) }, localStorage: { getItem: (k) => values.get(k) ?? null, setItem: (k, v) => values.set(k, String(v)) },
-    Date: { now: () => now },
+    Date: { now: () => now }, performance: { timeOrigin: GATE_AT - age },
     setTimeout: (fn, ms) => { timers.set(++id, { fn, at: now + ms }); return id; }, clearTimeout: (t) => timers.delete(t),
     fetch: async (url, opts) => {
       asks.push({ url, opts, at: now });
@@ -6485,9 +6487,10 @@ test("build check: beside the page on Firefox with Tampermonkey, where the game'
   }
   // The next visit in the same tab, later: once more
   assert.equal(gatePage({ ...beside, tab: { 'cc-fresh': String(GATE_AT - 30000) } }).reloads.length, 1);
-  // The game's main script is in: at the title screen it still is, past it or over the game's word on a wiped save not
-  const nodes = [scriptNode(GATE_MAIN)], titled = ['launching', 'titled'];
-  for (const [more, times] of [[{}, 1], [{ body: titled }, 1], [{ body: ['launching'] }, 0], [{ body: titled, wiped: true }, 0]]) {
+  // The game's main script is in: at the title screen it still is; past it, launching or in play, or over the game's word
+  // on a wiped save it is not, nor on the page it asked for, however long that took to load
+  const nodes = [scriptNode(GATE_MAIN)], titled = ['launching', 'titled'], slow = { tab: { 'cc-fresh': String(GATE_AT - 35000) }, age: 34990 };
+  for (const [more, times] of [[{}, 1], [{ body: titled }, 1], [{ body: ['launching'] }, 0], [{ ran: true }, 0], [{ body: titled, wiped: true }, 0], [slow, 0]]) {
     const p = gatePage({ ...beside, nodes, ...more });
     await p.advance(0);
     assert.deepEqual([...off(p), p.notices().length], [times, false, 1 - times], JSON.stringify(more));
@@ -6495,8 +6498,9 @@ test("build check: beside the page on Firefox with Tampermonkey, where the game'
   for (const other of [{ gm: { ...gm, scriptHandler: 'Violentmonkey' } }, { gm: null }, { online: false }, { worker: false }]) {
     assert.deepEqual(off(gatePage({ ...beside, ...other })), [0, false], JSON.stringify(other));
   }
-  // In the page itself, as on Chrome, whatever answered
+  // In the page itself, as on Chrome, whatever answered; there, the next visit may ask again, the main script in or not
   assert.equal(gatePage({ worker: true, gm }).reloads.length, 0);
+  for (const first of [[], nodes]) assert.equal(gatePage({ gm, nodes: first, tab: { 'cc-fresh': String(GATE_AT) } }).session.size, 0);
 });
 test("build check: started after the game's main script has run, the script has the page loaded again, past the worker too, once it is in front, up to three times in a row in a tab before the notice; not on another build, past the title screen or over the game's word on a wiped save", async () => {
   const AGAIN = [[[true]], 0, false], OFF = [[], 1, false], seen = (p) => [p.reloads, p.notices().length, p.started()];
@@ -6513,7 +6517,15 @@ test("build check: started after the game's main script has run, the script has 
     await behind.advance(0);
     assert.deepEqual(seen(behind), then);
   }
-  for (const more of [{ build: 'ffffffffff' }, { build: 'ffffffffff', hidden: true }, { body: ['launching'] }, { wiped: true }]) assert.deepEqual(seen(await late({}, more)), OFF, JSON.stringify(more));
+  for (const more of [{ build: 'ffffffffff' }, { build: 'ffffffffff', hidden: true }, { body: ['launching'] }, { body: [], ran: true }, { wiped: true }]) assert.deepEqual(seen(await late({}, more)), OFF, JSON.stringify(more));
+  // Started behind another tab while the game launches, and in play by the time the player is back
+  const body = ['launching'], back = await late({}, { hidden: true, body });
+  body.length = 0;
+  back.front();
+  await back.advance(0);
+  assert.deepEqual(seen(back), OFF);
+  // Another copy of the script has the page already: nothing, whether the game has run or not
+  for (const ran of [true, false]) assert.deepEqual(seen(await late({}, { copy: true, ran })), [[], 0, false]);
 });
 test("build check: started with the game's main script in the page but not run yet, the script starts; its load tells whether the game's modules were caught, and if not the page is loaded again", async () => {
   for (const [caught, hidden, reloads] of [[true, false, 0], [false, false, 1], [false, true, 0]]) {

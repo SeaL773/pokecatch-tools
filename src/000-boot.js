@@ -289,21 +289,22 @@
     if (other) { told = show; askAbout(window.BUILD); }
     if (document.body) show(); else document.addEventListener('DOMContentLoaded', show, { once: true });
   }
-  // Loading the page again takes nothing from the player while the game has yet to run or shows its title screen, unless
-  // it has word of a save wiped or given back (.cl-wiped), which it tells once
-  const shows = (name) => !!document.body?.classList.contains(name);
-  const untouched = () => !document.querySelector('.cl-wiped') && (shows('titled') || !shows('launching'));
+  // The game freezes Math first thing as it runs: the page's own, which a script beside the page has in wrappedJSObject.
+  // Loading the page again takes nothing from the player before that and on the title screen after it, unless the game has
+  // word of a save wiped or given back (.cl-wiped), which it tells once.
+  const ran = () => Object.isFrozen((window.wrappedJSObject || window).Math);
+  const untouched = () => (!ran() || document.body.classList.contains('titled')) && !document.querySelector('.cl-wiped');
   // Tampermonkey on Firefox gets a script past the page's Content-Security-Policy (the game's since its build
   // 3590dc75ba) by a pass it adds to the page's answer from the network. The game's service worker answers every visit
   // but the first from the copy it keeps, without one: there the script runs beside the page, whose window it finds as
-  // wrappedJSObject. It then loads the page once more past the worker, as Ctrl+F5 does: not twice in FRESH_MS without
-  // having got into the page in between (cc-fresh, which goes once it is in), and not offline, where only the kept copy
-  // opens the game.
+  // wrappedJSObject. It then loads the page once more past the worker, as Ctrl+F5 does: not from a page that began to load
+  // within FRESH_MS of the last time, unless the script got into one in between (cc-fresh, which goes then), and not
+  // offline, where only the kept copy opens the game.
   const FRESH_MS = 30000;
+  if (!window.wrappedJSObject) try { sessionStorage.removeItem('cc-fresh'); } catch {}
   const loadedFresh = () => {
     try {
-      if (!window.wrappedJSObject) { sessionStorage.removeItem('cc-fresh'); return false; }
-      if (manager !== 'Tampermonkey' || !navigator.serviceWorker?.controller || navigator.onLine === false || !untouched() || Date.now() - sessionStorage.getItem('cc-fresh') < FRESH_MS) return false;
+      if (!window.wrappedJSObject || manager !== 'Tampermonkey' || !navigator.serviceWorker?.controller || navigator.onLine === false || !untouched() || performance.timeOrigin - sessionStorage.getItem('cc-fresh') < FRESH_MS) return false;
       sessionStorage.setItem('cc-fresh', Date.now());
     } catch { return false; }
     location.reload(true);
@@ -345,14 +346,15 @@
     clearTimeout(deadline);
     if (why === null) start({ BUILD, VERSION, gfURL, INSTALL_URL, newest, lastAsk, newer, inTime }); else if (why !== 'quiet') warn(why, url);
   };
-  // The main script is in already: in time all the same if the game has yet to run, which its load tells. Once it has, its
-  // title screen or its launch is up.
+  // The main script is in already: in time all the same if the game has yet to run, which its load tells. Nothing to do
+  // for a second copy of this script, once another has the page.
   const early = [...document.scripts].find(mainURL);
   if (!early && loadedFresh()) return;
   if (early) {
+    if (window.__catchCompass) return;
     const why = refusal(mainURL(early), true);
     if (why === 'build' || why === 'url') warn(why === 'url' ? 'late' : why);
-    else if (why === null && !shows('titled') && !shows('launching')) { early.addEventListener('load', () => tooLate(null), { once: true }); finish(null); }
+    else if (why === null && !ran()) { early.addEventListener('load', () => tooLate(null), { once: true }); finish(null); }
     else tooLate(why);
     return;
   }
