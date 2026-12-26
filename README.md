@@ -131,7 +131,7 @@ Every move waits a random 1.5–4 seconds and uses the game's own controls.
 
 - **No button after a game update:** a version for the update is usually out within half an hour. After a while, click **Update the userscript** in the notice at the top of the page, then reload the game. The notice can't tell when it is out, as the game's site lets its page reach nothing but the game.
 - **Installed while the game was open:** refresh the game.
-- **A notice says it started after the game:** refresh the game. If the notice comes back: in Violentmonkey, turn on **Synchronous page mode** under **Settings** → **Advanced**; in another manager, set it to run as early as possible.
+- **A notice says it started after the game:** press Ctrl+F5 to reload the game (Cmd+Shift+R on a Mac); on a phone, close the tab and open the game again. If it happens often in Violentmonkey, turn on **Synchronous page mode** under **Settings** → **Advanced**.
 - **On Firefox a notice says it did not start:** use Tampermonkey, not Violentmonkey, with the options under Security in its Settings at their defaults; see [Install](#install).
 - **No button and no notice:** on a phone, check that the script is on in your manager and that **Allow User Scripts** is on (see [Install](#install)); XBrowser has to be 5.7.1 or later. On a computer, press F12 and open the **Console**: the line starting with `[PokeCatch Tools` says why it stopped and which version is installed. Include it when you report a problem.
 - **Something looks wrong:** click **Copy details** in **Settings** and paste it into your report: the version, what is switched on and where errors happened, nothing of your save.
