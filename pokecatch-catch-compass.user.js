@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.14.17
-// @builds       6.14.17 85caf67db8
+// @version      6.14.18
+// @builds       6.14.18 e2057e16bb
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -54,8 +54,8 @@
   // Start only when the game's main script is inserted under a verified build (checked), before it executes; Poke'Catch
   // Keep Alive's copy of it (keptCopy) counts as it. BUILD, the one this version was made for, and URL are deployment
   // identifiers, not a digest of the response bytes.
-  const BUILD = '85caf67db8';
-  const VERSION = '6.14.17';
+  const BUILD = 'e2057e16bb';
+  const VERSION = '6.14.18';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -132,7 +132,7 @@
   // So the header's @builds line gives the lowest version whose code is this one's, then the game builds that code is
   // verified on, and a copy installed before runs on them too, once it has read that line.
   // The newest version as last read: its number (ver), its @builds line (low, builds), when it was asked (at) and
-  // whether that ask got through (ok); null before the first
+  // whether that ask got through (ok) or the page kept it out (barred); null before the first
   const lastAsk = () => { const v = stored('cc-update'); return Number.isFinite(v?.at) ? v : null; };
   const sameCode = (v) => VER.test(v?.ver) && VER.test(v.low) && byVersion(v.low, VERSION) <= 0 && byVersion(VERSION, v.ver) <= 0;
   // Its number when it is newer than this one with other code, else null
@@ -143,10 +143,17 @@
     const own = stored('cc-builds');
     return own?.v === VERSION && Array.isArray(own.builds) && own.builds.includes(build);
   };
+  // Since its build 3590dc75ba the game lets its page reach nothing but the game itself (its Content-Security-Policy):
+  // the browser refuses such an ask at once and says in an event of its own, which may come just after, that the page's
+  // rules did it. None gets through then until the page is loaded again (shut).
+  const originOf = (url) => { try { return new URL(url).origin; } catch { return null; } };
+  let shut = false;
+  const onViolation = (e) => { if (originOf(e.blockedURI) === originOf(INSTALL_URL)) shut = true; };
   // Asks for the newest version: its header at this copy's own address, fetched as text without cookies or referrer,
   // from GitHub no further than where it ends, and only read, never run (Greasy Fork serves the header by itself, as
   // .meta.js). Gives what lastAsk does from then on; a failed ask keeps what the one before it read.
   async function newest() {
+    document.addEventListener('securitypolicyviolation', onViolation);   // added again, it stays the one
     const ctl = new AbortController(), cut = setTimeout(() => ctl.abort(), 20000);
     let ok = false, last = lastAsk();
     try {
@@ -161,15 +168,17 @@
       const [ver] = line('version'), [low, ...builds] = line('builds');
       if (VER.test(ver)) { last = { ver, low, builds }; ok = true; }
     } catch {} finally { clearTimeout(cut); ctl.abort(); }
-    last = { ...last, at: Date.now(), ok };
+    if (!ok) await new Promise((r) => setTimeout(r, 0));   // that event
+    last = { ver: last?.ver, low: last?.low, builds: last?.builds, at: Date.now(), ok, ...(!ok && shut && { barred: true }) };
     keep('cc-update', last);
     if (ok && sameCode(last)) keep('cc-builds', { v: VERSION, builds: last.builds });
     return last;
   }
   // On a game build this version is not checked against, whether that has changed (answer): 'same' once its code turned
   // out to run there as it is, the number of a newer version once one is out for it. The last ask tells it while it is
-  // recent; then it is asked at once and every RECHECK_MS while the page stays open, until there is an answer (told). The
-  // first ask starts as soon as the build is seen, so 'same' may still come in time to start (inspect).
+  // recent; then it is asked at once and every RECHECK_MS while the page stays open, until there is an answer (told) or
+  // the page keeps the ask out, which is told as well when the last one did not find so. The first ask starts as soon as
+  // the build is seen, so 'same' may still come in time to start (inspect).
   let answer = null, told = null, asking = false;
   function askAbout(build) {
     if (asking) return;
@@ -179,7 +188,11 @@
       answer = !v?.builds?.includes(build) ? null : checked(build) ? 'same' : newer(v);
       return !!answer;
     };
-    const ask = async () => { await newest(); if (read()) told?.(); else setTimeout(ask, RECHECK_MS); };
+    const ask = async () => {
+      const known = lastAsk()?.barred, { barred } = await newest();
+      if (read() || (barred && !known)) told?.();
+      else if (!barred) setTimeout(ask, RECHECK_MS);
+    };
     if (read()) return;
     const last = lastAsk(), wait = last ? Math.min(RECHECK_MS, Math.max(0, last.at + RECHECK_MS - Date.now())) : 0;
     if (wait) setTimeout(ask, wait); else ask();
@@ -226,7 +239,7 @@
           link(zh ? '更新插件' : 'Update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
       } else if (other) {
         const head = zh ? 'PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布' : 'PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour';
-        if (gfURL) line(head + (zh ? '，过一会儿' : ': in a while, '), link(zh ? '更新插件' : 'update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
+        if (gfURL || lastAsk()?.barred) line(head + (zh ? '，过一会儿' : ': in a while, '), link(zh ? '更新插件' : 'update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
         else line(head + (zh ? '，这里每 5 分钟查一次，出来了会提示；也可以现在' : '; this notice checks every 5 minutes and says so once it is out. You can also '), link(zh ? '更新插件' : 'update the userscript'), zh ? '试试，装好后刷新游戏。' : ' now, then reload the game.');
       } else if (why === 'late') {
         // Tampermonkey on Firefox sets up UserScripts API Dynamic's scripts from the page's answer from the network: on
@@ -239,6 +252,12 @@
             : (zh ? '在油猴管理器的设置里让它尽早运行' : 'set your userscript manager to run it as early as possible');
         line(zh ? `PokeCatch 工具箱这次没有启动：它比游戏晚启动了。刚装好或刚更新的话，刷新游戏即可；刷新后还这样，请${fix}，再刷新游戏。`
           : `PokeCatch Tools did not start: it started after the game. If you just installed or updated it, reload the game; if this shows again, ${fix}, then reload the game.`);
+      } else if (why === 'unread' && /Firefox\//.test(navigator.userAgent || '') && ['Tampermonkey', 'Violentmonkey'].includes(manager)) {
+        // On Firefox these two put a script into the page in a way its Content-Security-Policy, there since the game's
+        // build 3590dc75ba, does not let through: they run it beside the page then, whatever their injection settings.
+        // Chrome runs it in the page itself, and so does ScriptCat on Firefox.
+        line(zh ? `PokeCatch 工具箱这次没有启动：游戏网站新的安全设置，不让 Firefox 上的 ${manager} 在游戏页面里运行脚本。请改用 Chrome 或 Edge（安卓手机用 Edge）；想留在电脑上的 Firefox，可以换成 ScriptCat，并在它的权限里允许运行用户脚本。`
+          : `PokeCatch Tools did not start: the game's site has a new security policy that keeps ${manager} on Firefox from running scripts in the game's page. Use Chrome or Edge instead (Edge on an Android phone); to stay on Firefox on a computer, use ScriptCat and allow it to run user scripts in its permissions.`);
       } else if (why === 'unread') {
         const fix = manager === 'Tampermonkey'
           ? (zh ? '在 Tampermonkey 的「设置」→「安全」里把「Sandbox Mode」设为「默认」，点「保存」（看不到时先把「配置模式」改为「高级」）' : "in Tampermonkey's Settings, under Security, set Sandbox Mode to Default and click Save (set Config mode to Advanced if it isn't there)")
@@ -379,6 +398,7 @@
       riskTitle: '游戏规则风险', riskText: '游戏 v0.6.0 起，替你玩或提前读取抽取结果都算作弊，本工具两样都有。确认作弊会清空存档；再犯，或清空的存档又回来，永久封号。首次确认后，已开启的自动操作才会运行。', riskOk: '我知道了', setRisk: '游戏规则', riskShow: '风险说明',
       updChip: (v) => `新版本 ${v}`, updGo: '更新', updTip: (v, cur) => `点击安装 ${v}（当前 ${cur}）`,
       updToast: (v) => `PokeCatch 工具箱有新版本 ${v}，点面板顶部的「新版本 ${v}」更新`, updUpToDate: (v) => `已是最新版本 ${v}`, updFail: '检查更新失败，请稍后再试',
+      updBlind: '这里查不了新版', updBarred: '游戏网站不让插件联网查新版，点「更新」可以打开最新版',
       willReplay: (s) => `本轮会在第 ${s} 步之后重玩`, itemNext: (s, d) => `下个道具点在第 ${num(s)} 步 · 还剩 ${num(d)} 步`, replayIn: (d) => `还剩 ${num(d)} 步重玩`,
       special: '活动、联盟、塔和传说区域里不计算', specialWait: '在活动、联盟、塔或传说区里，出来后继续',
       loading: '等待游戏加载…', noHook: '未能连接游戏，请刷新页面', paused: '连续几轮路线里都没有目标，已暂停自动重玩',
@@ -752,7 +772,7 @@
         berries: '按目标稀有度吃果子：队列追捕时，吃最能让目标出现的那颗。保持生效：点亮的果子快用完时再吃一颗。',
         roam: '打败地区冠军后出现，过一阵会换地方。加入队列就会去追；打赢它的胜率和最佳队伍在「对战」的「传说」里算。',
         dex: '已收录：得到过的种类，有其他形态（Mega 除外）也算，和游戏侧栏的图鉴数一致。已拥有：现在还留着的，有其他形态（Mega 除外）也算，和游戏图鉴页一致。\n缺的才能加入队列；靠升级进化得到的，会改为抓它的低阶。已有它的低阶、它自己野外又遇不到的，没有加入按钮，进化那只就行。赠送、化石、交换等只列出来。点一行看全部获取途径。\n勾选「形态」会把其他形态也列出来，但它们不单独计数；超级进化开放、卡洛斯解锁后，Mega 排在本体后面，和游戏图鉴一样。\n彩粉蝶每种花纹在图鉴里各占一格，勾选「形态」才全部列出，不勾时那一行是花园花纹。野生遇到和粉蝶蛹进化出的花纹看你所在的地区：遇到第一只彩粉蝶时设备的时区，每 30 天最多换一次；进化抽到已有的花纹时，改为本地区的下一种，都有了才暂停。其他花纹只能交换获得。',
-        stones: '游戏里的每块超级石，上方切换普通/异色，可以搜索，并按地区、获得状态和获得途径筛选；地区按它的宝可梦算。拿到过的，名字后面有绿色的球；下面一行是怎么拿到，点一行看全部途径。\n还没拿到的，再下一行是这一种（普通或异色）怎么掉：超级团体战从现在数起第几场打赢就掉，野生掉落还要赢几场，括号里是团体战什么时候出现。团体战每章一场，不定时出现，每次一小时，那一小时里有雾莲果生效就延长到两小时，有的还要特定天气；Boss 有时是异色，拿到普通石后就一直是异色；打赢异色 Boss 才掉异色石。团体战输了也算一场，会掉的那一场输了就错过了，要等后面的。连续赢了很多场都没掉，之后每赢一场掉率都会提高一点。场数记在存档里，这次打不完，下次出现接着算。野生的成群出现时，每只各算一次掉落机会，所以还要赢的场数是平均值。\n野生掉落或章节超级团体战给的，可以加入追捕页的队列；卡洛斯联盟前加入的，等打完联盟才开始。\n拿到了还没用掉的（筛选「待使用」），再下一行是谁能用它，按游戏自己的规则：同色（升过阶的也行），不在培育屋、地下大洞穴或交换中。有能超级进化的，写等级最高的那只；只是暂时不在，写它在哪里；已经有这只超级宝可梦（同色），这块就用不上；一只都没有，写还需要哪一只：普通石可以把它（或它的低阶）加入队列，但已有这种宝可梦时队列不会再抓；异色石按「设为目标」，把这只宝可梦设为异色页的目标。',
+        stones: '游戏里的每块超级石，上方切换普通/异色，可以搜索，并按地区、获得状态和获得途径筛选；地区按它的宝可梦算。拿到过的，名字后面有绿色的球；下面一行是怎么拿到，点一行看全部途径。\n还没拿到的，再下一行是这一种（普通或异色）怎么掉：超级团体战从现在数起第几场打赢就掉，野生掉落还要赢几场，括号里是团体战什么时候出现。团体战每章一场，不定时出现，每次一小时，那一小时里有雾莲果生效就多留一小时；有的还要特定天气，要下雨或下雪的，当地自然下雨、下雪时也会出现；连着的几小时算同一场。Boss 有时是异色，拿到普通石后就一直是异色；打赢异色 Boss 才掉异色石。团体战输了也算一场，会掉的那一场输了就错过了，要等后面的。连续赢了很多场都没掉，之后每赢一场掉率都会提高一点。场数记在存档里，这次打不完，下次出现接着算。野生的成群出现时，每只各算一次掉落机会，所以还要赢的场数是平均值。\n野生掉落或章节超级团体战给的，可以加入追捕页的队列；卡洛斯联盟前加入的，等打完联盟才开始。\n拿到了还没用掉的（筛选「待使用」），再下一行是谁能用它，按游戏自己的规则：同色（升过阶的也行），不在培育屋、地下大洞穴或交换中。有能超级进化的，写等级最高的那只；只是暂时不在，写它在哪里；已经有这只超级宝可梦（同色），这块就用不上；一只都没有，写还需要哪一只：普通石可以把它（或它的低阶）加入队列，但已有这种宝可梦时队列不会再抓；异色石按「设为目标」，把这只宝可梦设为异色页的目标。',
         shNext: '每场野生战斗都有编号，编号决定这一场是不是异色、球能不能抓住。战斗打到一半重开或换章，编号不算用掉。',
         shList: '亮星：异色。暗星：要标题旁那种果子生效才是异色。右边是这一场选定的宝可梦。',
         shTargets: '下一只异色快到时，排在前面的目标优先。下面还可以给某一场单独选一只。添加时打开搜索框右边的「形态」，也能搜到其他形态（比如洛托姆的各种形态）。',
@@ -791,6 +811,7 @@
       riskTitle: "The game's rules", riskText: 'Since v0.6.0, the game counts playing for you or reading draws in advance as cheating. This tool does both. Confirmed cheating resets your save; a repeat or a restored reset save means a permanent ban. Enabled automatic actions run only after you acknowledge these rules.', riskOk: 'Got it', setRisk: 'Game rules', riskShow: 'Risk note',
       updChip: (v) => `Update ${v}`, updGo: 'Update', updTip: (v, cur) => `Click to install ${v} (you have ${cur})`,
       updToast: (v) => `PokeCatch Tools ${v} is out: click "Update ${v}" at the top of the panel`, updUpToDate: (v) => `Up to date: ${v}`, updFail: 'Could not check for updates; try again later',
+      updBlind: "Can't check here", updBarred: "The game's site keeps the script from checking for updates: Update opens the newest version",
       willReplay: (s) => `This run replays after step ${s}`, itemNext: (s, d) => `Next item step ${num(s)} · ${num(d)} to go`, replayIn: (d) => `Replays in ${num(d)} steps`,
       special: 'Not tracked in events, leagues, the tower or legendary zones', specialWait: 'Goes on once you leave this event, league, tower or zone',
       loading: 'Waiting for the game…', noHook: 'Could not attach to the game. Reload the page.', paused: 'No targets for several runs; auto replay paused',
@@ -1161,7 +1182,7 @@
         berries: 'Rarity berry: while the queue hunts, eats the berry that brings its target most often. Keep on: lit berries get another before they run out.',
         roam: 'They appear after a region’s Champion is beaten and move every so often; queue one to chase it. Battles, under Legends, works out your odds against each and the best team.',
         dex: 'Registered: species you have ever had, in any form but a Mega, as the game’s sidebar counts them. Owned: those you still keep, in any form but a Mega, as the game’s Pokédex counts them.\nOnly missing species can be queued; one you get by levelling up queues its lower form. One a lower form you hold evolves into, never met in the wild itself, has no Queue button: evolve that one. Gifts, fossils and trades are listed only. Click a row for every source.\nForms lists the other forms too, which never count as entries of their own; once Mega Evolution is open and Kalos unlocked, each Mega sits right after its species, as in the game’s Pokédex.\nEach Vivillon pattern has its own Pokédex entry; tick Forms to list them all, otherwise its row is the Meadow Pattern. The patterns met wild or evolved from Spewpa depend on your part of the world: your device’s time zone at your first Vivillon, which can change only once every 30 days. A Spewpa that draws a pattern you already own evolves into the next one of your part of the world, and waits only once you own them all. The others come by trade only.',
-        stones: 'Every Mega Stone in the game, normal or shiny (the switch at the top), with a search and filters for region, status and way; the region is its Pokémon’s. A green ball after the name marks the ones found; the line below says how to get it, and a click on a row shows every way.\nFor one not found yet, the next line says which fight from now drops that kind in its Mega Raid, if you win it, and the wins still to go where wild Pokémon drop it, with when the raid comes up in brackets. There is one raid per chapter; it comes up now and then for an hour, or two if a Rowap Berry works at any time in that hour, some only in a given weather. Its boss is sometimes shiny, and always once the normal stone is found; only a shiny boss drops the shiny stone. A raid fight counts even when lost: lose the one that would drop the stone and you wait for a later one. After a long run of wins without the stone, each further win raises its chance a little. The count is kept in your save: a raid not finished in time goes on from there the next time it comes up. In a Horde, each wild Pokémon has its own chance to drop the stone, so the wins still to go are an average.\nOne that wild Pokémon drop or a chapter’s Mega Raid gives can be added to the Hunt tab’s queue; added before the Kalos League, it starts once the League is won.\nFor one found and not used yet (the Unused status), the next line says who can take it, by the game’s own rules: its colour, ranked or not, not at the Daycare, out in the Underground or in a trade. Of those that can Mega Evolve now, the highest level; else one only away for now, and where; with that Mega of that colour owned already, the stone has no use; with none at all, the one still needed: for a normal stone it (or its lower form) can be queued, though not while you hold that species, which the queue counts as done; for a shiny stone, Target it makes that Pokémon a target on the Shiny tab.',
+        stones: 'Every Mega Stone in the game, normal or shiny (the switch at the top), with a search and filters for region, status and way; the region is its Pokémon’s. A green ball after the name marks the ones found; the line below says how to get it, and a click on a row shows every way.\nFor one not found yet, the next line says which fight from now drops that kind in its Mega Raid, if you win it, and the wins still to go where wild Pokémon drop it, with when the raid comes up in brackets. There is one raid per chapter; it comes up now and then for an hour, and stays the next hour too if a Rowap Berry works at any time in it. Some need a given weather; those that need rain or snow also come up whenever it rains or snows there. Hours in a row are one raid. Its boss is sometimes shiny, and always once the normal stone is found; only a shiny boss drops the shiny stone. A raid fight counts even when lost: lose the one that would drop the stone and you wait for a later one. After a long run of wins without the stone, each further win raises its chance a little. The count is kept in your save: a raid not finished in time goes on from there the next time it comes up. In a Horde, each wild Pokémon has its own chance to drop the stone, so the wins still to go are an average.\nOne that wild Pokémon drop or a chapter’s Mega Raid gives can be added to the Hunt tab’s queue; added before the Kalos League, it starts once the League is won.\nFor one found and not used yet (the Unused status), the next line says who can take it, by the game’s own rules: its colour, ranked or not, not at the Daycare, out in the Underground or in a trade. Of those that can Mega Evolve now, the highest level; else one only away for now, and where; with that Mega of that colour owned already, the stone has no use; with none at all, the one still needed: for a normal stone it (or its lower form) can be queued, though not while you hold that species, which the queue counts as done; for a shiny stone, Target it makes that Pokémon a target on the Shiny tab.',
         shNext: 'Every wild battle gets a number, and the number decides whether it is shiny and whether the ball holds. Leaving mid-battle doesn’t use the number up.',
         shList: 'Bright star: shiny. Dim star: shiny only with the berry named in the header working. On the right: the Pokémon picked for that battle.',
         shTargets: 'When a shiny is near, earlier targets go first. Below, you can also pick one for a single battle. To add another form (Rotom’s, say), turn on Forms beside the search.',
@@ -2908,7 +2929,8 @@
   // Once the Kalos League is won, a wild battle of a chapter run (no roamer, event, zone or tower) won against a Pokémon
   // of a family in Mega.DROPS at one of its places (at: "region:Place", a place in any region, or "region:*"; none:
   // anywhere) while its condition holds there (when: a day phase, morning counting as day, a weather or a season, as the
-  // game reads the battle's node, none indoors) rolls for its stones not yet found both ways: once, or since v0.6.33 once
+  // game reads the battle's node, none indoors but for an inside drop, whose day phase counts there as well: Houndoominite
+  // since build 3590dc75ba) rolls for its stones not yet found both ways: once, or since v0.6.33 once
   // for each foe of a horde, up to the roll that gives a stone. Each roll takes the next number of the drop's count
   // (S.mega.n[tag]): fixedRoll('gem:'+tag, n) under its chance makes a stone fall, fixedRoll(…, n, 1) picks it from
   // those left, and fixedRoll(…, n, 2) under Mega.SHINY_FIRST makes it the shiny one when neither is found (else the
@@ -2949,10 +2971,16 @@
   // The chance that a whole horde beaten gives a stone at a drop's plain rate; null while the game has no hordes
   const hordeOdds = (rate) => (hordeSize() > 1 ? 1 - (1 - rate) ** hordeSize() : null);
   const indoorStep = (step, ch) => { try { return !!NS.DAYTIME.indoorNode({ ...step, ch, indoor: stepIndoor(step, ch) }); } catch { return false; } };
-  // A battle of a built run where the drop can fall now: a wild node at one of its places, the node's conditions as the
-  // game reads them holding its own, and its family among the node's Pokémon
-  const nodeHas = (node, key) => { try { return previewConditions(node).has(key); } catch { return false; } };
-  const dropHere = (d, node, reg, pool) => node?.type === 'wild' && dropAt(d, node.name, reg) && (!d.when || nodeHas(node, d.when)) && pool.some((e) => e.on && d.fam.includes(e.id));
+  // Whether a drop can fall at a route step at all: one of its places, outdoors for a condition that only holds there
+  const dropStep = (d, step, ch, reg) => dropAt(d, step.name, reg) && (!d.when || !!d.inside || !indoorStep(step, ch));
+  // A battle of a built run where the drop can fall now: a wild node at one of its places, its condition among the node's
+  // as the game reads them (an inside one: or the day phase itself, where it is not day), and its family among the
+  // node's Pokémon
+  const dropMet = (d, node) => {
+    if (!d.when) return true;
+    try { const on = previewConditions(node); return on.has(d.when) || (!!d.inside && !on.has('day') && NS.DAYTIME.phase().key === d.when); } catch { return false; }
+  };
+  const dropHere = (d, node, reg, pool) => node?.type === 'wild' && dropAt(d, node.name, reg) && dropMet(d, node) && pool.some((e) => e.on && d.fam.includes(e.id));
   // Where a stone would drop in one region, a spot for each chapter reached with route steps at the drop's places whose
   // wild Pokémon hold its family (their names: at). On while the family is met there now under the drop's condition:
   // the family's battles a run meets there (exp), the rolls they bring, hordes counted (rolls), and the battles played by
@@ -2980,7 +3008,7 @@
       const steps = (CH[ch].steps || []).filter((s) => s.kind === 'route'), { by } = battlesBy(ch);
       let r = null;
       steps.forEach((step, i) => {
-        if (step.wild === 0 || !dropAt(d, step.name, reg) || (d.when && indoorStep(step, ch))) return;
+        if (step.wild === 0 || !dropStep(d, step, ch, reg)) return;
         const fam = stepPool(ch, steps, i).filter((e) => d.fam.includes(e.id));
         const live = fam.filter((e) => e.on || Array.isArray(e.any));
         if (!live.length) return;
@@ -3240,10 +3268,12 @@
   // Once Mega Evolution is open and the Kalos League won (dropsOn), each raid of MegaChapters.RAIDS comes up on its
   // chapter's step for one weather slot (an hour) now and then, once that chapter is reached: the game counts the slots
   // back from one, up to 16, where WEATHER.chance('mraid:'+key, slot) falls under MEGA_CHAPTER.EVENT, and the raid is up
-  // when that count is odd. Since v0.6.33 it stays for the next slot too when a roaming berry worked at any moment of its
-  // own (raidBoosted), as the same raid: the game knows it by its own slot (active's ep). One bound to a weather (when)
-  // is up only in it: the slot puts that weather on the step, unless the chapter's own weather or a roamer's holds the
-  // step then, as the game's forecast (WEATHER.hours) shows.
+  // when that count is odd; since v0.6.332 (build e2057e16bb) one bound to rain or snow is up as well in each slot its
+  // step draws that weather for (WEATHER.roll). Since v0.6.33 it stays for the next slot too when a roaming berry worked
+  // at any moment of that one (raidBoosted). Slots in a row are one raid since v0.6.332, which the game knows by the
+  // first of them, 12 back at most (here's ep). One bound to a weather (when) is up only in it: the slot puts that
+  // weather on the step, unless the chapter's own weather or a roamer's holds the step then, as the game's forecast
+  // (WEATHER.hours) shows.
   // The raid that only gives its shiny stone (shiny) is gone once that stone is found. Each fight, won or lost (a loss
   // since v0.6.30), moves the raid's count (S.mega.r[key]) on, and the count fixes the fight: fixedRoll('mraid:'+key,
   // count, 0) under MEGA_CHAPTER.SHINY makes the boss shiny (that raid's always is, and since v0.6.24 every raid's once
@@ -3294,12 +3324,12 @@
     raidLeftCache.set(key, out);
     return out;
   }
-  // Whether a raid of its own starts at the slot, as the game counts it
-  function raidOnAt(gem, slot) {
+  // Whether a slot brings the raid up by itself: as the game counts them, or by the rain or snow its step (node) draws
+  function raidOnAt(r, node, slot) {
     const W = NS.WEATHER, ev = +NS.CONFIG?.MEGA_CHAPTER?.EVENT || 0;
     let k = 0;
-    while (k < 16 && W.chance('mraid:' + gem, slot - k) < ev) k++;
-    return k % 2 === 1;
+    while (k < 16 && W.chance('mraid:' + r.key, slot - k) < ev) k++;
+    return k % 2 === 1 || ((r.when === 'rain' || r.when === 'snow') && W.roll(node, slot) === r.when);
   }
   // Whether a roaming berry (buff family roam) works at any moment of a slot, as the game reckons it: the one eaten last,
   // from at to until (at missing on one eaten before v0.6.33: as long ago as a full stack lasts), or the one before it
@@ -3309,15 +3339,22 @@
     if (!b || (b.side === 'from' && S.link?.side === 'to')) return false;
     return [[b.at ?? b.until - C.BUFF_STACK * C.BUFF_MIN * 60000, b.until], b.was].some((x) => x && x[0] < from + ms && x[1] > from);
   }
-  // The own slot of the raid up at a slot (the slot itself, or the one before when the berry keeps it), or null
-  const raidSlot = (gem, slot) => (raidOnAt(gem, slot) ? slot : raidOnAt(gem, slot - 1) && raidBoosted(slot - 1) ? slot - 1 : null);
-  // The raids within the next 24 hours, the one up now first ({ at, until, now, ep: its own slot }, on the game's clock);
-  // none while it cannot come up. Kept for the slot and the berry.
+  // Whether the raid is up at a slot, brought up by it or kept by the berry from the one before
+  const raidIn = (r, node, slot) => raidOnAt(r, node, slot) || (raidOnAt(r, node, slot - 1) && raidBoosted(slot - 1));
+  // The slot the game knows the raid up at a slot by, or null
+  function raidSlot(r, node, slot) {
+    if (!raidIn(r, node, slot)) return null;
+    let ep = slot;
+    while (slot - ep < 12 && raidIn(r, node, ep - 1)) ep--;
+    return ep;
+  }
+  // The raids within the next 24 hours, the one up now first ({ at, until, now, ep: its first slot }, on the game's
+  // clock); none while it cannot come up. Kept for the slot, the time of day (stepForecast) and the berry.
   let raidTimeCache = { stamp: '', map: new Map() };
   function raidTimes(gem) {
     const r = raidOf(gem), M = MC(), adv = ADV();
     if (!r || !M || typeof NS.WEATHER?.chance !== 'function' || !dropsOn() || (r.shiny && gemFound(gem, true))) return [];
-    const ms = Math.max(60000, +NS.CONFIG?.WEATHER?.SLOT_MS || HOUR), now = gameNow(), s0 = Math.floor(now / ms), stamp = `${s0}|${adv.unlocked | 0}|${JSON.stringify([NS.Game.S.buffs?.roam, NS.Game.S.link?.side])}`;
+    const ms = Math.max(60000, +NS.CONFIG?.WEATHER?.SLOT_MS || HOUR), now = gameNow(), s0 = Math.floor(now / ms), stamp = `${s0}|${adv.unlocked | 0}|${JSON.stringify([NS.DAYTIME.phase().key, NS.Game.S.buffs?.roam, NS.Game.S.link?.side])}`;
     if (raidTimeCache.stamp !== stamp) raidTimeCache = { stamp, map: new Map() };
     if (raidTimeCache.map.has(gem)) return raidTimeCache.map.get(gem);
     const out = [];
@@ -3326,9 +3363,9 @@
       if (Number.isInteger(ch) && ch >= 0 && ch <= (adv.unlocked ?? -1) && node) {
         const wx = r.when ? stepForecast(ch, node) : null;
         for (let i = 0; i < 24; i++) {
-          const at = (s0 + i) * ms, ep = raidSlot(gem, s0 + i), last = out.at(-1);
+          const at = (s0 + i) * ms, ep = raidSlot(r, node, s0 + i), last = out.at(-1);
           if (ep == null || (r.when && weatherIn(wx, Math.max(now, at)) !== r.when)) continue;
-          if (last?.ep === ep) last.until = at + ms; else out.push({ at: Math.max(now, at), until: at + ms, now: i === 0, ep });
+          if (last?.until === at) last.until = at + ms; else out.push({ at: Math.max(now, at), until: at + ms, now: i === 0, ep });
         }
       }
     } catch {}
@@ -3336,7 +3373,7 @@
     return out;
   }
   const raidUp = (gem) => (raidTimes(gem)[0]?.now ? raidTimes(gem)[0] : null);
-  // A raid the queue set aside for as long as it is up (known by its own slot, ep), and why: its best team wins too few
+  // A raid the queue set aside for as long as it is up (known by its first slot, ep), and why: its best team wins too few
   // (low, with p the share), its search did not work out (sim), its team could not go in (team) or it kept losing (lost)
   const raidSkip = new Map();   // gem -> { ep, why, p }
   const raidSkipped = (gem) => { const s = raidSkip.get(gem), up = s && raidUp(gem); return up && s.ep === up.ep ? s : null; };
@@ -3587,10 +3624,11 @@
     } catch { return false; }
   }
   // The game's own 24-hour weather forecast for one step, kept for the current hour while the roaming berry's times stay:
-  // since v0.6.33 it has a chapter's Mega Raid, and so its weather, stay an hour longer
+  // since v0.6.33 it has a chapter's Mega Raid, and so its weather, stay an hour longer. Worked out anew as the time of
+  // day turns, which some weather hangs on: in a time zone half an hour off, that falls within an hour.
   let wxCache = { stamp: '', map: new Map() };
   function stepForecast(ch, step) {
-    const S = NS.Game.S, stamp = JSON.stringify([Math.floor(gameNow() / HOUR), S.buffs?.roam, S.link?.side]);
+    const S = NS.Game.S, stamp = JSON.stringify([Math.floor(gameNow() / HOUR), NS.DAYTIME.phase().key, S.buffs?.roam, S.link?.side]);
     if (wxCache.stamp !== stamp) wxCache = { stamp, map: new Map() };
     const key = ch + '|' + step.kind + '|' + step.name;   // a fixed encounter can share its route's name, not its climate
     if (!wxCache.map.has(key)) {
@@ -4050,7 +4088,7 @@
   // way is waited for). When that team wins at least raidMin percent of the search's fights it goes in as the raid's own
   // team (btApply), and the queue goes into the raid. Else the raid is set aside for as long as it is up, as when its
   // search does not work out or twice finds a team that cannot go in.
-  let raidGo = null;   // { gem, ep, key, before, tries, p }: the raid being made ready, known by its own slot (raidSlot)
+  let raidGo = null;   // { gem, ep, key, before, tries, p }: the raid being made ready, known by its first slot (raidSlot)
   function raidTick(pick) {
     const t = T(), gem = pick.raid, name = qName(pick);
     const aside = (why, p = null) => {
@@ -5170,7 +5208,7 @@
     let n = 0;
     steps.forEach((step, i) => {
       if (!(+step.wild > 0) || stepWhen(step).length) return;
-      if (d && (!dropAt(d, step.name, reg) || (d.when && (indoorStep(step, ch) || !condAt(d.when, null, weatherAt(step, ch)))))) return;
+      if (d && (!dropStep(d, step, ch, reg) || (d.when && !condAt(d.when, null, weatherAt(step, ch))))) return;
       for (const e of stepPool(ch, steps, i, bm)) if (e.on && ids.has(e.id)) n += (+step.wild || 0) * (+e.pct || 0) * (d ? dropTries(e.id, reg) : 1);
     });
     return n;
@@ -10463,8 +10501,9 @@
   // The core also plays in workers (btHand), each made from its own text, one for each of the device's cores but one,
   // BT_CREW at most: made as a search first asks for more than BT_PART runs at once, and ended BT_CREW_REST ms after the
   // last. ask has some teams (their places in the arena's box) played on dice; it fails when they cannot (no workers in
-  // this browser, or the page's rules keep them out: none has answered BT_CREW_UP ms after they were made), for good on
-  // this page, and the page plays them itself (btCorePlay).
+  // this browser, or the page's rules keep them out, as the game's do since build 3590dc75ba: none has answered
+  // BT_CREW_UP ms after they were made), for good on this page, and the page plays them itself (btCorePlay). Only one
+  // that had come up and fails is an error to report.
   const BT_CREW = 4, BT_PART = 240, BT_CREW_REST = 60000, BT_CREW_UP = 5000;
   let btCrewOn = null, btCrewOff = false;
   function btHand(make) {
@@ -10490,7 +10529,7 @@
       for (const h of hands) h.w.terminate();
       if (!e) return;
       btCrewOff = true;
-      fault('workers', e);
+      if (up) fault('workers', e);
       for (const p of [...hands.flatMap((h) => h.parts), ...queue]) p.no(e);
     };
     // Each has a part under way and the next one waiting. A fight's stages go to a hand new to it, its Pokémon as they
@@ -14033,6 +14072,7 @@
 #cc-panel .cc-pop>b{font-size:12px;color:var(--dim)}
 #cc-panel .cc-poprow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--soft)}
 #cc-panel .cc-poprow>span:last-child{display:inline-flex;align-items:center;gap:6px}
+#cc-panel [data-updrow] .cc-link{white-space:nowrap}
 #cc-panel .cc-renew{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}
 #cc-panel .cc-renew>button{position:relative;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer;opacity:.45}
 #cc-panel .cc-renew>button:hover,#cc-panel .cc-renew>button.cc-on{opacity:.85}
@@ -14739,7 +14779,8 @@
   // Fork's own header there and never GitHub, as its rules ask): asked at most every UPDATE_EVERY (from Greasy Fork once a
   // day, the most its rules allow; a failed ask waits as long); Check now asks at once. One whose code is this one's is
   // none. A newer version is told once in a toast, the first time it is seen, and stays in the head's chip, which opens
-  // the install link where the userscript manager offers the update.
+  // the install link where the userscript manager offers the update. While the game's page keeps the asks out (barred),
+  // the settings have that link in place of Check now.
   const REPO = 'SeaL773/pokecatch-tools', UPDATE_EVERY = (gfURL ? 24 : 6) * 3600e3;
   let update = lastAsk(), updateAsking = false;
   let updateFailed = false;   // whether Check now's last ask failed
@@ -14758,7 +14799,7 @@
   // The toast: a newer version the first time it is seen; to Check now, its answer whatever it is
   function tellUpdate(now) {
     const t = T(), nv = newVersion();
-    if (now && updateFailed) showToast(t.updFail);
+    if (now && updateFailed) showToast(update.barred ? t.updBarred : t.updFail);
     else if (nv && (now || store.get('updateTold', '') !== nv)) { store.set('updateTold', nv); showToast(t.updToast(nv)); }
     else if (now) showToast(t.updUpToDate(VERSION));
   }
@@ -14784,7 +14825,7 @@
   <div class="cc-poprow"><span data-t="setLang"></span><span class="cc-seg"><button type="button" data-l="zh">中文</button><button type="button" data-l="en">English</button></span></div>
   <div class="cc-poprow"><span data-t="extra"></span><span><input class="cc-num" type="number" min="0" max="20" data-min><span class="cc-dim">–</span><input class="cc-num" type="number" min="0" max="20" data-max><span class="cc-dim" data-t="extraUnit"></span></span></div>
   <div class="cc-poprow"><span data-t="setVer"></span><span><span data-ver></span><button type="button" class="cc-link" data-updnow></button></span></div>
-  <div class="cc-poprow" data-updrow hidden><span></span><span><a class="cc-link" href="${INSTALL_URL}" target="_blank" rel="noopener" data-t="updGo"></a><a class="cc-link" target="_blank" rel="noopener" data-updnotes data-t="updNotes"></a></span></div>
+  <div class="cc-poprow" data-updrow hidden><span data-updwhy></span><span><a class="cc-link" href="${INSTALL_URL}" target="_blank" rel="noopener" data-t="updGo"></a><a class="cc-link" target="_blank" rel="noopener" data-updnotes data-t="updNotes"></a></span></div>
   <div class="cc-poprow"><span data-t="setRisk"></span><span><button type="button" class="cc-link" data-riskshow data-t="riskShow"></button></span></div>
   <div class="cc-poprow"><span data-t="setReport"></span><span><button type="button" class="cc-link" data-report></button></span></div>
   <div class="cc-poprow"><span data-t="setAuthor"></span><span><a class="cc-link" href="https://github.com/${REPO.split('/')[0]}" target="_blank" rel="noopener">${REPO.split('/')[0]}</a><a class="cc-link" href="https://github.com/${REPO}" target="_blank" rel="noopener" data-t="setStar"></a></span></div>
@@ -14810,6 +14851,7 @@
     els.upd = panel.querySelector('[data-upd]');
     els.ver = panel.querySelector('[data-ver]');
     els.updRow = panel.querySelector('[data-updrow]');
+    els.updWhy = panel.querySelector('[data-updwhy]');
     els.updNotes = panel.querySelector('[data-updnotes]');
     els.updNow = panel.querySelector('[data-updnow]');
     els.report = panel.querySelector('[data-report]');
@@ -15718,18 +15760,28 @@
     }
     return sum / (2 * C.JITTER);
   }
+  // What a trainer thinks of a shiny traded for want if posted at another time: its demand and delay. shinyDemand and
+  // delayMin tell them for now. A species of the newest region has a bonus (WorldTrade.shinyLast) that since v0.6.331
+  // shrinks by the day, so against one of another region they are worked out for that time, as those two do.
+  function thoughtAt(m, want, at) {
+    const C = NS.CONFIG.WORLD_TRADE, W = NS.WorldTrade, sides = !!W.isLast(m.id) - !!W.isLast(want);
+    const drift = sides ? (W.shinyLast(at) / W.shinyLast()) ** sides : 1;
+    if (drift === 1) return [W.shinyDemand(m, want), W.delayMin(m, want)];
+    const quality = W.monScore(m) / W.score(m.id) / (W.monScore({ id: want, level: m.level, ivs: null }) / W.score(want));
+    const worth = drift * quality * W.shinyScore(m.id) / W.shinyScore(want);
+    return [C.SHINY_DEMAND.filter((x) => worth >= x).length, Math.max(C.MIN, C.BASE * (C.SHINY_WAIT / 1.2 / worth) ** C.K)];
+  }
   // The post dialog's row of the exact chance, which the game draws on but does not show, offering a shiny of that
   // species, level and rank for the species wanted at the demand of n bars it shows: for each such shiny you hold in
   // that demand (its IVs count too: WorldTrade.shinyDemand), as the dialog does not say which it is, a range when they
   // differ. Then the hour of the next MARKET_HOURS it is best to post at, when it beats posting now by OT_BETTER
-  // points: what a trainer thinks of the trade does not change with time, the market's speed does.
+  // points: the market's speed changes with the hour, what a trainer thinks of the trade at most with the day.
   const OT_BETTER = 3;
   function postAskHTML(id, level, rank, want, n, now = Date.now()) {
     const W = NS.WorldTrade;
-    const delays = (NS.Game.S.mons || []).filter((m) => m.id === id && m.shiny && m.level === level && (m.rank || 0) === rank && W.shinyDemand(m, want) === n)
-      .map((m) => W.delayMin(m, want)).filter((d) => d != null);
-    if (!delays.length) return '';
-    const ask = (at) => { const ps = delays.map((d) => +(takeChance(n, d, at) * 100).toFixed(1)); return { at, lo: Math.min(...ps), hi: Math.max(...ps) }; };
+    const mons = (NS.Game.S.mons || []).filter((m) => m.id === id && m.shiny && m.level === level && (m.rank || 0) === rank && W.shinyDemand(m, want) === n && W.delayMin(m, want) != null);
+    if (!mons.length) return '';
+    const ask = (at) => { const ps = mons.map((m) => +(takeChance(...thoughtAt(m, want, at), at) * 100).toFixed(1)); return { at, lo: Math.min(...ps), hi: Math.max(...ps) }; };
     const text = (a) => `${a.lo === a.hi ? a.lo : `${a.lo}–${a.hi}`}%`;
     const cur = ask(now), hour = Math.floor(now / HOUR) * HOUR;
     let best = cur;
@@ -18416,16 +18468,19 @@ ${prizes}`;
     els.set.title = t.setTitle;
     els.set.setAttribute('aria-label', t.setTitle);
     // A newer version: the head's chip, and in the settings the version with links to update and to what's new; Check
-    // now says so while it asks
+    // now says so while it asks. None known as the page keeps the asks out: those links, to look for yourself
     checkUpdate();
-    const nv = newVersion();
+    const nv = newVersion(), barred = !nv && !!update?.barred;
     els.upd.hidden = !nv;
     if (nv) { els.upd.textContent = t.updChip(nv); els.upd.title = t.updTip(nv, VERSION); }
-    els.ver.textContent = nv ? `${VERSION} → ${nv}` : `${VERSION}${update?.ver && !updateFailed ? ` · ${t.updLatest}` : ''}`;
+    els.ver.textContent = nv ? `${VERSION} → ${nv}` : `${VERSION}${update?.ver && !updateFailed && !barred ? ` · ${t.updLatest}` : ''}`;
     els.updNow.textContent = updateAsking ? t.updAsking : t.updNow;
     els.updNow.disabled = updateAsking;
-    els.updRow.hidden = !nv;
-    if (nv) els.updNotes.href = `https://github.com/${REPO}/releases/tag/v${nv}`;
+    els.updNow.hidden = barred;
+    els.updRow.hidden = !nv && !barred;
+    els.updWhy.textContent = barred ? t.updBlind : '';
+    els.updWhy.title = barred ? t.updBarred : '';
+    els.updNotes.href = `https://github.com/${REPO}/releases${nv ? `/tag/v${nv}` : ''}`;
     els.report.textContent = t.reportCopy(faults.length);
     qtop.hidden = !(tab === 'queue' || (tab === 'shiny' && shinyView === 'wild' && shSearchOpen));
     if (qtop.hidden) sugEl.hidden = true;

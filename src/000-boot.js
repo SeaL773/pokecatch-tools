@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.14.17
-// @builds       6.14.17 85caf67db8
+// @version      6.14.18
+// @builds       6.14.18 e2057e16bb
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -54,8 +54,8 @@
   // Start only when the game's main script is inserted under a verified build (checked), before it executes; Poke'Catch
   // Keep Alive's copy of it (keptCopy) counts as it. BUILD, the one this version was made for, and URL are deployment
   // identifiers, not a digest of the response bytes.
-  const BUILD = '85caf67db8';
-  const VERSION = '6.14.17';
+  const BUILD = 'e2057e16bb';
+  const VERSION = '6.14.18';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
@@ -132,7 +132,7 @@
   // So the header's @builds line gives the lowest version whose code is this one's, then the game builds that code is
   // verified on, and a copy installed before runs on them too, once it has read that line.
   // The newest version as last read: its number (ver), its @builds line (low, builds), when it was asked (at) and
-  // whether that ask got through (ok); null before the first
+  // whether that ask got through (ok) or the page kept it out (barred); null before the first
   const lastAsk = () => { const v = stored('cc-update'); return Number.isFinite(v?.at) ? v : null; };
   const sameCode = (v) => VER.test(v?.ver) && VER.test(v.low) && byVersion(v.low, VERSION) <= 0 && byVersion(VERSION, v.ver) <= 0;
   // Its number when it is newer than this one with other code, else null
@@ -143,10 +143,17 @@
     const own = stored('cc-builds');
     return own?.v === VERSION && Array.isArray(own.builds) && own.builds.includes(build);
   };
+  // Since its build 3590dc75ba the game lets its page reach nothing but the game itself (its Content-Security-Policy):
+  // the browser refuses such an ask at once and says in an event of its own, which may come just after, that the page's
+  // rules did it. None gets through then until the page is loaded again (shut).
+  const originOf = (url) => { try { return new URL(url).origin; } catch { return null; } };
+  let shut = false;
+  const onViolation = (e) => { if (originOf(e.blockedURI) === originOf(INSTALL_URL)) shut = true; };
   // Asks for the newest version: its header at this copy's own address, fetched as text without cookies or referrer,
   // from GitHub no further than where it ends, and only read, never run (Greasy Fork serves the header by itself, as
   // .meta.js). Gives what lastAsk does from then on; a failed ask keeps what the one before it read.
   async function newest() {
+    document.addEventListener('securitypolicyviolation', onViolation);   // added again, it stays the one
     const ctl = new AbortController(), cut = setTimeout(() => ctl.abort(), 20000);
     let ok = false, last = lastAsk();
     try {
@@ -161,15 +168,17 @@
       const [ver] = line('version'), [low, ...builds] = line('builds');
       if (VER.test(ver)) { last = { ver, low, builds }; ok = true; }
     } catch {} finally { clearTimeout(cut); ctl.abort(); }
-    last = { ...last, at: Date.now(), ok };
+    if (!ok) await new Promise((r) => setTimeout(r, 0));   // that event
+    last = { ver: last?.ver, low: last?.low, builds: last?.builds, at: Date.now(), ok, ...(!ok && shut && { barred: true }) };
     keep('cc-update', last);
     if (ok && sameCode(last)) keep('cc-builds', { v: VERSION, builds: last.builds });
     return last;
   }
   // On a game build this version is not checked against, whether that has changed (answer): 'same' once its code turned
   // out to run there as it is, the number of a newer version once one is out for it. The last ask tells it while it is
-  // recent; then it is asked at once and every RECHECK_MS while the page stays open, until there is an answer (told). The
-  // first ask starts as soon as the build is seen, so 'same' may still come in time to start (inspect).
+  // recent; then it is asked at once and every RECHECK_MS while the page stays open, until there is an answer (told) or
+  // the page keeps the ask out, which is told as well when the last one did not find so. The first ask starts as soon as
+  // the build is seen, so 'same' may still come in time to start (inspect).
   let answer = null, told = null, asking = false;
   function askAbout(build) {
     if (asking) return;
@@ -179,7 +188,11 @@
       answer = !v?.builds?.includes(build) ? null : checked(build) ? 'same' : newer(v);
       return !!answer;
     };
-    const ask = async () => { await newest(); if (read()) told?.(); else setTimeout(ask, RECHECK_MS); };
+    const ask = async () => {
+      const known = lastAsk()?.barred, { barred } = await newest();
+      if (read() || (barred && !known)) told?.();
+      else if (!barred) setTimeout(ask, RECHECK_MS);
+    };
     if (read()) return;
     const last = lastAsk(), wait = last ? Math.min(RECHECK_MS, Math.max(0, last.at + RECHECK_MS - Date.now())) : 0;
     if (wait) setTimeout(ask, wait); else ask();
@@ -226,7 +239,7 @@
           link(zh ? '更新插件' : 'Update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
       } else if (other) {
         const head = zh ? 'PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布' : 'PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour';
-        if (gfURL) line(head + (zh ? '，过一会儿' : ': in a while, '), link(zh ? '更新插件' : 'update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
+        if (gfURL || lastAsk()?.barred) line(head + (zh ? '，过一会儿' : ': in a while, '), link(zh ? '更新插件' : 'update the userscript'), zh ? '，装好后刷新游戏。' : ', then reload the game.');
         else line(head + (zh ? '，这里每 5 分钟查一次，出来了会提示；也可以现在' : '; this notice checks every 5 minutes and says so once it is out. You can also '), link(zh ? '更新插件' : 'update the userscript'), zh ? '试试，装好后刷新游戏。' : ' now, then reload the game.');
       } else if (why === 'late') {
         // Tampermonkey on Firefox sets up UserScripts API Dynamic's scripts from the page's answer from the network: on
@@ -239,6 +252,12 @@
             : (zh ? '在油猴管理器的设置里让它尽早运行' : 'set your userscript manager to run it as early as possible');
         line(zh ? `PokeCatch 工具箱这次没有启动：它比游戏晚启动了。刚装好或刚更新的话，刷新游戏即可；刷新后还这样，请${fix}，再刷新游戏。`
           : `PokeCatch Tools did not start: it started after the game. If you just installed or updated it, reload the game; if this shows again, ${fix}, then reload the game.`);
+      } else if (why === 'unread' && /Firefox\//.test(navigator.userAgent || '') && ['Tampermonkey', 'Violentmonkey'].includes(manager)) {
+        // On Firefox these two put a script into the page in a way its Content-Security-Policy, there since the game's
+        // build 3590dc75ba, does not let through: they run it beside the page then, whatever their injection settings.
+        // Chrome runs it in the page itself, and so does ScriptCat on Firefox.
+        line(zh ? `PokeCatch 工具箱这次没有启动：游戏网站新的安全设置，不让 Firefox 上的 ${manager} 在游戏页面里运行脚本。请改用 Chrome 或 Edge（安卓手机用 Edge）；想留在电脑上的 Firefox，可以换成 ScriptCat，并在它的权限里允许运行用户脚本。`
+          : `PokeCatch Tools did not start: the game's site has a new security policy that keeps ${manager} on Firefox from running scripts in the game's page. Use Chrome or Edge instead (Edge on an Android phone); to stay on Firefox on a computer, use ScriptCat and allow it to run user scripts in its permissions.`);
       } else if (why === 'unread') {
         const fix = manager === 'Tampermonkey'
           ? (zh ? '在 Tampermonkey 的「设置」→「安全」里把「Sandbox Mode」设为「默认」，点「保存」（看不到时先把「配置模式」改为「高级」）' : "in Tampermonkey's Settings, under Security, set Sandbox Mode to Default and click Save (set Config mode to Advanced if it isn't there)")

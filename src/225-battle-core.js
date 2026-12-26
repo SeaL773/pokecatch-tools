@@ -649,8 +649,9 @@
   // The core also plays in workers (btHand), each made from its own text, one for each of the device's cores but one,
   // BT_CREW at most: made as a search first asks for more than BT_PART runs at once, and ended BT_CREW_REST ms after the
   // last. ask has some teams (their places in the arena's box) played on dice; it fails when they cannot (no workers in
-  // this browser, or the page's rules keep them out: none has answered BT_CREW_UP ms after they were made), for good on
-  // this page, and the page plays them itself (btCorePlay).
+  // this browser, or the page's rules keep them out, as the game's do since build 3590dc75ba: none has answered
+  // BT_CREW_UP ms after they were made), for good on this page, and the page plays them itself (btCorePlay). Only one
+  // that had come up and fails is an error to report.
   const BT_CREW = 4, BT_PART = 240, BT_CREW_REST = 60000, BT_CREW_UP = 5000;
   let btCrewOn = null, btCrewOff = false;
   function btHand(make) {
@@ -676,7 +677,7 @@
       for (const h of hands) h.w.terminate();
       if (!e) return;
       btCrewOff = true;
-      fault('workers', e);
+      if (up) fault('workers', e);
       for (const p of [...hands.flatMap((h) => h.parts), ...queue]) p.no(e);
     };
     // Each has a part under way and the next one waiting. A fight's stages go to a hand new to it, its Pokémon as they

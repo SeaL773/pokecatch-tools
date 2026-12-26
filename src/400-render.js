@@ -114,16 +114,19 @@
     els.set.title = t.setTitle;
     els.set.setAttribute('aria-label', t.setTitle);
     // A newer version: the head's chip, and in the settings the version with links to update and to what's new; Check
-    // now says so while it asks
+    // now says so while it asks. None known as the page keeps the asks out: those links, to look for yourself
     checkUpdate();
-    const nv = newVersion();
+    const nv = newVersion(), barred = !nv && !!update?.barred;
     els.upd.hidden = !nv;
     if (nv) { els.upd.textContent = t.updChip(nv); els.upd.title = t.updTip(nv, VERSION); }
-    els.ver.textContent = nv ? `${VERSION} → ${nv}` : `${VERSION}${update?.ver && !updateFailed ? ` · ${t.updLatest}` : ''}`;
+    els.ver.textContent = nv ? `${VERSION} → ${nv}` : `${VERSION}${update?.ver && !updateFailed && !barred ? ` · ${t.updLatest}` : ''}`;
     els.updNow.textContent = updateAsking ? t.updAsking : t.updNow;
     els.updNow.disabled = updateAsking;
-    els.updRow.hidden = !nv;
-    if (nv) els.updNotes.href = `https://github.com/${REPO}/releases/tag/v${nv}`;
+    els.updNow.hidden = barred;
+    els.updRow.hidden = !nv && !barred;
+    els.updWhy.textContent = barred ? t.updBlind : '';
+    els.updWhy.title = barred ? t.updBarred : '';
+    els.updNotes.href = `https://github.com/${REPO}/releases${nv ? `/tag/v${nv}` : ''}`;
     els.report.textContent = t.reportCopy(faults.length);
     qtop.hidden = !(tab === 'queue' || (tab === 'shiny' && shinyView === 'wild' && shSearchOpen));
     if (qtop.hidden) sugEl.hidden = true;

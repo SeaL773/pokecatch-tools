@@ -218,10 +218,11 @@
     } catch { return false; }
   }
   // The game's own 24-hour weather forecast for one step, kept for the current hour while the roaming berry's times stay:
-  // since v0.6.33 it has a chapter's Mega Raid, and so its weather, stay an hour longer
+  // since v0.6.33 it has a chapter's Mega Raid, and so its weather, stay an hour longer. Worked out anew as the time of
+  // day turns, which some weather hangs on: in a time zone half an hour off, that falls within an hour.
   let wxCache = { stamp: '', map: new Map() };
   function stepForecast(ch, step) {
-    const S = NS.Game.S, stamp = JSON.stringify([Math.floor(gameNow() / HOUR), S.buffs?.roam, S.link?.side]);
+    const S = NS.Game.S, stamp = JSON.stringify([Math.floor(gameNow() / HOUR), NS.DAYTIME.phase().key, S.buffs?.roam, S.link?.side]);
     if (wxCache.stamp !== stamp) wxCache = { stamp, map: new Map() };
     const key = ch + '|' + step.kind + '|' + step.name;   // a fixed encounter can share its route's name, not its climate
     if (!wxCache.map.has(key)) {

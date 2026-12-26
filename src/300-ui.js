@@ -7,7 +7,8 @@
   // Fork's own header there and never GitHub, as its rules ask): asked at most every UPDATE_EVERY (from Greasy Fork once a
   // day, the most its rules allow; a failed ask waits as long); Check now asks at once. One whose code is this one's is
   // none. A newer version is told once in a toast, the first time it is seen, and stays in the head's chip, which opens
-  // the install link where the userscript manager offers the update.
+  // the install link where the userscript manager offers the update. While the game's page keeps the asks out (barred),
+  // the settings have that link in place of Check now.
   const REPO = 'SeaL773/pokecatch-tools', UPDATE_EVERY = (gfURL ? 24 : 6) * 3600e3;
   let update = lastAsk(), updateAsking = false;
   let updateFailed = false;   // whether Check now's last ask failed
@@ -26,7 +27,7 @@
   // The toast: a newer version the first time it is seen; to Check now, its answer whatever it is
   function tellUpdate(now) {
     const t = T(), nv = newVersion();
-    if (now && updateFailed) showToast(t.updFail);
+    if (now && updateFailed) showToast(update.barred ? t.updBarred : t.updFail);
     else if (nv && (now || store.get('updateTold', '') !== nv)) { store.set('updateTold', nv); showToast(t.updToast(nv)); }
     else if (now) showToast(t.updUpToDate(VERSION));
   }
@@ -52,7 +53,7 @@
   <div class="cc-poprow"><span data-t="setLang"></span><span class="cc-seg"><button type="button" data-l="zh">中文</button><button type="button" data-l="en">English</button></span></div>
   <div class="cc-poprow"><span data-t="extra"></span><span><input class="cc-num" type="number" min="0" max="20" data-min><span class="cc-dim">–</span><input class="cc-num" type="number" min="0" max="20" data-max><span class="cc-dim" data-t="extraUnit"></span></span></div>
   <div class="cc-poprow"><span data-t="setVer"></span><span><span data-ver></span><button type="button" class="cc-link" data-updnow></button></span></div>
-  <div class="cc-poprow" data-updrow hidden><span></span><span><a class="cc-link" href="${INSTALL_URL}" target="_blank" rel="noopener" data-t="updGo"></a><a class="cc-link" target="_blank" rel="noopener" data-updnotes data-t="updNotes"></a></span></div>
+  <div class="cc-poprow" data-updrow hidden><span data-updwhy></span><span><a class="cc-link" href="${INSTALL_URL}" target="_blank" rel="noopener" data-t="updGo"></a><a class="cc-link" target="_blank" rel="noopener" data-updnotes data-t="updNotes"></a></span></div>
   <div class="cc-poprow"><span data-t="setRisk"></span><span><button type="button" class="cc-link" data-riskshow data-t="riskShow"></button></span></div>
   <div class="cc-poprow"><span data-t="setReport"></span><span><button type="button" class="cc-link" data-report></button></span></div>
   <div class="cc-poprow"><span data-t="setAuthor"></span><span><a class="cc-link" href="https://github.com/${REPO.split('/')[0]}" target="_blank" rel="noopener">${REPO.split('/')[0]}</a><a class="cc-link" href="https://github.com/${REPO}" target="_blank" rel="noopener" data-t="setStar"></a></span></div>
@@ -78,6 +79,7 @@
     els.upd = panel.querySelector('[data-upd]');
     els.ver = panel.querySelector('[data-ver]');
     els.updRow = panel.querySelector('[data-updrow]');
+    els.updWhy = panel.querySelector('[data-updwhy]');
     els.updNotes = panel.querySelector('[data-updnotes]');
     els.updNow = panel.querySelector('[data-updnow]');
     els.report = panel.querySelector('[data-report]');

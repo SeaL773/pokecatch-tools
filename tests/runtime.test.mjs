@@ -1441,6 +1441,29 @@ test('queue Mega Stone: one that drops anywhere is farmed where its family comes
   assert.equal(g.run('queuePlan(true).pick?.ch'), 2);
   assert.deepEqual(g.touched, []);
 });
+test('queue Mega Stone: a night drop that falls indoors too (inside: Houndoominite since build 3590dc75ba) is farmed in a cave by night, not by day; one without it never falls there', () => {
+  // Larvitar in chapter 0's cave, one battle in ten, two battles a run: whether the queue takes the stone, then by day and
+  // by night its spots, the chapter the queue goes to, the stones the run built there can drop and the battles a run
+  // meets its family in while it drops
+  const byDayAndNight = (inside) => {
+    const g = stoneGame({ queued: false }), pool = g.ns.Adventure.zonePool;
+    g.ns.DAYTIME.indoorNode = (n) => n.bg === 'cave';
+    g.run('(d) => { NS.Mega.DROPS.push(d); }')({ gem: 'tyranitarite', fam: [246, 247, 248], rate: 0.015, when: 'night', ...inside });
+    g.ns.STORY.CHAPTERS[0].steps.unshift({ kind: 'route', name: 'Victory Road', bg: 'cave', wild: 2 });
+    g.ns.Adventure.zonePool = (node, ...rest) => (node.name === 'Victory Road' ? [{ id: 246, on: true, pct: 0.1 }, { id: 16, on: true, pct: 0.9 }] : pool(node, ...rest));
+    const queued = g.run('enqueueStone("tyranitarite")');
+    g.adv.nodes = [{ type: 'wild', name: 'Victory Road', bg: 'cave' }, { type: 'trainer' }];
+    const now = () => [g.run('[...stoneSpots("tyranitarite", "kanto")].map(s => s.ch + ":" + s.on + ":" + [...s.when].join()).join(" ")'), g.run('queuePlan(true).pick?.ch ?? null'),
+      JSON.parse(g.run('JSON.stringify(runInfo(new Set([72481])).hits)'))[0], g.run('huntMeets(0, new Set([246]), { rare: null, dex: 1 }, dropOf("tyranitarite"))')];
+    const day = now();
+    g.phase('night');
+    const night = now();
+    assert.deepEqual(g.touched, []);
+    return { queued, day, night };
+  };
+  assert.deepEqual(byDayAndNight({ inside: true }), { queued: true, day: ['0:false:night', null, [], 0], night: ['0:true:', 0, [72481], 0.2] });
+  assert.deepEqual(byDayAndNight({}), { queued: false, day: ['', null, [], 0], night: ['', null, [], 0] });
+});
 test('Mega Stones from a horde: since v0.6.33 each of its foes rolls for the stone until one gives it, so the odds, the wins still to go and the places count the hordes', () => {
   const g = stoneGame();
   const text = () => g.of(70061, 'megaDrop')[0].text;
@@ -6131,13 +6154,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  // Turned off, the script touches nothing'));
-  const window = { BUILD: '85caf67db8' };
+  const window = { BUILD: 'e2057e16bb' };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=85caf67db8`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=85caf67db8`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=e2057e16bb`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=e2057e16bb`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -6163,10 +6186,13 @@ const gateNode = (tagName, props) => ({ tagName, isConnected: true, nodeType: 1,
 const scriptNode = (src) => gateNode('SCRIPT', { src }), preloadNode = (href) => gateNode('LINK', { rel: 'preload', as: 'script', href });
 // The header of a version whose code is the one of low's, verified on builds
 const verHead = (ver, low, ...builds) => `// ==UserScript==\n// @name         PokeCatch Tools\n// @version      ${ver}\n// @builds       ${[low, ...builds].join(' ')}\n// ==/UserScript==\n`;
+// Among answers: an ask the page's Content-Security-Policy keeps out. It fails at once, the browser's event saying why
+// after it
+const BARRED = Symbol('barred');
 function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = [], lang = 'zh-CN', gm = null, ua = '' } = {}) {
   const wrapper = source.slice(source.indexOf('(function runOnVerifiedBuild(start) {'), source.indexOf('})(function (gate) {'));
   const values = new Map(Object.entries(stored)), asks = [], timers = new Map(), shown = [], warned = [], nodes = [...first];
-  let id = 0, now = GATE_AT, kit = null, starts = 0, seen = null;
+  let id = 0, now = GATE_AT, kit = null, starts = 0, seen = null, violated = null;
   const text = (e) => (typeof e === 'string' ? e : (e.textContent || '') + e.children.map(text).join(''));
   const hrefs = (e) => (typeof e === 'string' ? [] : [...(e.href ? [e.href] : []), ...e.children.flatMap(hrefs)]);
   const el = (tag) => {
@@ -6181,7 +6207,7 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
     document: {
       get scripts() { return nodes.filter((n) => n.tagName === 'SCRIPT'); },
       querySelectorAll: (sel) => nodes.filter((n) => n.tagName === 'LINK' && (!sel.endsWith('[href]') || n.href)), querySelector: () => null,
-      body: { append: (e) => shown.push(e) }, createElement: el, readyState: 'interactive', addEventListener() {},
+      body: { append: (e) => shown.push(e) }, createElement: el, readyState: 'interactive', addEventListener: (k, fn) => { if (k === 'securitypolicyviolation') violated = fn; },
     },
     MutationObserver: class { constructor(fn) { seen = fn; } observe() {} disconnect() { seen = null; } },
     console: { warn: (s) => warned.push(s) }, localStorage: { getItem: (k) => values.get(k) ?? null, setItem: (k, v) => values.set(k, String(v)) },
@@ -6190,12 +6216,14 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
     fetch: async (url, opts) => {
       asks.push({ url, opts, at: now });
       const a = answers.shift();
-      if (a == null) throw new TypeError('Failed to fetch');
+      if (a === BARRED) setImmediate(() => bar(url));
+      if (a == null || a === BARRED) throw new TypeError('Failed to fetch');
       return a instanceof Response ? a : new Response(a);
     },
     start: (with_) => { kit = with_; starts++; },
     ...(gm ? { GM_info: gm } : {}),
   };
+  const bar = (blockedURI) => violated({ effectiveDirective: 'connect-src', blockedURI });
   vm.runInNewContext(`${wrapper}})(start);`, ctx);
   // Runs the timers due within ms in their order, each ask's answer read before the next
   const settle = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
@@ -6210,7 +6238,7 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
     now = end;
   };
   const close = () => shown[0].children.at(-1).listeners.click();
-  return { asks, timers, values, warned, advance, close, now: () => now, add: (...xs) => { nodes.push(...xs); seen?.([{ type: 'childList', addedNodes: xs }]); },
+  return { asks, timers, values, warned, advance, close, bar, now: () => now, add: (...xs) => { nodes.push(...xs); seen?.([{ type: 'childList', addedNodes: xs }]); },
     notices: () => shown.map(text), links: () => shown.flatMap(hrefs), kit: () => kit, starts: () => starts, started: () => starts > 0 };
 }
 // The same with the game's main script already in, by default under another build than BUILD
@@ -6265,6 +6293,34 @@ test('build check: on another game build the script stays off, and its notice as
   await late.advance(60 * 60000);
   assert.deepEqual([late.asks.length, late.timers.size, late.started()], [0, 0, false]);
   assert.match(late.notices()[0], /^PokeCatch 工具箱这次没有启动：它比游戏晚启动了。[^]*再刷新游戏。它为追捕或「等条件再抓」切换过的游戏循环可能还开着/);
+});
+test("build check: kept from asking by the page's Content-Security-Policy (the game's since build 3590dc75ba), the notice says to update after a while instead of promising to look, and asks no more until the page is loaded again", async () => {
+  const words = 'PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布，过一会儿更新插件，装好后刷新游戏。×';
+  const p = refusedPage({ answers: [BARRED] });
+  assert.match(p.notices()[0], /这里每 5 分钟查一次/);
+  await p.advance(0);
+  assert.deepEqual([p.notices(), p.links()], [[words], ['https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js']]);
+  await p.advance(60 * 60000);
+  assert.deepEqual([p.asks.length, p.timers.size], [1, 0]);
+  assert.deepEqual(JSON.parse(p.values.get('cc-update')), { at: GATE_AT, ok: false, barred: true });
+  // Loaded again within the 5 minutes: the same words at once, one more ask when it is due, and closed it stays closed
+  const kept = Object.fromEntries(p.values), again = refusedPage({ stored: kept, answers: [BARRED], lang: 'en-US' });
+  assert.deepEqual(again.notices(), ['PokeCatch Tools did not start: the game has updated and this version is not checked against it yet. A new version usually follows within half an hour: in a while, update the userscript, then reload the game.×']);
+  again.close();
+  await again.advance(60 * 60000);
+  assert.deepEqual([again.asks.length, again.asks[0].at - GATE_AT, again.notices(), again.timers.size], [1, 5 * 60000, [], 0]);
+  // The page letting it ask again, it finds the version and no longer counts as kept out
+  const open = refusedPage({ stored: kept, answers: [verHead('99.0.1', '99.0.1', 'ffffffffff')] });
+  await open.advance(5 * 60000);
+  assert.match(open.notices()[0], /^PokeCatch 工具箱新版 v99\.0\.1 已适配这次游戏更新/);
+  assert.equal('barred' in JSON.parse(open.values.get('cc-update')), false);
+  // Something else the policy keeps out (a worker, another add-on's address) says nothing of its own asks: one that
+  // fails is made again 5 minutes later, as before
+  const other = refusedPage({ answers: [null, null] });
+  other.bar('blob'); other.bar('https://example.com/x');
+  await other.advance(5 * 60000);
+  assert.equal(other.asks.length, 2);
+  assert.match(other.notices()[0], /这里每 5 分钟查一次/);
 });
 test('build check: a later version that changed nothing but the build it names lets this one run on that build too, once its header has said so: at once when the answer comes before the main script, else from the next load; one with other code does not', async () => {
   const bundle = 'https://pokecatch-online.app/bundle/', preloads = [preloadNode(`${bundle}vendor.1a2b3c4d5e.js`), preloadNode(GATE_MAIN)];
@@ -6331,8 +6387,14 @@ test("build check: started after the game's main script on its build, the notice
     assert.match(p.notices()[0], /，请在油猴管理器的设置里让它尽早运行，再刷新游戏。×$/);
   }
   assert.match(refusedPage({ build: BUILD }).warned[0], /^\[PokeCatch Tools \/ PokeCatch 工具箱\] 已停用：启动太晚/);
-  // window.BUILD unread (a sandbox): Tampermonkey's Sandbox Mode, said as a maybe
-  const unread = refusedPage({ build: null, gm: tm, ua: firefox, lang: 'en-US' });
+  // window.BUILD unread on Firefox, where the page's Content-Security-Policy keeps these two managers beside the page:
+  // another browser or manager, no setting
+  for (const m of ['Tampermonkey', 'Violentmonkey']) {
+    assert.deepEqual(refusedPage({ build: null, gm: { ...tm, scriptHandler: m }, ua: firefox }).notices(), [`PokeCatch 工具箱这次没有启动：游戏网站新的安全设置，不让 Firefox 上的 ${m} 在游戏页面里运行脚本。请改用 Chrome 或 Edge（安卓手机用 Edge）；想留在电脑上的 Firefox，可以换成 ScriptCat，并在它的权限里允许运行用户脚本。×`]);
+  }
+  assert.match(refusedPage({ build: null, gm: { ...tm, scriptHandler: 'ScriptCat' }, ua: firefox }).notices()[0], /油猴管理器把它放在沙盒里运行的话/);
+  // Elsewhere (a sandbox): Tampermonkey's Sandbox Mode, said as a maybe
+  const unread = refusedPage({ build: null, gm: tm, lang: 'en-US' });
   assert.deepEqual(unread.notices(), ["PokeCatch Tools did not start: it can't read the game's version. If your userscript manager runs it in a sandbox, in Tampermonkey's Settings, under Security, set Sandbox Mode to Default and click Save (set Config mode to Advanced if it isn't there), then reload the game; if not, the game may have changed: wait for a new version.×"]);
   assert.match(unread.warned[0], /已停用：读不到游戏构建（window\.BUILD），可能没有运行在页面里。见页面顶部的提示。Disabled: it can't read the game build \(window\.BUILD\), so it may not be running in the page\. See the notice at the top of the page\.$/);
   // Another build, even started late: both builds named, and the update notice
@@ -6405,7 +6467,7 @@ function updatePanel(opts) {
   const p = gatePage(opts), toasts = [], kept = new Map();
   p.add(scriptNode(GATE_MAIN));
   const block = source.slice(source.indexOf('  // A newer version, as the last ask found it'), source.indexOf('  function mountUI(root) {'));
-  const t = { updFail: 'fail', updToast: (v) => `toast ${v}`, updUpToDate: (v) => `latest ${v}` };
+  const t = { updFail: 'fail', updBarred: 'barred', updToast: (v) => `toast ${v}`, updUpToDate: (v) => `latest ${v}` };
   const api = vm.runInNewContext(`${block}; ({ checkUpdate, newVersion })`, { ...p.kit(), Date: { now: p.now }, T: () => t, showToast: (s) => toasts.push(s), render() {},
     store: { get: (k, d) => (kept.has(k) ? kept.get(k) : d), set: (k, v) => kept.set(k, v) } });
   return { ...p, ...api, toasts };
@@ -6437,11 +6499,39 @@ test("updates: a copy from GitHub reads the header of the script there at most e
   await gf.advance(24 * 3600e3); gf.checkUpdate(); await gf.advance(0);
   assert.deepEqual([gf.asks.length, gf.newVersion()], [3, '99.0.3']);
   assert.ok(gf.asks.every((a) => a.url.startsWith('https://update.greasyfork.org/')));
+  // Kept out by the page: Check now says so, and the ask by itself says nothing
+  const out = updatePanel({ answers: [BARRED, BARRED] });
+  out.checkUpdate(); await out.advance(0);
+  assert.deepEqual([out.newVersion(), out.toasts], [null, []]);
+  out.checkUpdate(true); await out.advance(0);
+  assert.deepEqual([out.asks.length, out.newVersion(), out.toasts], [2, null, ['barred']]);
   // Only the build moved on: nothing to update to, and the builds it is good on are kept for the next loads
   const same = updatePanel({ answers: [verHead('99.0.1', THIS, MADE_FOR, 'ffffffffff')] });
   same.checkUpdate(true); await same.advance(0);
   assert.deepEqual([same.newVersion(), same.toasts], [null, [`latest ${THIS}`]]);
   assert.deepEqual(JSON.parse(same.values.get('cc-builds')), { v: THIS, builds: [MADE_FOR, 'ffffffffff'] });
+});
+test("team search: where the page keeps workers out (the game's Content-Security-Policy since build 3590dc75ba) it plays every run itself, the same, tries no worker again and reports no error; workers that came up and then fail are one", async () => {
+  const block = source.slice(source.indexOf('  const BT_CREW = 4'), source.indexOf('  // ---- The battle port'));
+  const n = 500, dice = Float64Array.from({ length: n * 4 }, (_, i) => i);
+  const search = async (born) => {
+    const made = [], faults = [];
+    class Worker {
+      constructor() { made.push(this); setImmediate(() => born(this)); }
+      postMessage() { setImmediate(() => this.onerror({ message: 'boom' })); }
+      terminate() {}
+    }
+    // A core whose run gives its first Pokémon and its dice back
+    const { btCorePlay } = vm.runInNewContext(`const btCore = () => ({ runs(team, course, dice, n, out, at) { for (let i = 0; i < n; i++) out[at + i * 5] = team[0] + dice[i * 4]; } });\n${block}\n({ btCorePlay })`,
+      { navigator: { hardwareConcurrency: 8 }, Worker, URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} }, Blob, setTimeout: () => 0, clearTimeout() {}, fault: (where, e) => faults.push(`${where}: ${e}`), btYield: async () => {} });
+    const arena = { K: {}, box: [10000, 20000], course: {}, sent: new Map(), core: null }, job = { runs: 0 }, got = [];
+    for (let i = 0; i < 2; i++) got.push(await btCorePlay(job, arena, [[0], [1]], dice, n));
+    for (const out of got) assert.deepEqual([out.length, out[0], out[499 * 5], out[500 * 5], out[999 * 5]], [5000, 10000, 10000 + 499 * 4, 20000, 20000 + 499 * 4]);
+    assert.deepEqual([job.runs, made.length], [2000, 4]);
+    return faults;
+  };
+  assert.deepEqual(await search((w) => w.onerror({})), []);
+  assert.deepEqual(await search((w) => w.onmessage({ data: null })), ['workers: boom']);
 });
 test('build: the userscript is what src/ holds, its parts in the order of their names', () => {
   const at = (p) => new URL(`../${p}`, import.meta.url), parts = readdirSync(at('src/')).filter((f) => f.endsWith('.js')).sort();
@@ -9287,6 +9377,7 @@ function chapterRaidGame({ mons, need = () => 140, on = [0], rolls = {}, trainer
   g.ns.STORY.regionUnlocked = () => true;
   Object.assign(g.ns.CONFIG, { MEGA_CHAPTER: { GEM: 0.05, SHINY: 0.1, EVENT: 0.075 }, WEATHER: { SLOT_MS: HOUR } });
   g.ns.WEATHER.chance = (key, slot) => (key === 'mraid:slowbronite' && on.includes(slot - s0) ? 0.01 : 0.5);
+  g.ns.WEATHER.roll = () => null;
   g.ns.WEATHER.hours = () => [{ at: t0 - HOUR, key: 'rain' }, { at: (s0 + 1) * HOUR, key: 'sun' }];
   g.run('(x) => { NS = { ...NS, ...x }; }')({ MEGA_GEMS: [{ key: 'slowbronite', mega: 70801 }, { key: 'lucarionite', mega: 74481 }] });
   g.ns.Screens.adventure.goZone = (id) => {
@@ -9331,7 +9422,7 @@ test('Mega Raids: since v0.6.33 a raid stays a second hour when a roaming berry 
   g.ns.WEATHER.hours = () => [{ at: t0 - 2 * HOUR, key: 'rain' }];
   let on = [];
   g.ns.WEATHER.chance = (key, slot) => (key === 'mraid:slowbronite' && on.includes(slot - s0) ? 0.01 : 0.5);
-  // Its raids as [own slot, from, until, up now], in hours from the slot under way; only the berry changes in between
+  // Its raids as [first slot, from, until, up now], in hours from the slot under way; only the berry changes in between
   const times = (slots, roam = null, link = null) => {
     if (slots.join() !== on.join()) { on = slots; g.run('raidTimeCache = { stamp: "", map: new Map() }'); }
     g.state.buffs = roam ? { roam: { key: 'rowap', ...roam } } : {}; g.state.link = link;
@@ -9342,8 +9433,8 @@ test('Mega Raids: since v0.6.33 a raid stays a second hour when a roaming berry 
   // Working now, up to before the next raid, then up to into it
   assert.deepEqual(times([0, 3], { at: t0 - 5 * MIN, until: t0 + 55 * MIN }), [[0, 0.5, 2, true], [3, 3, 4, false]]);
   assert.deepEqual(times([0, 3], { at: t0 - 5 * MIN, until: (s0 + 3) * HOUR + MIN }), [[0, 0.5, 2, true], [3, 3, 5, false]]);
-  // Two raids an hour apart: the first one's second hour, then one of its own
-  assert.deepEqual(times([0, 2], { at: t0, until: t0 + HOUR }), [[0, 0.5, 2, true], [2, 2, 3, false]]);
+  // Two raids an hour apart: with the first one's second hour in between they are one, since v0.6.332
+  assert.deepEqual(times([0, 2], { at: t0, until: t0 + HOUR }), [[0, 0.5, 3, true]]);
   // Its own hour over: eaten in its last minute it is still up, for this hour; eaten since, it is not
   assert.deepEqual(times([-1], { at: s0 * HOUR - MIN, until: (s0 + 1) * HOUR - MIN }), [[-1, 0.5, 1, true]]);
   assert.deepEqual(times([-1], { at: s0 * HOUR, until: (s0 + 1) * HOUR }), []);
@@ -9363,11 +9454,42 @@ test('Mega Raids: since v0.6.33 a raid stays a second hour when a roaming berry 
   assert.ok(rowOf(g, '(x) => x.kind === "mch"').includes(g.run(`T().raidNow(fmtAt(${(s0 + 2) * HOUR}))`)));
   assert.deepEqual(live.banned, []);
 });
-test('queue Mega Raid: a raid the berry keeps up a second hour is the same one, made ready or set aside; the chapter\'s next raid, and another chapter\'s, is a new one', () => {
-  const { g, t0, s0 } = chapterRaidGame({ mons: fillers(), trainer: true, on: [0, 2], rolls: { 'mraid:slowbronite': { 1: [0.5, 0.01] } } });
+test('Mega Raids: since v0.6.332 one bound to rain or snow is up as well in each hour its step draws that weather for, hours in a row one raid; one bound to a storm is not', () => {
+  const { g, live, t0, s0 } = chapterRaidGame({ mons: fillers() }), raid = g.ns.MegaChapters.RAIDS.find((r) => r.key === 'slowbronite');
+  // Its raids as in the test above, its own slots and those its step draws a weather for given; its weather holds
+  // throughout, so that only these bring it up
+  const times = (own, draws, when = 'rain') => {
+    raid.when = when;
+    g.ns.WEATHER.chance = (key, slot) => (key === 'mraid:slowbronite' && own.includes(slot - s0) ? 0.01 : 0.5);
+    g.ns.WEATHER.roll = (node, slot) => { assert.ok(raid.at.includes(node.name)); return draws[slot - s0] ?? null; };
+    g.ns.WEATHER.hours = () => [{ at: t0 - 30 * HOUR, key: when }];
+    g.run('raidTimeCache = { stamp: "", map: new Map() }; wxCache = { stamp: "", map: new Map() }');
+    return JSON.parse(g.run('JSON.stringify(raidTimes("slowbronite"))')).map((x) => [x.ep - s0, x.at / HOUR - s0, x.until / HOUR - s0, x.now]);
+  };
+  assert.deepEqual(times([], { 0: 'rain', 3: 'rain', 5: 'sun' }), [[0, 0.5, 1, true], [3, 3, 4, false]]);
+  assert.deepEqual(times([], { 0: 'snow' }, 'snow'), [[0, 0.5, 1, true]]);
+  assert.deepEqual(times([], { 0: 'storm' }, 'storm'), []);
+  assert.deepEqual(times([0], { 1: 'storm' }, 'storm'), [[0, 0.5, 1, true]]);
+  // In a row with those of its own: one raid from its first hour to the end of its last, also the one coming
+  assert.deepEqual(times([-1, 1, 6], { '-2': 'rain', 0: 'rain', 5: 'rain', 7: 'rain' }), [[-2, 0.5, 2, true], [5, 5, 8, false]]);
+  // Known by the hour 12 back once it has lasted longer
+  assert.deepEqual(times([], Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i - 17, 'rain']))), [[-12, 0.5, 3, true]]);
+  // The step holding another weather for an hour in between, it is away then, and the same raid after
+  g.run('raidTimeCache = { stamp: "", map: new Map() }; wxCache = { stamp: "", map: new Map() }');
+  g.ns.WEATHER.hours = () => [{ at: t0 - 30 * HOUR, key: 'rain' }, { at: (s0 + 1) * HOUR, key: 'gale' }, { at: (s0 + 2) * HOUR, key: 'rain' }];
+  assert.deepEqual(JSON.parse(g.run('JSON.stringify(raidTimes("slowbronite"))')).map((x) => [x.ep - s0, x.at / HOUR - s0, x.until / HOUR - s0, x.now]), [[-12, 0.5, 1, true], [-10, 2, 3, false]]);
+  // Night falling within an hour of weather (in a time zone half an hour off) can turn it: gone at once then
+  assert.deepEqual(times([], { 0: 'rain' }), [[0, 0.5, 1, true]]);
+  g.ns.WEATHER.hours = () => [{ at: t0 - 30 * HOUR, key: 'storm' }];
+  g.phase('night');
+  assert.equal(g.run('raidTimes("slowbronite").length'), 0);
+  assert.deepEqual(live.banned, []);
+});
+test('queue Mega Raid: a raid up for hours in a row, kept by the berry or another starting right after, is one, made ready or set aside; the chapter\'s next raid, and another chapter\'s, is a new one', () => {
+  const { g, t0, s0 } = chapterRaidGame({ mons: fillers(), trainer: true, rolls: { 'mraid:slowbronite': { 1: [0.5, 0.01] } } });
   Object.assign(g.ns.CONFIG, { BUFF_STACK: 8, BUFF_MIN: 60 });
   g.ns.WEATHER.hours = () => [{ at: t0 - HOUR, key: 'rain' }];
-  g.ns.WEATHER.chance = (key, slot) => ((key === 'mraid:slowbronite' ? [0, 2] : [1]).includes(slot - s0) ? 0.01 : 0.5);
+  g.ns.WEATHER.chance = (key, slot) => ((key === 'mraid:slowbronite' ? [0, 2, 4] : [1]).includes(slot - s0) ? 0.01 : 0.5);
   g.state.buffs = { roam: { key: 'rowap', at: t0, until: t0 + 10 * 60000 } };
   let now = t0;
   Object.assign(g.ns.Game, { time: () => now, now: () => now });
@@ -9377,7 +9499,9 @@ test('queue Mega Raid: a raid the berry keeps up a second hour is the same one, 
   now = t0 + HOUR; g.run('tick()');
   assert.deepEqual(go(), [s0, 1]);
   now = t0 + 2 * HOUR; g.run('tick()');
-  assert.deepEqual(go(), [s0 + 2, 0]);
+  assert.deepEqual(go(), [s0, 1]);
+  now = t0 + 4 * HOUR; g.run('tick()');
+  assert.deepEqual(go(), [s0 + 4, 0]);
   // Set aside in its first hour
   now = t0;
   const aside = () => g.run('[!!raidSkipped("slowbronite"), !!raidSkipped("lucarionite"), stoneDue()]').join();
@@ -9387,6 +9511,8 @@ test('queue Mega Raid: a raid the berry keeps up a second hour is the same one, 
   assert.equal(g.run('raidUp("lucarionite").ep'), s0 + 1);
   assert.equal(aside(), 'true,false,false');
   now = t0 + 2 * HOUR;
+  assert.equal(aside(), 'true,false,false');
+  now = t0 + 4 * HOUR;
   assert.equal(aside(), 'false,false,true');
 });
 test('Mega Raids: past a run of wins without a stone its chance goes up, from the runs the save keeps or, with none, from the raid\'s count; once the normal stone is found every boss is shiny', () => {
@@ -10946,13 +11072,13 @@ test("tastes: the guide's pick by role, the other attack disliked; a form it lac
 // hour (moods, by the hour's index: 1 unless given; its speed 1) and a trainer's delay and demand for one of your
 // shinies (delays and demands, by its uid and the species wanted), the save's offers and count of the day (kept since
 // the game started the day over, once, unless reset is false) and its Pokémon. A species' rarity is its id's hundreds
-// less one: 1xx common, 2xx uncommon, 3xx rare
+// less one: 1xx common, 2xx uncommon, 3xx rare. None is of the newest region, unless more has another WorldTrade.isLast
 const tradeTier = (id) => Math.floor((id % 1e4) / 100) - 1;
-function tradeGame({ outs = [], worldDay, reset = true, mons = [], moods = {}, speeds = {}, delays = {}, demands = {} } = {}) {
+function tradeGame({ outs = [], worldDay, reset = true, mons = [], moods = {}, speeds = {}, delays = {}, demands = {}, more = {} } = {}) {
   const g = game({ more: () => ({ WorldTrade: {
     caps: () => [2, 2, 1], tier: (id) => Math.min(2, tradeTier(id)), mood: (t) => moods[Math.floor(t / HOUR)] ?? 1,
     speed: (t) => speeds[Math.floor(t / HOUR)] ?? 1, delayMin: (m, want) => delays[`${m.uid}>${want}`] ?? null,
-    shinyDemand: (m, want) => demands[`${m.uid}>${want}`] ?? 0,
+    shinyDemand: (m, want) => demands[`${m.uid}>${want}`] ?? 0, isLast: () => false, ...more,
   } }) });
   Object.assign(g.state, { worldOuts: outs, worldDay, mons, ...(reset && { worldReset1912: 1 }) });
   g.ns.CONFIG.WORLD_TRADE = { SHINY_TICK: [0, 20, 8, 12], SHINY_TICK_FIRST: [0, 0.06, 0.13, 0.8], SHINY_TICK_DECAY: 0.82, SHINY_TICK_P: [0, 0.009, 0.009, 0.12],
@@ -11098,6 +11224,34 @@ test('trades: the post dialog names the hour of the next day with the best chanc
   assert.ok(then - now > 3, `${now} ${then}`);
   assert.equal(ask({}, 1), `接受率<b>${now}%</b>`);
   assert.equal(ask(fast, 3), '接受率<b>100%</b>');
+});
+test('trades: a later hour past the day\'s turn counts with that day\'s demand and delay, as the bonus of the newest region\'s species shrinks by the day', () => {
+  // The game's own reckoning, for any time: the bonus 1 + 2 × 0.5^(days / 18), the IVs worth a tenth more
+  const h = Date.UTC(2026, 11, 19, 8) / HOUR, turn = h + 16, rules = { SHINY_DEMAND: [0.45, 0.8, 2.5], SHINY_WAIT: 1.5, BASE: 8, K: 2.5, MIN: 1 };
+  const play = (newest, worth, speeds = {}) => {
+    const bonus = (t) => 1 + 2 * 0.5 ** (Math.floor((t - Date.UTC(2026, 11, 7)) / (24 * HOUR)) / 18), clock = h * HOUR;
+    const base = { 202: worth, 301: 1 }, score = (id, t) => base[id] * (id === newest ? bonus(t) : 1);
+    const monScore = (m) => m.id * (1 + m.level / 100) * (m.ivs ? 1.1 : 1);
+    const ratio = (m, want, t) => score(m.id, t) / score(want, t) * 1.1;
+    const demand = (m, want, t = clock) => rules.SHINY_DEMAND.filter((x) => ratio(m, want, t) >= x).length;
+    const delay = (m, want, t = clock) => Math.max(rules.MIN, rules.BASE * (rules.SHINY_WAIT / 1.2 / ratio(m, want, t)) ** rules.K);
+    const mon = { uid: 'a', id: 202, shiny: true, level: 50, ivs: [31, 31, 31, 31, 31, 31] };
+    const g = tradeGame({ speeds, mons: [mon], more: { isLast: (id) => id === newest, shinyLast: (t = clock) => bonus(t), score: (id) => +id, monScore, shinyScore: (id) => score(id, clock),
+      shinyDemand: (m, want) => demand(m, want), delayMin: (m, want) => delay(m, want) } });
+    Object.assign(g.ns.CONFIG.WORLD_TRADE, rules);
+    const chance = (hour) => +(g.run(`takeChance(${demand(mon, 301, hour * HOUR)}, ${delay(mon, 301, hour * HOUR)}, ${hour * HOUR})`) * 100).toFixed(1);
+    return { n: [demand(mon, 301), demand(mon, 301, turn * HOUR)], chance, text: g.run(`postAskHTML(202, 50, 0, 301, ${demand(mon, 301)}, ${clock})`) };
+  };
+  const at = new Date(turn * HOUR).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  // Wanting the newest region's, whose bonus has shrunk by then: from the turn of the day on, worth a second bar
+  const up = play(301, 0.79 / 1.1 * (1 + 2 * 0.5 ** (12 / 18)));
+  assert.deepEqual(up.n, [1, 2]);
+  assert.equal(up.text, `接受率<b>${up.chance(h)}%<small>${at} 挂出 ${up.chance(turn)}%</small></b>`);
+  // Giving it: down to one bar by then, so that a market twice as fast from 2 hours later on, which no trade posted
+  // before the turn of the day lives to see, is no better than now
+  const fast = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [turn + 2 + i, 2])), down = play(202, 0.81 / 1.1 / (1 + 2 * 0.5 ** (12 / 18)), fast);
+  assert.deepEqual(down.n, [2, 1]);
+  assert.equal(down.text, `接受率<b>${down.chance(h)}%</b>`);
 });
 test("trades: the market ahead has an entry for each change of its mood over 24 hours, on the game's own reading; none from a game without it", () => {
   const h = Date.UTC(2026, 11, 19, 8) / HOUR, levels = { [h]: 2, [h + 1]: 2, [h + 2]: 0, [h + 5]: 3, [h + 24]: 3 };

@@ -158,7 +158,7 @@
     let n = 0;
     steps.forEach((step, i) => {
       if (!(+step.wild > 0) || stepWhen(step).length) return;
-      if (d && (!dropAt(d, step.name, reg) || (d.when && (indoorStep(step, ch) || !condAt(d.when, null, weatherAt(step, ch)))))) return;
+      if (d && (!dropStep(d, step, ch, reg) || (d.when && !condAt(d.when, null, weatherAt(step, ch))))) return;
       for (const e of stepPool(ch, steps, i, bm)) if (e.on && ids.has(e.id)) n += (+step.wild || 0) * (+e.pct || 0) * (d ? dropTries(e.id, reg) : 1);
     });
     return n;

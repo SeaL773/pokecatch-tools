@@ -82,14 +82,17 @@ Each section's **?** explains it in full.
 
 ## Install
 
-1. Install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/). On a phone, use a browser that runs one, such as Firefox for Android.
+1. In Chrome, Edge or another browser of their kind (on an Android phone, Edge), install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/). For Firefox, see the note below.
 2. Click **[Install PokeCatch Tools](https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js)** and confirm, or install it from [Greasy Fork](https://greasyfork.org/scripts/611549-pokecatch-tools).
 3. Open or refresh [Poke'Catch](https://pokecatch-online.app/) and click the red toolbox in the bottom-right corner.
 
 > [!TIP]
 > On Chrome or Edge, if nothing appears after installing, open the extension's details page and turn on **Allow User Scripts**.
 
-Your manager keeps the script up to date; **Settings** shows the version, **Check now** looks at once, and the [Releases](https://github.com/SeaL773/pokecatch-tools/releases) page lists the changes. For quicker updates, in Tampermonkey's **Settings** under **Script Update**, set **Check Interval** to **Every 6 Hours** (set **Config mode** to **Advanced** if it isn't there).
+> [!IMPORTANT]
+> Tampermonkey and Violentmonkey on Firefox no longer work here: since late December 2026 the game's site has a security policy that keeps them from running scripts in the game's page. Use Chrome or Edge (on an Android phone, Edge); to stay on Firefox on a computer (version 154 or later), use [ScriptCat](https://addons.mozilla.org/firefox/addon/scriptcat/) and allow it to run user scripts in its permissions.
+
+Your manager keeps the script up to date; **Settings** shows the version, **Update** there gets the newest one at once, and the [Releases](https://github.com/SeaL773/pokecatch-tools/releases) page lists the changes. For quicker updates, in Tampermonkey's **Settings** under **Script Update**, set **Check Interval** to **Every 6 Hours** (set **Config mode** to **Advanced** if it isn't there).
 
 ## Automation
 
@@ -111,7 +114,7 @@ Every move waits a random 1.5–4 seconds and uses the game's own controls.
 - **Automation leaves a trail.** The save the game syncs records every run, item and catch.
 - **So do withdrawals.** The save keeps your last trades, withdrawals among them: withdrawing just the offers nobody will take shows there.
 - **It can stand out.** Replaying much faster than by hand shows, and random waits do not hide it; steering restarts chapters many times.
-- **It can be seen.** The script's hook, its panel, what it adds to the game's windows (the button on Pokédex cards, the forecast in the Tastes window, the bar in the Candy window, the market's next 24 hours and the lines under your offers in Trade, the forecast on the title screen), its storage keys and the background threads (Web Workers) it plays battles in are visible to any code on the page.
+- **It can be seen.** The script's hook, its panel, what it adds to the game's windows (the button on Pokédex cards, the forecast in the Tastes window, the bar in the Candy window, the market's next 24 hours and the lines under your offers in Trade, the forecast on the title screen), its storage keys, and what the site stops it from doing (looking for a newer version, starting the background threads it would play battles in) are visible to any code on the page.
 - **No guarantees.** What the server checks is not visible from the client; nothing here guarantees against detection or penalties.
 - **Server warnings.** When the game shows a red banner counting down to a ban, the script does not stop on its own; whether to go on is your call.
 
@@ -120,14 +123,15 @@ Every move waits a random 1.5–4 seconds and uses the game's own controls.
 - **No save edits of its own.** Changes go through the game's own controls; **Apply** sets a team the way the game's team pickers do, and **Apply bans** sets bans the way the game's moves screen does.
 - **Advice only where it says so.** Slots and pachinko never spin; the Coin Pusher drops only while **Auto drop** is on; Mining never sends; fights are worked out on a copy of your save in the game's sandbox, and the copy is never saved or sent.
 - **Own storage.** Settings and the queue live under `cc-*` keys, plus a few shared with Egg Stargazing.
-- **Network.** Only the game's own files, and checks for a newer version. A check reads the lines at the top of the script's own file (the newest version, and the game builds it is checked on) and runs nothing from there: a copy from GitHub asks GitHub, at most every 6 hours, or every 5 minutes while a game update keeps it off; a copy from Greasy Fork asks only Greasy Fork, at most once a day. No analytics; `@grant none`.
-- **Checked builds only.** After a game update it stays off, with only a notice at the top of the page, until that update has been checked. If the update changes nothing for the script, your version stays as it is and starts again once you reload the game; if it does, a new version follows, and the notice links to it.
+- **Network.** Only the game's own files, and checks for a newer version. A check reads the lines at the top of the script's own file (the newest version, and the game builds it is checked on) and runs nothing from there: a copy from GitHub asks GitHub, at most every 6 hours, or every 5 minutes while a game update keeps it off; a copy from Greasy Fork asks only Greasy Fork, at most once a day. Since late December 2026 the game's site lets its page reach nothing but the game, so the browser stops these checks and the script can't see a new version. No analytics; `@grant none`.
+- **Checked builds only.** After a game update it stays off, with only a notice at the top of the page. Once the update has been checked, a new version is out: click **Update the userscript** in the notice, then reload the game.
 
 ## Troubleshooting
 
-- **No button after a game update:** the update is usually checked within half an hour. Do what the notice at the top of the page says: either reload the game, or click **Update the userscript** and reload. Installed from GitHub, the notice looks every 5 minutes and tells you once there is an answer; from Greasy Fork it looks once a day, so try **Update the userscript** yourself after a while.
+- **No button after a game update:** a version for the update is usually out within half an hour. After a while, click **Update the userscript** in the notice at the top of the page, then reload the game. The notice can't tell when it is out, as the game's site lets its page reach nothing but the game.
 - **Installed while the game was open:** refresh the game.
-- **A notice says it started after the game:** refresh the game. If the notice comes back: in Tampermonkey on Firefox, open **Settings**, set **Config mode** to **Advanced**, then under **Security** set **Content Script API** to **UserScripts API**, the default (**UserScripts API Dynamic** starts it only after the game has loaded), and click **Save**; in Violentmonkey, turn on **Synchronous page mode** under **Settings** → **Advanced**.
+- **A notice says it started after the game:** refresh the game. If the notice comes back: in Violentmonkey, turn on **Synchronous page mode** under **Settings** → **Advanced**; in another manager, set it to run as early as possible.
+- **On Firefox a notice says it did not start:** the site's security policy keeps Tampermonkey and Violentmonkey out; see [Install](#install).
 - **No button and no notice:** press F12 and open the **Console**: the line starting with `[PokeCatch Tools` says why it stopped and which version is installed. Include it when you report a problem.
 - **Something looks wrong:** click **Copy details** in **Settings** and paste it into your report: the version, what is switched on and where errors happened, nothing of your save.
 - **The game is open in another tab:** only the tab that has the game runs the tools; the panel in the other tab saves no changes.

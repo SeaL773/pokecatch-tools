@@ -249,18 +249,28 @@
     }
     return sum / (2 * C.JITTER);
   }
+  // What a trainer thinks of a shiny traded for want if posted at another time: its demand and delay. shinyDemand and
+  // delayMin tell them for now. A species of the newest region has a bonus (WorldTrade.shinyLast) that since v0.6.331
+  // shrinks by the day, so against one of another region they are worked out for that time, as those two do.
+  function thoughtAt(m, want, at) {
+    const C = NS.CONFIG.WORLD_TRADE, W = NS.WorldTrade, sides = !!W.isLast(m.id) - !!W.isLast(want);
+    const drift = sides ? (W.shinyLast(at) / W.shinyLast()) ** sides : 1;
+    if (drift === 1) return [W.shinyDemand(m, want), W.delayMin(m, want)];
+    const quality = W.monScore(m) / W.score(m.id) / (W.monScore({ id: want, level: m.level, ivs: null }) / W.score(want));
+    const worth = drift * quality * W.shinyScore(m.id) / W.shinyScore(want);
+    return [C.SHINY_DEMAND.filter((x) => worth >= x).length, Math.max(C.MIN, C.BASE * (C.SHINY_WAIT / 1.2 / worth) ** C.K)];
+  }
   // The post dialog's row of the exact chance, which the game draws on but does not show, offering a shiny of that
   // species, level and rank for the species wanted at the demand of n bars it shows: for each such shiny you hold in
   // that demand (its IVs count too: WorldTrade.shinyDemand), as the dialog does not say which it is, a range when they
   // differ. Then the hour of the next MARKET_HOURS it is best to post at, when it beats posting now by OT_BETTER
-  // points: what a trainer thinks of the trade does not change with time, the market's speed does.
+  // points: the market's speed changes with the hour, what a trainer thinks of the trade at most with the day.
   const OT_BETTER = 3;
   function postAskHTML(id, level, rank, want, n, now = Date.now()) {
     const W = NS.WorldTrade;
-    const delays = (NS.Game.S.mons || []).filter((m) => m.id === id && m.shiny && m.level === level && (m.rank || 0) === rank && W.shinyDemand(m, want) === n)
-      .map((m) => W.delayMin(m, want)).filter((d) => d != null);
-    if (!delays.length) return '';
-    const ask = (at) => { const ps = delays.map((d) => +(takeChance(n, d, at) * 100).toFixed(1)); return { at, lo: Math.min(...ps), hi: Math.max(...ps) }; };
+    const mons = (NS.Game.S.mons || []).filter((m) => m.id === id && m.shiny && m.level === level && (m.rank || 0) === rank && W.shinyDemand(m, want) === n && W.delayMin(m, want) != null);
+    if (!mons.length) return '';
+    const ask = (at) => { const ps = mons.map((m) => +(takeChance(...thoughtAt(m, want, at), at) * 100).toFixed(1)); return { at, lo: Math.min(...ps), hi: Math.max(...ps) }; };
     const text = (a) => `${a.lo === a.hi ? a.lo : `${a.lo}–${a.hi}`}%`;
     const cur = ask(now), hour = Math.floor(now / HOUR) * HOUR;
     let best = cur;
