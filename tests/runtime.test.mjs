@@ -6260,13 +6260,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  // Turned off, the script touches nothing'));
-  const window = { BUILD: '2211e63b0a', get top() { return window; } };
+  const window = { BUILD: '89eb0ac82c', get top() { return window; } };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=2211e63b0a`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=2211e63b0a`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=89eb0ac82c`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=89eb0ac82c`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -11843,10 +11843,11 @@ test("tastes: the guide's pick by role, the other attack disliked; a form it lac
 // hour (moods, by the hour's index: 1 unless given; its speed 1) and a trainer's delay and demand for one of your
 // shinies (delays and demands, by its uid and the species wanted), the save's offers and count of the day (kept since
 // the game started the day over, once, unless reset is false) and its Pokémon. A species' rarity is its id's hundreds
-// less one: 1xx common, 2xx uncommon, 3xx rare. None is of the newest region, unless more has another WorldTrade.isLast
+// less one: 1xx common, 2xx uncommon, 3xx rare. None is of the newest region, unless more has another WorldTrade.isLast.
+// The game's clock goes with the computer's, unless clock is another
 const tradeTier = (id) => Math.floor((id % 1e4) / 100) - 1;
-function tradeGame({ outs = [], worldDay, reset = true, mons = [], moods = {}, speeds = {}, delays = {}, demands = {}, more = {} } = {}) {
-  const g = game({ more: () => ({ WorldTrade: {
+function tradeGame({ outs = [], worldDay, reset = true, mons = [], moods = {}, speeds = {}, delays = {}, demands = {}, more = {}, clock = { steady: () => Date.now(), skew: 0 } } = {}) {
+  const g = game({ more: () => ({ Clock: clock, WorldTrade: {
     caps: () => [2, 2, 1], tier: (id) => Math.min(2, tradeTier(id)), mood: (t) => moods[Math.floor(t / HOUR)] ?? 1,
     speed: (t) => speeds[Math.floor(t / HOUR)] ?? 1, delayMin: (m, want) => delays[`${m.uid}>${want}`] ?? null,
     shinyDemand: (m, want) => demands[`${m.uid}>${want}`] ?? 0, isLast: () => false, ...more,
@@ -11903,6 +11904,8 @@ test('trades: a shiny counts against the shiny trades of the Paris day it went u
   // Posted before the game kept an offer's day: each counts against the day it settles on, the new day's one rare trade
   assert.deepEqual(ends([[60], [70]]), ['done', 'cap']);
   assert.deepEqual(ends([[20, '2026-12-19']], { worldDay: { d: '2026-12-18', ns: [0, 0, 1] } }), ['done']);
+  // One from the day after, kept on a clock that was ahead: the game goes on with it as today's
+  assert.deepEqual(ends([[20, '2026-12-19']], { worldDay: { d: '2026-12-20', ns: [0, 0, 1] } }), ['cap']);
   assert.deepEqual(ends([[20, '2026-12-19']], { reset: false }), ['done']);
 });
 test("trades: a shiny posted since v0.6.29 is taken at the first tick whose draw is under its chance, each tick over the market's speed in the hour it starts from; one sure at its target at the latest; one no tick takes by 5 minutes before it expires comes back", () => {
@@ -12063,6 +12066,21 @@ test('trades: a later hour past the day\'s turn counts with that day\'s demand a
   const fast = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [turn + 2 + i, 2])), down = play(202, 0.81 / 1.1 / (1 + 2 * 0.5 ** (12 / 18)), fast);
   assert.deepEqual(down.n, [2, 1]);
   assert.equal(down.text, `接受率<b>${down.chance(h)}%</b>`);
+});
+test("trades: on a computer whose clock is off, trades and the market go by the game's clock, and their times are shown as the computer's will have them", () => {
+  // 00:05 in Paris by the game's clock, 23:35 the day before by the computer's, half an hour slow
+  const skew = 30 * MIN, now = Date.UTC(2026, 11, 19, 23, 5), h = Math.floor(now / HOUR), clock = { steady: () => now, skew };
+  const text = (at, by = skew) => new Date(at - by).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const g = tradeGame({ clock, worldDay: { d: '2026-12-20', ns: [0, 0, 1] }, speeds: { [h + 5]: 3 }, delays: { 'a>301': 5 }, demands: { 'a>301': 1 }, mons: [{ uid: 'a', id: 202, shiny: true, level: 50 }],
+    outs: [{ id: 'w', mon: { id: 302, shiny: true }, day: '2026-12-20', ready: now + 40 * MIN, expires: now + 180 * MIN }] });
+  // The new day's rare shiny trade is used up already
+  assert.equal(g.run("worldEndText(worldEnds().get('w'))"), `${text(now + 40 * MIN)} 次数用完，会退回`);
+  g.ns.WorldTrade.moodLevel = (t) => (Math.floor(t / HOUR) === h + 5 ? 3 : 1);
+  assert.deepEqual(JSON.parse(g.run('JSON.stringify(marketRuns().map((r) => r.at))')), [h * HOUR, (h + 5) * HOUR, (h + 6) * HOUR]);
+  assert.match(g.run('postAskHTML(202, 50, 0, 301, 1)'), new RegExp(`<small>${text((h + 5) * HOUR)} 挂出`));
+  // The computer's clock put back by some ms leaves them as far apart: a whole hour is not shown as the minute before it
+  clock.skew = 5;
+  assert.match(g.run('postAskHTML(202, 50, 0, 301, 1)'), new RegExp(`<small>${text((h + 5) * HOUR, 0)} 挂出`));
 });
 test("trades: the market ahead has an entry for each change of its mood over 24 hours, on the game's own reading; none from a game without it", () => {
   const h = Date.UTC(2026, 11, 19, 8) / HOUR, levels = { [h]: 2, [h + 1]: 2, [h + 2]: 0, [h + 5]: 3, [h + 24]: 3 };

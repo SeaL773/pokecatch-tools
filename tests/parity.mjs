@@ -190,7 +190,8 @@ async function parityPage({ secs, seed, only }) {
     // time it is played; nor is a raid held whose day ends in the time away, or a run of the Tower whose week does.
     // The game counts that time from the last step it played, on a clock that reads Date.now and never goes back: a step
     // is played on another copy, then Date.now put on by the time away, nothing else of the page's running meanwhile.
-    // Put right by the server's after that, the clock stands still until it is past where it was: put on to there first
+    // Put right by the server's after that, the clock stands still until it is past where it was: put on to there first.
+    // Since v0.6.342 it takes no jump of Date.now's that performance.now does not make too: both are put on (__ccTick)
     away: () => {
       const A = NS.Adventure, MC = NS.MegaChapters, RD = NS.Raids, WB = NS.WorldBoss, every = C.ACTION_MS / Math.max(A.speed(), C.ACTION_MS / C.OFFLINE_STEP_MS);
       const what = pick(['elite', 'zone', 'zone', 'raid', 'mch', 'mraid', 'wbz', 'tower', 'candy']), r = pick(raids), reg = pick(RD.REGIONS()).key;
@@ -261,7 +262,9 @@ async function parityPage({ secs, seed, only }) {
         if (use.E) { if (broke) throw broke; if (ported.end === 'tie') use.ties = 1; return ported.said; }
         const now = Date.now, put = () => { for (const was = G.time(); G.time() <= was;) at += 6e4; };
         let at = now.call(Date), left = null;
+        const start = at - performance.now();
         Date.now = () => at;
+        window.__ccTick = () => at - start;
         try {
           put();
           if (what === 'mch' || what === 'mraid') {
@@ -302,7 +305,7 @@ async function parityPage({ secs, seed, only }) {
               return climb ? told(s, ended(), ended() ? k - 1 : k, 0, 0, o.sum.tower.floor) : told(s, ended(), ended() ? k - 1 : k, o.sum.battles, o.sum.defeats);
             } finally { box1(s); }
           });
-        } finally { Date.now = now; }
+        } finally { Date.now = now; window.__ccTick = null; }
       } };
     },
     expedition: () => { const th = pick(C.UNDERGROUND.THEMES), start = pick([1, 1, ...(C.UNDERGROUND.START_FLOORS || [])]); return { f: { key: `expedition:${th.key}:${start}` }, level: int(30, 100), size: 3, sim: true, th, start }; },
@@ -471,9 +474,10 @@ async function open(source) {
 
 const script = readFileSync(file, 'utf8'), end = script.lastIndexOf('});');
 // The userscript with a way into its scope, for the fights alone. The game locks Math and its own settings as it loads:
-// before that Math.random is put within reach, and the settings of its hordes are left open
+// before that Math.random and performance.now are put within reach, and the settings of its hordes are left open
 const source = `if (location.origin === ${JSON.stringify(GAME.slice(0, -1))}) { try { localStorage.setItem('cc-debug', '1'); localStorage.setItem('cc-open', 'false'); } catch {} }\n`
   + `{ const real = Math.random, freeze = Object.freeze; Math.random = () => (window.__ccRandom ?? real)(); Object.freeze = (o) => (typeof o?.RIPOSTE === 'number' ? o : freeze(o)); }\n`
+  + `{ const tick = performance.now.bind(performance); performance.now = () => (window.__ccTick ?? tick)(); }\n`
   + `${script.slice(0, end)}window.__ccIn = (code) => eval(code);\n${script.slice(end)}\n//# sourceURL=${NAME}\n`;
 let page = null, res;
 const t0 = Date.now();

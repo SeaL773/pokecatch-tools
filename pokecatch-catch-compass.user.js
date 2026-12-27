@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.1
-// @builds       6.16.1 2211e63b0a
+// @version      6.16.2
+// @builds       6.16.2 89eb0ac82c
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -59,8 +59,8 @@
   const requestAnimationFrame = (fn) => window.requestAnimationFrame(fn), cancelAnimationFrame = (id) => window.cancelAnimationFrame(id);
 
 (function runOnVerifiedBuild(start) {
-  const BUILD = '2211e63b0a';
-  const VERSION = '6.16.1';
+  const BUILD = '89eb0ac82c';
+  const VERSION = '6.16.2';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -15167,9 +15167,9 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
   }
   let parisDays = null;
   const parisDay = (ms) => (parisDays ||= new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' })).format(ms);
-  function worldEnds(now = Date.now()) {
+  function worldEnds(now = NS.Clock.steady()) {
     const S = NS.Game.S, W = NS.WorldTrade, caps = W.caps(), today = parisDay(now), outs = S.worldOuts || [];
-    const used = S.worldReset1912 && S.worldDay?.d === today ? S.worldDay.ns : [0, 0, 0];
+    const used = S.worldReset1912 && S.worldDay?.d >= today ? S.worldDay.ns : [0, 0, 0];
     const left = new Map(), ends = new Map(), at = new Map(outs.map((o) => [o, takenAt(o)])), open = (o) => o.myst && !o.ready && !o.no && { myst: true };
     for (const o of outs) if (!at.get(o)) ends.set(o.id, { at: o.expires, end: 'back', ...open(o) });
     for (const o of outs.filter((x) => at.get(x)).sort((a, b) => at.get(a) - at.get(b))) {
@@ -15186,8 +15186,8 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
     }
     return ends;
   }
-  const worldEndText = (e) => T()[{ done: 'otDone', cap: 'otCap', back: 'otBack' }[e.end]](
-    new Date(e.at).toLocaleTimeString(lang === 'zh' ? 'zh-CN' : 'en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
+  const tradeTime = (at) => hourText(at - Math.round(NS.Clock.skew / 6e4) * 6e4);
+  const worldEndText = (e) => T()[{ done: 'otDone', cap: 'otCap', back: 'otBack' }[e.end]](tradeTime(e.at));
   function takeChance(n, d, now) {
     const C = NS.CONFIG.WORLD_TRADE, W = NS.WorldTrade, M = 6e4, H = 36e5, tx = (C.SHINY_TICK?.[n] || 0) * M;
     if (!tx) return 0;
@@ -15221,7 +15221,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
     return [C.SHINY_DEMAND.filter((x) => worth >= x).length, Math.max(C.MIN, C.BASE * (C.SHINY_WAIT / 1.2 / worth) ** C.K)];
   }
   const OT_BETTER = 3;
-  function postAskHTML(id, level, rank, want, n, now = Date.now()) {
+  function postAskHTML(id, level, rank, want, n, now = NS.Clock.steady()) {
     const W = NS.WorldTrade;
     const mons = (NS.Game.S.mons || []).filter((m) => m.id === id && m.shiny && m.level === level && (m.rank || 0) === rank && W.shinyDemand(m, want) === n && W.delayMin(m, want) != null);
     if (!mons.length) return '';
@@ -15230,12 +15230,12 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
     const cur = ask(now), hour = Math.floor(now / HOUR) * HOUR;
     let best = cur;
     if (cur.lo < 100) for (let i = 1; i < MARKET_HOURS; i++) { const a = ask(hour + i * HOUR); if (a.lo + a.hi > best.lo + best.hi) best = a; }
-    const later = best.lo + best.hi >= cur.lo + cur.hi + 2 * OT_BETTER ? `<small>${T().otAskAt(hourText(best.at), text(best))}</small>` : '';
+    const later = best.lo + best.hi >= cur.lo + cur.hi + 2 * OT_BETTER ? `<small>${T().otAskAt(tradeTime(best.at), text(best))}</small>` : '';
     return `${T().otAsk}<b>${text(cur)}${later}</b>`;
   }
   const hourText = (at) => new Date(at).toLocaleTimeString(lang === 'zh' ? 'zh-CN' : 'en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const MARKET_HOURS = 24;
-  function marketRuns(now = Date.now()) {
+  function marketRuns(now = NS.Clock.steady()) {
     const W = NS.WorldTrade, hour = Math.floor(now / HOUR) * HOUR, runs = [];
     for (let i = 0; i < MARKET_HOURS; i++) {
       const at = hour + i * HOUR, lv = W.moodLevel(at);
@@ -15248,18 +15248,18 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
   function decorateMarket() {
     const band = document.querySelector('.map-region.ot > .mkt-fx'), old = document.querySelector('.map-region.ot > .cc-mkt');
     if (!band && !old) return;
-    const now = Date.now(), runs = band && typeof NS?.WorldTrade?.moodLevel === 'function' ? marketRuns(now) : [];
+    const runs = band && typeof NS?.WorldTrade?.moodLevel === 'function' ? marketRuns() : [];
     if (!runs.length) { old?.remove(); return; }
-    const d = new Date(now), state = `${lang}|${Math.floor(now / 6e4)}`;
+    const d = new Date(), state = `${lang}|${Math.floor(d / 6e4)}|${tradeTime(runs[0].at)}`;
     if (old?.dataset.state === state) return;   // identical writes would retrigger the page observer
     const t = T(), meter = '<i><u></u><u></u><u></u><u></u></i>';
-    const tip = (r) => esc(t.mktTip(hourText(r.at), hourText(r.end), t.mktMoods[r.lv], r.mood, r.speed));
+    const tip = (r) => esc(t.mktTip(tradeTime(r.at), tradeTime(r.end), t.mktMoods[r.lv], r.mood, r.speed));
     const el = old || document.createElement('div');
     el.className = 'cc-mkt';
     el.dataset.state = state;
     el.setAttribute('role', 'group');
     el.setAttribute('aria-label', t.mktAhead);
-    el.innerHTML = `<div>${runs.map((r, i) => (i ? `<span class="cc-mkh m${r.lv}" title="${tip(r)}">${meter}<b>${hourText(r.at)}</b></span>`
+    el.innerHTML = `<div>${runs.map((r, i) => (i ? `<span class="cc-mkh m${r.lv}" title="${tip(r)}">${meter}<b>${tradeTime(r.at)}</b></span>`
       : `<span class="cc-mknow m${r.lv}" title="${tip(r)}">${meter}<b>${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}</b></span>`)).join('')}</div>`;
     if (!old) band.after(el);
   }
@@ -15273,13 +15273,13 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
         el = document.createElement('div');
         card.append(el);
       }
-      const state = `${lang}|${end.end}|${end.at}`;
+      const text = worldEndText(end), state = `${lang}|${end.end}|${text}`;
       if (el.dataset.state === state) continue;   // identical writes would retrigger the page observer
       el.dataset.state = state;
       el.className = `cc-ot cc-ot-${end.end}`;
       const t = T();
       el.title = [end.myst ? t.otMyst : t.otTip, t.otTips[end.end]].filter(Boolean).join('\n');
-      el.textContent = worldEndText(end);
+      el.textContent = text;
     }
     const dem = document.querySelector('.ot-dlg .dc-facts .ot-dem:not(.d0)'), dlg = dem?.closest('.ot-dlg');
     const give = dlg?.querySelector('.ot-box.give'), img = give?.querySelector(':scope > .shiny-ico') && give.querySelector('img[data-id]');

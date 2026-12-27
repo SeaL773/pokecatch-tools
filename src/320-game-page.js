@@ -227,10 +227,10 @@
   // change (mystReady): the shinies taken settle in the order of their ready times, each that counts using one of its
   // rarity's shiny trades left on the day it settles on.
   // The day's count is the save's as WorldTrade.day (which writes it) reads it: on this build that starts the day over
-  // once (worldReset1912)
-  function worldEnds(now = Date.now()) {
+  // once (worldReset1912), and a day after today, kept on a clock that was ahead, goes on as today
+  function worldEnds(now = NS.Clock.steady()) {
     const S = NS.Game.S, W = NS.WorldTrade, caps = W.caps(), today = parisDay(now), outs = S.worldOuts || [];
-    const used = S.worldReset1912 && S.worldDay?.d === today ? S.worldDay.ns : [0, 0, 0];
+    const used = S.worldReset1912 && S.worldDay?.d >= today ? S.worldDay.ns : [0, 0, 0];
     const left = new Map(), ends = new Map(), at = new Map(outs.map((o) => [o, takenAt(o)])), open = (o) => o.myst && !o.ready && !o.no && { myst: true };
     for (const o of outs) if (!at.get(o)) ends.set(o.id, { at: o.expires, end: 'back', ...open(o) });
     for (const o of outs.filter((x) => at.get(x)).sort((a, b) => at.get(a) - at.get(b))) {
@@ -247,8 +247,11 @@
     }
     return ends;
   }
-  const worldEndText = (e) => T()[{ done: 'otDone', cap: 'otCap', back: 'otBack' }[e.end]](
-    new Date(e.at).toLocaleTimeString(lang === 'zh' ? 'zh-CN' : 'en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
+  // Trades and the market go by the game's own clock since v0.6.342 (Clock.steady), put right by its server's: their
+  // times are shown as the computer's clock will have them, however far off it is (skew), to the minute: that clock put
+  // back by some ms leaves as much of a skew, which would show a whole hour as the minute before it
+  const tradeTime = (at) => hourText(at - Math.round(NS.Clock.skew / 6e4) * 6e4);
+  const worldEndText = (e) => T()[{ done: 'otDone', cap: 'otCap', back: 'otBack' }[e.end]](tradeTime(e.at));
   // A shiny's chance a trainer takes it, posted at now at a demand of n bars for a trainer's delay of d minutes
   // (WorldTrade.delayMin), as Oa sets its ticks: the first max(SHINY_MIN[n], d × SHINY_SLOW[n]) minutes on, times
   // 1 ± JITTER, then every SHINY_TICK[n] (none: never), each over the market's speed in the hour it starts from, up to
@@ -296,7 +299,7 @@
   // differ. Then the hour of the next MARKET_HOURS it is best to post at, when it beats posting now by OT_BETTER
   // points: the market's speed changes with the hour, what a trainer thinks of the trade at most with the day.
   const OT_BETTER = 3;
-  function postAskHTML(id, level, rank, want, n, now = Date.now()) {
+  function postAskHTML(id, level, rank, want, n, now = NS.Clock.steady()) {
     const W = NS.WorldTrade;
     const mons = (NS.Game.S.mons || []).filter((m) => m.id === id && m.shiny && m.level === level && (m.rank || 0) === rank && W.shinyDemand(m, want) === n && W.delayMin(m, want) != null);
     if (!mons.length) return '';
@@ -305,7 +308,7 @@
     const cur = ask(now), hour = Math.floor(now / HOUR) * HOUR;
     let best = cur;
     if (cur.lo < 100) for (let i = 1; i < MARKET_HOURS; i++) { const a = ask(hour + i * HOUR); if (a.lo + a.hi > best.lo + best.hi) best = a; }
-    const later = best.lo + best.hi >= cur.lo + cur.hi + 2 * OT_BETTER ? `<small>${T().otAskAt(hourText(best.at), text(best))}</small>` : '';
+    const later = best.lo + best.hi >= cur.lo + cur.hi + 2 * OT_BETTER ? `<small>${T().otAskAt(tradeTime(best.at), text(best))}</small>` : '';
     return `${T().otAsk}<b>${text(cur)}${later}</b>`;
   }
   const hourText = (at) => new Date(at).toLocaleTimeString(lang === 'zh' ? 'zh-CN' : 'en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -315,7 +318,7 @@
   // a tint of the mood from then on, with what it does in its title (mood: the shiny trades that suit you, speed: how
   // often trainers look at yours).
   const MARKET_HOURS = 24;
-  function marketRuns(now = Date.now()) {
+  function marketRuns(now = NS.Clock.steady()) {
     const W = NS.WorldTrade, hour = Math.floor(now / HOUR) * HOUR, runs = [];
     for (let i = 0; i < MARKET_HOURS; i++) {
       const at = hour + i * HOUR, lv = W.moodLevel(at);
@@ -328,18 +331,18 @@
   function decorateMarket() {
     const band = document.querySelector('.map-region.ot > .mkt-fx'), old = document.querySelector('.map-region.ot > .cc-mkt');
     if (!band && !old) return;
-    const now = Date.now(), runs = band && typeof NS?.WorldTrade?.moodLevel === 'function' ? marketRuns(now) : [];
+    const runs = band && typeof NS?.WorldTrade?.moodLevel === 'function' ? marketRuns() : [];
     if (!runs.length) { old?.remove(); return; }
-    const d = new Date(now), state = `${lang}|${Math.floor(now / 6e4)}`;
+    const d = new Date(), state = `${lang}|${Math.floor(d / 6e4)}|${tradeTime(runs[0].at)}`;
     if (old?.dataset.state === state) return;   // identical writes would retrigger the page observer
     const t = T(), meter = '<i><u></u><u></u><u></u><u></u></i>';
-    const tip = (r) => esc(t.mktTip(hourText(r.at), hourText(r.end), t.mktMoods[r.lv], r.mood, r.speed));
+    const tip = (r) => esc(t.mktTip(tradeTime(r.at), tradeTime(r.end), t.mktMoods[r.lv], r.mood, r.speed));
     const el = old || document.createElement('div');
     el.className = 'cc-mkt';
     el.dataset.state = state;
     el.setAttribute('role', 'group');
     el.setAttribute('aria-label', t.mktAhead);
-    el.innerHTML = `<div>${runs.map((r, i) => (i ? `<span class="cc-mkh m${r.lv}" title="${tip(r)}">${meter}<b>${hourText(r.at)}</b></span>`
+    el.innerHTML = `<div>${runs.map((r, i) => (i ? `<span class="cc-mkh m${r.lv}" title="${tip(r)}">${meter}<b>${tradeTime(r.at)}</b></span>`
       : `<span class="cc-mknow m${r.lv}" title="${tip(r)}">${meter}<b>${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}</b></span>`)).join('')}</div>`;
     if (!old) band.after(el);
   }
@@ -356,13 +359,13 @@
         el = document.createElement('div');
         card.append(el);
       }
-      const state = `${lang}|${end.end}|${end.at}`;
+      const text = worldEndText(end), state = `${lang}|${end.end}|${text}`;
       if (el.dataset.state === state) continue;   // identical writes would retrigger the page observer
       el.dataset.state = state;
       el.className = `cc-ot cc-ot-${end.end}`;
       const t = T();
       el.title = [end.myst ? t.otMyst : t.otTip, t.otTips[end.end]].filter(Boolean).join('\n');
-      el.textContent = worldEndText(end);
+      el.textContent = text;
     }
     const dem = document.querySelector('.ot-dlg .dc-facts .ot-dem:not(.d0)'), dlg = dem?.closest('.ot-dlg');
     const give = dlg?.querySelector('.ot-box.give'), img = give?.querySelector(':scope > .shiny-ico') && give.querySelector('img[data-id]');
