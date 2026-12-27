@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.3
-// @builds       6.16.3 89eb0ac82c
+// @version      6.16.4
+// @builds       6.16.4 89eb0ac82c
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '89eb0ac82c';
-  const VERSION = '6.16.3';
+  const VERSION = '6.16.4';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -420,6 +420,7 @@
       setReport: '反馈', reportCopy: (n) => (n ? `复制诊断信息（${n} 处出错）` : '复制诊断信息'), reportCopied: '已复制：版本、开关和出错位置，不含存档。贴到反馈里即可', reportFail: '浏览器不让复制，请换个浏览器试试',
       setVer: '版本', setAuthor: '原作者', setStar: '去 GitHub 点个 Star', updLatest: '已是最新', updNotes: '更新内容', updNow: '检查更新', updAsking: '检查中…',
       secBerries: '果子', keepBerries: '保持生效', renewLeft: (m) => `生效中，剩 ${m} 分钟`, renewOff: '没在生效', renewHave: (n) => `背包 ${n} 个`,
+      renewMin: '剩余时间至少保持', renewHrs: '小时', renewMinTip: '点亮的果子剩余时间低于这么多小时，就再吃一颗；填 0 就等快用完再吃',
       renewRest: '已暂停，点「继续」后再吃', renewPlace: '这里没有野生对战，野外用的果子先不吃',
       renewSoon: (b) => `即将再吃一颗${b}续上`, keepStart: (b) => `即将吃${b}`, renewNone: (b) => `背包里没有${b}了`, renewNoBag: (b) => `该吃${b}了，需在冒险页面`, renewFailed: (b) => `吃${b}失败，这次不再尝试`,
       riskTitle: '游戏规则风险', riskText: '游戏 v0.6.0 起，替你玩或提前读取抽取结果都算作弊，本工具两样都有。确认作弊会清空存档；再犯，或清空的存档又回来，永久封号。首次确认后，已开启的自动操作才会运行。', riskOk: '我知道了', setRisk: '游戏规则', riskShow: '风险说明',
@@ -791,7 +792,7 @@
         drops: '从开始挂这一章（或清零）起拿到的，按游戏自己的计数。商店买的道具和喂糖得到的经验不算；地下的收获不算在这里（在别的设备上领取的分不出来），看「地下」页的挖矿记录。',
         auto: '重玩本章：满足所选条件后重开本章，重玩前多走的步数在设置里调。\n追捕队列：按队列顺序跨章节去抓宝可梦、拿超级石。',
         queue: '从上往下追，拖把手调整顺序，「排序」按地点重排。抓到一只，那一项就完成了。对战页「传说」的每一行和「精英 ✦」那一行也能加入：传说等它的区域开放就进去抓；精英 ✦ 换上胜率最高的队伍反复打，直到抓到异色。',
-        berries: '按目标稀有度吃果子：队列追捕时，吃最能让目标出现的那颗。\n保持生效：点亮的果子快用完时再吃一颗。',
+        berries: '按目标稀有度吃果子：队列追捕时，吃最能让目标出现的那颗。\n保持生效：点亮的果子快用完时再吃一颗。\n剩余时间至少保持：填了小时数，就一直补到不低于它，离线时也照样生效。游戏最多叠到 8 小时，所以最多填 7。',
         roam: '打败地区冠军后出现，过一阵会换地方；离线时碰不到，开着游戏才会遇到。加入队列就会去追；打赢它的胜率和最佳队伍在「对战」的「传说」里算。',
         dex: '已收录：得到过的种类，有其他形态（Mega 除外）也算，和游戏侧栏的图鉴数一致。\n已拥有：现在还留着的，有其他形态（Mega 除外）也算，和游戏图鉴页一致。\n缺的才能加入队列；靠升级进化得到的，会改为抓它的低阶。已有它的低阶、它自己野外又遇不到的，没有 + 按钮，进化那只就行。赠送、化石、交换等只列出来。点一行看全部获取途径。\n绿色的球是现在有，灰色的球是得到过、现在没有了。点 + 加入队列，再点一次移除。右边的数字是平均打多少场野生战斗遇到一次。\n勾选「形态」会把其他形态也列出来，但它们不单独计数；超级进化开放、卡洛斯解锁后，Mega 排在本体后面，和游戏图鉴一样。\n彩粉蝶每种花纹在图鉴里各占一格，勾选「形态」才全部列出，不勾时那一行是花园花纹。野生遇到和粉蝶蛹进化出的花纹看你所在的地区：遇到第一只彩粉蝶时设备的时区，每 30 天最多换一次；进化抽到已有的花纹时，改为本地区的下一种，都有了才暂停。其他花纹只能交换获得。',
         stones: '游戏里的每块超级石，上方切换普通/异色，可以搜索，并按地区、获得状态和获得途径筛选；地区按它的宝可梦算。拿到过的有绿色的球；灰字是怎么拿到，点一行看全部途径。\n还没拿到的，名字下面先写这一种（普通或异色）还差多少：超级团体战从现在数起第几场打赢就掉，野生掉落还要赢几场，括号里是团体战什么时候出现。团体战每章一场，不定时出现，每次一小时，那一小时里有雾莲果生效就多留一小时；有的还要特定天气，要下雨或下雪的，当地自然下雨、下雪时也会出现；连着的几小时算同一场。Boss 有时是异色，拿到普通石后就一直是异色；打赢异色 Boss 才掉异色石。团体战输了也算一场，会掉的那一场输了就错过了，要等后面的。连续赢了很多场都没掉，之后每赢一场掉率都会提高一点。场数记在存档里，这次打不完，下次出现接着算。野生的成群出现时，每只各算一次掉落机会，所以还要赢的场数是平均值。\n野生掉落或章节超级团体战给的，可以加入追捕页的队列；卡洛斯联盟前加入的，等打完联盟才开始。\n拿到了还没用掉的（筛选「待使用」），再下一行是谁能用它，按游戏自己的规则：同色（升过阶的也行），不在培育屋、地下大洞穴或交换中。有能超级进化的，写等级最高的那只；只是暂时不在，写它在哪里；已经有这只超级宝可梦（同色），这块就用不上；一只都没有，写还需要哪一只：普通石可以把它（或它的低阶）加入队列，但已有这种宝可梦时队列不会再抓；异色石点「+」，把这只宝可梦设为异色页的目标。',
@@ -829,6 +830,7 @@
       setReport: 'Report', reportCopy: (n) => (n ? `Copy details (${n} error${n === 1 ? '' : 's'})` : 'Copy details'), reportCopied: 'Copied: version, switches and errors, nothing of your save. Paste it into your report', reportFail: 'The browser would not copy it; try another browser',
       setVer: 'Version', setAuthor: 'Original author', setStar: 'Star it on GitHub', updLatest: 'Up to date', updNotes: "What's new", updNow: 'Check now', updAsking: 'Checking…',
       secBerries: 'Berries', keepBerries: 'Keep on', renewLeft: (m) => `working, ${m} min left`, renewOff: 'not working now', renewHave: (n) => `${n} in the bag`,
+      renewMin: 'Keep at least', renewHrs: 'hours left', renewMinTip: 'Eats another once a lit berry has less than this left; 0 waits until it is about to run out',
       renewRest: 'Paused: eats again after Resume', renewPlace: 'No wild battles here, so the berries for them wait',
       renewSoon: (b) => `eating another ${b} to keep it going`, keepStart: (b) => `eating a ${b}`, renewNone: (b) => `no ${b} left in the bag`, renewNoBag: (b) => `a ${b} is due; it goes in on the Adventure screen`, renewFailed: (b) => `eating a ${b} did not work; not trying again this time`,
       riskTitle: "The game's rules", riskText: 'Since v0.6.0, the game counts playing for you or reading draws in advance as cheating. This tool does both. Confirmed cheating resets your save; a repeat or a restored reset save means a permanent ban. Enabled automatic actions run only after you acknowledge these rules.', riskOk: 'Got it', setRisk: 'Game rules', riskShow: 'Risk note',
@@ -1200,7 +1202,7 @@
         drops: 'What you’ve gained since this chapter started here (or since Reset), by the game’s own counters. Shop items and EXP from candies don’t count, nor what the Underground brings, unless collected on another device: see the Mining record (Mining tab).',
         auto: 'Replay chapter restarts this chapter once the chosen condition is met; set the extra steps before a replay in Settings.\nHunt queue works through the queue in order across chapters, Pokémon and Mega Stones alike.',
         queue: 'Hunted top to bottom; drag a handle to reorder, or Sort by place. Once one is caught, its entry is done. A Legends row or an Elite ✦ row on Battles can be queued too: a legend is hunted once its zone opens; at Elite ✦ the queue puts in the best team and fights until the shiny is caught.',
-        berries: 'Rarity berry: while the queue hunts, eats the berry that brings its target most often.\nKeep on: lit berries get another before they run out.',
+        berries: 'Rarity berry: while the queue hunts, eats the berry that brings its target most often.\nKeep on: lit berries get another before they run out.\nKeep at least: with a number of hours set, they are topped up to have that much left, which goes on while you are away. The game stacks 8 hours at most, so 7 is the most to set.',
         roam: 'They appear after a region’s Champion is beaten and move every so often; none is met while the game is shut. Queue one to chase it. Battles, under Legends, works out your odds against each and the best team.',
         dex: 'Registered: species you have ever had, in any form but a Mega, as the game’s sidebar counts them.\nOwned: those you still keep, in any form but a Mega, as the game’s Pokédex counts them.\nOnly missing species can be queued; one you get by levelling up queues its lower form. One a lower form you hold evolves into, never met in the wild itself, has no + button: evolve that one. Gifts, fossils and trades are listed only. Click a row for every source.\nA green ball marks one you own, a grey ball one you had and no longer own. + adds one to the queue; press again to remove it. The number on the right: how many wild battles it takes on average to meet one.\nForms lists the other forms too, which never count as entries of their own; once Mega Evolution is open and Kalos unlocked, each Mega sits right after its species, as in the game’s Pokédex.\nEach Vivillon pattern has its own Pokédex entry; tick Forms to list them all, otherwise its row is the Meadow Pattern. The patterns met wild or evolved from Spewpa depend on your part of the world: your device’s time zone at your first Vivillon, which can change only once every 30 days. A Spewpa that draws a pattern you already own evolves into the next one of your part of the world, and waits only once you own them all. The others come by trade only.',
         stones: 'Every Mega Stone in the game, normal or shiny (the switch at the top), with a search and filters for region, status and way; the region is its Pokémon’s. A green ball marks the ones found; the grey text says how to get it, and a click on a row shows every way.\nFor one not found yet, the line under its name says which fight from now drops that kind in its Mega Raid, if you win it, and the wins still to go where wild Pokémon drop it, with when the raid comes up in brackets. There is one raid per chapter; it comes up now and then for an hour, and stays the next hour too if a Rowap Berry works at any time in it. Some need a given weather; those that need rain or snow also come up whenever it rains or snows there. Hours in a row are one raid. Its boss is sometimes shiny, and always once the normal stone is found; only a shiny boss drops the shiny stone. A raid fight counts even when lost: lose the one that would drop the stone and you wait for a later one. After a long run of wins without the stone, each further win raises its chance a little. The count is kept in your save: a raid not finished in time goes on from there the next time it comes up. In a Horde, each wild Pokémon has its own chance to drop the stone, so the wins still to go are an average.\nOne that wild Pokémon drop or a chapter’s Mega Raid gives can be added to the Hunt tab’s queue; added before the Kalos League, it starts once the League is won.\nFor one found and not used yet (the Unused status), the next line says who can take it, by the game’s own rules: its colour, ranked or not, not at the Daycare, out in the Underground or in a trade. Of those that can Mega Evolve now, the highest level; else one only away for now, and where; with that Mega of that colour owned already, the stone has no use; with none at all, the one still needed: for a normal stone it (or its lower form) can be queued, though not while you hold that species, which the queue counts as done; for a shiny stone, + makes that Pokémon a target on the Shiny tab.',
@@ -1317,6 +1319,8 @@
   let drawQueued = null, drawRun = { n: -1, key: null, tries: 0 }, drawState = null;   // the draw berries a pick needs
   let huntBerry = store.get('huntBerry', false) === true, huntQueued = null, huntRun = { sig: '', tries: 0 }, huntState = null;
   let renewKeys = new Set([].concat(store.get('renew', [])).filter(keyLike)), renewQueued = null, renewRun = { sig: '', tries: 0 }, renewState = null;
+  const clampHours = (v, d) => { const n = Math.round(+v); return Number.isFinite(n) ? Math.max(0, Math.min(24, n)) : d; };
+  let renewMin = clampHours(store.get('renewMin', 0), 0);
   let casinoView = oneOf(store.get('casinoView', 'slots'), ['slots', 'pachi', 'push'], 'slots');
   const clampKeep = (v) => { const n = Math.floor(+v); return Number.isFinite(n) ? Math.max(0, Math.min(1e9, n)) : 0; };
   let pushAuto = store.get('pushAuto', false) === true, pushKeep = clampKeep(store.get('pushKeep', 0)), pushRound = store.get('pushQty', 10);
@@ -4382,26 +4386,27 @@
     if (fam === 'capture' && special(adv)) return !adv.league && !adv.tower && !(adv.zone && (adv.zone.elite || adv.zone.mch || adv.zone.riddle || LZ()?.get(adv.zone.id)?.wb));
     return !special(adv) && !NS.STORY.CHAPTERS[adv.chapter]?.league && idling?.kind !== 'park' && idling?.kind !== 'parked';
   }
+  const renewMost = () => Math.floor(((+NS.CONFIG.BUFF_STACK || 1) - 1) * (+NS.CONFIG.BUFF_MIN || 60) / 60);
   function renewDue(skip = null) {
-    const G = NS.Game, B = NS.CONFIG?.BUFF_BERRIES || {}, now = G.time(), fams = new Map();
+    const G = NS.Game, B = NS.CONFIG?.BUFF_BERRIES || {}, now = G.time(), fams = new Map(), least = Math.max(RENEW_LEFT, Math.min(renewMin, renewMost()) * 3600e3);
     for (const key of renewKeys) {
       const fam = B[key]?.family;
       if (fam && fam !== skip && worksHere(fam)) fams.set(fam, [...(fams.get(fam) || []), key]);
     }
-    let lacking = null;
+    let next = null, lacking = null;
     for (const [fam, keys] of fams) {
-      const cur = buffOn(fam) ? G.S.buffs[fam] : null, left = (+cur?.until || 0) - now;
+      const cur = buffOn(fam) ? G.S.buffs[fam] : null, left = cur ? cur.until - now : 0;
       let due = null;
-      if (left > 0) { if (keys.includes(cur.key) && left <= RENEW_LEFT) due = { key: cur.key, until: cur.until }; }
+      if (cur) { if (keys.includes(cur.key) && left <= least) due = { key: cur.key, until: cur.until }; }
       else {
         const best = keys.slice().sort((a, b) => (+B[b].mult || 0) - (+B[a].mult || 0));
-        due = { key: best.find((k) => heldCount(k) > 0) || best[0], until: +cur?.until || 0, start: true };
+        due = { key: best.find((k) => heldCount(k) > 0) || best[0], until: 0, start: true };
       }
       if (!due) continue;
-      if (heldCount(due.key) > 0) return due;
-      lacking ||= due;
+      if (!(heldCount(due.key) > 0)) lacking ||= due;
+      else if (!next || left < next.left) next = { due, left };
     }
-    return lacking;
+    return next ? next.due : lacking;
   }
   function renewTick(skip = null) {
     renewState = null;
@@ -4435,6 +4440,10 @@
     if (on) renewKeys.add(key); else renewKeys.delete(key);
     clearTimeout(renewQueued); renewQueued = null; renewRun = { sig: '', tries: 0 };
     store.set('renew', [...renewKeys]); berriesSet(on); tick(true);
+  }
+  function setRenewMin(v) {
+    renewMin = Math.min(clampHours(v, renewMin), renewMost());
+    store.set('renewMin', renewMin); tick(true);
   }
   function shinyOptions(n, mult = 1, draws = []) {
     if (!shinyPass) return withShiny(() => shinyOptions(n, mult, draws));
@@ -13692,6 +13701,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
 #cc-panel .cc-dexbar .cc-seg{flex:none;padding:2px}
 #cc-panel .cc-dexbar .cc-seg button{height:28px;padding:0 10px}
 #cc-panel .cc-tog+.cc-poprow{margin-top:8px}
+#cc-panel .cc-renew+.cc-poprow{margin-top:12px}
 #cc-panel .cc-num.cc-pct{width:52px}
 #cc-panel .cc-seg.cc-mode button{flex:1 1 0;min-width:max-content;padding:0 4px}
 #cc-panel .cc-autocard .cc-btviews .cc-mode button{flex:1 1 auto;padding:0 6px}
@@ -14546,7 +14556,12 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
       if (min.value !== '') setRaidMin(min.value);
       min.value = raidMin; tick(true);
     });
-
+    body.addEventListener('change', (e) => {
+      const hours = e.target.closest?.('[data-renew-min]');
+      if (!hours) return;
+      if (hours.value !== '') setRenewMin(hours.value);
+      hours.value = renewMin;
+    });
     body.addEventListener('change', (e) => {
       const keep = e.target.closest?.('[data-push-keep]');
       if (!keep) return;
@@ -15967,7 +15982,8 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
     }).join('');
     const s = renewState, b = s?.key ? esc(itemName(s.key)) : '';
     const note = resting ? t.renewRest : !s ? '' : s.k === 'place' ? t.renewPlace : s.k === 'soon' ? (s.start ? t.keepStart(b) : t.renewSoon(b)) : s.k === 'none' ? t.renewNone(b) : s.k === 'nobag' ? t.renewNoBag(b) : t.renewFailed(b);
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.secBerries}</span>${helpBtn('berries')}</div>${huntBerryHTML()}<div class="cc-sub">${t.keepBerries}</div><div class="cc-renew">${chips}</div>${note ? `<div class="cc-sub">${note}</div>` : ''}</div>`;
+    const least = `<div class="cc-poprow"><span title="${esc(t.renewMinTip)}">${t.renewMin}</span><span><input class="cc-num" type="number" min="0" max="${renewMost()}" inputmode="numeric" data-renew-min value="${renewMin}" title="${esc(t.renewMinTip)}"><span class="cc-dim">${t.renewHrs}</span></span></div>`;
+    return `<div class="cc-sec"><div class="cc-label"><span>${t.secBerries}</span>${helpBtn('berries')}</div>${huntBerryHTML()}<div class="cc-sub">${t.keepBerries}</div><div class="cc-renew">${chips}</div>${least}${note ? `<div class="cc-sub">${note}</div>` : ''}</div>`;
   }
   const partsHTML = (text, icons = '', mark = '') => text.split(' · ').map((x, i, all) => `<span class="cc-part">${i ? '' : mark}${esc(x)}${i < all.length - 1 ? ' ·' : icons}</span>`).join(' ');
   const queueLi = (qi, { name, pic, line, tip, cls = '', tally = '' }) => `<li class="cc-qi${cls}" data-qi="${qi}" title="${esc(tip)}">${gripBtn(name)}${pic}

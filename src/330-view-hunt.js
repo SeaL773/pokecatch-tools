@@ -347,7 +347,8 @@
     return tog('qberry', huntBerry, t.qEat, t.qEatTip(names)) + (say ? `<div class="cc-sub">${say()}</div>` : '');
   }
   // The berries: the queue's target berry switch, then a button for each of the game's buff berries, lit while kept
-  // working, the one working marked with its time left (its state on hover); under them what is due
+  // working, the one working marked with its time left (its state on hover); under them the hours they are to have left
+  // at the least, and what is due
   function berryCard() {
     const t = T(), B = NS.CONFIG?.BUFF_BERRIES || {}, keys = Object.keys(B).filter(keyLike);
     if (!keys.length) return '';
@@ -360,7 +361,8 @@
     }).join('');
     const s = renewState, b = s?.key ? esc(itemName(s.key)) : '';
     const note = resting ? t.renewRest : !s ? '' : s.k === 'place' ? t.renewPlace : s.k === 'soon' ? (s.start ? t.keepStart(b) : t.renewSoon(b)) : s.k === 'none' ? t.renewNone(b) : s.k === 'nobag' ? t.renewNoBag(b) : t.renewFailed(b);
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.secBerries}</span>${helpBtn('berries')}</div>${huntBerryHTML()}<div class="cc-sub">${t.keepBerries}</div><div class="cc-renew">${chips}</div>${note ? `<div class="cc-sub">${note}</div>` : ''}</div>`;
+    const least = `<div class="cc-poprow"><span title="${esc(t.renewMinTip)}">${t.renewMin}</span><span><input class="cc-num" type="number" min="0" max="${renewMost()}" inputmode="numeric" data-renew-min value="${renewMin}" title="${esc(t.renewMinTip)}"><span class="cc-dim">${t.renewHrs}</span></span></div>`;
+    return `<div class="cc-sec"><div class="cc-label"><span>${t.secBerries}</span>${helpBtn('berries')}</div>${huntBerryHTML()}<div class="cc-sub">${t.keepBerries}</div><div class="cc-renew">${chips}</div>${least}${note ? `<div class="cc-sub">${note}</div>` : ''}</div>`;
   }
   // A row's line, broken between its parts where each fits on one: a mark before the first, after the last the icons of
   // what it waits for, so every line starts with its words

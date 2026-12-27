@@ -129,6 +129,9 @@
   // tries and state; and the berries the settings keep going (renewTick), theirs
   let huntBerry = store.get('huntBerry', false) === true, huntQueued = null, huntRun = { sig: '', tries: 0 }, huntState = null;
   let renewKeys = new Set([].concat(store.get('renew', [])).filter(keyLike)), renewQueued = null, renewRun = { sig: '', tries: 0 }, renewState = null;
+  // The hours each of those has left at the least (0: another only as it runs out)
+  const clampHours = (v, d) => { const n = Math.round(+v); return Number.isFinite(n) ? Math.max(0, Math.min(24, n)) : d; };
+  let renewMin = clampHours(store.get('renewMin', 0), 0);
   let casinoView = oneOf(store.get('casinoView', 'slots'), ['slots', 'pachi', 'push'], 'slots');
   // The coin pusher's automatic drops (off until you turn them on), the medals in each of their rounds (×N, cycled as on
   // the game's button), the coins they keep, and the prizes to win (the automatic drops stop once all are won;

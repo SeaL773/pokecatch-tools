@@ -225,8 +225,9 @@
   // ---------- Berries kept working ----------
   // The Hunt tab's lit berries stay working. With none of a family working, its lit berry that does most (its mult; the
   // first lit on a tie) is eaten from the bag; the one working, when lit, is eaten again with fewer than RENEW_LEFT left,
-  // the same berry adding its hour, so the game asks nothing. Another berry of the family working (eaten by hand) is
-  // left to run out. A due berry the bag lacks is said only when no other is due. The shiny berry's way: by its cell in
+  // or than the hours you set (renewMin), the same berry adding its hour, so the game asks nothing. Of those due, the one
+  // with the least left goes first, so all of them build up together. Another berry of the family working (eaten by hand)
+  // is left to run out. A due berry the bag lacks is said only when no other is due. The shiny berry's way: by its cell in
   // the game's Consumables box after the usual 1.5–4 second wait; two tries a time. Not while the adventure is paused,
   // nor in a family the queue's target berry rules (skip).
   // The families only wild battles use are let run out where none passes, and kept working again once back on a route: in
@@ -240,28 +241,31 @@
     if (fam === 'capture' && special(adv)) return !adv.league && !adv.tower && !(adv.zone && (adv.zone.elite || adv.zone.mch || adv.zone.riddle || LZ()?.get(adv.zone.id)?.wb));
     return !special(adv) && !NS.STORY.CHAPTERS[adv.chapter]?.league && idling?.kind !== 'park' && idling?.kind !== 'parked';
   }
+  // The most hours that can be kept: the game stacks a berry up to BUFF_STACK times its time, and one eaten with more
+  // left than all but one of them would add only part of its own
+  const renewMost = () => Math.floor(((+NS.CONFIG.BUFF_STACK || 1) - 1) * (+NS.CONFIG.BUFF_MIN || 60) / 60);
   function renewDue(skip = null) {
-    const G = NS.Game, B = NS.CONFIG?.BUFF_BERRIES || {}, now = G.time(), fams = new Map();
+    const G = NS.Game, B = NS.CONFIG?.BUFF_BERRIES || {}, now = G.time(), fams = new Map(), least = Math.max(RENEW_LEFT, Math.min(renewMin, renewMost()) * 3600e3);
     for (const key of renewKeys) {
       const fam = B[key]?.family;
       if (fam && fam !== skip && worksHere(fam)) fams.set(fam, [...(fams.get(fam) || []), key]);
     }
-    let lacking = null;
+    let next = null, lacking = null;
     for (const [fam, keys] of fams) {
       // The one working here: eaten on the side a link leaves from, it does nothing on the side the link opened, where
       // the game eats another from scratch
-      const cur = buffOn(fam) ? G.S.buffs[fam] : null, left = (+cur?.until || 0) - now;
+      const cur = buffOn(fam) ? G.S.buffs[fam] : null, left = cur ? cur.until - now : 0;
       let due = null;
-      if (left > 0) { if (keys.includes(cur.key) && left <= RENEW_LEFT) due = { key: cur.key, until: cur.until }; }
+      if (cur) { if (keys.includes(cur.key) && left <= least) due = { key: cur.key, until: cur.until }; }
       else {
         const best = keys.slice().sort((a, b) => (+B[b].mult || 0) - (+B[a].mult || 0));
-        due = { key: best.find((k) => heldCount(k) > 0) || best[0], until: +cur?.until || 0, start: true };
+        due = { key: best.find((k) => heldCount(k) > 0) || best[0], until: 0, start: true };
       }
       if (!due) continue;
-      if (heldCount(due.key) > 0) return due;
-      lacking ||= due;
+      if (!(heldCount(due.key) > 0)) lacking ||= due;
+      else if (!next || left < next.left) next = { due, left };
     }
-    return lacking;
+    return next ? next.due : lacking;
   }
   function renewTick(skip = null) {
     renewState = null;
@@ -296,4 +300,8 @@
     if (on) renewKeys.add(key); else renewKeys.delete(key);
     clearTimeout(renewQueued); renewQueued = null; renewRun = { sig: '', tries: 0 };
     store.set('renew', [...renewKeys]); berriesSet(on); tick(true);
+  }
+  function setRenewMin(v) {
+    renewMin = Math.min(clampHours(v, renewMin), renewMost());
+    store.set('renewMin', renewMin); tick(true);
   }

@@ -390,6 +390,7 @@
 #cc-panel .cc-dexbar .cc-seg{flex:none;padding:2px}
 #cc-panel .cc-dexbar .cc-seg button{height:28px;padding:0 10px}
 #cc-panel .cc-tog+.cc-poprow{margin-top:8px}
+#cc-panel .cc-renew+.cc-poprow{margin-top:12px}
 #cc-panel .cc-num.cc-pct{width:52px}
 #cc-panel .cc-seg.cc-mode button{flex:1 1 0;min-width:max-content;padding:0 4px}
 #cc-panel .cc-autocard .cc-btviews .cc-mode button{flex:1 1 auto;padding:0 6px}

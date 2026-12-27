@@ -3012,6 +3012,31 @@ test('berries kept working: a lit berry goes in while its family has none workin
   g.fireTimer('renewQueued');
   assert.deepEqual(g.clicks, ['pinap', 'razz', 'pinap', 'razz', 'pinap', 'golden']);
 });
+test('berries kept working: with hours set, every lit berry is topped up until it has more than that left, the one with the least first, and never past what the game stacks; one the bag runs out of is said', () => {
+  const g = huntGame({ stored: { 'cc-huntBerry': 'false', 'cc-renew': '["pinap","razz"]', 'cc-renewMin': '3' }, bag: { pinap: 20, razz: 3 } });
+  Object.assign(g.ns.CONFIG, { BUFF_STACK: 8, BUFF_MIN: 60 });
+  Object.assign(g.ns.CONFIG.BUFF_BERRIES, { razz: { family: 'capture', mult: 1.25, rank: 1 } });
+  const eat = () => { let n = 0; while (g.look('renewState')?.k === 'soon') { g.fireTimer('renewQueued'); assert.ok(++n < 30); } return g.clicks.splice(0); };
+  const left = (fam) => (g.state.buffs[fam].until - g.now()) / 3600e3;
+  // Turn about, until each has more than 3 hours; the Razz runs out of the bag on its way there
+  assert.deepEqual(eat(), ['pinap', 'razz', 'pinap', 'razz', 'pinap', 'razz', 'pinap']);
+  assert.deepEqual([left('xp'), left('capture')], [4, 3]);
+  assert.deepEqual(g.look('renewState'), { k: 'none', key: 'razz' });
+  // An hour on, one more; just before it, none
+  g.at(g.now() + 3599e3); assert.deepEqual(eat(), []);
+  g.at(g.now() + 1e3); assert.deepEqual(eat(), ['pinap']);
+  // The most there is to set: 7, from where another adds its whole hour; more asked for is cut to that, 0 goes back to
+  // the last minutes, and what is no number changes nothing
+  g.run('setRenewMin(12)'); assert.equal(g.values.get('cc-renewMin'), '7');
+  eat(); assert.equal(left('xp'), 8);
+  g.run('setRenewMin("x")'); assert.equal(g.run('renewMin'), 7);
+  g.run('setRenewMin(0)'); g.at(g.now() + 7.9 * 3600e3); assert.deepEqual(eat(), []);
+  g.at(g.now() + 5 * 60e3); assert.deepEqual(eat(), ['pinap']);
+  // Another berry of the family eaten by hand is not topped up, nor replaced
+  g.ns.CONFIG.BUFF_BERRIES.lansat = { family: 'xp', mult: 1.5 };
+  g.state.buffs.xp = { key: 'lansat', until: g.now() + 600e3 }; g.run('setRenewMin(7)');
+  assert.deepEqual(eat(), []);
+});
 test("berries kept working: never over another berry of the family, nor while paused or where the queue's target berry rules; one the bag lacks is said when nothing else is due", () => {
   const g = huntGame({ stored: { 'cc-huntBerry': 'false', 'cc-renew': '["pinap","nanab"]' }, bag: { pinap: 0, nanab: 1, bluk: 1 } });
   // Bluk eaten by hand: Nanab waits for it to run out; Pinap is due but none is held, so that is what it says

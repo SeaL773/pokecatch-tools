@@ -275,7 +275,13 @@
       if (min.value !== '') setRaidMin(min.value);
       min.value = raidMin; tick(true);
     });
-
+    // The hours the berries kept going have left at the least; an emptied box keeps what it had
+    body.addEventListener('change', (e) => {
+      const hours = e.target.closest?.('[data-renew-min]');
+      if (!hours) return;
+      if (hours.value !== '') setRenewMin(hours.value);
+      hours.value = renewMin;
+    });
     // The coins the pusher's drops keep; an emptied box keeps what it had
     body.addEventListener('change', (e) => {
       const keep = e.target.closest?.('[data-push-keep]');

@@ -83,7 +83,7 @@ Choose a mode at the top of the **Hunt** tab: **Off**, **Replay chapter** or **H
 | **Hunt queue** | Hunt | Goes to the best chapter and works through your queue in order |
 | **Elite ✦** | Battles · Elite | Queues a legend's shiny past Elite V, or a Genesect Drive's shiny raid; the hunt queue puts in the best team and fights until the catch |
 | **Steer to shinies** | Shiny | Lands the next wild shiny on the one you picked; while a shiny is still due on the run, the other modes wait for its battle |
-| **Berries** | Hunt · Berries | Eats rarity berries for the target and keeps buff berries on; one of no use where you are waits |
+| **Berries** | Hunt · Berries | Eats rarity berries for the target and keeps buff berries on, up to 7 hours ahead; one of no use where you are waits |
 | **Auto drop** | Casino · Coin Pusher | Drops coins on the landing, for the prize set as your goal |
 
 Every move waits a random 1.5–4 seconds and uses the game's own controls.
