@@ -61,7 +61,7 @@ Each section's **?** explains it in full.
 
 ## Install
 
-1. Install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/) in Chrome, Edge or another browser of their kind; Tampermonkey in Firefox and browsers built on it. On an Android phone, use Edge with Tampermonkey; Firefox and Yujian (the blue or the red app) with Tampermonkey should work too. For iPhone and iPad, see below.
+1. Install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/) in Chrome, Edge or another browser of their kind; Tampermonkey in Firefox and browsers built on it. On an Android phone, use Edge with Tampermonkey; Firefox and Yujian (the blue or the red app) with Tampermonkey should work too. On an iPhone or iPad, use the Gear browser: see below.
 2. Click **Install this script** above and confirm.
 3. Open or refresh [Poke'Catch](https://pokecatch-online.app/) and click the red toolbox in the bottom-right corner.
 
@@ -69,7 +69,7 @@ On Chrome or Edge, if nothing appears after installing, open the extension's det
 
 On Firefox the game's page loads twice each time you open it: since late December 2026 the site has a security policy, and Tampermonkey can only start the script in a page fresh from the network, so the script asks for one. If the red toolbox now and then doesn't appear, mostly on a phone, reload the page once. Violentmonkey can't start it there at all; on a computer, [ScriptCat](https://addons.mozilla.org/firefox/addon/scriptcat/) can (Firefox 154 or later; after installing, click ScriptCat's icon, then Request Permission, then Allow, and reload the game).
 
-iPhone and iPad: since late December 2026 the security policy of the game's site keeps Stay, Userscripts and Tampermonkey in Safari from starting the script. You can try a browser that runs userscripts itself, such as [Gear](https://apps.apple.com/app/id1458962238) (free in the App Store): sign in to the game in your old browser first, so that your save is synced; then open this page in Gear and install the script; last, open the game in Gear and sign in with the same account. We have not tried this on a real device yet; please tell us in the [Issues](https://github.com/SeaL773/pokecatch-tools/issues) whether it works.
+iPhone and iPad: use [Gear](https://apps.apple.com/app/id1458962238), a browser that runs userscripts itself (free in the App Store). A player [reports that it works on an iPhone](https://github.com/SeaL773/pokecatch-tools/issues/29); nobody has told us about an iPad yet. Sign in to the game in your old browser first, so that your save is synced; then open this page in Gear and install the script; last, open the game in Gear and sign in with the same account. Safari won't do: since late December 2026 the security policy of the game's site keeps Stay, Userscripts and Tampermonkey there from starting the script. If something doesn't work, please tell us in the [Issues](https://github.com/SeaL773/pokecatch-tools/issues).
 
 Your manager keeps the script up to date from Greasy Fork; **Settings** shows the version, **Check now** there looks for a newer one at once, and the [release notes](https://github.com/SeaL773/pokecatch-tools/releases) list the changes. For quicker updates, in Tampermonkey's **Settings** under **Script Update**, set **Check Interval** to **Every 6 Hours** (set **Config mode** to **Advanced** if it isn't there).
 
