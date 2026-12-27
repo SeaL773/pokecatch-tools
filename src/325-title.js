@@ -10,16 +10,18 @@
   // step moves on with the clock: the same fights, but each under the weather and the hour of another time. What comes of
   // it is then sure only when neither turns before it, looked at anew every minute (CAST_LOOSE: for how long what is said
   // holds). Nothing is sure before the game has set its clock by its server's (Clock.sure; kept: going on from where it
-  // was, with no answer) and, for one signed in, looked whether the save online is the newer one (Cloud.checking); nor
-  // where a roaming legend may turn the weather (castRoams). None of the game's own steps is played here, which would have
-  // it forget the time away (simHeld).
+  // was, with no answer) and, for one signed in, looked whether the save online is the newer one (Cloud.checking). A
+  // roaming legend still free may bring its weather by then, or not, by chance: it is played under each (castSkies), and
+  // sure is what comes of all of them, or else its chance is told (castWeigh). None of the game's own steps is played
+  // here, which would have it forget the time away (simHeld).
   // cast, while the title screen is up: what it was left at (castAt), what it was played for (key), the moment the game
   // counts from (last), the first step's and how long one takes (from, every), how far from was moved on past the longest
-  // time away (late), until when it is to be entered (until), what came of it (out, null meanwhile; was, a minute ago) and
-  // whether the tab was told of the catch (told).
+  // time away (late), until when it is to be entered (until), what came of it (out: castSkies, each with its end and the
+  // steps to it, null meanwhile; was, a minute ago) and whether the tab was told of the catch (told).
   const CAST_LEAST = 15e3, CAST_SPARE = 2e3;   // a shorter time away is not played at all (Sa); what the start may take
   const CAST_LONG = 6e5;   // a wait past which the line tells how to have it drawn anew
   const CAST_LOOSE = 12e4;
+  const CAST_DRAWS = 400;   // how often the game is asked where the roaming legends go, for the chance of each weather
   let cast = null, castBeat = null;
   // How long a step of the time away takes: the game's at the speed set, or OFFLINE_STEP_MS when that is shorter
   const castEvery = () => { const C = NS.CONFIG; return C.ACTION_MS / Math.max(NS.Adventure.speed(), C.ACTION_MS / C.OFFLINE_STEP_MS); };
@@ -73,63 +75,103 @@
     const G = NS?.Game, C = NS?.CONFIG, S = G?.S, adv = S?.adv, last = Math.round(+S?.lastTick);
     const at = rulesAccepted && ownsGameLock() && last > 0 && adv?.nodes?.length && !adv.pending && btEngine() ? castAt() : null;
     if (!at || !(at.run || G.teamMons().length)) { cast = null; return; }
-    const key = JSON.stringify([last, at, adv.zone, adv.event, adv.battle?.turn, at.run ? S[at.run].run.floor : castTeam()]), late = Math.max(0, G.time() - last - C.OFFLINE_MAX_MS), same = cast?.key === key;
+    const key = JSON.stringify([last, at, adv.zone, adv.event, adv.battle?.turn, at.run ? S[at.run].run.floor : castTeam(), S.roam?.at]), late = Math.max(0, G.time() - last - C.OFFLINE_MAX_MS), same = cast?.key === key;
     if (same && (!cast.out || (!late === !cast.late && Math.abs(late - cast.late) < 6e4))) return;
     const every = castEvery(), until = Math.min(late ? Infinity : last + C.OFFLINE_MAX_MS - CAST_SPARE, at.ends);
-    const save = JSON.parse(JSON.stringify(S)), end = at.shut ? 'shut' : castRoams(save) ? 'roam' : null;
-    // The Tower's week record put out of reach, as in btFloorRun: a floor past it is told to the news feed
-    if (at.run === 'tower') save.tower.best = { week: save.tower.run.week, floor: Number.MAX_SAFE_INTEGER, ms: 0 };
-    cast = { ...at, key, last, late, from: last + late, every, until, out: end && { end, steps: 0 }, was: same ? cast.out : null, told: same && cast.told };
-    if (!end) castPlay(cast, save, Math.ceil(C.OFFLINE_MAX_MS / every));
+    cast = { ...at, key, last, late, from: last + late, every, until, out: at.shut ? castOne('shut') : null, was: same ? cast.out : null, told: same && cast.told };
+    if (!at.shut) castPlay(cast, Math.ceil(C.OFFLINE_MAX_MS / every));
   }
-  // Whether a roaming legend still free may bring its weather to where the save was left: the game draws where each goes
-  // anew every quarter of an hour, so once more as the time away is played. Put there on the copy, the game tells
-  // whether it goes there at all, and whether the place takes on its weather
-  function castRoams(save) {
-    const R = NS.CONFIG.ROAMING, ids = (R?.GROUPS || []).flatMap((g) => g.ids), n = save.adv.nodes[0], ch = n.ch ?? save.adv.chapter;
-    const comes = (id) => NS.Game.sandbox({ ...save, roam: { at: { [id]: { ch, until: Infinity } }, caught: ids.filter((x) => x !== id) } },
-      () => NS.Roaming.here(ch)?.id === id && NS.WEATHER.current(n) === R.WEATHER[id]);
-    return n.weather === undefined && ids.some((id) => !save.roam?.caught?.includes(id) && comes(id));
+  // One outcome whatever the weather (end: null while it is yet to be played), as castSkies has them
+  const castOne = (end) => ({ skies: [{ p: 1, end, steps: 0 }], here: null, held: 0 });
+  // The weathers the time away may be played under (skies: w, '' for the place's own), by where that has the roaming
+  // legends (roam, none for as the save has them), each with its chance (p), the likeliest first. The game has one still
+  // free move on once its quarter of an hour is up, to a chapter drawn by chance, but only while it is open: so once more
+  // as the time away is played, and one that comes where the save was left gives it its weather for all of that time.
+  // Where they go, and whether the place takes on the weather, the game itself tells, on copies. here: the one of these
+  // that where they are now makes, as it stays until held, when the first of them is to move on, or the one that is there
+  function castSkies(S) {
+    const G = NS.Game, now = G.time(), { GROUPS = [], WEATHER: brings } = NS.CONFIG.ROAMING || {}, ids = GROUPS.flatMap((g) => g.ids);
+    const n = S.adv.nodes[0], ch = n.ch ?? S.adv.chapter, { at: was = {}, caught = [] } = S.roam || {}, skies = new Map();
+    // The weather the one that is there brings with them so placed; at is brought up to now, as the game does
+    const sky = (at, gone) => G.sandbox({ ...S, roam: { at, caught: gone } }, () => { const w = brings[NS.Roaming.here(ch)?.id]; return w && NS.WEATHER.current(n) === w ? w : ''; });
+    const free = n.weather === undefined ? ids.filter((id) => !caught.includes(id) && sky({ [id]: { ch, until: Infinity } }, ids.filter((x) => x !== id))) : [];
+    if (!free.length) return castOne(null);
+    const stay = (at, until) => Object.fromEntries(Object.entries(at).map(([id, x]) => [id, { ...x, until }]));
+    const add = (at, p) => {
+      const w = sky(at, caught), x = skies.get(w) || { w, p: 0, roam: { at: stay(at, Infinity), caught } };
+      x.p += p;
+      skies.set(w, x);
+      return x;
+    };
+    const there = free.find((id) => was[id]?.ch === ch && was[id].until > now), held = there ? was[there].until : Math.min(...free.map((id) => was[id]?.until ?? 0));
+    const here = held > now ? add({ ...was }, 0) : null;
+    for (let i = 0; i < CAST_DRAWS; i++) add(stay(was, 0), 1 / CAST_DRAWS);
+    return { skies: [...skies.values()].sort((a, b) => b.p - a.p), here, held };
   }
   // Plays it in slices, so the title screen goes on moving; dropped once the title screen is left. The modules' cache of a
   // run's Pokémon is emptied before each and after it, so the game never takes the copy's for the save's
-  async function castPlay(c, save, steps) {
-    const G = NS.Game, dice = G.awayDice(c.last), rest = () => { if (c.run) btFloorRest(c.run, save); };
-    let run = null, done = false;
+  async function castPlay(c, steps) {
+    const G = NS.Game, text = JSON.stringify(G.S);
     try {
-      while (!done && cast === c) {
-        G.sandbox(save, () => {
-          G.setDice(dice);
-          try { rest(); run ||= btEngine().away(save.adv, c.from, c.every, steps, c.late ? CAST_LOOSE : 0); done = run.run(Date.now() + (document.hidden ? 200 : 16)); }
-          finally { G.setDice(null); G.setClock(null); rest(); }
-        });
-        if (!done) await new Promise((resolve) => setTimeout(resolve, 0));
+      const out = castSkies(G.S);
+      for (const x of out.skies) {
+        const save = JSON.parse(text), dice = G.awayDice(c.last), rest = () => { if (c.run) btFloorRest(c.run, save); };
+        if (x.roam) save.roam = x.roam;
+        // The Tower's week record put out of reach, as in btFloorRun: a floor past it is told to the news feed
+        if (c.run === 'tower') save.tower.best = { week: save.tower.run.week, floor: Number.MAX_SAFE_INTEGER, ms: 0 };
+        for (let run = null, done = false; !done;) {
+          G.sandbox(save, () => {
+            G.setDice(dice);
+            try { rest(); run ||= btEngine().away(save.adv, c.from, c.every, steps, c.late ? CAST_LOOSE : 0); done = run.run(Date.now() + (document.hidden ? 200 : 16)); }
+            finally { G.setDice(null); G.setClock(null); rest(); }
+          });
+          if (done) Object.assign(x, run.out);
+          else await new Promise((resolve) => setTimeout(resolve, 0));
+          if (cast !== c) return;
+        }
       }
-      if (done) c.out = run.out;
-    } catch (err) { fault('title', err); c.out = { end: 'failed' }; }
+      c.out = out;
+    } catch (err) { fault('title', err); c.out = castOne('failed'); }
     if (cast === c) decorateTitle();
   }
-  // Why there is no telling what comes of it ('' when there is): a roaming legend's weather, or too many as fast as each
-  // other, named; one of your team can be swapped out, but for a run's
-  const castWhy = (o, kind) => (o.end === 'roam' ? T().castRoam : o.end === 'tie' ? T().castTie(o.tied.map((id) => rawName(id)), kind !== 'run') : '');
+  // Why there is no telling what comes of it ('' when there is): too many as fast as each other, named; one of your team
+  // can be swapped out, but for a run's
+  const castWhy = (o, kind) => (o.end === 'tie' ? T().castTie(o.tied.map((id) => rawName(id)), kind !== 'run') : '');
+  // The moment Continue brings an outcome from, not before since
+  const castReady = (c, o, since) => Math.max(c.from + o.steps * c.every, c.last + CAST_LEAST, since) + CAST_SPARE;
+  // Which of the skies' outcomes is told of (o), from since on and until when. As long as the roaming legends stay where
+  // they are, that one's, once it has the catch; past that they are drawn. Is it caught under every sky, then the last of
+  // them, by which it is sure, with the likeliest's where that is a minute sooner (soon: at, and p, the chance in % by
+  // then). Else the likeliest's, with that chance when it has the catch (p), and that it may be otherwise (maybe)
+  function castWeigh(c, now) {
+    const { skies, here, held } = c.out || c.was, since = here?.w ? held : 0, stay = Math.min(c.until, held - CAST_SPARE);
+    if (here && now < stay && (c.late || (here.end === 'caught' && castReady(c, here, 0) < stay - 6e4))) return { o: here, since: 0, until: stay };
+    const all = skies.filter((x) => x.p), top = all[0], at = castReady(c, top, since), got = (x) => x.end === 'caught' && castReady(c, x, since) < c.until, sure = all.every(got);
+    const o = sure ? all.reduce((a, b) => (b.steps > a.steps ? b : a)) : top, p = Math.min(99, Math.round(100 * all.reduce((sum, x) => sum + (got(x) && x.steps <= top.steps ? x.p : 0), 0)));
+    return { o, since, until: c.until, p: !sure && got(top) ? p : 0, soon: castReady(c, o, since) - at > 6e4 ? { at, p } : null, maybe: !sure && all.length > 1 };
+  }
   // The line's look, and what it says: the news, then what to do about it
   function castSay(c) {
     // The game counts on its own clock; the hours said are the device's
-    const t = T(), o = c.out || c.was, now = NS.Game.time(), clock = (at) => hourText(Date.now() + at - now);
-    if (!o || NS.Cloud?.checking || !(NS.Clock.sure || NS.Clock.kept)) return ['', t.castRun(c.kind)];
+    const t = T(), now = NS.Game.time(), clock = (at) => hourText(Date.now() + at - now), whole = (at) => hourText(Math.ceil((Date.now() + at - now) / 6e4) * 6e4);
+    if (!(c.out || c.was) || NS.Cloud?.checking || !(NS.Clock.sure || NS.Clock.kept)) return ['', t.castRun(c.kind)];
+    const { o, since, until, p, soon, maybe } = castWeigh(c, now), also = maybe ? [t.castRoam] : [];
     if (o.end === 'failed') return null;
     // Its last step, and the moment Continue brings its end from, said as the first whole minute after it; by when to enter
     // stands on a line of its own, with why: the game shuts it then, or that is the longest time away. Past that, it is
     // good for the moment only, whenever the game shuts it
-    const end = c.from + o.steps * c.every, at = Math.max(end, c.last + CAST_LEAST) + CAST_SPARE, left = c.late ? 0 : at - now, hours = NS.CONFIG.OFFLINE_MAX_MS / 36e5;
-    const first = () => hourText(Math.ceil((Date.now() + left) / 6e4) * 6e4), togo = () => t.castLeft(t.castSpan(Math.ceil(left / 1000)), c.kind), redo = left > CAST_LONG ? [t.castRedo(c.kind)] : [];
-    if (o.end === 'caught' && at < c.until) {
-      const by = c.late || c.until === Infinity ? t.castSoon : (c.until === c.ends ? t.castCloses : t.castBy)(clock(c.until));
-      return left > 0 ? ['wait', t.castFrom(first(), c.kind), togo(), by, ...redo] : ['now', t.castNow(c.kind), by];
+    const end = c.from + o.steps * c.every, at = castReady(c, o, since), left = c.late ? 0 : at - now, hours = NS.CONFIG.OFFLINE_MAX_MS / 36e5;
+    const togo = (kind) => t.castLeft(t.castSpan(Math.ceil(left / 1000)), kind), redo = left > CAST_LONG ? [t.castRedo(c.kind)] : [];
+    if (o.end === 'caught' && at < until) {
+      const by = c.late || until === Infinity ? t.castSoon : (until === c.ends ? t.castCloses : t.castBy)(clock(until));
+      if (left <= 0) return ['now', t.castNow(c.kind, p), ...also, by];
+      // With a chance to be had sooner, entering before does not lose it all
+      const early = soon ? [togo('run'), soon.at > now ? t.castFrom(whole(soon.at), c.kind, soon.p) : t.castNow(c.kind, soon.p)] : [togo(c.kind)];
+      return ['wait', t.castFrom(whole(at), c.kind, p), ...early, ...also, by, ...redo];
     }
-    if (o.end === 'over') return at >= c.until ? null : left > 0 ? ['wait', t.castEnds(first(), o.floor), togo(), ...redo] : ['', t.castEnded(o.floor), t.castGo];
+    if (o.end === 'over') return at >= until ? null : left > 0 ? ['wait', t.castEnds(whole(at), o.floor), togo(c.kind), ...also, ...redo] : ['', t.castEnded(o.floor), ...also, t.castGo];
     const why = castWhy(o, c.kind);
-    if (why) return end - c.from < 6e5 ? ['', t.castNo(c.kind), why] : ['', t.castTill(clock(end), c.kind), t.castThen(why)];
+    if (why) return [...(end - c.from < 6e5 ? ['', t.castNo(c.kind), why] : ['', t.castTill(clock(end), c.kind), t.castThen(why)]), ...also];
     if (o.end === 'shut' && !o.steps) return ['', t.castOver(c.kind), t.castGo];
     // New dice may bring what these do not, while it is still open to come in and leave again
     if (o.end === 'shut' || c.ends < end) {
@@ -137,7 +179,7 @@
       return ['', t.castShut(clock(by), c.kind), now < by ? t.castAgain : t.castGo];
     }
     if (o.end === 'turn') return ['', t.castLate(hours), t.castGo];
-    return ['', c.run ? t.castOn(hours, o.floor) : t.castNone(c.kind), t.castAgain];
+    return ['', c.run ? t.castOn(hours, o.floor) : t.castNone(c.kind), ...also, t.castAgain];
   }
   // What it was left at, as the line names and shows it: the run's pictures are those of its card on Battles
   const castName = (c) => (c.run ? (c.run === 'candy' ? T().btCandy : T().btTower) : rawName(c.id) + (c.star ? ' ✦' : ''));
@@ -152,7 +194,7 @@
     if (!say) { el?.remove(); return; }
     loadNames(lang);
     const [look, news, ...todo] = say, name = castName(cast);
-    if (look === 'now' && !cast.told) { cast.told = true; if (document.hidden) announce(T().castCame(name, cast.kind)); }
+    if (look === 'now' && !cast.told) { cast.told = true; if (document.hidden) announce(`${news} · ${name}`); }
     if (!el) {
       el = document.createElement('div');
       go.after(el);
@@ -218,17 +260,16 @@
     }
     return r.stay.span;
   }
-  // What would leave it untold where the game is (castWhy), looked at once for a place and a team: a roaming legend's
-  // weather, and where the foe is always the same one, those of the team too many of which are as fast. The place by what
-  // names it, as the game keeps on it how long it was played
+  // What would leave it untold where the game is (castWhy), looked at once for a place and a team: where the foe is always
+  // the same one, those of the team too many of which are as fast. The place by what names it, as the game keeps on it how
+  // long it was played
   function castHalt(kind) {
-    const G = NS.Game, S = G.S, { zone: z, event: v } = S.adv, key = JSON.stringify([z && [z.id, z.foe, z.mch, z.elite, z.chroma, z.mcap], v && [v.reg, v.date, v.id], S.adv.chapter, S.roam?.caught, castTeam()]);
+    const G = NS.Game, S = G.S, { zone: z, event: v } = S.adv, key = JSON.stringify([z && [z.id, z.foe, z.mch, z.elite, z.chroma, z.mcap], v && [v.reg, v.date, v.id], castTeam()]);
     if (castSeen?.key !== key) {
       castSeen = { key, out: {} };
-      try {
+      if (kind === 'catch' && S.adv.nodes.length === 1) try {
         const save = JSON.parse(JSON.stringify(S));
-        if (castRoams(save)) castSeen.out = { end: 'roam' };
-        else if (kind === 'catch' && S.adv.nodes.length === 1) G.sandbox(save, () => {
+        G.sandbox(save, () => {
           G.setDice(G.awayDice(0));
           try { const run = btEngine().away(save.adv, G.time(), castEvery(), CAST_PEEK); run.run(Infinity); castSeen.out = run.out; }
           finally { G.setDice(null); G.setClock(null); }

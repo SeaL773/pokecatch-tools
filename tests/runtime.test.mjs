@@ -12402,7 +12402,8 @@ function titleGame(ends) {
     port: { away: (adv, from, every, steps, loose) => {
       let goes = 0;
       asked.push({ dice, from, every, steps, loose, ...(adv.tower && !adv.tower.kind ? { record: g.ns.Game.S.tower.best.floor } : {}) });
-      return { out: { won: 0, lost: 0, tied: null, ...ends[dice] }, run: () => ++goes > 1 };
+      // Under the weather of a roaming legend, where a test has them, as that has it
+      return { out: { won: 0, lost: 0, tied: null, ...(ends[dice]?.[g.ns.WEATHER.current?.() || 'own'] ?? ends[dice]) }, run: () => ++goes > 1 };
     } },
   } });
   const go = { parentElement: { querySelector: () => line }, after: (el) => { line = el; } };
@@ -12456,7 +12457,7 @@ test("title: left at a ✦, the line under Continue says from when on the time a
   // Entered early and left again, in a tab out of sight: caught at a step long past, which the tab's title tells
   t.g.document.hidden = true;
   assert.deepEqual(await from(left + 1), ['cc-cast cc-now', '现在进，一定抓到', `${m + 479} 后不保证`]);
-  assert.equal(t.g.document.title, '★ 现在进游戏，一定抓到 145 ✦');
+  assert.equal(t.g.document.title, '★ 现在进，一定抓到 · 145 ✦');
   t.g.document.hidden = false;
   assert.deepEqual(await from(left + 2), ['cc-cast', '算不准什么时候抓到', '644、248、245速度一样，换掉一只才能算']);
   assert.deepEqual(await from(left + 3), ['cc-cast', `${m + 18} 前抓不到`, '之后算不准：248、245、145速度一样，换掉一只才能算']);
@@ -12473,23 +12474,10 @@ test("title: left at a ✦, the line under Continue says from when on the time a
   assert.ok(Math.abs(t.asked.at(-1).from - (Date.now() - 8 * HOUR - 5 * MIN)) < 5000);
   t.g.ns.Game.time = time;
   assert.deepEqual(await from(long + 1), ['cc-cast', '离开超过 8 小时，算不准', '不用等，随时可以进']);
-  // A roaming legend still free may bring its weather where it goes, there being none of the zone's own: not played
-  const n = t.asked.length, roams = () => Object.entries(t.g.ns.Game.S.roam.at)[0], node = Object.assign(t.g.adv.nodes[0], { ch: 20, weather: undefined });
-  t.g.ns.CONFIG.ROAMING = { GROUPS: [{ ids: [243, 245] }], WEATHER: { 243: 'storm', 245: 'rain' } };
-  t.g.ns.Roaming.here = (ch) => (ch < 30 ? { id: +roams()[0] } : null);
-  t.g.ns.WEATHER.current = () => t.g.ns.CONFIG.ROAMING.WEATHER[roams()[0]];
-  t.g.state.roam = { at: {}, caught: [243] };
-  assert.deepEqual(await from(left + 4), ['cc-cast', '算不准什么时候抓到', '游荡神兽可能来改变天气']);
-  assert.equal(t.asked.length, n);
-  assert.deepEqual(t.g.state.roam, { at: {}, caught: [243] });
-  const free = [() => t.g.state.roam.caught.push(245), () => { t.g.state.roam.caught = []; node.ch = 40; }, () => Object.assign(node, { ch: 20, weather: 'snow' })];
-  for (const [i, set] of free.entries()) {
-    set();
-    assert.equal((await from(left + (i % 2 ? 4 : 1)))[1], i % 2 ? '这次离线抓不到' : '现在进，一定抓到');
-  }
   // On a chapter nothing is told but of a roaming legend on its way, not caught yet: the time away never meets it
-  t.asked.length = n;
-  Object.assign(t.g.adv, { zone: null, nodes: [node, { type: 'wild', roamer: 244 }] });
+  const n = t.asked.length;
+  t.g.state.roam = { at: {}, caught: [] };
+  Object.assign(t.g.adv, { zone: null, nodes: [{ type: 'wild' }, { type: 'wild', roamer: 244 }] });
   assert.deepEqual([await from(left), t.head()], [['cc-cast', '离线时碰不到，开着游戏才会遇到', '不用等，随时可以进'], '离线预测 · 244']);
   t.g.state.roam.caught = [244];
   assert.equal(await from(left + 1), null);
@@ -12506,6 +12494,63 @@ test("title: left at a ✦, the line under Continue says from when on the time a
   t.g.run('btEngine = () => null');
   assert.equal(await from(left), null);
   assert.equal(t.asked.length, n);
+});
+test("title: where a roaming legend still free may bring its weather, drawn only as the game is entered, the time away is played under each: sure from the last catch of them, and the chance by the likeliest's before that; a chance alone where one of them has none; and while they stay where they are, what their weather now brings", async () => {
+  const left = Math.floor(Date.now() / MIN) * MIN - 3 * MIN, m = left / MIN, ends = {}, t = titleGame({ [left]: ends }), { g } = t;
+  // Two of them, each moved on once its time is up, as the game does: to one of its ten chapters but the one it is in,
+  // here by turns, five of them apart, so that both are never in one
+  const node = Object.assign(g.adv.nodes[0], { ch: 20, weather: undefined }), turn = { 243: 0, 245: 5 }, WEATHER = { 243: 'storm', 245: 'rain' };
+  g.ns.CONFIG.ROAMING = { GROUPS: [{ ids: [243, 245] }], WEATHER };
+  g.ns.Roaming.here = (ch) => {
+    const { at, caught } = g.ns.Game.S.roam;
+    for (const id of [243, 245]) {
+      if (caught.includes(id)) { delete at[id]; continue; }
+      if (at[id]?.until > Date.now()) continue;
+      const to = Array.from({ length: 10 }, (_, i) => 20 + i).filter((c) => c !== at[id]?.ch);
+      at[id] = { ch: to[turn[id]++ % to.length], until: Date.now() + 15 * MIN };
+    }
+    const id = Object.keys(at).find((x) => at[x].ch === ch);
+    return id ? { id: +id, ...at[id] } : null;
+  };
+  g.ns.WEATHER.current = () => WEATHER[g.ns.Roaming.here(node.ch)?.id] ?? null;
+  g.state.lastTick = left;
+  const caught = (steps) => ({ end: 'caught', steps }), none = { end: null, steps: 25715 };
+  const say = async (own, rain, storm, roam) => {
+    Object.assign(ends, { own, rain, storm });
+    t.asked.length = 0;
+    g.state.roam = roam;
+    const was = structuredClone(roam), said = await t.shown();
+    assert.deepEqual(g.state.roam, was);   // the save's own stay where they are
+    assert.ok(t.asked.every((x) => x.dice === left && x.from === left));
+    g.run('cast = null');
+    return [t.asked.length, ...said.filter((s) => !/^还有/.test(s))];
+  };
+  const early = (min) => `${m + min} 后进，一定抓到`, by = (min) => `${m + min} 后不保证`, maybe = '游荡神兽可能来改变天气', redo = '嫌久就进一次游戏再退出：随机数换一组，时间重新算，可能更早，也可能更晚';
+  const odds = (min, p) => `${m + min} 后进，${p}% 能抓到`, free = (at = {}) => ({ at, caught: [243] });
+  // Steps of 1.12 s: the 1000th after 18 min 40 s, the 3000th after 56 min; one chapter in ten
+  assert.deepEqual(await say(caught(1000), caught(3000), none, free()), [2, 'cc-cast cc-wait', early(57), odds(19, 90), by(479), redo]);
+  assert.deepEqual(await say(caught(3000), caught(1000), none, free()), [2, 'cc-cast cc-wait', early(57), by(479), redo]);
+  assert.deepEqual(await say(caught(1000), caught(1000), none, free()), [2, 'cc-cast cc-wait', early(19), by(479), redo]);
+  assert.deepEqual(await say(caught(1000), none, none, free()), [2, 'cc-cast cc-wait', odds(19, 90), maybe, by(479), redo]);
+  assert.deepEqual(await say(none, caught(1000), none, free()), [2, 'cc-cast', '这次离线抓不到', maybe, '不用等：进一次游戏再退出，随机数换一组，结果可能不同']);
+  assert.deepEqual(await say(caught(3), none, none, free()), [2, 'cc-cast cc-now', '现在进，90% 能抓到', maybe, by(479)]);
+  // Two free: a sooner catch under one of the weathers counts for the chance too
+  assert.deepEqual(await say(caught(1000), caught(500), none, { at: {}, caught: [] }), [3, 'cc-cast cc-wait', odds(19, 90), maybe, by(479), redo]);
+  // Elsewhere until 40 minutes after: sure until then, whatever the rain would bring; a catch past that is not
+  const stays = (ch) => free({ 245: { ch, until: left + 40 * MIN } });
+  assert.deepEqual(await say(caught(1000), none, none, stays(25)), [2, 'cc-cast cc-wait', early(19), by(39), redo]);
+  assert.deepEqual(await say(caught(3000), none, none, stays(25)), [2, 'cc-cast cc-wait', odds(57, 89), maybe, by(479), redo]);
+  // There until then: under the rain while it is, and never after, as it moves on
+  assert.deepEqual(await say(caught(1000), none, none, stays(20)), [2, 'cc-cast cc-wait', early(41), by(479), redo]);
+  assert.deepEqual(await say(none, caught(1000), none, stays(20)), [2, 'cc-cast cc-wait', early(19), by(39), redo]);
+  // All of them caught, none that comes to the chapter, or a weather of the zone's own: played once, as the save has it
+  const once = [1, 'cc-cast cc-wait', early(19), by(479), redo];
+  assert.deepEqual(await say(caught(1000), none, none, { at: {}, caught: [243, 245] }), once);
+  node.ch = 40;
+  assert.deepEqual(await say(caught(1000), none, none, free()), once);
+  Object.assign(node, { ch: 20, weather: null });
+  g.ns.WEATHER.current = () => null;
+  assert.deepEqual(await say(caught(1000), none, none, free()), once);
 });
 test("title: the line tells of a legend's zone, Arceus's capture, a raid and a chapter's Mega Raid, whose stone it goes by, each up to when the game shuts it; what the game does not play while away, or has no more to give, has none", async () => {
   const left = Math.floor(Date.now() / MIN) * MIN - 3 * MIN, m = left / MIN, long = left - 10 * HOUR, t = titleGame({ [left]: { end: 'caught', steps: 1000 }, [left + 1]: { end: 'caught', steps: 3 }, [left + 2]: { end: null, steps: 25715 }, [left + 3]: { end: 'shut', steps: 1000 }, [left + 4]: { end: 'shut', steps: 0 }, [long]: { end: 'caught', steps: 25000 } });
@@ -12646,20 +12691,11 @@ test("battles: a ✦'s card says how likely 8 hours away bring the catch with ea
   assert.equal(row(), '');
   assert.deepEqual(row(sure), [null, odds]);
   g.adv.zone = { id: 145, foe: 145, chroma: 2 };
-  // Too many as fast as each other, with another team; then a roaming legend's weather, for which nothing is played
+  // Too many as fast as each other, with another team
   g.state.mons[0].rank = 5;
   ends[0] = { end: 'tie', tied: [644, 248, 145] };
   const tie = '算不准几点抓到：644、248、145速度一样，换掉一只才能算';
   assert.deepEqual([row(), row(sure)], [[null, tie], [null, odds, tie]]);
-  const n = t.asked.length;
-  Object.assign(g.adv.nodes[0], { ch: 20, weather: undefined });
-  g.ns.CONFIG.ROAMING = { GROUPS: [{ ids: [243] }], WEATHER: { 243: 'storm' } };
-  Object.assign(g.ns.Roaming, { here: () => ({ id: 243 }) });
-  g.ns.WEATHER.current = () => 'storm';
-  g.state.roam = { at: {}, caught: [245] };
-  assert.deepEqual(row(), [null, '算不准几点抓到：游荡神兽可能来改变天气']);
-  assert.equal(t.asked.length, n);
-  g.state.roam.caught.push(243);
   g.state.lastTick = left;
   await t.shown();
   assert.deepEqual(row(sure), [null, odds, '现在进，一定抓到', `${left / MIN + 479} 后不保证`]);

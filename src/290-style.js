@@ -878,7 +878,7 @@
 .ti-menu>.cc-cast{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;align-content:center;column-gap:var(--s3,12px);box-sizing:border-box;min-height:96px;padding:var(--s3,12px) var(--s4,16px);border-radius:var(--r-sm,10px);background:var(--panel,#1b2033);font-size:var(--fs-sm,18px);line-height:1.3;color:var(--muted,#9aa3bb)}
 .px .ti-menu>.cc-cast{border-radius:0;clip-path:var(--r3o)}
 .cc-cast>*{grid-column:2}
-.cc-cast>img{grid-area:1/1/span 5;justify-self:center;min-width:56px;object-fit:none;object-position:50% 0;image-rendering:pixelated}
+.cc-cast>img{grid-area:1/1/span 6;justify-self:center;min-width:56px;object-fit:none;object-position:50% 0;image-rendering:pixelated}
 .cc-cast>img[data-spr]{object-fit:contain}
 .cc-cast>b{font-size:var(--fs-body,20px);color:var(--text,#fff)}
 .cc-cast>small{font-size:var(--fs-caption,16px);font-variant-numeric:tabular-nums}

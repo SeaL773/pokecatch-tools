@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.2
-// @builds       6.16.2 89eb0ac82c
+// @version      6.16.3
+// @builds       6.16.3 89eb0ac82c
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '89eb0ac82c';
-  const VERSION = '6.16.2';
+  const VERSION = '6.16.3';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -753,8 +753,8 @@
       mktAhead: '今后 24 小时的市场', mktMoods: ['市场冷清', '市场平稳', '市场活跃', '市场火爆'],
       mktTip: (from, to, mood, offers, speed) => `${from}–${to} ${mood}\n适合你的异色交换 ×${offers}，训练家来看你挂的异色 ×${speed}`,
       castRun: (k) => ({ gem: '正在算什么时候能拿到石头…', run: '正在算这一局打到第几层…' }[k] || '正在算什么时候能抓到…'),
-      castFrom: (at, k) => `${at} 后进，一定${k === 'gem' ? '拿到石头' : '抓到'}`, castBy: (at) => `${at} 后不保证`, castCloses: (at) => `${at} 关门，之后抓不到`, castSoon: '再等就不一定了', castLate: (h) => `离开超过 ${h} 小时，算不准`, castLeft: (s, k) => `还有 ${s}${k === 'run' ? '' : '，提前进就作废'}`,
-      castNow: (k) => `现在进，一定${k === 'gem' ? '拿到石头' : '抓到'}`, castCame: (n, k) => (k === 'gem' ? `现在进游戏，一定拿到${n}的石头` : `现在进游戏，一定抓到 ${n}`),
+      castFrom: (at, k, p) => `${at} 后进，${p ? `${p}% 能` : '一定'}${k === 'gem' ? '拿到石头' : '抓到'}`, castBy: (at) => `${at} 后不保证`, castCloses: (at) => `${at} 关门，之后抓不到`, castSoon: '再等就不一定了', castLate: (h) => `离开超过 ${h} 小时，算不准`, castLeft: (s, k) => `还有 ${s}${k === 'run' ? '' : '，提前进就作废'}`,
+      castNow: (k, p) => `现在进，${p ? `${p}% 能` : '一定'}${k === 'gem' ? '拿到石头' : '抓到'}`,
       castEnds: (at, n) => `${at} 打完，到第 ${n} 层`, castEnded: (n) => `已经打完，到第 ${n} 层`, castOn: (h, n) => `离线 ${h} 小时还打不完，到第 ${n} 层`,
       castSpan: (s) => (s >= 3600 ? `${Math.floor(s / 3600)} 小时 ${Math.floor(s % 3600 / 60)} 分` : s >= 60 ? `${Math.floor(s / 60)} 分 ${s % 60} 秒` : `${s} 秒`),
       castNone: (k) => (k === 'gem' ? '这次离线拿不到石头' : '这次离线抓不到'), castGo: '不用等，随时可以进', castAgain: '不用等：进一次游戏再退出，随机数换一组，结果可能不同',
@@ -784,7 +784,7 @@
       btWbNoLeft: '今天的攻击已用完', btWbDmg: (n) => `伤害 ${n}`, btWbTip: (lo, hi, s) => `实际在 ${lo} 到 ${hi} 之间（游戏随机 ±10%）；这支队伍撑 ${s} 秒`,
       btWbGame: '游戏自选', btWbNext: (k) => `第 ${k} 次`, btWbTotal: (k, total) => `今天 ${k} 次合计伤害 ${total}`, btWbGameTotal: (n) => `全按游戏自选是 ${n}`,
       help: {
-        cast: '关掉页面后，游戏会在你回来时补打离开的时间，最多 8 小时，每一场的骰子在你离开那一刻就定好。所以要在那一场里离开，标题画面的「继续」下面才写着几点后进去一定抓到（或拿到石头）、最晚几点，塔和工厂写着这一局几点打完、到第几层；提前进，后面就换成新的骰子。嫌等太久也可以这样换：进一次游戏再退出，时间重新算，可能更早，也可能更晚。\n不在那一场里时，只写抓到的机会；进去后，这里才有「刷新看时间」。',
+        cast: '关掉页面后，游戏会在你回来时补打离开的时间，最多 8 小时，每一场的骰子在你离开那一刻就定好。所以要在那一场里离开，标题画面的「继续」下面才写着几点后进去一定抓到（或拿到石头）、最晚几点，塔和工厂写着这一局几点打完、到第几层；提前进，后面就换成新的骰子。嫌等太久也可以这样换：进一次游戏再退出，时间重新算，可能更早，也可能更晚。\n还没抓到的游荡神兽可能来改变那里的天气，来不来进游戏时才定。所以每种天气都算一遍：都能抓到才写「一定」，否则写机会是多少。\n不在那一场里时，只写抓到的机会；进去后，这里才有「刷新看时间」。',
         try: '自己配一支队打这一场：换人、改等阶和口味，看胜率和时间变多少。全在存档副本上算，存档不会改；升阶按练回 Lv.100 算，口味按喂满算。每只下面写着它的伤害占全队多少、攻击命中多少。\n「找最值得练的」：胜率不到 80% 时，从整个 PC 里找练得最少、又能到 80% 的队伍：先把全部宝可梦当成练满（等阶、等级、推荐口味），找出最强的一队，再换上练好的、少升几阶、少喂口味，只要胜率还保得住。到了 80%，就找单独练哪一只提升最大：同样从整个 PC 里挑，练满后换进队里试，写明换下谁，只列提升明显的。需要的宝石和方块都写在下面，低一级的宝石能合成多少也写上。\n「只用手上的材料」：只找现有的宝石和方块够用的练法，能合成的宝石也算。\n不想练哪只，就点它右边的 ×：它照现在的样子算，重新找别的，每一场都这样。名字列在按钮下面，点一下就算回来。',
         route: '每格是一步，下面是步数。金框是目标，绿线是重玩点，星星是野生异色那一场，白框是当前这一步。',
         mons: '点一下设为目标，再点取消；绿点是还没抓到，变淡是已经有了。自动按目标重玩时，走过最后一个目标就重玩本章。',
@@ -1162,8 +1162,8 @@
       mktAhead: 'The market over the next 24 hours', mktMoods: ['Quiet market', 'Steady market', 'Busy market', 'Market rush'],
       mktTip: (from, to, mood, offers, speed) => `${from}–${to} ${mood}\nShiny trades that suit you ×${offers}, trainers looking at your shiny offers ×${speed}`,
       castRun: (k) => ({ gem: 'Working out when the stone drops…', run: 'Working out how far this run goes…' }[k] || 'Working out when it is caught…'),
-      castFrom: (at, k) => `Enter after ${at}: a sure ${k === 'gem' ? 'stone' : 'catch'}`, castBy: (at) => `No longer sure after ${at}`, castCloses: (at) => `Closes at ${at}: no catch after that`, castSoon: 'Waiting longer may lose it', castLate: (h) => `Away over ${h} hours: no telling`, castLeft: (s, k) => `${s} to go${k === 'run' ? '' : '; entering earlier loses it'}`,
-      castNow: (k) => `Enter now: a sure ${k === 'gem' ? 'stone' : 'catch'}`, castCame: (n, k) => `Enter the game now: a sure ${k === 'gem' ? 'stone from' : 'catch of'} ${n}`,
+      castFrom: (at, k, p) => `Enter after ${at}: ${p ? `${p}% chance of a` : 'a sure'} ${k === 'gem' ? 'stone' : 'catch'}`, castBy: (at) => `No longer sure after ${at}`, castCloses: (at) => `Closes at ${at}: no catch after that`, castSoon: 'Waiting longer may lose it', castLate: (h) => `Away over ${h} hours: no telling`, castLeft: (s, k) => `${s} to go${k === 'run' ? '' : '; entering earlier loses it'}`,
+      castNow: (k, p) => `Enter now: ${p ? `${p}% chance of a` : 'a sure'} ${k === 'gem' ? 'stone' : 'catch'}`,
       castEnds: (at, n) => `Over at ${at}, on floor ${n}`, castEnded: (n) => `Over by now, on floor ${n}`, castOn: (h, n) => `Not over within ${h} hours: floor ${n} by then`,
       castSpan: (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`),
       castNone: (k) => `No ${k === 'gem' ? 'stone' : 'catch'} this time away`, castGo: 'No need to wait', castAgain: 'No need to wait: enter once and leave again for new dice, which may end otherwise',
@@ -1193,7 +1193,7 @@
       btWbNoLeft: 'No attacks left today', btWbDmg: (n) => `${n} damage`, btWbTip: (lo, hi, s) => `${lo} to ${hi} as the game rolls it (±10%); this team holds ${s} s`,
       btWbGame: 'Game’s pick', btWbNext: (k) => `Attack ${k}`, btWbTotal: (k, total) => `Today’s ${k} attacks: ${total} damage`, btWbGameTotal: (n) => `The game’s own picks: ${n}`,
       help: {
-        cast: 'With the page closed, the game plays the time away once you are back, up to 8 hours of it, on dice set the moment you left. So once you have left from the fight itself, the title screen says under Continue from when on entering is a sure catch (or a sure stone), and by when, and, for the Battle Tower and the Candy Factory, when the run ends and on which floor; enter before that and the rest rolls new dice. That is also what to do when the wait is too long: enter once and leave again, and the time is another, sooner or later.\nWhile you are not in the fight only the chance is here; See when comes once you are.',
+        cast: 'With the page closed, the game plays the time away once you are back, up to 8 hours of it, on dice set the moment you left. So once you have left from the fight itself, the title screen says under Continue from when on entering is a sure catch (or a sure stone), and by when, and, for the Battle Tower and the Candy Factory, when the run ends and on which floor; enter before that and the rest rolls new dice. That is also what to do when the wait is too long: enter once and leave again, and the time is another, sooner or later.\nA roaming legendary still free may change the weather there, which is drawn only as you enter. So each weather is worked out: a catch is called sure when all of them have it, otherwise its chance is told.\nWhile you are not in the fight only the chance is here; See when comes once you are.',
         try: 'Put together your own team for this fight: swap Pokémon, change ranks and tastes, and see what the chance and the time come to. All on a copy of your save, which stays as it is; a rank up counts as levelled back to 100, a taste as fed to the full. Under each Pokémon: its share of the team’s damage, and how many of its attacks hit.\nFind what to train: under 80%, it looks through your whole PC for the team that gets there with the least training. It takes every Pokémon as fully trained (rank, level, best taste), finds the strongest team, then puts in ones trained already and leaves out ranks and tastes for as long as the chance holds. From 80% on, it looks for the one Pokémon whose training helps the most: out of the whole PC too, each fully trained and put in the team, with whom it takes the place of; only those that clearly help are listed. The gems and Pokéblocks each takes are shown, with how many gems you can fuse from the tier below.\nStock only: it finds only training that the gems you hold, fused ones too, and your Pokéblocks are enough for.\nPress × on one you would rather not train: it counts as it is now, in every fight, and what to train is found again. It is listed under the button; press it there to train it again.',
         route: 'Each cell is a step, numbered below. A gold frame is a target, the green line is the replay point, the star is the wild shiny battle and the white frame is where you are.',
         mons: 'Click to target a Pokémon, again to drop it; a green dot is not caught yet, faded means you have it. Replaying on targets, the chapter replays after the last one.',
@@ -14180,7 +14180,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
 .ti-menu>.cc-cast{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;align-content:center;column-gap:var(--s3,12px);box-sizing:border-box;min-height:96px;padding:var(--s3,12px) var(--s4,16px);border-radius:var(--r-sm,10px);background:var(--panel,#1b2033);font-size:var(--fs-sm,18px);line-height:1.3;color:var(--muted,#9aa3bb)}
 .px .ti-menu>.cc-cast{border-radius:0;clip-path:var(--r3o)}
 .cc-cast>*{grid-column:2}
-.cc-cast>img{grid-area:1/1/span 5;justify-self:center;min-width:56px;object-fit:none;object-position:50% 0;image-rendering:pixelated}
+.cc-cast>img{grid-area:1/1/span 6;justify-self:center;min-width:56px;object-fit:none;object-position:50% 0;image-rendering:pixelated}
 .cc-cast>img[data-spr]{object-fit:contain}
 .cc-cast>b{font-size:var(--fs-body,20px);color:var(--text,#fff)}
 .cc-cast>small{font-size:var(--fs-caption,16px);font-variant-numeric:tabular-nums}
@@ -15440,6 +15440,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
   const CAST_LEAST = 15e3, CAST_SPARE = 2e3;   // a shorter time away is not played at all (Sa); what the start may take
   const CAST_LONG = 6e5;   // a wait past which the line tells how to have it drawn anew
   const CAST_LOOSE = 12e4;
+  const CAST_DRAWS = 400;   // how often the game is asked where the roaming legends go, for the chance of each weather
   let cast = null, castBeat = null;
   const castEvery = () => { const C = NS.CONFIG; return C.ACTION_MS / Math.max(NS.Adventure.speed(), C.ACTION_MS / C.OFFLINE_STEP_MS); };
   function castAt() {
@@ -15477,57 +15478,86 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
     const G = NS?.Game, C = NS?.CONFIG, S = G?.S, adv = S?.adv, last = Math.round(+S?.lastTick);
     const at = rulesAccepted && ownsGameLock() && last > 0 && adv?.nodes?.length && !adv.pending && btEngine() ? castAt() : null;
     if (!at || !(at.run || G.teamMons().length)) { cast = null; return; }
-    const key = JSON.stringify([last, at, adv.zone, adv.event, adv.battle?.turn, at.run ? S[at.run].run.floor : castTeam()]), late = Math.max(0, G.time() - last - C.OFFLINE_MAX_MS), same = cast?.key === key;
+    const key = JSON.stringify([last, at, adv.zone, adv.event, adv.battle?.turn, at.run ? S[at.run].run.floor : castTeam(), S.roam?.at]), late = Math.max(0, G.time() - last - C.OFFLINE_MAX_MS), same = cast?.key === key;
     if (same && (!cast.out || (!late === !cast.late && Math.abs(late - cast.late) < 6e4))) return;
     const every = castEvery(), until = Math.min(late ? Infinity : last + C.OFFLINE_MAX_MS - CAST_SPARE, at.ends);
-    const save = JSON.parse(JSON.stringify(S)), end = at.shut ? 'shut' : castRoams(save) ? 'roam' : null;
-    if (at.run === 'tower') save.tower.best = { week: save.tower.run.week, floor: Number.MAX_SAFE_INTEGER, ms: 0 };
-    cast = { ...at, key, last, late, from: last + late, every, until, out: end && { end, steps: 0 }, was: same ? cast.out : null, told: same && cast.told };
-    if (!end) castPlay(cast, save, Math.ceil(C.OFFLINE_MAX_MS / every));
+    cast = { ...at, key, last, late, from: last + late, every, until, out: at.shut ? castOne('shut') : null, was: same ? cast.out : null, told: same && cast.told };
+    if (!at.shut) castPlay(cast, Math.ceil(C.OFFLINE_MAX_MS / every));
   }
-  function castRoams(save) {
-    const R = NS.CONFIG.ROAMING, ids = (R?.GROUPS || []).flatMap((g) => g.ids), n = save.adv.nodes[0], ch = n.ch ?? save.adv.chapter;
-    const comes = (id) => NS.Game.sandbox({ ...save, roam: { at: { [id]: { ch, until: Infinity } }, caught: ids.filter((x) => x !== id) } },
-      () => NS.Roaming.here(ch)?.id === id && NS.WEATHER.current(n) === R.WEATHER[id]);
-    return n.weather === undefined && ids.some((id) => !save.roam?.caught?.includes(id) && comes(id));
+  const castOne = (end) => ({ skies: [{ p: 1, end, steps: 0 }], here: null, held: 0 });
+  function castSkies(S) {
+    const G = NS.Game, now = G.time(), { GROUPS = [], WEATHER: brings } = NS.CONFIG.ROAMING || {}, ids = GROUPS.flatMap((g) => g.ids);
+    const n = S.adv.nodes[0], ch = n.ch ?? S.adv.chapter, { at: was = {}, caught = [] } = S.roam || {}, skies = new Map();
+    const sky = (at, gone) => G.sandbox({ ...S, roam: { at, caught: gone } }, () => { const w = brings[NS.Roaming.here(ch)?.id]; return w && NS.WEATHER.current(n) === w ? w : ''; });
+    const free = n.weather === undefined ? ids.filter((id) => !caught.includes(id) && sky({ [id]: { ch, until: Infinity } }, ids.filter((x) => x !== id))) : [];
+    if (!free.length) return castOne(null);
+    const stay = (at, until) => Object.fromEntries(Object.entries(at).map(([id, x]) => [id, { ...x, until }]));
+    const add = (at, p) => {
+      const w = sky(at, caught), x = skies.get(w) || { w, p: 0, roam: { at: stay(at, Infinity), caught } };
+      x.p += p;
+      skies.set(w, x);
+      return x;
+    };
+    const there = free.find((id) => was[id]?.ch === ch && was[id].until > now), held = there ? was[there].until : Math.min(...free.map((id) => was[id]?.until ?? 0));
+    const here = held > now ? add({ ...was }, 0) : null;
+    for (let i = 0; i < CAST_DRAWS; i++) add(stay(was, 0), 1 / CAST_DRAWS);
+    return { skies: [...skies.values()].sort((a, b) => b.p - a.p), here, held };
   }
-  async function castPlay(c, save, steps) {
-    const G = NS.Game, dice = G.awayDice(c.last), rest = () => { if (c.run) btFloorRest(c.run, save); };
-    let run = null, done = false;
+  async function castPlay(c, steps) {
+    const G = NS.Game, text = JSON.stringify(G.S);
     try {
-      while (!done && cast === c) {
-        G.sandbox(save, () => {
-          G.setDice(dice);
-          try { rest(); run ||= btEngine().away(save.adv, c.from, c.every, steps, c.late ? CAST_LOOSE : 0); done = run.run(Date.now() + (document.hidden ? 200 : 16)); }
-          finally { G.setDice(null); G.setClock(null); rest(); }
-        });
-        if (!done) await new Promise((resolve) => setTimeout(resolve, 0));
+      const out = castSkies(G.S);
+      for (const x of out.skies) {
+        const save = JSON.parse(text), dice = G.awayDice(c.last), rest = () => { if (c.run) btFloorRest(c.run, save); };
+        if (x.roam) save.roam = x.roam;
+        if (c.run === 'tower') save.tower.best = { week: save.tower.run.week, floor: Number.MAX_SAFE_INTEGER, ms: 0 };
+        for (let run = null, done = false; !done;) {
+          G.sandbox(save, () => {
+            G.setDice(dice);
+            try { rest(); run ||= btEngine().away(save.adv, c.from, c.every, steps, c.late ? CAST_LOOSE : 0); done = run.run(Date.now() + (document.hidden ? 200 : 16)); }
+            finally { G.setDice(null); G.setClock(null); rest(); }
+          });
+          if (done) Object.assign(x, run.out);
+          else await new Promise((resolve) => setTimeout(resolve, 0));
+          if (cast !== c) return;
+        }
       }
-      if (done) c.out = run.out;
-    } catch (err) { fault('title', err); c.out = { end: 'failed' }; }
+      c.out = out;
+    } catch (err) { fault('title', err); c.out = castOne('failed'); }
     if (cast === c) decorateTitle();
   }
-  const castWhy = (o, kind) => (o.end === 'roam' ? T().castRoam : o.end === 'tie' ? T().castTie(o.tied.map((id) => rawName(id)), kind !== 'run') : '');
+  const castWhy = (o, kind) => (o.end === 'tie' ? T().castTie(o.tied.map((id) => rawName(id)), kind !== 'run') : '');
+  const castReady = (c, o, since) => Math.max(c.from + o.steps * c.every, c.last + CAST_LEAST, since) + CAST_SPARE;
+  function castWeigh(c, now) {
+    const { skies, here, held } = c.out || c.was, since = here?.w ? held : 0, stay = Math.min(c.until, held - CAST_SPARE);
+    if (here && now < stay && (c.late || (here.end === 'caught' && castReady(c, here, 0) < stay - 6e4))) return { o: here, since: 0, until: stay };
+    const all = skies.filter((x) => x.p), top = all[0], at = castReady(c, top, since), got = (x) => x.end === 'caught' && castReady(c, x, since) < c.until, sure = all.every(got);
+    const o = sure ? all.reduce((a, b) => (b.steps > a.steps ? b : a)) : top, p = Math.min(99, Math.round(100 * all.reduce((sum, x) => sum + (got(x) && x.steps <= top.steps ? x.p : 0), 0)));
+    return { o, since, until: c.until, p: !sure && got(top) ? p : 0, soon: castReady(c, o, since) - at > 6e4 ? { at, p } : null, maybe: !sure && all.length > 1 };
+  }
   function castSay(c) {
-    const t = T(), o = c.out || c.was, now = NS.Game.time(), clock = (at) => hourText(Date.now() + at - now);
-    if (!o || NS.Cloud?.checking || !(NS.Clock.sure || NS.Clock.kept)) return ['', t.castRun(c.kind)];
+    const t = T(), now = NS.Game.time(), clock = (at) => hourText(Date.now() + at - now), whole = (at) => hourText(Math.ceil((Date.now() + at - now) / 6e4) * 6e4);
+    if (!(c.out || c.was) || NS.Cloud?.checking || !(NS.Clock.sure || NS.Clock.kept)) return ['', t.castRun(c.kind)];
+    const { o, since, until, p, soon, maybe } = castWeigh(c, now), also = maybe ? [t.castRoam] : [];
     if (o.end === 'failed') return null;
-    const end = c.from + o.steps * c.every, at = Math.max(end, c.last + CAST_LEAST) + CAST_SPARE, left = c.late ? 0 : at - now, hours = NS.CONFIG.OFFLINE_MAX_MS / 36e5;
-    const first = () => hourText(Math.ceil((Date.now() + left) / 6e4) * 6e4), togo = () => t.castLeft(t.castSpan(Math.ceil(left / 1000)), c.kind), redo = left > CAST_LONG ? [t.castRedo(c.kind)] : [];
-    if (o.end === 'caught' && at < c.until) {
-      const by = c.late || c.until === Infinity ? t.castSoon : (c.until === c.ends ? t.castCloses : t.castBy)(clock(c.until));
-      return left > 0 ? ['wait', t.castFrom(first(), c.kind), togo(), by, ...redo] : ['now', t.castNow(c.kind), by];
+    const end = c.from + o.steps * c.every, at = castReady(c, o, since), left = c.late ? 0 : at - now, hours = NS.CONFIG.OFFLINE_MAX_MS / 36e5;
+    const togo = (kind) => t.castLeft(t.castSpan(Math.ceil(left / 1000)), kind), redo = left > CAST_LONG ? [t.castRedo(c.kind)] : [];
+    if (o.end === 'caught' && at < until) {
+      const by = c.late || until === Infinity ? t.castSoon : (until === c.ends ? t.castCloses : t.castBy)(clock(until));
+      if (left <= 0) return ['now', t.castNow(c.kind, p), ...also, by];
+      const early = soon ? [togo('run'), soon.at > now ? t.castFrom(whole(soon.at), c.kind, soon.p) : t.castNow(c.kind, soon.p)] : [togo(c.kind)];
+      return ['wait', t.castFrom(whole(at), c.kind, p), ...early, ...also, by, ...redo];
     }
-    if (o.end === 'over') return at >= c.until ? null : left > 0 ? ['wait', t.castEnds(first(), o.floor), togo(), ...redo] : ['', t.castEnded(o.floor), t.castGo];
+    if (o.end === 'over') return at >= until ? null : left > 0 ? ['wait', t.castEnds(whole(at), o.floor), togo(c.kind), ...also, ...redo] : ['', t.castEnded(o.floor), ...also, t.castGo];
     const why = castWhy(o, c.kind);
-    if (why) return end - c.from < 6e5 ? ['', t.castNo(c.kind), why] : ['', t.castTill(clock(end), c.kind), t.castThen(why)];
+    if (why) return [...(end - c.from < 6e5 ? ['', t.castNo(c.kind), why] : ['', t.castTill(clock(end), c.kind), t.castThen(why)]), ...also];
     if (o.end === 'shut' && !o.steps) return ['', t.castOver(c.kind), t.castGo];
     if (o.end === 'shut' || c.ends < end) {
       const by = Math.min(end, c.ends);
       return ['', t.castShut(clock(by), c.kind), now < by ? t.castAgain : t.castGo];
     }
     if (o.end === 'turn') return ['', t.castLate(hours), t.castGo];
-    return ['', c.run ? t.castOn(hours, o.floor) : t.castNone(c.kind), t.castAgain];
+    return ['', c.run ? t.castOn(hours, o.floor) : t.castNone(c.kind), ...also, t.castAgain];
   }
   const castName = (c) => (c.run ? (c.run === 'candy' ? T().btCandy : T().btTower) : rawName(c.id) + (c.star ? ' ✦' : ''));
   const castPic = (c) => (c.run ? `<img src="${esc(c.run === 'candy' ? itemSrc('rare-candy') : BT_TOWER_PIC)}" width="56" height="${c.run === 'candy' ? 32 : 48}" alt="">` : spr(c.id, 56, 48, c.shiny));
@@ -15541,7 +15571,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
     if (!say) { el?.remove(); return; }
     loadNames(lang);
     const [look, news, ...todo] = say, name = castName(cast);
-    if (look === 'now' && !cast.told) { cast.told = true; if (document.hidden) announce(T().castCame(name, cast.kind)); }
+    if (look === 'now' && !cast.told) { cast.told = true; if (document.hidden) announce(`${news} · ${name}`); }
     if (!el) {
       el = document.createElement('div');
       go.after(el);
@@ -15595,13 +15625,12 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
     return r.stay.span;
   }
   function castHalt(kind) {
-    const G = NS.Game, S = G.S, { zone: z, event: v } = S.adv, key = JSON.stringify([z && [z.id, z.foe, z.mch, z.elite, z.chroma, z.mcap], v && [v.reg, v.date, v.id], S.adv.chapter, S.roam?.caught, castTeam()]);
+    const G = NS.Game, S = G.S, { zone: z, event: v } = S.adv, key = JSON.stringify([z && [z.id, z.foe, z.mch, z.elite, z.chroma, z.mcap], v && [v.reg, v.date, v.id], castTeam()]);
     if (castSeen?.key !== key) {
       castSeen = { key, out: {} };
-      try {
+      if (kind === 'catch' && S.adv.nodes.length === 1) try {
         const save = JSON.parse(JSON.stringify(S));
-        if (castRoams(save)) castSeen.out = { end: 'roam' };
-        else if (kind === 'catch' && S.adv.nodes.length === 1) G.sandbox(save, () => {
+        G.sandbox(save, () => {
           G.setDice(G.awayDice(0));
           try { const run = btEngine().away(save.adv, G.time(), castEvery(), CAST_PEEK); run.run(Infinity); castSeen.out = run.out; }
           finally { G.setDice(null); G.setClock(null); }
