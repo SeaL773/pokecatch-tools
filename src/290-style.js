@@ -501,7 +501,7 @@
 #cc-panel .cc-ugh{display:flex;align-items:baseline;gap:8px;min-width:0}
 #cc-panel .cc-ugh b{flex:none;font:var(--words);color:var(--dim)}
 #cc-panel .cc-pic{position:relative;display:inline-flex;flex:none}
-#cc-panel .cc-rn{position:absolute;right:-2px;bottom:-3px;border-radius:1px;background:#0e121c;color:var(--acc);font:var(--words);line-height:12px;pointer-events:none}
+#cc-panel .cc-rn{position:absolute;right:-2px;bottom:-3px;color:#ffe066;font:var(--words);line-height:12px;pointer-events:none}
 #cc-panel .cc-rn>.cc-ico{display:block}
 #cc-panel .cc-shm{position:absolute;left:-3px;top:-3px;width:14px;height:14px;pointer-events:none;filter:drop-shadow(0 0 1px rgba(14,18,28,.95))}
 #cc-panel .cc-lentb{position:absolute;left:-3px;bottom:-3px;width:16px;height:16px;pointer-events:none;image-rendering:pixelated;filter:drop-shadow(0 0 1px rgba(14,18,28,.95))}
@@ -656,6 +656,9 @@
 #cc-panel .cc-btg .cc-pic,#cc-panel .cc-btpk>.cc-pic{justify-content:center;align-items:flex-end;width:var(--pic);height:calc(var(--pic) - 8px)}
 #cc-panel .cc-btg .cc-ugsp>.cc-pic{flex:0 0 min(var(--pic),calc((100% - 8px)/6));min-width:0}
 #cc-panel .cc-btg .cc-ugsp :is(.cc-rn,.cc-shm,.cc-lvb,.cc-lentb){z-index:1}
+/* Where levels are told, they take the foot of a narrow sprite: a rank stands at its top there, clear of the next one's
+   spark, which begins 3px before it */
+#cc-panel .cc-btg .cc-ugsp:has(.cc-lvb) .cc-rn{right:3px;top:2px;bottom:auto}
 @container (max-width:290px){#cc-panel .cc-btg .cc-ugsp{max-width:132px}#cc-panel .cc-btg .cc-ugsp>.cc-pic{flex-basis:calc(100%/3)}}
 #cc-panel .cc-btg .cc-pic>img:first-child,#cc-panel .cc-btpk>.cc-pic>img:first-child{flex:none;max-width:none}
 #cc-panel .cc-btout{opacity:.45}

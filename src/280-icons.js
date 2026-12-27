@@ -73,20 +73,25 @@
     .......... ...####... ...####... ...####... ....##....
 
     rank1      rank2      rank3      rank4      rank5
-    .......... .......... .......... .......... ..........
-    ....##.... ..##..##.. ##..##..## ##.##...## ##......##
-    ....##.... ..##..##.. ##..##..## ##.##...## ##......##
-    ....##.... ..##..##.. ##..##..## ##.##...## .##....##.
-    ....##.... ..##..##.. ##..##..## ##..##.##. .##....##.
-    ....##.... ..##..##.. ##..##..## ##..##.##. ..##..##..
-    ....##.... ..##..##.. ##..##..## ##..##.##. ..##..##..
-    ....##.... ..##..##.. ##..##..## ##...###.. ...####...
-    ....##.... ..##..##.. ##..##..## ##....#... ....##....
+    ........## .....##.## ..##.##.## ##.##...## ...##...##
+    ........## .....##.## ..##.##.## ##.##...## ...##...##
+    ........## .....##.## ..##.##.## ##.##...## ...##...##
+    ........## .....##.## ..##.##.## ##.##...## ...##...##
+    ........## .....##.## ..##.##.## ##..##.##. ....##.##.
+    ........## .....##.## ..##.##.## ##..##.##. ....##.##.
+    ........## .....##.## ..##.##.## ##..##.##. ....##.##.
+    ........## .....##.## ..##.##.## ##...###.. .....###..
+    ........## .....##.## ..##.##.## ##....#... ......#...
     .......... .......... .......... .......... ..........`;
+  // A drawing's rows as a path, a run of dots each; at: where its first row and column stand
+  const dotPath = (rows, at = 0) => rows.map((r, y) => [...r.matchAll(/#+/g)].map((m) => `M${m.index + at} ${y + at}h${m[0].length}v1h-${m[0].length}z`).join('')).join('');
+  // The ranks have the rim the game gives them, its text-shadow: these steps from each dot, in brown
+  const RIM = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [0, 2]], line12 = Array.from({ length: 12 }, (_, i) => i - 1);
+  const rimPath = (rows) => dotPath(line12.map((y) => line12.map((x) => (RIM.some(([a, b]) => rows[y - b]?.[x - a] === '#') ? '#' : '.')).join('')), -1);
   const SVG = {};
   for (const sheet of DOTS.trim().split('\n\n')) {
-    const [names, ...rows] = sheet.trim().split('\n').map((r) => r.trim().split(/ +/));
-    names.forEach((k, i) => { SVG[k] = `<path d="${rows.map((r, y) => [...r[i].matchAll(/#+/g)].map((m) => `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`).join('')).join('')}"/>`; });
+    const [names, ...lines] = sheet.trim().split('\n').map((r) => r.trim().split(/ +/));
+    names.forEach((k, i) => { const rows = lines.map((r) => r[i]); SVG[k] = `${k.startsWith('rank') ? `<path fill="#5a3a06" d="${rimPath(rows)}"/>` : ''}<path d="${dotPath(rows)}"/>`; });
   }
   const ico = (k) => `<svg class="cc-ico" viewBox="-1 -1 12 12" shape-rendering="crispEdges" aria-hidden="true">${SVG[k]}</svg>`;
   // A pixel icon trimmed to its art and grown by whole steps into a box (see paint)

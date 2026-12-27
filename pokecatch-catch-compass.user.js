@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.7
-// @builds       6.16.7 4683d5b759
+// @version      6.16.8
+// @builds       6.16.8 4683d5b759
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '4683d5b759';
-  const VERSION = '6.16.7';
+  const VERSION = '6.16.8';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -11339,20 +11339,23 @@
     .......... ...####... ...####... ...####... ....##....
 
     rank1      rank2      rank3      rank4      rank5
-    .......... .......... .......... .......... ..........
-    ....##.... ..##..##.. ##..##..## ##.##...## ##......##
-    ....##.... ..##..##.. ##..##..## ##.##...## ##......##
-    ....##.... ..##..##.. ##..##..## ##.##...## .##....##.
-    ....##.... ..##..##.. ##..##..## ##..##.##. .##....##.
-    ....##.... ..##..##.. ##..##..## ##..##.##. ..##..##..
-    ....##.... ..##..##.. ##..##..## ##..##.##. ..##..##..
-    ....##.... ..##..##.. ##..##..## ##...###.. ...####...
-    ....##.... ..##..##.. ##..##..## ##....#... ....##....
+    ........## .....##.## ..##.##.## ##.##...## ...##...##
+    ........## .....##.## ..##.##.## ##.##...## ...##...##
+    ........## .....##.## ..##.##.## ##.##...## ...##...##
+    ........## .....##.## ..##.##.## ##.##...## ...##...##
+    ........## .....##.## ..##.##.## ##..##.##. ....##.##.
+    ........## .....##.## ..##.##.## ##..##.##. ....##.##.
+    ........## .....##.## ..##.##.## ##..##.##. ....##.##.
+    ........## .....##.## ..##.##.## ##...###.. .....###..
+    ........## .....##.## ..##.##.## ##....#... ......#...
     .......... .......... .......... .......... ..........`;
+  const dotPath = (rows, at = 0) => rows.map((r, y) => [...r.matchAll(/#+/g)].map((m) => `M${m.index + at} ${y + at}h${m[0].length}v1h-${m[0].length}z`).join('')).join('');
+  const RIM = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [0, 2]], line12 = Array.from({ length: 12 }, (_, i) => i - 1);
+  const rimPath = (rows) => dotPath(line12.map((y) => line12.map((x) => (RIM.some(([a, b]) => rows[y - b]?.[x - a] === '#') ? '#' : '.')).join('')), -1);
   const SVG = {};
   for (const sheet of DOTS.trim().split('\n\n')) {
-    const [names, ...rows] = sheet.trim().split('\n').map((r) => r.trim().split(/ +/));
-    names.forEach((k, i) => { SVG[k] = `<path d="${rows.map((r, y) => [...r[i].matchAll(/#+/g)].map((m) => `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`).join('')).join('')}"/>`; });
+    const [names, ...lines] = sheet.trim().split('\n').map((r) => r.trim().split(/ +/));
+    names.forEach((k, i) => { const rows = lines.map((r) => r[i]); SVG[k] = `${k.startsWith('rank') ? `<path fill="#5a3a06" d="${rimPath(rows)}"/>` : ''}<path d="${dotPath(rows)}"/>`; });
   }
   const ico = (k) => `<svg class="cc-ico" viewBox="-1 -1 12 12" shape-rendering="crispEdges" aria-hidden="true">${SVG[k]}</svg>`;
   const pxi = (src, box, cls = '', title = '') => `<img class="cc-px${cls ? ' ' + cls : ''}" data-spr="${esc(src)}" data-w="${box}" data-h="${box}" data-px="1" alt=""${title ? ` title="${esc(title)}"` : ''}>`;
@@ -13838,7 +13841,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
 #cc-panel .cc-ugh{display:flex;align-items:baseline;gap:8px;min-width:0}
 #cc-panel .cc-ugh b{flex:none;font:var(--words);color:var(--dim)}
 #cc-panel .cc-pic{position:relative;display:inline-flex;flex:none}
-#cc-panel .cc-rn{position:absolute;right:-2px;bottom:-3px;border-radius:1px;background:#0e121c;color:var(--acc);font:var(--words);line-height:12px;pointer-events:none}
+#cc-panel .cc-rn{position:absolute;right:-2px;bottom:-3px;color:#ffe066;font:var(--words);line-height:12px;pointer-events:none}
 #cc-panel .cc-rn>.cc-ico{display:block}
 #cc-panel .cc-shm{position:absolute;left:-3px;top:-3px;width:14px;height:14px;pointer-events:none;filter:drop-shadow(0 0 1px rgba(14,18,28,.95))}
 #cc-panel .cc-lentb{position:absolute;left:-3px;bottom:-3px;width:16px;height:16px;pointer-events:none;image-rendering:pixelated;filter:drop-shadow(0 0 1px rgba(14,18,28,.95))}
@@ -13993,6 +13996,9 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
 #cc-panel .cc-btg .cc-pic,#cc-panel .cc-btpk>.cc-pic{justify-content:center;align-items:flex-end;width:var(--pic);height:calc(var(--pic) - 8px)}
 #cc-panel .cc-btg .cc-ugsp>.cc-pic{flex:0 0 min(var(--pic),calc((100% - 8px)/6));min-width:0}
 #cc-panel .cc-btg .cc-ugsp :is(.cc-rn,.cc-shm,.cc-lvb,.cc-lentb){z-index:1}
+/* Where levels are told, they take the foot of a narrow sprite: a rank stands at its top there, clear of the next one's
+   spark, which begins 3px before it */
+#cc-panel .cc-btg .cc-ugsp:has(.cc-lvb) .cc-rn{right:3px;top:2px;bottom:auto}
 @container (max-width:290px){#cc-panel .cc-btg .cc-ugsp{max-width:132px}#cc-panel .cc-btg .cc-ugsp>.cc-pic{flex-basis:calc(100%/3)}}
 #cc-panel .cc-btg .cc-pic>img:first-child,#cc-panel .cc-btpk>.cc-pic>img:first-child{flex:none;max-width:none}
 #cc-panel .cc-btout{opacity:.45}
