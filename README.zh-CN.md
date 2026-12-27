@@ -94,7 +94,7 @@
 > 在 Firefox 上，每次打开游戏，页面会加载两次：2026 年 12 月底起，游戏网站有了新的安全设置，Tampermonkey 只能在刚从网络加载的页面里启动插件，所以插件会让页面重新加载一次。红色工具箱偶尔没出现（多半在手机上），刷新一次就好。Violentmonkey 在 Firefox 上启动不了它；电脑上还可以用 [ScriptCat](https://addons.mozilla.org/firefox/addon/scriptcat/)（Firefox 要 154 或更新的版本；装好后点开 ScriptCat 的图标，点「请求权限」，再点「允许」，然后刷新游戏）。
 
 > [!NOTE]
-> **iPhone 和 iPad**：请用 [Gear](https://apps.apple.com/app/id1458962238)，它是自带脚本功能的浏览器，App Store 里免费。已经有玩家[反馈在 iPhone 上能正常使用](https://github.com/SeaL773/pokecatch-tools/issues/29)，iPad 还没有人反馈过。先在原来的浏览器里登录游戏，让存档同步；再在 Gear 里打开上面的安装链接，装好插件；最后在 Gear 里打开游戏，登录同一个账号。不要用 Safari：2026 年 12 月底起，因为游戏网站新的安全设置，Safari 里的 Stay、Userscripts 和 Tampermonkey 都没法再启动插件。遇到问题请到 [Issues](https://github.com/SeaL773/pokecatch-tools/issues) 说一声。
+> **iPhone 和 iPad**：请用 [Gear](https://apps.apple.com/app/id1458962238)，它是自带脚本功能的浏览器，App Store 里免费。已经有玩家[反馈在 iPhone 上能正常使用](https://github.com/SeaL773/pokecatch-tools/issues/29)。先在原来的浏览器里登录游戏，让存档同步；再在 Gear 里打开上面的安装链接，装好插件；最后在 Gear 里打开游戏，登录同一个账号。Safari 加 Userscripts 也[有玩家能用](https://github.com/SeaL773/pokecatch-tools/issues/26)。不过 2026 年 12 月底起，因为游戏网站新的安全设置，Safari 里的 Stay 和 Tampermonkey 没法再启动插件，Userscripts 也可能启动不了，那就改用 Gear。遇到问题请到 [Issues](https://github.com/SeaL773/pokecatch-tools/issues) 说一声。
 
 管理器会自动更新；**设置** 里能看到版本，点 **检查更新** 马上检查，改动见 [Releases](https://github.com/SeaL773/pokecatch-tools/releases)。想更快拿到更新：在 Tampermonkey 的 **设置** → **脚本更新** 里，把 **检查间隔** 设为 **每6小时**（看不到时先把 **配置模式** 改为 **高级**）。
 
