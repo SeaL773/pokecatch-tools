@@ -67,7 +67,7 @@
   const BT_TURN = 30;
   let btTurnAt = 0;
   const btYield = async () => { await ugTask(); if (btJob) await simWait(btJob); btTurnAt = Date.now(); };
-  const btDue = () => Date.now() - btTurnAt > BT_TURN;
+  const btDue = () => Math.abs(Date.now() - btTurnAt) > BT_TURN;
   const btClock = () => Date.now() - (btJob?.held || 0);
   // The Elite tier an area fights next: the one after the best beaten, or past Elite V the ✦ step while the game holds
   // it (its chroma stage 2, the shiny to catch: one Ball on each win); in a zone of one of a legend's forms (chromaOf)
@@ -710,7 +710,7 @@
         job.runs++;
         if (!r) return null;
         rs.push(r);
-        if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); }
+        if (Math.abs(Date.now() - slice) > 30) { await btYield(); slice = Date.now(); }
       }
       const floors = rs.map((r) => r.floor);
       return { n: rs.length, floor: floors.reduce((s, x) => s + x, 0) / rs.length, lo: Math.min(...floors), hi: Math.max(...floors), from: rs[0].from, left: rs[0].left };

@@ -64,7 +64,7 @@
   function btRaidDays() {
     const G = NS.Game, RD = NS.Raids, C = NS.CONFIG.RAID, S = G.S, R = S.raids;
     if (!RD?.regions || !C || !(S.adv?.badges?.includes(C.UNLOCK) || R?.ignoreLock)) return [];
-    if (btRaidMemo?.S === S && Date.now() - btRaidMemo.at < 5000) return btRaidMemo.list;
+    if (btRaidMemo?.S === S && Math.abs(Date.now() - btRaidMemo.at) < 5000) return btRaidMemo.list;
     let list = [], draw = null;
     try {
       list = G.sandbox(JSON.parse(JSON.stringify(S)), () => {
@@ -490,7 +490,7 @@
   async function btUpdateWaits() {
     const build = window.BUILD, cdn = window.CDN;
     if (!build || !cdn) return false;
-    if (btUpd && (btUpd.waits || Date.now() - btUpd.at < 60000)) return btUpd.waits;
+    if (btUpd && (btUpd.waits || Math.abs(Date.now() - btUpd.at) < 60000)) return btUpd.waits;
     let seen = null;
     const ctl = new AbortController(), cut = setTimeout(() => ctl.abort(), 2000);
     try {

@@ -347,7 +347,7 @@
     const ids = team.map(ugMonKey);
     const key = `${(job.exact ? ids : ids.sort()).join(',')}|${themeKey}|${start}|${n}`, memo = (job.memo ||= new Map());
     if (memo.has(key)) return memo.get(key);
-    const rest = Date.now() - ugInputAt < UG_BUSY ? Math.min(UG_REST, job.last || 0) : 0;
+    const rest = Math.abs(Date.now() - ugInputAt) < UG_BUSY ? Math.min(UG_REST, job.last || 0) : 0;
     if (rest) await new Promise((resolve) => setTimeout(resolve, rest));
     await ugTask();
     await simWait(job);

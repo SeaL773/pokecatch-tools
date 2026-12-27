@@ -175,7 +175,7 @@
       const G = NS.Game;
       if (!G.S.link) return true;
       const reg = typeof where === 'function' ? where(id) : where, side = G.groupOf(reg);
-      if (Date.now() - sideHeld.at > 300) sideHeld = { at: Date.now(), sets: new Map() };
+      if (Math.abs(Date.now() - sideHeld.at) > 300) sideHeld = { at: Date.now(), sets: new Map() };
       let ids = sideHeld.sets.get(side);
       if (!ids) sideHeld.sets.set(side, (ids = new Set(G.collection(reg).map((m) => m.id))));
       return ids.has(id);

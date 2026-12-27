@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.4
-// @builds       6.16.4 89eb0ac82c
+// @version      6.16.5
+// @builds       6.16.5 4683d5b759
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -59,8 +59,8 @@
   const requestAnimationFrame = (fn) => window.requestAnimationFrame(fn), cancelAnimationFrame = (id) => window.cancelAnimationFrame(id);
 
 (function runOnVerifiedBuild(start) {
-  const BUILD = '89eb0ac82c';
-  const VERSION = '6.16.4';
+  const BUILD = '4683d5b759';
+  const VERSION = '6.16.5';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -1349,7 +1349,7 @@
       const G = NS.Game;
       if (!G.S.link) return true;
       const reg = typeof where === 'function' ? where(id) : where, side = G.groupOf(reg);
-      if (Date.now() - sideHeld.at > 300) sideHeld = { at: Date.now(), sets: new Map() };
+      if (Math.abs(Date.now() - sideHeld.at) > 300) sideHeld = { at: Date.now(), sets: new Map() };
       let ids = sideHeld.sets.get(side);
       if (!ids) sideHeld.sets.set(side, (ids = new Set(G.collection(reg).map((m) => m.id))));
       return ids.has(id);
@@ -3388,7 +3388,7 @@
       const left = pendingQueue().length, next = left ? [soonest(plan), soonest(queuePlan(true))].filter(Boolean).sort((a, b) => a.at - b.at)[0] : null;
       const stay = loopsHere(adv), where = stay ? T().qStayLoop : T().qPushFront;
       status = !left ? T().qAllDone(where) : next ? T().qIdleNext(qName(next), fmtAt(next.at), where) : T().qIdle(where);
-      if (!stay && adv.chapter !== frontier && !NS.STORY.CHAPTERS[frontier]?.league && Date.now() - lastSwitch > 15000) schedule('go', frontier, () =>
+      if (!stay && adv.chapter !== frontier && !NS.STORY.CHAPTERS[frontier]?.league && Math.abs(Date.now() - lastSwitch) > 15000) schedule('go', frontier, () =>
         frontierChapter() === frontier && !loopsHere() && !queuePlan().pick && !queuePlan(true).pick);
       return;
     }
@@ -3404,7 +3404,7 @@
         return;
       }
       status = zone != null ? T().qZoneGo(name, zoneName(plan.pick.cx ? LZ().get(id) : zoneFor(id))) : hunting(ch);
-      if (Date.now() - lastSwitch < 15000) return;
+      if (Math.abs(Date.now() - lastSwitch) < 15000) return;
       const cx = !!plan.pick.cx;
       schedule(cx ? 'cx' : zone != null ? 'zone' : 'go', zone ?? ch, () => {
         const a = ADV(), next = queuePlan(stones).pick;
@@ -6254,7 +6254,7 @@
     const ids = team.map(ugMonKey);
     const key = `${(job.exact ? ids : ids.sort()).join(',')}|${themeKey}|${start}|${n}`, memo = (job.memo ||= new Map());
     if (memo.has(key)) return memo.get(key);
-    const rest = Date.now() - ugInputAt < UG_BUSY ? Math.min(UG_REST, job.last || 0) : 0;
+    const rest = Math.abs(Date.now() - ugInputAt) < UG_BUSY ? Math.min(UG_REST, job.last || 0) : 0;
     if (rest) await new Promise((resolve) => setTimeout(resolve, rest));
     await ugTask();
     await simWait(job);
@@ -6486,34 +6486,43 @@
   }
   function ugOdds(st, sends, rounds = []) {
     const themes = st.C.THEMES.map((x) => x.key), bays = ugBays(st);
-    const draw = (...lists) => {
+    const now = new Set(bays.flatMap((x) => [x.slot?.theme, x.next])), named = themes.filter((t) => now.has(t)), alike = themes.filter((t) => !now.has(t));
+    const nameless = (t) => t?.[0] === '#';
+    const draw = (w, ...lists) => {
+      const had = [...new Set([...w.next, ...w.slot].filter(nameless))], left = alike.length - had.length;
+      const all = [...[...named, ...had].map((t) => [t, 1]), ...(left ? [['#new', left]] : [])];
       for (let v = lists.length; v >= 0; v--) {
-        const out = new Set(lists.slice(0, v).flat()), can = themes.filter((t) => !out.has(t));
+        const out = new Set(lists.slice(0, v).flat()), can = all.filter(([t]) => !out.has(t));
         if (can.length) return can;
       }
-      return [themes[0]];
+      return all;
     };
+    const told = (next, slot, p) => {
+      const as = new Map(), tell = (t) => { if (nameless(t) && !as.has(t)) as.set(t, `#${as.size}`); return as.get(t) ?? t; };
+      const w = { next: next.map(tell), slot: slot.map(tell), p };
+      return [`${w.next}|${w.slot}`, w];
+    };
+    const count = (can) => can.reduce((s, [, n]) => s + n, 0);
     const others = (w, b) => w.next.map((_, o) => o).filter((o) => o !== b);
     const shown = (w, b) => others(w, b).map((o) => w.slot[o] || w.next[o]).filter(Boolean);
     const nexts = (w, b) => others(w, b).map((o) => w.next[o]).filter(Boolean);
     let worlds = [{ next: bays.map((x) => x.next), slot: bays.map((x) => x.slot?.theme || null), p: 1 }];
     return sends.map((b, k) => {
-      if (rounds.includes(k)) {
-        const by = new Map();
-        for (const w of worlds) { const id = `${w.next}`, had = by.get(id); if (had) had.p += w.p; else by.set(id, { next: w.next, slot: w.slot.map(() => null), p: w.p }); }
-        worlds = [...by.values()];
-      }
       const odds = new Map(), after = new Map();
+      const add = ([id, w]) => { const had = after.get(id); if (had) had.p += w.p; else after.set(id, w); };
+      if (rounds.includes(k)) {
+        for (const w of worlds) add(told(w.next, w.slot.map(() => null), w.p));
+        worlds = [...after.values()];
+        after.clear();
+      }
       for (const w of worlds) {
         const mine = w.next[b], clash = mine && others(w, b).some((o) => (w.slot[o] || w.next[o]) === mine && (w.slot[o] || o < b));
-        const goes = mine && !clash ? [mine] : draw(shown(w, b), nexts(w, b));
-        for (const th of goes) {
-          const p = w.p / goes.length, slot = w.slot.map((x, o) => (o === b ? th : x)), can = draw([th], shown({ next: w.next, slot }, b), nexts(w, b));
-          odds.set(th, (odds.get(th) || 0) + p);
-          for (const nt of can) {
-            const next = w.next.map((x, o) => (o === b ? nt : x)), id = `${next}|${slot}`, had = after.get(id);
-            if (had) had.p += p / can.length; else after.set(id, { next, slot, p: p / can.length });
-          }
+        const goes = mine && !clash ? [[mine, 1]] : draw(w, shown(w, b), nexts(w, b)), of = count(goes);
+        for (const [go, m] of goes) {
+          const th = go === '#new' ? '#go' : go, p = (w.p * m) / of, slot = w.slot.map((x, o) => (o === b ? th : x)), to = { next: w.next, slot };
+          for (const t of nameless(th) ? alike : [th]) odds.set(t, (odds.get(t) || 0) + (nameless(th) ? p / alike.length : p));
+          const can = draw(to, [th], shown(to, b), nexts(w, b)), all = count(can);
+          for (const [nt, n] of can) add(told(w.next.map((x, o) => (o === b ? nt : x)), slot, (p * n) / all));
         }
       }
       worlds = [...after.values()];
@@ -6776,9 +6785,9 @@
   const ugSlotId = (s) => (s && (typeof s.id === 'string' || typeof s.id === 'number') ? String(s.id) : null);
   function ugTop(s) {
     const C = UGC(), r = s.res, at = Array.isArray(r.at) ? r.at : [], from = Math.max(1, s.from || 1);
-    const gap = Math.floor(C.FLOOR_EXTRA + (NS.Underground.wallMs(0, from) / C.WALL_SLOW[0]) * Math.min(...C.WALL_SLOW) / C.STEP_MS);
+    const gap = (f) => Math.floor(C.FLOOR_EXTRA + (NS.Underground.wallMs(0, from, f) / C.WALL_SLOW[0]) * Math.min(...C.WALL_SLOW) / C.STEP_MS);
     let top = Math.max(0, Math.min(Math.floor(+r.floors || 0), C.FLOORS, at.length));
-    for (let f = from; f <= top; f++) if (!(at[f - 1] - (f > from ? at[f - 2] : 0) >= gap)) { top = f - 1; break; }
+    for (let f = from; f <= top; f++) if (!(at[f - 1] - (f > from ? at[f - 2] : 0) >= gap(f))) { top = f - 1; break; }
     return top;
   }
   function ugFloors(s) {
@@ -6955,7 +6964,7 @@
   const BT_TURN = 30;
   let btTurnAt = 0;
   const btYield = async () => { await ugTask(); if (btJob) await simWait(btJob); btTurnAt = Date.now(); };
-  const btDue = () => Date.now() - btTurnAt > BT_TURN;
+  const btDue = () => Math.abs(Date.now() - btTurnAt) > BT_TURN;
   const btClock = () => Date.now() - (btJob?.held || 0);
   function btTierOf(z) {
     const LZ = NS.LegendZones;
@@ -7395,7 +7404,7 @@
         job.runs++;
         if (!r) return null;
         rs.push(r);
-        if (Date.now() - slice > 30) { await btYield(); slice = Date.now(); }
+        if (Math.abs(Date.now() - slice) > 30) { await btYield(); slice = Date.now(); }
       }
       const floors = rs.map((r) => r.floor);
       return { n: rs.length, floor: floors.reduce((s, x) => s + x, 0) / rs.length, lo: Math.min(...floors), hi: Math.max(...floors), from: rs[0].from, left: rs[0].left };
@@ -9676,7 +9685,7 @@
             for (; at.length < n;) {
               if (at.length + 1 < start) { at.push(0); for (const u of uids) { xp[u].push(0); hp[u].push(1); } continue; }
               const f = at.length, up = uids.filter((u) => (hp[u][f - 1] ?? 1) > 0).length;
-              wall += UC.FLOOR_EXTRA + UG.wallMs(up, start) / UC.STEP_MS; at.push(Math.round(steps + wall));
+              wall += UC.FLOOR_EXTRA + UG.wallMs(up, start, f + 1) / UC.STEP_MS; at.push(Math.round(steps + wall));
               for (const u of uids) xp[u].push(got[u]);
               for (const m of S.mons) hp[m.uid]?.push(Math.round(w.curHp(m) / w.maxHp(m) * 100) / 100);
             }
@@ -9969,7 +9978,7 @@
   function btRaidDays() {
     const G = NS.Game, RD = NS.Raids, C = NS.CONFIG.RAID, S = G.S, R = S.raids;
     if (!RD?.regions || !C || !(S.adv?.badges?.includes(C.UNLOCK) || R?.ignoreLock)) return [];
-    if (btRaidMemo?.S === S && Date.now() - btRaidMemo.at < 5000) return btRaidMemo.list;
+    if (btRaidMemo?.S === S && Math.abs(Date.now() - btRaidMemo.at) < 5000) return btRaidMemo.list;
     let list = [], draw = null;
     try {
       list = G.sandbox(JSON.parse(JSON.stringify(S)), () => {
@@ -10286,7 +10295,7 @@
   async function btUpdateWaits() {
     const build = window.BUILD, cdn = window.CDN;
     if (!build || !cdn) return false;
-    if (btUpd && (btUpd.waits || Date.now() - btUpd.at < 60000)) return btUpd.waits;
+    if (btUpd && (btUpd.waits || Math.abs(Date.now() - btUpd.at) < 60000)) return btUpd.waits;
     let seen = null;
     const ctl = new AbortController(), cut = setTimeout(() => ctl.abort(), 2000);
     try {
@@ -16699,7 +16708,10 @@ ${prizes}`;
   const ugGeodeSrc = (i) => `assets/ui/underground/geode-${UG_GEODES[i]}.png`;
   const ugGeodeName = (i) => tr(UGC().LOOT.GEODES?.[i] || '');
   const ugThemeName = (key) => { const x = ugTheme(key); return x ? tr(x.name) : ''; };
-  const UG_THEME_LOOK = { flooded: ['🌊', '#3b8fe0'], volcanic: ['🌋', '#ff7a3a'], crystal: ['💎', '#7fd4ff'], dark: ['🌑', '#8a6ad8'], ancient: ['🏛️', '#c9a24a'], galleries: ['⛏️', '#c08a4a'] };
+  const UG_THEME_LOOK = {
+    flooded: ['🌊', '#3b8fe0'], volcanic: ['🌋', '#ff7a3a'], crystal: ['💎', '#7fd4ff'], dark: ['🌑', '#8a6ad8'], ancient: ['🏛️', '#c9a24a'], galleries: ['⛏️', '#c08a4a'],
+    lush: ['🌿', '#5fb84a'], industrial: ['⚡', '#e0c030'], frozen: ['❄️', '#8fc8f0'], ossuary: ['🦴', '#b8a888'], hideout: ['🥊', '#d0603a'], meteor: ['☄️', '#c860d8'],
+  };
   const ugThemeTag = (key) => { const look = UG_THEME_LOOK[key], name = esc(ugThemeName(key)); return look ? `<span class="cc-ugth" style="--th:${look[1]}"><i>${look[0]}</i>${name}</span>` : name; };
   const ugThemeText = (key) => { const look = UG_THEME_LOOK[key], name = esc(ugThemeName(key)); return look ? `${look[0]} ${name}` : name; };
   const ugOddsHTML = (odds) => {
@@ -17538,7 +17550,7 @@ ${prizes}`;
     return left > 0 ? t.replayIn(left) : '';
   }
   function statusBar(t, mode) {
-    const adv = NS && ADV(), fresh = !!notice && Date.now() - noticeAt < 20000, extras = extrasOn();
+    const adv = NS && ADV(), fresh = !!notice && Math.abs(Date.now() - noticeAt) < 20000, extras = extrasOn();
     const hunts = !!(mode || shinyAuto), running = hunts || extras.length > 0, shiny = shinyAuto && (!!landing || !mode), replay = replayModes.includes(mode);
     const was = running ? null : lastMode || (resting ? {} : null), missing = !NS && document.readyState === 'complete', waiting = !NS || !adv || !NS.STORY?.CHAPTERS;
     let pending = 0;

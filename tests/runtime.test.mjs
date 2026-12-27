@@ -686,6 +686,13 @@ test('queue: travels to another region in queue order, skipping one not open, th
   assert.match(g.frames.at(-1), /推最新章节中/);
   g.fire(); assert.deepEqual(g.calls, [['go', 0], ['go', 2]]);
 });
+test("queue: with the computer's clock put back since it last changed chapters, it goes on changing them", () => {
+  const g = regionGame([{ id: 1, reg: 'kanto' }]), putBack = () => g.run('lastSwitch = Date.now() + 3600e3');
+  putBack(); g.run('tick()'); g.fire(); assert.deepEqual(g.calls, [['go', 0]]);
+  // On to the newest chapter with the queue empty, too
+  g.catchMon(1, 'kanto'); g.run('checkCatch()'); putBack(); g.run('tick()');
+  g.fire(); assert.deepEqual(g.calls, [['go', 0], ['go', 2]]);
+});
 test('queue: returning to the newest chapter never bypasses departure into an unopened region', () => {
   for (const screen of ['adventure', 'shop']) {
     const g = regionGame([]); g.adv.chapter = 0; g.adv.unlocked = 3; g.ns.App.current = screen;
@@ -742,6 +749,10 @@ test('queue: a Pokémon met in several open regions is hunted where it comes mos
   assert.equal(g.run('dexSource(7, false).spot.ch'), 0);
   g.catchMon(7, 'kanto'); g.run('sideHeld.at = 0');
   assert.equal(g.run('pendingQueue().length'), 0);
+  // What a side holds, once read, is read again too when the computer's clock has been put back since
+  assert.equal(g.run('ownedIn(7, "kanto")'), true);
+  g.state.mons.at(-1).reg = 'johto'; g.run('sideHeld.at = Date.now() + 3600e3');
+  assert.deepEqual([g.run('ownedIn(7, "kanto")'), g.run('ownedIn(7, "johto")')], [false, true]);
   // Held only on the other side, it is hunted for this one: what kanto gives waits there
   g = setup(); apart(g); g.catchMon(7, 'kanto');
   assert.equal(g.run('queuePlan().pick.ch'), 2);
@@ -6285,13 +6296,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  // Turned off, the script touches nothing'));
-  const window = { BUILD: '89eb0ac82c', get top() { return window; } };
+  const window = { BUILD: '4683d5b759', get top() { return window; } };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=89eb0ac82c`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=89eb0ac82c`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=4683d5b759`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=4683d5b759`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -7716,6 +7727,27 @@ test('underground day plan: later runs go round after round once every bay is ba
   const odds = JSON.parse(g.run('JSON.stringify(ugOdds(ugState(), [0, 1, 2, 3, 0, 1, 2, 3], [4]))')).map((list) => Object.fromEntries(list.map(([k, p]) => [k, Math.round(p * 1000) / 1000])));
   const any = { volcanic: 0.25, crystal: 0.25, dark: 0.25, ancient: 0.25 };
   assert.deepEqual(odds, [{ dark: 1 }, { crystal: 1 }, { volcanic: 1 }, { ancient: 1 }, { flooded: 0.5, galleries: 0.5 }, { flooded: 0.5, galleries: 0.5 }, any, any]);
+});
+// The same four bays of twelve tunnels (since v0.6.35), ten runs a day. Told by name, the ways three rounds can go are
+// in the millions: the page would stand still, then run out of memory
+test('underground day plan: with twelve tunnels and four bays, the odds of a third round\'s runs are worked out at once', () => {
+  const now = ['dark', 'crystal', 'volcanic', 'ancient'], other = ['flooded', 'galleries', 'lush', 'industrial', 'frozen', 'ossuary', 'hideout', 'meteor'];
+  const g = ugGame({ seeded: true, ug: { THEMES: [...now, ...other].map((key) => ({ key, name: key, types: [] })), PER_DAY: 8 }, under: { n: 7, extra: 3, next: { ...now } } });
+  const odds = JSON.parse(g.run('JSON.stringify(ugOdds(ugState(), [0, 1, 2, 3, 0, 1, 2, 3, 0, 1], [4, 8]))')).map((list) => Object.fromEntries(list.map(([k, p]) => [k, Math.round(p * 1e6) / 1e6])));
+  // Each bay leaving draws one of the eight no bay shows or has next, no two bays the same. In the third round one of
+  // the eight those four runs did not go to: each of the first four always is, each other half the time
+  const all = (keys, p) => Object.fromEntries(keys.map((k) => [k, p])), second = all(other, 0.125), third = { ...all(now, 0.125), ...all(other, 0.0625) };
+  assert.deepEqual(odds, [...now.map((k) => ({ [k]: 1 })), second, second, second, second, third, third]);
+});
+// The game cuts an expedition's result at a floor reached sooner than its wall allows; from floor 250 a wall takes 5 s
+// instead of 30 (since v0.6.35)
+test('underground: an expedition past floor 250 counts all its floors, the walls there being faster', () => {
+  const g = ugGame({ seeded: true });
+  g.ns.Underground.wallMs = (up, from, f) => (f >= 250 ? 5e3 : 30e3) * [1.8, 1.8, 1.2, 1][up];
+  g.run(`globalThis.run = (fast) => { const at = []; for (let f = 1, t = 0; f <= 260; f++) at.push(t += f >= fast ? 3 : 12); return ugTop({ from: 1, res: { floors: 260, at } }); }`);
+  assert.equal(g.run('run(250)'), 260);
+  // Walls that fast before floor 250 are still not the game's
+  assert.equal(g.run('run(240)'), 239);
 });
 // The solo game on number 7, two runs today, both bays free: to Volcanic and Flooded next. The s's get 10 floors each in
 // Volcanic and 1 in Flooded, the w's 3 anywhere. Every floor brings 100 ₽, but on number 8 each from the 20th a

@@ -17,36 +17,51 @@
   // is not leaving for. A bay with no next draws one as it is needed, of those no other bay shows or has next. A bay
   // back shows its expedition's tunnel till it is collected, as every bay is by a run starting a round (rounds).
   // [key, chance] pairs for each run, likeliest first.
+  // The tunnels no bay shows or has next now (alike) are one like another to the draws: a world tells them by the order
+  // they come in it (#0, #1, …), each standing for any of them as likely. Told by name, twelve tunnels (since v0.6.35)
+  // make millions of worlds of a day's runs.
   function ugOdds(st, sends, rounds = []) {
     const themes = st.C.THEMES.map((x) => x.key), bays = ugBays(st);
-    const draw = (...lists) => {
+    const now = new Set(bays.flatMap((x) => [x.slot?.theme, x.next])), named = themes.filter((t) => now.has(t)), alike = themes.filter((t) => !now.has(t));
+    const nameless = (t) => t?.[0] === '#';
+    // The tunnels a draw can bring in a world, each with how many it stands for: the nameless ones no bay has are one more
+    const draw = (w, ...lists) => {
+      const had = [...new Set([...w.next, ...w.slot].filter(nameless))], left = alike.length - had.length;
+      const all = [...[...named, ...had].map((t) => [t, 1]), ...(left ? [['#new', left]] : [])];
       for (let v = lists.length; v >= 0; v--) {
-        const out = new Set(lists.slice(0, v).flat()), can = themes.filter((t) => !out.has(t));
+        const out = new Set(lists.slice(0, v).flat()), can = all.filter(([t]) => !out.has(t));
         if (can.length) return can;
       }
-      return [themes[0]];
+      return all;
     };
+    // A world with its nameless tunnels told anew by the order they come in it, and what tells it from the others
+    const told = (next, slot, p) => {
+      const as = new Map(), tell = (t) => { if (nameless(t) && !as.has(t)) as.set(t, `#${as.size}`); return as.get(t) ?? t; };
+      const w = { next: next.map(tell), slot: slot.map(tell), p };
+      return [`${w.next}|${w.slot}`, w];
+    };
+    const count = (can) => can.reduce((s, [, n]) => s + n, 0);
     const others = (w, b) => w.next.map((_, o) => o).filter((o) => o !== b);
     const shown = (w, b) => others(w, b).map((o) => w.slot[o] || w.next[o]).filter(Boolean);
     const nexts = (w, b) => others(w, b).map((o) => w.next[o]).filter(Boolean);
     let worlds = [{ next: bays.map((x) => x.next), slot: bays.map((x) => x.slot?.theme || null), p: 1 }];
     return sends.map((b, k) => {
-      if (rounds.includes(k)) {
-        const by = new Map();
-        for (const w of worlds) { const id = `${w.next}`, had = by.get(id); if (had) had.p += w.p; else by.set(id, { next: w.next, slot: w.slot.map(() => null), p: w.p }); }
-        worlds = [...by.values()];
-      }
       const odds = new Map(), after = new Map();
+      const add = ([id, w]) => { const had = after.get(id); if (had) had.p += w.p; else after.set(id, w); };
+      if (rounds.includes(k)) {
+        for (const w of worlds) add(told(w.next, w.slot.map(() => null), w.p));
+        worlds = [...after.values()];
+        after.clear();
+      }
       for (const w of worlds) {
         const mine = w.next[b], clash = mine && others(w, b).some((o) => (w.slot[o] || w.next[o]) === mine && (w.slot[o] || o < b));
-        const goes = mine && !clash ? [mine] : draw(shown(w, b), nexts(w, b));
-        for (const th of goes) {
-          const p = w.p / goes.length, slot = w.slot.map((x, o) => (o === b ? th : x)), can = draw([th], shown({ next: w.next, slot }, b), nexts(w, b));
-          odds.set(th, (odds.get(th) || 0) + p);
-          for (const nt of can) {
-            const next = w.next.map((x, o) => (o === b ? nt : x)), id = `${next}|${slot}`, had = after.get(id);
-            if (had) had.p += p / can.length; else after.set(id, { next, slot, p: p / can.length });
-          }
+        const goes = mine && !clash ? [[mine, 1]] : draw(w, shown(w, b), nexts(w, b)), of = count(goes);
+        for (const [go, m] of goes) {
+          // One no bay has yet is told apart from another such drawn next
+          const th = go === '#new' ? '#go' : go, p = (w.p * m) / of, slot = w.slot.map((x, o) => (o === b ? th : x)), to = { next: w.next, slot };
+          for (const t of nameless(th) ? alike : [th]) odds.set(t, (odds.get(t) || 0) + (nameless(th) ? p / alike.length : p));
+          const can = draw(to, [th], shown(to, b), nexts(w, b)), all = count(can);
+          for (const [nt, n] of can) add(told(w.next.map((x, o) => (o === b ? nt : x)), slot, (p * n) / all));
         }
       }
       worlds = [...after.values()];
@@ -387,12 +402,12 @@
   }
   const ugSlotId = (s) => (s && (typeof s.id === 'string' || typeof s.id === 'number') ? String(s.id) : null);
   // How deep an expedition's result goes as Underground.collect checks it: its floors, within FLOORS and the floors it
-  // has times for, cut at the first floor from its start one reached sooner after the one before than a wall allows
+  // has times for, cut at the first floor from its start one reached sooner after the one before than its wall allows
   function ugTop(s) {
     const C = UGC(), r = s.res, at = Array.isArray(r.at) ? r.at : [], from = Math.max(1, s.from || 1);
-    const gap = Math.floor(C.FLOOR_EXTRA + (NS.Underground.wallMs(0, from) / C.WALL_SLOW[0]) * Math.min(...C.WALL_SLOW) / C.STEP_MS);
+    const gap = (f) => Math.floor(C.FLOOR_EXTRA + (NS.Underground.wallMs(0, from, f) / C.WALL_SLOW[0]) * Math.min(...C.WALL_SLOW) / C.STEP_MS);
     let top = Math.max(0, Math.min(Math.floor(+r.floors || 0), C.FLOORS, at.length));
-    for (let f = from; f <= top; f++) if (!(at[f - 1] - (f > from ? at[f - 2] : 0) >= gap)) { top = f - 1; break; }
+    for (let f = from; f <= top; f++) if (!(at[f - 1] - (f > from ? at[f - 2] : 0) >= gap(f))) { top = f - 1; break; }
     return top;
   }
   // The floors the game credits an expedition with as it is collected: those reached by the time it was back or

@@ -5,7 +5,10 @@
   const ugThemeName = (key) => { const x = ugTheme(key); return x ? tr(x.name) : ''; };
   // Each tunnel's icon and colour as the game's Underground screen shows them on its tunnel tags: a tag for headings,
   // the icon before the name in running text
-  const UG_THEME_LOOK = { flooded: ['🌊', '#3b8fe0'], volcanic: ['🌋', '#ff7a3a'], crystal: ['💎', '#7fd4ff'], dark: ['🌑', '#8a6ad8'], ancient: ['🏛️', '#c9a24a'], galleries: ['⛏️', '#c08a4a'] };
+  const UG_THEME_LOOK = {
+    flooded: ['🌊', '#3b8fe0'], volcanic: ['🌋', '#ff7a3a'], crystal: ['💎', '#7fd4ff'], dark: ['🌑', '#8a6ad8'], ancient: ['🏛️', '#c9a24a'], galleries: ['⛏️', '#c08a4a'],
+    lush: ['🌿', '#5fb84a'], industrial: ['⚡', '#e0c030'], frozen: ['❄️', '#8fc8f0'], ossuary: ['🦴', '#b8a888'], hideout: ['🥊', '#d0603a'], meteor: ['☄️', '#c860d8'],
+  };
   const ugThemeTag = (key) => { const look = UG_THEME_LOOK[key], name = esc(ugThemeName(key)); return look ? `<span class="cc-ugth" style="--th:${look[1]}"><i>${look[0]}</i>${name}</span>` : name; };
   const ugThemeText = (key) => { const look = UG_THEME_LOOK[key], name = esc(ugThemeName(key)); return look ? `${look[0]} ${name}` : name; };
   // A run's tunnel odds ([key, chance] each, the likeliest first) on a line of their own: each tunnel's icon, fainter the

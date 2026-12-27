@@ -57,7 +57,7 @@
   // steering lead it; with neither, the berry switches and the coin pusher's drops, which run on their own (extrasOn).
   // Pause stops them all together and Resume brings them back; while nothing runs, its button starts the queue hunt
   function statusBar(t, mode) {
-    const adv = NS && ADV(), fresh = !!notice && Date.now() - noticeAt < 20000, extras = extrasOn();
+    const adv = NS && ADV(), fresh = !!notice && Math.abs(Date.now() - noticeAt) < 20000, extras = extrasOn();
     const hunts = !!(mode || shinyAuto), running = hunts || extras.length > 0, shiny = shinyAuto && (!!landing || !mode), replay = replayModes.includes(mode);
     const was = running ? null : lastMode || (resting ? {} : null), missing = !NS && document.readyState === 'complete', waiting = !NS || !adv || !NS.STORY?.CHAPTERS;
     let pending = 0;

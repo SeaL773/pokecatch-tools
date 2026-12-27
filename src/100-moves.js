@@ -302,7 +302,7 @@
       const left = pendingQueue().length, next = left ? [soonest(plan), soonest(queuePlan(true))].filter(Boolean).sort((a, b) => a.at - b.at)[0] : null;
       const stay = loopsHere(adv), where = stay ? T().qStayLoop : T().qPushFront;
       status = !left ? T().qAllDone(where) : next ? T().qIdleNext(qName(next), fmtAt(next.at), where) : T().qIdle(where);
-      if (!stay && adv.chapter !== frontier && !NS.STORY.CHAPTERS[frontier]?.league && Date.now() - lastSwitch > 15000) schedule('go', frontier, () =>
+      if (!stay && adv.chapter !== frontier && !NS.STORY.CHAPTERS[frontier]?.league && Math.abs(Date.now() - lastSwitch) > 15000) schedule('go', frontier, () =>
         frontierChapter() === frontier && !loopsHere() && !queuePlan().pick && !queuePlan(true).pick);
       return;
     }
@@ -321,7 +321,8 @@
         return;
       }
       status = zone != null ? T().qZoneGo(name, zoneName(plan.pick.cx ? LZ().get(id) : zoneFor(id))) : hunting(ch);
-      if (Date.now() - lastSwitch < 15000) return;
+      // The computer's clock put back since leaves the last switch ahead of it: that holds up no more than one just made
+      if (Math.abs(Date.now() - lastSwitch) < 15000) return;
       const cx = !!plan.pick.cx;
       schedule(cx ? 'cx' : zone != null ? 'zone' : 'go', zone ?? ch, () => {
         const a = ADV(), next = queuePlan(stones).pick;
