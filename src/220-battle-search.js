@@ -413,7 +413,7 @@
     const runsOf = (team) => { const key = team.join(); return runs.get(key) || runs.set(key, []).get(key); };
     const stateOf = (team) => {
       const held = btTeamMons(base, mons, team), uids = held.slice(0, team.length).map((m) => m.uid);
-      return JSON.stringify({ ...base, mons: held.filter((m) => !m.lent), fl: { ...base.fl, copies: Object.fromEntries(held.filter((m) => m.lent).map((m) => [m.uid, m])) }, team: uids, road: null, muted: true,
+      return JSON.stringify({ ...base, mons: held.filter((m) => !m.lent), fl: { ...base.fl, copies: Object.fromEntries(held.filter((m) => m.lent).map((m) => [m.uid, m])) }, team: uids, road: null, muted: true, teamAway: {},
         ...(f.kind === 'candy' ? { eventTeams: { [f.team]: uids }, candy: { ...base.candy, run: null, played: null } } : { eventTeams: {} }) });
     };
     const off = (why) => { btCoreOut.add(f.kind); fault(`core ${f.kind}`, why); laid.arena = null; runs.clear(); };

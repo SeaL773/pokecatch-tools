@@ -651,7 +651,7 @@
   function btArena(f, base, when) {
     const G = NS.Game, A = NS.Adventure, C = NS.CONFIG, LEG = C.LEGEND_ZONE, LZ = NS.LegendZones, WX = NS.WEATHER, K = BT_CORE.has(f.kind) ? btCoreK(base) : null;
     if (!K) return null;
-    const types = Object.keys(NS.TYPE_CHART), key = `cc|${f.key}|0`, state = JSON.parse(JSON.stringify({ ...base, mons: btOwn(base), team: [], road: null, muted: true, eventTeams: {} }));
+    const types = Object.keys(NS.TYPE_CHART), key = `cc|${f.key}|0`, state = JSON.parse(JSON.stringify({ ...base, mons: btOwn(base), team: [], road: null, muted: true, eventTeams: {}, teamAway: {} }));
     const skies = [], skyOf = (node) => { const W = types.map((t) => WX?.damageMult(node, t) ?? 1), i = skies.findIndex((x) => x.join() === W.join()); return i < 0 ? skies.push(W) - 1 : i; };
     // One as fast as a foe would have the game draw on the tie: another is asked (null)
     const lay = (lead) => G.sandbox(state, () => {

@@ -294,7 +294,7 @@
         () => [...NS.Raids.mine(f.reg).slice(0, NS.CONFIG.RAID.MINE), ...NS.Raids.lentOf(f.reg)]);
     }
     if (btDaily(f)) return (S.eventTeams?.[f.team] || []).filter((u) => has(u) && btCan(f, G.getMon(u))).slice(0, btSize(f));
-    const own = btOnRun(f) ? [] : (S.eventTeams?.[f.team] || []).filter((u) => has(u) && (!btZone(f) || btCan(f, G.getMon(u))));
+    const own = btOnRun(f) ? [] : ownTeam(f.team).filter((u) => has(u) && (!btZone(f) || btCan(f, G.getMon(u))));
     return own.length ? own : (btMainTeam(f.reg) || []).filter(has);
   }
   // The team the game sends now, picked as it picks it: the team held, cut down by the fight's rules, then without the
@@ -488,7 +488,8 @@
     Object.assign(adv, { event: null, tower: null, league: null, zone: null, battle: null, pending: null });
     // Going to the fight's region over a link swaps in the team kept on that side: the team tried goes back in
     G.enterRegion(f.reg);
-    Object.assign(S, { team, road: null, eventTeams: {}, legTries: {}, roam: btRoam(f, S.roam) });
+    // No team of the fight's own, nor one of it away (teamAway): the game would send that one alone, were it tried
+    Object.assign(S, { team, road: null, eventTeams: {}, teamAway: {}, legTries: {}, roam: btRoam(f, S.roam) });
     if (btElite(f)) {
       const LZ = NS.LegendZones, rec = S.elite?.[f.id], tiers = NS.CONFIG.ELITE?.TIERS || [], top = Math.max(5, ...tiers);
       (S.elite ||= {})[f.id] = f.kind === 'mraid'

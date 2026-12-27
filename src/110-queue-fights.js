@@ -75,16 +75,16 @@
   }
 
   // ---------- The queue at a legend zone whose team the game would cut, or that has none ----------
-  // The zone's own team holds one that cannot go in now (zoneDrops), which the game would drop from that team for good
-  // as it reads it; or it holds none the game would keep (bare), so the game sends the main team, a team in training as
-  // like as not. So, as for a chapter's Mega Raid (raidTick), the Battles search works out the zone's best team, of
-  // those in the box now that can go in (btCompute with home: one out on an expedition would be dropped as well; one
-  // search at a time, so one under way is waited for). When that team wins at least raidMin percent of the search's
-  // fights it goes in as the zone's team (btApply), the same Pokémon or not, the main team left as it is, and the queue
-  // goes in as to any zone. Else the zone is set aside for an hour, as when its search does not work out or twice finds
-  // a team that cannot go in; but a zone with no team of its own whose search cannot be had (none listed, a game update
-  // waiting, a search that failed) is gone into with the main team, which costs nothing kept, and searched again an hour
-  // on. True while it holds the queue; false to go in.
+  // The zone's own team holds one that cannot go in now (zoneDrops), so the game would go in without it; or it holds
+  // none the game would keep (bare), so the game sends the main team, a team in training as like as not. So, as for a
+  // chapter's Mega Raid (raidTick), the Battles search works out the zone's best team, of those in the box now that can
+  // go in (btCompute with home: one out on an expedition would be left out as well; one search at a time, so one under
+  // way is waited for). When that team wins at least raidMin percent of the search's fights it goes in as the zone's
+  // team (btApply), the same Pokémon or not, the main team left as it is, and the queue goes in as to any zone. Else the
+  // zone is set aside for an hour, as when its search does not work out or twice finds a team that cannot go in; but a
+  // zone with no team of its own whose search cannot be had (none listed, a game update waiting, a search that failed)
+  // is gone into with the main team, which costs nothing kept, and searched again an hour on. True while it holds the
+  // queue; false to go in.
   let zoneGo = null;   // { zid, until, key, before, tries }: the zone whose team is being made ready, for its hour
   function zoneTeamTick(pick, bare = false) {
     const t = T(), zid = pick.zone, name = qName(pick);

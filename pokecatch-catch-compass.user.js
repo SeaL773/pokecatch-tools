@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.5
-// @builds       6.16.5 4683d5b759
+// @version      6.16.6
+// @builds       6.16.6 4683d5b759
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '4683d5b759';
-  const VERSION = '6.16.5';
+  const VERSION = '6.16.6';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -528,7 +528,7 @@
       cxOut: (n, k) => `${n}的精英 ✦ 连输 ${k} 场，退出，这一小时不打`,
       cxTries: ['已投', '球'], cxOpens: (at) => `${at} 开放`,
       cxAdd: '加入追捕队列：换上胜率最高的队伍反复打，直到抓到',
-      zoneDrops: (names, n) => `${names ? `队伍里的${names}` : `队伍里有 ${n} 只`}现在上不了场（不在电脑里，或这个地区不让上），一进区域游戏就会把它们移出队伍`,
+      zoneDrops: (names, n) => `${names ? `队伍里的${names}` : `队伍里有 ${n} 只`}现在上不了场（不在电脑里，或这个地区不让上），进区域时队伍会少了它们`,
       zoneBare: '区域没单独配队，进去会用主队伍', zoneDropsFix: '；队列会先模拟，胜率够就换上能上场的最佳队伍再进', zoneDropsAside: (why) => `；${why}，这一小时先不去`,
       howGift: (p) => `剧情赠送 · ${p}`, howEgg: (p) => `剧情赠蛋 · ${p}`, howFossil: (i, p) => `复活${i} · ${p}`,
       howDrop: (p, c, shiny) => `路线拾获的${shiny ? '异色' : ''}蛋 · ${p}${c ? ` · ${c}` : ''}`, howAfter: (b) => `获得${b}后`, howEggs: (n) => `培育屋孵化 ${n} 个蛋`, howTeam: (n) => `队伍中带着${n}`,
@@ -938,7 +938,7 @@
       cxOut: (n, k) => `${n}: lost ${k} Elite ✦ fights in a row; out for this hour`,
       cxTries: ['', 'Balls thrown'], cxOpens: (at) => `opens ${at}`,
       cxAdd: 'Add to the hunt queue: it puts in the best team and fights until the catch',
-      zoneDrops: (names, n) => `${names || `${n} Pokémon`} in its team can’t go in now (not in your PC, or kept out of this region), and going in would drop them from the team for good`,
+      zoneDrops: (names, n) => `${names || `${n} Pokémon`} in its team can’t go in now (not in your PC, or kept out of this region), so the team would go in without them`,
       zoneBare: 'The zone has no team of its own, so going in would send your main team', zoneDropsFix: '; the queue first works out the best team that can go in, and puts it in when it wins often enough', zoneDropsAside: (why) => `; ${why}, so not this hour`,
       howGift: (p) => `Story gift · ${p}`, howEgg: (p) => `Story egg · ${p}`, howFossil: (i, p) => `Revive the ${i} · ${p}`,
       howDrop: (p, c, shiny) => `${shiny ? 'Shiny egg' : 'Egg'} found on a route · ${p}${c ? ` · ${c}` : ''}`, howAfter: (b) => `after ${b}`, howEggs: (n) => `hatch ${n} eggs at the daycare`, howTeam: (n) => `with ${n} in your team`,
@@ -3011,6 +3011,12 @@
   const zoneLost = new Set();  // Pokémon it gave up on, until queue hunting is switched off and on
   const zoneSkip = new Map();  // zone id -> { until, why, p }
   const zoneSkipped = (zid) => { const s = zoneSkip.get(zid); return s && s.until > gameNow() ? s : null; };
+  const teamBack = (key) => (NS.Game.S.teamAway?.[key] || []).some(([u]) => NS.Game.getMon(u));
+  function ownTeam(key) {
+    const G = NS.Game, S = G.S, team = S.eventTeams?.[key] || [];
+    if (!teamBack(key)) return team;
+    return G.sandbox({ ...S, eventTeams: { ...S.eventTeams, [key]: [...team] }, teamAway: { ...S.teamAway, [key]: [...S.teamAway[key]] } }, () => [...G.eventTeam(key)]);
+  }
   function zoneDrops(z) {
     const G = NS.Game, team = G.S.eventTeams?.[`zone:${z.id}`];
     if (!Array.isArray(team)) return [];
@@ -3019,7 +3025,7 @@
     const all = heldMons();
     return out.map((u) => all.find(({ m }) => m.uid === u)?.m || { uid: u });
   }
-  const zoneBare = (z, drops) => { const team = NS.Game.S.eventTeams?.[`zone:${z.id}`]; return !Array.isArray(team) || team.length <= drops.length; };
+  const zoneBare = (z, drops) => { const key = `zone:${z.id}`, team = NS.Game.S.eventTeams?.[key]; return (!Array.isArray(team) || team.length <= drops.length) && !teamBack(key); };
   function zoneInfo(id) {
     const z = zoneFor(id);
     if (!z) return null;
@@ -5995,7 +6001,7 @@
       && regs.some((r) => p.id >= r.dex[0] && p.id <= r.dex[1])).map((p) => p.id);
     const home = (id) => G.nativeHome(id, undefined), pools = new Map();
     const pool = (h) => {
-      if (!pools.has(h)) { const ids = [...G.famPool(h, true).map((m) => m.id), ...(got.get(h) || [])]; pools.set(h, { ids: new Set(ids), roots: new Set(ids.map((id) => G.famRoot(id))) }); }
+      if (!pools.has(h)) { const ids = [...G.famPool(h, true).map((m) => NS.FORMS?.baseOf?.(m.id) ?? m.id), ...(got.get(h) || [])]; pools.set(h, { ids: new Set(ids), roots: new Set(ids.map((id) => G.famRoot(id))) }); }
       return pools.get(h);
     };
     const fresh = all.filter((id) => !pool(home(id)).ids.has(id));
@@ -7121,7 +7127,7 @@
         () => [...NS.Raids.mine(f.reg).slice(0, NS.CONFIG.RAID.MINE), ...NS.Raids.lentOf(f.reg)]);
     }
     if (btDaily(f)) return (S.eventTeams?.[f.team] || []).filter((u) => has(u) && btCan(f, G.getMon(u))).slice(0, btSize(f));
-    const own = btOnRun(f) ? [] : (S.eventTeams?.[f.team] || []).filter((u) => has(u) && (!btZone(f) || btCan(f, G.getMon(u))));
+    const own = btOnRun(f) ? [] : ownTeam(f.team).filter((u) => has(u) && (!btZone(f) || btCan(f, G.getMon(u))));
     return own.length ? own : (btMainTeam(f.reg) || []).filter(has);
   }
   function btTeamNow(f) {
@@ -7253,7 +7259,7 @@
     const G = NS.Game, S = G.S, adv = NS.Adventure.ensure(), team = [...S.team];
     Object.assign(adv, { event: null, tower: null, league: null, zone: null, battle: null, pending: null });
     G.enterRegion(f.reg);
-    Object.assign(S, { team, road: null, eventTeams: {}, legTries: {}, roam: btRoam(f, S.roam) });
+    Object.assign(S, { team, road: null, eventTeams: {}, teamAway: {}, legTries: {}, roam: btRoam(f, S.roam) });
     if (btElite(f)) {
       const LZ = NS.LegendZones, rec = S.elite?.[f.id], tiers = NS.CONFIG.ELITE?.TIERS || [], top = Math.max(5, ...tiers);
       (S.elite ||= {})[f.id] = f.kind === 'mraid'
@@ -7735,7 +7741,7 @@
     const runsOf = (team) => { const key = team.join(); return runs.get(key) || runs.set(key, []).get(key); };
     const stateOf = (team) => {
       const held = btTeamMons(base, mons, team), uids = held.slice(0, team.length).map((m) => m.uid);
-      return JSON.stringify({ ...base, mons: held.filter((m) => !m.lent), fl: { ...base.fl, copies: Object.fromEntries(held.filter((m) => m.lent).map((m) => [m.uid, m])) }, team: uids, road: null, muted: true,
+      return JSON.stringify({ ...base, mons: held.filter((m) => !m.lent), fl: { ...base.fl, copies: Object.fromEntries(held.filter((m) => m.lent).map((m) => [m.uid, m])) }, team: uids, road: null, muted: true, teamAway: {},
         ...(f.kind === 'candy' ? { eventTeams: { [f.team]: uids }, candy: { ...base.candy, run: null, played: null } } : { eventTeams: {} }) });
     };
     const off = (why) => { btCoreOut.add(f.kind); fault(`core ${f.kind}`, why); laid.arena = null; runs.clear(); };
@@ -8496,7 +8502,7 @@
   function btArena(f, base, when) {
     const G = NS.Game, A = NS.Adventure, C = NS.CONFIG, LEG = C.LEGEND_ZONE, LZ = NS.LegendZones, WX = NS.WEATHER, K = BT_CORE.has(f.kind) ? btCoreK(base) : null;
     if (!K) return null;
-    const types = Object.keys(NS.TYPE_CHART), key = `cc|${f.key}|0`, state = JSON.parse(JSON.stringify({ ...base, mons: btOwn(base), team: [], road: null, muted: true, eventTeams: {} }));
+    const types = Object.keys(NS.TYPE_CHART), key = `cc|${f.key}|0`, state = JSON.parse(JSON.stringify({ ...base, mons: btOwn(base), team: [], road: null, muted: true, eventTeams: {}, teamAway: {} }));
     const skies = [], skyOf = (node) => { const W = types.map((t) => WX?.damageMult(node, t) ?? 1), i = skies.findIndex((x) => x.join() === W.join()); return i < 0 ? skies.push(W) - 1 : i; };
     const lay = (lead) => G.sandbox(state, () => {
       state.team = [lead];

@@ -103,10 +103,19 @@
   // could not go in (team)
   const zoneSkip = new Map();  // zone id -> { until, why, p }
   const zoneSkipped = (zid) => { const s = zoneSkip.get(zid); return s && s.until > gameNow() ? s : null; };
-  // The zone's own team as the save holds it, and of it those the game drops from it for good the next time it reads it,
-  // as going in or showing the zone's page does (Game.eventTeam): any not in the box now (at the daycare, out in the
-  // Underground, in a trade) or kept out of the zone by the region's rules (Game.can); each as the Pokémon where it is,
-  // for its name
+  // Since v0.6.35 one of a zone's or a League's own team (its key) that leaves the box (to the daycare, the Underground,
+  // a trade) keeps its place: the game sets it apart (S.teamAway) as it reads the team (Game.eventTeam), and puts it back
+  // in as it next reads it with that one home. Whether one is home and not back in yet:
+  const teamBack = (key) => (NS.Game.S.teamAway?.[key] || []).some(([u]) => NS.Game.getMon(u));
+  // A fight's own team as the game would read it now, the save left as it is
+  function ownTeam(key) {
+    const G = NS.Game, S = G.S, team = S.eventTeams?.[key] || [];
+    if (!teamBack(key)) return team;
+    return G.sandbox({ ...S, eventTeams: { ...S.eventTeams, [key]: [...team] }, teamAway: { ...S.teamAway, [key]: [...S.teamAway[key]] } }, () => [...G.eventTeam(key)]);
+  }
+  // The zone's own team as the save holds it, and of it those the game takes out the next time it reads it, as going in
+  // or showing the zone's page does: any not in the box now, or kept out of the zone by the region's rules (Game.can);
+  // each as the Pokémon where it is, for its name
   function zoneDrops(z) {
     const G = NS.Game, team = G.S.eventTeams?.[`zone:${z.id}`];
     if (!Array.isArray(team)) return [];
@@ -115,9 +124,9 @@
     const all = heldMons();
     return out.map((u) => all.find(({ m }) => m.uid === u)?.m || { uid: u });
   }
-  // The zone's own team holds none the game would keep (none set, or all of it dropped): going in, the game sends the
-  // main team, a team in training as like as not
-  const zoneBare = (z, drops) => { const team = NS.Game.S.eventTeams?.[`zone:${z.id}`]; return !Array.isArray(team) || team.length <= drops.length; };
+  // The zone's own team holds none the game would keep (none set, or all of it dropped, and none back home): going in,
+  // the game sends the main team, a team in training as like as not
+  const zoneBare = (z, drops) => { const key = `zone:${z.id}`, team = NS.Game.S.eventTeams?.[key]; return (!Array.isArray(team) || team.length <= drops.length) && !teamBack(key); };
   // A queued Pokémon's zone, its state and this week's form; open when the queue may go in now. Its week (itsWeek): the
   // week's form is it, or the game has yet to draw one among more and it is one not registered, which the game draws as
   // the queue goes in. While the game would drop some of the zone's team (zoneDrops), or send the main team as the zone

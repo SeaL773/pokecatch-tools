@@ -298,9 +298,9 @@
   // Tower is open. A game whose eggs the server settles (serverRolls) gets none: the server picks.
   // The species a Battle Tower egg can be, as the Tower lists them: those of Kanto and the regions you have completed,
   // not legendary, mythical or evolved, nor barred from eggs or held for quests (PENSION.NO_EGG, ONLINE_TRADE.QUEST); of
-  // them, the first kind there are any of: none of whose family is shiny in its home (Game.famPool), not shiny there
-  // itself, its shiny no duplicate there (Game.isDup), any; by national number, Pikachu when none. got: the shinies the
-  // eggs before put in each home.
+  // them, the first kind there are any of: none of whose family is shiny in its home (Game.famPool; a form counts as its
+  // species, since v0.6.35), not shiny there itself, its shiny no duplicate there (Game.isDup), any; by national number,
+  // Pikachu when none. got: the shinies the eggs before put in each home.
   function towerEggPool(got = new Map()) {
     const G = NS.Game, C = NS.CONFIG, evolved = new Set(Object.values(NS.EVOLUTIONS || {}).flat().map((e) => e?.to));
     const regs = (NS.STORY?.REGIONS || []).filter((r) => Array.isArray(r.dex) && (r.key === 'kanto' || G.regionDone?.(r.key)));
@@ -310,7 +310,7 @@
     // Each home's shinies, as species and as families, with those the eggs before put there
     const home = (id) => G.nativeHome(id, undefined), pools = new Map();
     const pool = (h) => {
-      if (!pools.has(h)) { const ids = [...G.famPool(h, true).map((m) => m.id), ...(got.get(h) || [])]; pools.set(h, { ids: new Set(ids), roots: new Set(ids.map((id) => G.famRoot(id))) }); }
+      if (!pools.has(h)) { const ids = [...G.famPool(h, true).map((m) => NS.FORMS?.baseOf?.(m.id) ?? m.id), ...(got.get(h) || [])]; pools.set(h, { ids: new Set(ids), roots: new Set(ids.map((id) => G.famRoot(id))) }); }
       return pools.get(h);
     };
     const fresh = all.filter((id) => !pool(home(id)).ids.has(id));

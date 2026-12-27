@@ -6286,6 +6286,14 @@ test('Battle Tower eggs: each hatches the shiny the game picks from its week and
   // Every family has a shiny, Bulbasaur itself none: 1; then every species has one: any of them, 152 by its roll
   assert.deepEqual(twEggList(twEggGame({ shinies: [2, 4, 152, 172], rolls: { '2026-12-07:200': 0.5 } })).map((e) => e.id), [1, 152]);
 });
+test('Battle Tower eggs: a shiny of another form counts as its species, as the Tower counts it since v0.6.35', () => {
+  // A shiny of a form of Charmander (10004) in Kanto's box: the floor-150 egg picks 152 of [1, 152, 172], not Charmander
+  // of [1, 4, 152, 172], and the floor-200 one 1 of [1, 172]
+  const g = twEggGame({ rolls: { '2026-12-07:150': 0.4 } }), pool = g.ns.Game.famPool;
+  g.ns.FORMS.baseOf = (id) => (id === 10004 ? 4 : id);
+  g.ns.Game.famPool = (h, shiny) => [...pool(h, shiny), ...(h === 'kanto' && shiny ? [{ uid: 'form', id: 10004, shiny }] : [])];
+  assert.deepEqual(twEggList(g).map((e) => e.id), [152, 1]);
+});
 test('Battle Tower eggs: none before the solo game for a linked account (the server picked); this week’s only while the Tower is open, past the floor paid out', () => {
   assert.equal(twEggGame({ solo: false }).run('towerEggs()'), null);
   assert.deepEqual(twEggList(twEggGame({ solo: false, linked: false })).map((e) => e.f), [150, 200]);
@@ -9159,6 +9167,33 @@ test('battles: Pokémon out on an expedition count as the box\'s, under the game
   assert.equal(g.run('btApply("zone:145")'), true);
   assert.deepEqual(Array.from(g.state.eventTeams['zone:145']), ['kyurem', 'f1', 'f2', 'f3', 'f4', 'f5']);
 });
+// As the game reads a zone's own team since v0.6.35: one of it that left the box keeps its place (S.teamAway: its uid and
+// place), and is put back once home; and as it sends that team to the zone's fights, with any in it
+function keepsPlaces(g) {
+  const G = g.ns.Game;
+  G.eventTeam = (key) => {
+    const S = G.S, team = (S.eventTeams[key] ||= []), away = S.teamAway?.[key] || [], home = away.filter(([u]) => G.getMon(u));
+    for (const [u, at] of home) if (team.length < 6 && !team.includes(u)) team.splice(at, 0, u);
+    if (home.length) S.teamAway[key] = away.filter((x) => !home.includes(x));
+    return team;
+  };
+  G.healTeam = () => { const own = G.S.adv?.zone ? G.eventTeam(`zone:${G.S.adv.zone.id}`) : []; if (own.length) G.S.team = own; };
+}
+test('battles: a zone team that keeps a place for one out on an expedition: each team tried goes in whole; once home that one counts as in the team, the save left as it is', async () => {
+  // Every run asks 140 power: the Kyurem out with five others gets there, and sent alone, being the one a place is kept
+  // for, would not
+  const five = ['f1', 'f2', 'f3', 'f4', 'f5'], g = battleGame({ need: () => 140, mons: fillers(), zoneTeam: [...five] });
+  keepsPlaces(g);
+  g.state.under = { slots: [{ mons: [{ uid: 'kyurem', id: 646, power: 100 }], end: Date.now() + 3600000 }] };
+  g.state.teamAway = { 'zone:145': [['kyurem', 0]] };
+  const res = await battleOf(g), held = () => Array.from(g.run('btHeld(btFights().find((x) => x.key === "zone:145"))'));
+  assert.deepEqual([Array.from(res.best.uids).sort(), res.best.wins], [[...five, 'kyurem'], 60]);
+  assert.deepEqual(held(), five);
+  g.state.mons.push(...g.state.under.slots[0].mons);
+  g.state.under.slots = [];
+  assert.deepEqual(held(), ['kyurem', ...five]);
+  assert.deepEqual([Array.from(g.state.eventTeams['zone:145']), JSON.stringify(g.state.teamAway)], [five, '{"zone:145":[["kyurem",0]]}']);
+});
 test('battles: of two teams doing as well, the one without Pokémon out on an expedition, so it can go in now', async () => {
   // Every run asks 140 power: the Kyurem out on an expedition (150 with five others) and the one in the box (145) both
   // get there
@@ -10627,6 +10662,17 @@ test('queue legend zone: a zone with no team of its own, where the game would se
   assert.deepEqual(Array.from(g.state.team), ['trainee']);
   g.run('tick()'); assert.match(g.frames.at(-1), /去传说区域抓145/);
   g.fire(); assert.deepEqual(g.calls.filter((c) => c[0] !== 'save'), [['zone', 145]]);
+});
+test('queue legend zone: a zone team that was all out in the Underground is there again once home: the queue goes in, no other team worked out to put in its place', () => {
+  const mine = { uid: 'mine', id: 485, power: 500 }, g = zoneTeamGame({ mons: fillers(), need: () => 140, zoneTeam: [], under: [mine] });
+  keepsPlaces(g);
+  g.state.teamAway = { 'zone:145': [['mine', 0]] };
+  // All of it out, the game would send the main team
+  assert.match(g.run('zoneStateText(zoneInfo(145), 145)'), /^区域没单独配队，进去会用主队伍/);
+  g.state.mons.push(mine); g.state.under.slots = [];
+  g.run('tick()'); assert.match(g.frames.at(-1), /去传说区域抓145/);
+  g.fire(); assert.deepEqual(g.calls, [['zone', 145]]);
+  assert.equal(g.run('btJob'), null);
 });
 test('queue legend zone: a zone with no team of its own whose search fails is gone into with the main team for the hour, then searched again', async () => {
   const box = [{ uid: 's1', id: 10, power: 50 }, { uid: 's2', id: 11, power: 50 }, { uid: 's3', id: 12, power: 50 }, { uid: 'trainee', id: 13, power: 1 }];
