@@ -857,6 +857,24 @@ test('queue sorting: groups destinations, keeps ties stable and preserves waitin
   assert.equal(g.run('queuePlan().pick.id'), 30);
   const saved = g.values.get('cc-queue'); g.run('sortQueue()'); assert.equal(g.values.get('cc-queue'), saved);
 });
+test('queue and shiny targets: dragging before or after another entry keeps the new order; one gone meanwhile, or dropped where it stands, changes nothing', () => {
+  const entries = (ids) => ids.map((id) => ({ id, reg: 'unova' }));
+  const g = game({ stored: { 'cc-queue': JSON.stringify(entries([1, 2, 3, 4])), 'cc-shinyPicks': '[1,2,3,4]' } });
+  g.run(source.slice(source.indexOf('  let dragging = null;'), source.indexOf('  function wireDrag()')));
+  for (const [i, over, before, order] of [
+    [0, 2, true, [2, 1, 3, 4]], [1, 3, false, [2, 3, 4, 1]],
+    [3, 1, false, [2, 3, 1, 4]], [2, 0, true, [1, 2, 3, 4]],
+  ]) {
+    assert.equal(g.run(`moveSorted('qi', queue[${i}], queue[${over}], ${before})`), true);
+    assert.deepEqual(Array.from(g.run('queue'), (e) => e.id), order);
+    assert.deepEqual(JSON.parse(g.values.get('cc-queue')), entries(order));
+    assert.equal(g.run(`moveSorted('si', [...shinyPicks][${i}], [...shinyPicks][${over}], ${before})`), true);
+    assert.deepEqual(Array.from(g.run('shinyPicks')), order);
+    assert.deepEqual(JSON.parse(g.values.get('cc-shinyPicks')), order);
+  }
+  for (const [moved, over, before] of [[2, 1, false], [2, 3, true], [2, 2, true], [9, 1, true], [1, 9, true]]) assert.equal(g.run(`moveSorted('si', ${moved}, ${over}, ${before})`), false);
+  assert.deepEqual(Array.from(g.run('shinyPicks')), [1, 2, 3, 4]);
+});
 test('queue undo: an entry removed goes back after the nearest one it followed that is still there, else to the top, and not when it is queued again', () => {
   const g = game(), order = () => Array.from(g.run('queue.map((e) => e.id)'));
   g.run('queue = [1, 2, 3, 4].map((id) => ({ id, reg: "unova" })); undo = removeQueued(2)');
@@ -7634,14 +7652,14 @@ function ugTab(g) {
   return g;
 }
 // The solo game's Underground, on number 7: bay 0 is free and goes to Volcanic next, then bay 1 to Flooded. In Volcanic
-// the a's get 10 floors each, the b's 3 and the c's 1, and 6 more on number 7 when a3 leads; in Flooded the a's 1, the
+// the a's get 10 floors each, the b's 3 and the c's 1, and 6 more on number 7 with a3 among them; in Flooded the a's 1, the
 // b's 7 and the c's 10, each b's floors bringing a rare geode apiece. Any other floor brings 100 ₽.
 function ugExactGame(plays = [], mods = {}) {
   const depth = { volcanic: { a: 10, b: 3, c: 1 }, flooded: { a: 1, b: 7, c: 10 } };
   const simulate = async (team, theme, _start, seed) => {
     plays.push(`${theme.key}:${seed}`);
     const loot = team.flatMap((m) => Array.from({ length: depth[theme.key][m.uid[0]] }, () => [theme.key === 'flooded' && m.uid[0] === 'b' ? { k: 'geode', t: 2 } : { k: 'money', n: 100 }]));
-    if (theme.key === 'volcanic' && seed === 7 && team[0].uid === 'a3') loot.push(...Array.from({ length: 6 }, () => [{ k: 'money', n: 100 }]));
+    if (theme.key === 'volcanic' && seed === 7 && team.some((m) => m.uid === 'a3')) loot.push(...Array.from({ length: 6 }, () => [{ k: 'money', n: 100 }]));
     return { floors: loot.length, loot };
   };
   const g = ugGame({ seeded: true, simulate, mods, ug: { THEMES: [...UG_TWO, { key: 'dark', name: 'Sombres', types: [] }] }, under: { n: 7, extra: 1, next: { 0: 'volcanic', 1: 'flooded' } },
@@ -7651,21 +7669,21 @@ function ugExactGame(plays = [], mods = {}) {
   g.document.querySelector = () => null;
   return g;
 }
-test('underground exact runs: in the solo game each bay free now is played on each number it may leave with, its three in the order they go in, and sends the run bringing the most by its own loot; the day\'s later run in the one tunnel its bay can draw', async () => {
+test('underground exact runs: in the solo game each bay free now is played on each number it may leave with and sends the run bringing the most by its own loot, its three strongest first; the day\'s later run in the one tunnel its bay can draw', async () => {
   const plays = [], g = ugExactGame(plays);
   const out = await ugTeamsOf(g);
   // Bay 0 on number 7 or 8, bay 1 on the other; the third run today (9) from bay 0 once both are back, to the one tunnel
   // no bay shows as it leaves: Dark
   assert.deepEqual([out.n, [...new Set(plays)].sort()], [7, ['dark:9', 'flooded:7', 'flooded:8', 'volcanic:7', 'volcanic:8']]);
-  // Bay 0 sends the a's with a3 leading, on 7 for its bonus floors; bay 1 the b's, fewer floors than the c's but a rare
+  // Bay 0 sends the a's on 7, for a3's bonus floors there; bay 1 the b's, fewer floors than the c's but a rare
   // geode on each
   assert.deepEqual(Array.from(out.plan.steps, (x) => [x.bay, x.seed, Array.from(x.mons, (m) => m.uid), x.floors]),
-    [[0, 7, ['a3', 'a1', 'a2'], 36], [1, 8, ['b1', 'b2', 'b3'], 21]]);
+    [[0, 7, ['a1', 'a2', 'a3'], 36], [1, 8, ['b1', 'b2', 'b3'], 21]]);
   // Apply puts them in in that order; in another order they are not the plan's team
   assert.equal(g.run('ugApply(0)'), true);
-  assert.deepEqual(Array.from(g.state.eventTeams['under:0']), ['a3', 'a1', 'a2']);
+  assert.deepEqual(Array.from(g.state.eventTeams['under:0']), ['a1', 'a2', 'a3']);
   assert.equal(g.run('ugHolds(ugPlanOf(ugState()).get(0))'), true);
-  g.state.eventTeams['under:0'] = ['a1', 'a2', 'a3'];
+  g.state.eventTeams['under:0'] = ['a3', 'a1', 'a2'];
   assert.equal(g.run('ugHolds(ugPlanOf(ugState()).get(0))'), false);
   // Drawn numbered in the order to send, each with its bay and tunnel, its team, its start floor and the floors it gets
   // to, and what it brings on its number; then the round once both bays are back, its floors an estimate
@@ -7747,6 +7765,32 @@ test('underground day plan: with twelve tunnels and four bays, the odds of a thi
   const all = (keys, p) => Object.fromEntries(keys.map((k) => [k, p])), second = all(other, 0.125), third = { ...all(now, 0.125), ...all(other, 0.0625) };
   assert.deepEqual(odds, [...now.map((k) => ({ [k]: 1 })), second, second, second, second, third, third]);
 });
+// Two bays, both free, to the first two of some tunnels next; six runs a day. How many floors a Pokémon gets turns on it
+// and the tunnel, each floor a common geode; a team not going strongest first gets four more
+test('underground day plan: a later run is worked out in one tunnel it may go to, so many tunnels hardly take more runs than a few, and its floors are told over all of them; a team\'s floors are those it gets in the order it goes in', async () => {
+  const plan = async (tunnels) => {
+    const keys = ['volcanic', 'flooded', 'crystal', 'dark', 'ancient', 'galleries', 'lush', 'industrial', 'frozen', 'ossuary', 'hideout', 'meteor'].slice(0, tunnels), plays = [];
+    const depth = (team, key) => Array.from(team).reduce((sum, m, i, all) => sum + 5 + ((+m.uid * 7 + keys.indexOf(key) * 5) % 11) + (i && +m.uid < +all[i - 1].uid ? 4 : 0), 0);
+    const simulate = async (team, theme, start, seed) => {
+      plays.push([team.map((m) => m.uid).sort(), theme.key, start, seed].join('|'));
+      return { floors: depth(team, theme.key), loot: Array.from({ length: depth(team, theme.key) }, () => [{ k: 'geode', t: 0 }]) };
+    };
+    const g = ugGame({ seeded: true, simulate, ug: { THEMES: keys.map((key) => ({ key, name: key, types: [] })), PER_DAY: 5 }, under: { n: 7, extra: 1, next: { 0: 'volcanic', 1: 'flooded' } },
+      mons: Array.from({ length: 24 }, (_, i) => ugMon(String(i), 300 - i)) });
+    const { steps, later } = (await ugTeamsOf(g)).plan;
+    assert.deepEqual([steps.length, later.length], [2, 4]);
+    for (const x of steps) assert.equal(x.floors, depth(x.mons, x.th));
+    for (const h of later) {
+      const floors = Array.from(h.odds).reduce((sum, [th, p]) => sum + p * depth(h.mons, th), 0);
+      assert.deepEqual([h.floors, h.geodes[0].toFixed(6)], [Math.round(floors), floors.toFixed(6)]);
+    }
+    // A three played on a run is not played on it again, in no other order either
+    assert.equal(new Set(plays).size, plays.length);
+    return { plays: plays.length, may: Math.max(...Array.from(later, (h) => h.odds.length)) };
+  };
+  const few = await plan(4), many = await plan(12);
+  assert.ok(many.may >= 10 && many.plays < 1.5 * few.plays, `${few.plays} runs with 4 tunnels, ${many.plays} with 12, of ${many.may} at most`);
+});
 // The game cuts an expedition's result at a floor reached sooner than its wall allows; from floor 250 a wall takes 5 s
 // instead of 30 (since v0.6.35)
 test('underground: an expedition past floor 250 counts all its floors, the walls there being faster', () => {
@@ -7824,7 +7868,7 @@ test('underground exact runs: one leaving out of the plan’s order changes the 
   assert.ok(html.includes(t('ugMoved')));
   // Bay 0's floors and loot on number 7 are gone with it
   assert.ok(!html.includes(t('ugReach(1, 36)')) && !html.includes(' ₽'));
-  // Bay 0's team as it stands, a3 leading, leaves on 8 if sent now: 30 floors, worked out in the background
+  // Bay 0's team as it stands leaves on 8 if sent now: 30 floors, worked out in the background
   g.state.eventTeams['under:0'] = ['a3', 'a1', 'a2'];
   const next = () => g.run('ugNextRun(ugState(), ugBays(ugState()).find((b) => b.bay === 0))');
   assert.equal(next(), null);
@@ -7961,7 +8005,7 @@ test("underground exact runs: a bay with a friend's Pokémon in its three cannot
   const free = [[0, 1], true, ''], held = [[], false, g.run('T().ugOutLent')];
   const now = () => [Array.from(g.run('ugGoNow(ugState(), ugBays(ugState()), ugLive(ugState()))'), (x) => x.bay), g.run('ugApply(0)'), g.run(`ugOut(ugState(), NS.Game.getMon('${lea.uid}'), ugCandy())`)];
   assert.deepEqual(now(), free);
-  assert.deepEqual(Array.from(g.state.eventTeams['under:0']), ['a3', 'a1', lea.uid]);
+  assert.deepEqual(Array.from(g.state.eventTeams['under:0']), ['a1', 'a2', lea.uid]);
   // Two others of hers gone today, and three of another friend's: it still can
   for (const u of ['f:u9:m2', 'f:u9:m3', 'f:u8:m1', 'f:u8:m2', 'f:u8:m3']) used[u] = 1;
   assert.deepEqual(now(), free);
@@ -9469,15 +9513,18 @@ function gymGame({ mons, need, chapter = 1, unlocked = 1, johto = false, pow = P
 // A gym's row as the panel draws it, with the Pokédex's where-and-how-often words (sprites stubbed to species:level)
 const spotSource = source.slice(source.indexOf('  const spotWhere = '), source.indexOf('  // What a legend zone waits for'))
   + source.slice(source.indexOf('  const spotText = '), source.indexOf('\n', source.indexOf('  const spotText = ')));
-function gymRowOf(g, key) {
+function loadBattleRows(g) {
   if (!g.run('typeof btRowHTML === "function"')) g.run(`${escSource}\nconst nameOf = (id) => String(id), spr = (id) => \`<i data-sp="\${id}"></i>\`, sprRank = (m) => \`<i data-mon="\${m.id}:\${m.level}"></i>\`, condIcon = (k) => \`[\${k}]\`, doneHTML = (s) => s, num = String, ugHM = () => '', itemSrc = (k) => k, shinyBadge = () => '', rankBadge = () => '', rankOf = () => 0, ico = () => '', castRowHTML = () => '', tryHTML = () => '';\n${lineSource}\n${tryNumSource}\n${spotSource}\n${btRowSource}`);
+}
+function gymRowOf(g, key) {
+  loadBattleRows(g);
   return g.run(`btRowHTML(btFights().find((x) => x.key === ${JSON.stringify(key)}))`);
 }
 // The whole page of its tab
-const btPageSource = source.slice(source.indexOf('  function battleHTML()'), source.indexOf('  // ---- Training tried out'));
+const btPageSource = source.slice(source.indexOf('  // The Battles page: tabs'), source.indexOf('  // ---- Training tried out'));
 function btPageOf(g) {
   if (!g.run('typeof battleHTML === "function"')) {
-    gymRowOf(g, g.run('btFights().find((f) => f.kind === "gym").key'));   // loads what a row is drawn with
+    loadBattleRows(g);
     g.run(`const helpBtn = () => '', raidMinHTML = () => '', queueBtn = () => '';\n${btPageSource}`);
   }
   return g.run('battleHTML()');
@@ -10225,6 +10272,41 @@ test('battles: a trainer\'s Mega challenge is listed with the trainer from the g
   const plain = rowOf(g, '(x) => x.mch === "slowbronite"');
   assert.equal(g.run('btFights().find((x) => x.mch === "slowbronite").trainer'), null);
   assert.ok(plain.includes('Route 12') && !plain.includes('Cornélia'), plain);
+});
+test('battles: a chapter Mega Raid stays until each stone it gives is found or its search finishes', () => {
+  const { g } = megaGame({ need: () => 140, mons: fillers(), trainer: true });
+  g.run('btView = "mega"');
+  g.state.mega = { g: { slowbronite: [1, 0] }, s: {} };
+  const both = btPageOf(g);
+  assert.match(both, /data-bt-view="mega"/);
+  assert.match(both, /data-bt-calc="mch:slowbronite:"/);
+  assert.match(both, /data-bt-calc="mch:lucarionite:s"/);
+  g.state.mega.s.slowbronite = [0, 1];
+  const trainer = btPageOf(g);
+  assert.doesNotMatch(trainer, /data-bt-calc="mch:slowbronite:"/);
+  assert.match(trainer, /data-bt-calc="mch:lucarionite:s"/);
+  assert.ok(g.run('btFights().some((f) => f.mch === "slowbronite")'));
+  g.state.mega.s.lucarionite = [0, 1];
+  assert.doesNotMatch(btPageOf(g), /data-bt-view="mega"|data-bt-calc="mch:/);
+  g.run('btJob = { key: "mch:slowbronite:", runs: 1, total: 10 }');
+  const working = btPageOf(g);
+  assert.match(working, /data-bt-view="mega"/);
+  assert.match(working, /<b>70801<\/b>.*data-bt-stop/);
+  assert.doesNotMatch(working, /data-bt-calc="mch:lucarionite:s"/);
+});
+test('battles: bans set for a Mega Raid left out are offered back once, even on a shared team', () => {
+  const { g } = megaGame({ need: () => 140, mons: fillers(), trainer: true, zoneTeams: { 'zone:9070801': ['f1'] } });
+  g.state.mega = { g: { slowbronite: [1, 0] }, s: { slowbronite: [0, 1] } };
+  g.state.mons[0].ban = ['x'];
+  g.run('btView = "mega"; banSet.f1 = { was: [], set: ["x"], k: "s", keep: ["y"] }');
+  const undo = /data-bt-unban="f1"/g;
+  assert.equal(btPageOf(g).match(undo)?.length, 1);
+  g.state.eventTeams['zone:9074481'] = ['f1'];
+  assert.match(rowOf(g, '(f) => f.mch === "lucarionite"'), undo);
+  assert.equal(btPageOf(g).match(undo)?.length, 1);
+  g.state.mega.s.lucarionite = [0, 1];
+  assert.doesNotMatch(btPageOf(g), /data-bt-view="mega"/);
+  assert.equal(btPageOf(g).match(undo)?.length, 1);
 });
 // The stone hunt and the chapters' Mega Raids on the fake game: Mega Evolution open, the Kalos League won, Kanto open,
 // the clock half an hour into a slot. Slowbro's raid is on in the slots given (on: hours from now, its chance under

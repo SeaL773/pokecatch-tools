@@ -271,7 +271,7 @@
     }
     // Not worked out (results go with the page): the bans Apply bans set on the team held, with Put back; for the Battle
     // Tower, those set for it
-    else if (btBanFight(f)) rows = btBanHTML(f, null);
+    else if (btBanFight(f)) rows = btBanHTML(f);
     else if (f.kind === 'tower') { const ban = btTowerBanHTML(f, null); rows = ban.rows; body = ban.notes; }
     // The main team to put back, where no row above offers it: not worked out since the page loaded, or on another card
     if (back && !job && !rows.includes(back)) rows += btBackRow(was.team, back);
@@ -289,22 +289,23 @@
   }
   // The moves the best team sets aside (btBanTry), as a row of the card under its own heading: its chance with them, on
   // the runs its own row shows it without, with each Pokémon cutting moves and the moves it keeps, then Apply bans (the
-  // team put in too) or, once they are set, Put back. Without, or with the fight not worked out (r null), a row of the
-  // bans Apply bans set on the teams shown or held (banMine), with Put back. A move named in the panel's language (its
-  // pack's moves), else as the game names it.
+  // team put in too) or, once they are set, Put back. Without, or with the fight not worked out, a row of the bans Apply
+  // bans set on the teams shown or held (banMine), with Put back. A move named in the panel's language (its pack's
+  // moves), else as the game names it.
   const moveName = (k) => panelMoves()?.[k] || tr(NS.MOVES?.[k]?.name || k);
-  function btBanHTML(f, r) {
-    const t = T(), b = r?.best.ban, sep = lang === 'zh' ? '、' : ', ';
-    const keeps = (list) => `<span class="cc-btkeeps">${list.map(([u, w]) => {
-      const m = btMon(u), text = (w.k === 's' ? t.btBanKeepSt : t.btBanKeep)(w.keep.map(moveName).join(sep));
-      return `<span class="cc-btkeep">${m ? sprRank(m) : ''}${esc(text)}</span>`;
-    }).join('')}</span>`;
-    const mine = banMine(r ? [...new Set([...(r.now?.held || r.now?.uids || []), ...r.best.uids])] : btHeld(f));
-    const undo = mine.length ? `<button type="button" class="cc-radd" data-bt-unban="${esc(mine.join(' '))}">${t.btBanUndo}</button>` : '';
-    if (!b) return mine.length ? btLineHTML(t.btBanMine, '', keeps(mine.map((u) => [u, banSet[u]])), undo, true) : '';
+  const btBanTeams = (f) => { const r = btRes[f.key]; return r?.best ? [...new Set([...(r.now?.held || r.now?.uids || []), ...r.best.uids])] : btHeld(f); };
+  const btKeepsHTML = (list) => `<span class="cc-btkeeps">${list.map(([u, w]) => {
+    const m = btMon(u), text = (w.k === 's' ? T().btBanKeepSt : T().btBanKeep)(w.keep.map(moveName).join(lang === 'zh' ? '、' : ', '));
+    return `<span class="cc-btkeep">${m ? sprRank(m) : ''}${esc(text)}</span>`;
+  }).join('')}</span>`;
+  const btUnbanHTML = (uids) => (uids.length ? `<button type="button" class="cc-radd" data-bt-unban="${esc(uids.join(' '))}">${T().btBanUndo}</button>` : '');
+  const btBanMineHTML = (uids) => (uids.length ? btLineHTML(T().btBanMine, '', btKeepsHTML(uids.map((u) => [u, banSet[u]])), btUnbanHTML(uids), true) : '');
+  function btBanHTML(f, r = null) {
+    const t = T(), b = r?.best.ban, mine = banMine(btBanTeams(f));
+    if (!b) return btBanMineHTML(mine);
     const on = Object.entries(b.bans).every(([u, w]) => banSame(NS.Game.getMon(u)?.ban, w.ban));
     return btHeadHTML(t.btBanHead)
-      + btLineHTML(t.btBanWith, btScoreHTML(f, { wins: b.wins, n: b.n }), keeps(Object.entries(b.bans)), on ? undo || doneHTML(t.btApplied) : btApplyHTML(f, r.best.uids, 'best', t.btBanSet, true), true);
+      + btLineHTML(t.btBanWith, btScoreHTML(f, { wins: b.wins, n: b.n }), btKeepsHTML(Object.entries(b.bans)), on ? btUnbanHTML(mine) || doneHTML(t.btApplied) : btApplyHTML(f, r.best.uids, 'best', t.btBanSet, true), true);
   }
   // The Battle Tower's bans (btTowerBans) as rows of its card under their own heading: the floors fresh runs reach with
   // them (score: as the card shows a run's), how many Pokémon they cut, then Apply bans or, once set, Put back; under
@@ -313,8 +314,7 @@
   // Put back, saying so once a run under way holds them.
   function btTowerBanHTML(f, r, score = null) {
     const t = T(), b = f.floor ? null : r?.ban, rank = BT_ROMAN[BT_TOWER_WEAK - 1] || BT_TOWER_WEAK;
-    const mine = banMine(Object.keys(banSet).filter((u) => banSet[u].tw));
-    const undo = mine.length ? `<button type="button" class="cc-radd" data-bt-unban="${esc(mine.join(' '))}">${t.btBanUndo}</button>` : '';
+    const mine = banMine(Object.keys(banSet).filter((u) => banSet[u].tw)), undo = btUnbanHTML(mine);
     const who = (n) => `<span class="cc-btc">${esc(t.btTowerBanWho(n, rank))}</span>`, note = (s) => `<div class="cc-btc">${s}</div>`;
     const stale = r?.stale ? `<div class="cc-btc cc-btlo">${t.btTowerBanStale}</div>` : '';
     if (!b) return mine.length ? { rows: btLineHTML(t.btBanMine, '', who(mine.length), undo, true), notes: note(f.floor ? t.btTowerBanBack : t.btTowerBanWhen) + stale } : { rows: '', notes: stale };
@@ -396,11 +396,16 @@
   // The Battles page: tabs for the kinds of fight (the game's Event page as one, the chapters' Mega Raids as one, the
   // roaming legends after the legend zones) and, for legends and Elite legends, for the regions in the game's order,
   // then the fights of the tab picked. A tab holding the fight being worked out carries a dot, as the others wait.
-  // Today's draw heads the Events tab, there with it alone before the game has drawn.
+  // Today's draw heads the Events tab, there with it alone before the game has drawn. A chapter's Mega Raid is left out
+  // once you have found each kind of its stone, unless it is being worked out; the bans set for its team are then offered
+  // to put back on their own, where no card left offers them.
+  const raidDone = (f) => f.kind === 'mch' && !raidStones(f.mch).length && btJob?.key !== f.key;
   function battleHTML() {
-    const t = T(), fights = btFights(), kindOf = (f) => (btHub(f) ? 'raid' : f.kind === 'mch' ? 'mega' : f.kind === 'roam' ? 'zone' : f.kind);
+    const t = T(), listed = btFights(), fights = listed.filter((f) => !raidDone(f)), kindOf = (f) => (btHub(f) ? 'raid' : f.kind === 'mch' ? 'mega' : f.kind === 'roam' ? 'zone' : f.kind);
     const draw = btRaidDraw(), views = BT_VIEWS.filter((v) => fights.some((f) => kindOf(f) === v) || (v === 'raid' && draw?.lane.length));
-    const lone = mainLone(fights), was = lone ? `<div class="cc-bt"><div class="cc-btg">${btBackRow(lone.team, btBackHTML(''))}</div></div>` : '';
+    const bansOf = (list) => banMine(list.filter(btBanFight).flatMap(btBanTeams)), left = [...new Set(bansOf(listed.filter(raidDone)))], shown = left.length ? bansOf(fights) : [];
+    const lone = mainLone(fights), rows = (lone ? btBackRow(lone.team, btBackHTML('')) : '') + btBanMineHTML(left.filter((u) => !shown.includes(u)));
+    const was = rows && `<div class="cc-bt"><div class="cc-btg">${rows}</div></div>`;
     if (!views.length) return `${was && `<div class="cc-sec">${was}</div>`}<div class="cc-sec cc-empty">${t.btNone}</div>`;
     const view = views.includes(btView) ? btView : views[0], job = btJob ? fights.find((f) => f.key === btJob.key) : null;
     const seg = (cls, attr, items, sel) => `<div class="cc-seg cc-wide cc-turns${cls}" role="group">${items.map(([k, label, busy]) => `<button type="button" ${attr}="${esc(k)}"${k === sel ? ' class="cc-sel"' : ''} aria-pressed="${k === sel}"${busy ? ' data-busy' : ''}>${label}</button>`).join('')}</div>`;

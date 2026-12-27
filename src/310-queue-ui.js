@@ -1,33 +1,43 @@
-  // ---------- Queue: drag or arrow keys to reorder ----------
+  // ---------- The queue and the shiny targets: drag or arrow keys to reorder ----------
   // By pointer, so a finger works as well as a mouse: a finger drags a row by its grip (the rest of a row scrolls the
   // list), a mouse anywhere on it but its button. The row follows the pointer, a line marks where it goes (by the row
   // nearest the pointer held inside the list, as a finger drifts off its edges), and the list scrolls while the pointer
   // is near its top or bottom.
   let dragging = null;
-  // The entry at qi goes right before or after the one at over
-  function moveQueued(qi, over, before) {
-    const moved = queue[qi], target = queue[over], rest = queue.filter((_, i) => i !== qi);
-    rest.splice(rest.indexOf(target) + (before ? 0 : 1), 0, moved);
-    queue = rest;
-    saveQueue();
-    tick(true);
+  // Each list by its rows' data attribute, which holds an entry's place: its entries, an entry's name, and how it is kept
+  const SORTS = {
+    qi: { all: () => queue, name: (e) => qName(e), keep: (list) => { queue = list; saveQueue(); tick(true); } },
+    si: { all: () => [...shinyPicks], name: (id) => rawName(id), keep: (list) => shinyPicksSet(list) },
+  };
+  const sortRow = (el) => el.closest('.cc-qi[data-qi],.cc-qi[data-si]'), sortKey = (li) => ('qi' in li.dataset ? 'qi' : 'si');
+  // An entry goes right before or after another; false when that changes nothing or one of them is gone meanwhile
+  function moveSorted(key, moved, over, before) {
+    const all = SORTS[key].all();
+    if (moved === over || !all.includes(moved) || !all.includes(over)) return false;
+    const rest = all.filter((x) => x !== moved);
+    rest.splice(rest.indexOf(over) + (before ? 0 : 1), 0, moved);
+    if (rest.every((x, i) => x === all[i])) return false;
+    SORTS[key].keep(rest);
+    return true;
   }
   function wireDrag() {
     let d = null;
-    const unmark = () => body.querySelectorAll('.cc-before,.cc-after').forEach((x) => x.classList.remove('cc-before', 'cc-after'));
+    const MARKS = ['cc-before', 'cc-after', 'cc-left', 'cc-right'];
+    const unmark = () => body.querySelectorAll(MARKS.map((x) => `.${x}`).join()).forEach((x) => x.classList.remove(...MARKS));
     const follow = () => {
       // Within the list: past it the row would stretch what the list scrolls over, and the edge scroll would chase it
-      d.li.style.transform = `translateY(${Math.min(d.hi, Math.max(d.lo, d.y - d.y0 + body.scrollTop - d.top0))}px)`;
+      const within = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v)), mx = within(d.x - d.x0, d.across), my = within(d.y - d.y0 + body.scrollTop - d.top0, d.down);
+      d.li.style.transform = `translate(${mx}px,${my}px)`;
       unmark();
-      const box = body.getBoundingClientRect(), y = Math.min(Math.max(d.y, box.top), box.bottom);
+      const box = body.getBoundingClientRect(), y = Math.min(Math.max(d.y, box.top), box.bottom), cols = d.across[0] < d.across[1];
       let best = null, far = Infinity;
-      for (const li of body.querySelectorAll('.cc-qi[data-qi]')) {
-        if (li === d.li) continue;
-        const r = li.getBoundingClientRect(), mid = (r.top + r.bottom) / 2;
-        if (Math.abs(y - mid) < far) { far = Math.abs(y - mid); best = { li, before: y < mid }; }
+      for (const li of body.querySelectorAll(`.cc-qi[data-${d.key}]`)) {
+        // In columns the row nearest both ways, and which side of it; nearest the place it came from, it stays there
+        const own = li === d.li, r = li.getBoundingClientRect(), dy = y - (r.top + r.bottom) / 2 + (own ? my : 0), dx = cols ? d.x - (r.left + r.right) / 2 + (own ? mx : 0) : 0, off = Math.hypot(dx, dy);
+        if (off < far) { far = off; best = own ? null : { li, before: (cols ? dx : dy) < 0 }; }
       }
-      d.over = best && { qi: +best.li.dataset.qi, before: best.before };
-      if (best) best.li.classList.add(best.before ? 'cc-before' : 'cc-after');
+      d.over = best && { entry: d.all[+best.li.dataset[d.key]], before: best.before };
+      if (best) best.li.classList.add(MARKS[(cols ? 2 : 0) + (best.before ? 0 : 1)]);
     };
     const edge = () => {
       if (!d?.on) return;
@@ -39,21 +49,23 @@
       d.raf = requestAnimationFrame(edge);
     };
     body.addEventListener('pointerdown', (e) => {
-      const li = e.target.closest('.cc-qi[data-qi]');
+      const li = sortRow(e.target);
       if (d || !li || e.button !== 0 || e.target.closest('button:not(.cc-grip)') || (e.pointerType !== 'mouse' && !e.target.closest('.cc-grip'))) return;
       if (e.pointerType === 'mouse') e.preventDefault();   // no text selection
-      d = { id: e.pointerId, qi: +li.dataset.qi, li, y: e.clientY, y0: e.clientY, top0: body.scrollTop, on: false, over: null, raf: 0 };
+      const key = sortKey(li);
+      d = { id: e.pointerId, key, entry: SORTS[key].all()[+li.dataset[key]], x: e.clientX, x0: e.clientX, y: e.clientY, y0: e.clientY, top0: body.scrollTop, on: false, over: null, raf: 0 };
     });
     window.addEventListener('pointermove', (e) => {
       if (!d || e.pointerId !== d.id) return;
-      d.y = e.clientY;
+      d.x = e.clientX; d.y = e.clientY;
       if (!d.on) {
-        if (Math.abs(d.y - d.y0) < 5) return;
-        // A render since the press replaced the row
-        d.li = body.querySelector(`.cc-qi[data-qi="${d.qi}"]`) || d.li;
-        const ol = d.li.parentElement;
-        d.lo = ol.offsetTop - d.li.offsetTop; d.hi = d.lo + ol.offsetHeight - d.li.offsetHeight;
-        d.on = true; dragging = d.qi;
+        if (Math.hypot(d.x - d.x0, d.y - d.y0) < 5) return;
+        // A render since the press replaced the row, or its entry is gone; from here on none does (dragging)
+        const all = SORTS[d.key].all(), li = body.querySelector(`.cc-qi[data-${d.key}="${all.indexOf(d.entry)}"]`);
+        if (!li) { d = null; return; }
+        const ol = li.parentElement, left = ol.offsetLeft - li.offsetLeft, top = ol.offsetTop - li.offsetTop;
+        d.across = [left, left + ol.offsetWidth - li.offsetWidth]; d.down = [top, top + ol.offsetHeight - li.offsetHeight];
+        d.on = true; d.all = all; d.li = li; dragging = d.entry;
         d.li.classList.add('cc-dragging');
         d.raf = requestAnimationFrame(edge);
       }
@@ -61,14 +73,13 @@
     });
     const drop = (e) => {
       if (!d || e.pointerId !== d.id) return;
-      const { on, over, qi, li, raf } = d;
+      const { on, over, key, entry, li, raf } = d;
       d = null;
       cancelAnimationFrame(raf);
       if (!on) return;
       dragging = null;
       li.classList.remove('cc-dragging'); li.style.transform = ''; unmark();
-      if (e.type === 'pointerup' && over && over.qi !== qi && queue[qi] && queue[over.qi]) moveQueued(qi, over.qi, over.before);
-      else render(true);
+      if (e.type !== 'pointerup' || !over || !moveSorted(key, entry, over.entry, over.before)) render(true);
     };
     window.addEventListener('pointerup', drop);
     window.addEventListener('pointercancel', drop);
@@ -78,15 +89,15 @@
       const up = e.key === 'ArrowUp';
       if ((!up && e.key !== 'ArrowDown') || !e.target.matches('.cc-grip')) return;
       e.preventDefault();
-      const li = e.target.closest('.cc-qi'), next = up ? li.previousElementSibling : li.nextElementSibling;
+      const li = sortRow(e.target), next = up ? li.previousElementSibling : li.nextElementSibling;
       if (!next) return;
-      const moved = queue[+li.dataset.qi];
-      moveQueued(+li.dataset.qi, +next.dataset.qi, up);
-      const row = body.querySelector(`.cc-qi[data-qi="${queue.indexOf(moved)}"]`);
+      const key = sortKey(li), { all, name } = SORTS[key], list = all(), moved = list[+li.dataset[key]];
+      moveSorted(key, moved, list[+next.dataset[key]], up);
+      const row = body.querySelector(`.cc-qi[data-${key}="${all().indexOf(moved)}"]`);
       if (!row) return;   // caught meanwhile
       row.querySelector('.cc-grip').focus();
       const rows = [...row.parentElement.children];
-      els.say.textContent = T().qMoved(qName(moved), rows.indexOf(row) + 1, rows.length);
+      els.say.textContent = T().qMoved(name(moved), rows.indexOf(row) + 1, rows.length);
     });
   }
 

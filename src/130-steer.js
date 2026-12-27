@@ -479,7 +479,12 @@
   function toggleShinyPick(id) {
     if (!Number.isInteger(id) || id <= 0) return;
     if (!shinyPicks.delete(id)) { if (noHunt(id)) return; shinyPicks.add(id); }
-    store.set('shinyPicks', [...shinyPicks]);
+    shinyPicksSet([...shinyPicks]);
+  }
+  // The targets in the order they go in, steering started afresh for them
+  function shinyPicksSet(ids) {
+    shinyPicks = new Set(ids);
+    store.set('shinyPicks', ids);
     landRun = { n: -1, moves: 0 };
     cancelQueued();
     tick(true);

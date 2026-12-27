@@ -274,18 +274,19 @@
   // often behind on more. The bays' plan (ugPlanBays) searches the same way among the Pokémon its other bays leave.
   // Each team then starts from the floor you have opened that brings the most on average: each is played on the first
   // sample run, and the UG_TRY bringing the most there on the search's others too, by what each brings (ugValue). From
-  // there it plays all UG_SURE. A team's Pokémon go strongest first: the order hardly matters, as they fight one at a
-  // time. On a known seed (ugSeeded) each run is exact: a bay's search plays its threes on its own seed alone, by what
-  // each run brings (ugRun), taking any gain, for up to UG_XROUNDS rounds, all from the first floor; its team then plays
-  // each start floor you have opened, as do the UG_ALTS threes after it (how deep a team gets from a deeper start turns
-  // on the team: the floors there and who it meets), and the best of those plays each order it can go in from its best
-  // start (who leads each fight changes the run).
+  // there it plays all UG_SURE. On a known seed (ugSeeded) each run is exact: a bay's search plays its threes on its own
+  // seed alone, UG_XSEEDS new ones to begin with, by what each run brings (ugRun), taking any gain, for up to UG_XROUNDS
+  // rounds, all from the first floor; its team then plays each start floor you have opened, as do the UG_ALTS threes
+  // after it: how deep a three gets from another floor is nearly a new throw of the dice, so the more tries, the more
+  // the best brings. Of both, first how many on a run whose tunnel is known, then on a later one, worked out again once
+  // its is (ugDayPlan). A three goes in and is played strongest first (ugLead): another order gives another run only
+  // where two of its Pokémon are as fast as each other.
   const UG_CANDS = 10, UG_ONE = 3, UG_FLOOR = 0.6, UG_SEEDS = 12, UG_KEEP = 3, UG_ROUNDS = 3, UG_STEP = 0.01, UG_XROUNDS = 4;
-  const UG_NUMS = 3, UG_FINAL = 4, UG_TRY = 2, UG_SURE = 12, UG_ALTS = 3;
+  const UG_NUMS = 3, UG_FINAL = 4, UG_TRY = 2, UG_SURE = 12, UG_XSEEDS = [60, 12], UG_ALTS = [40, 3];
   // The simulations a search takes, about, and with a team's start floor, for the progress bar
   const UG_PICK = UG_SEEDS + 3 * UG_KEEP * (UG_NUMS - 1) + 2 * 3 * UG_CANDS + (UG_FINAL + UG_FINAL / 2) * UG_NUMS;
   const ugOne = (starts) => UG_PICK + starts.length - 1 + UG_TRY * (UG_NUMS - 1) + UG_SURE - UG_NUMS;
-  const ugOneX = (starts) => UG_SEEDS + UG_XROUNDS * 3 * UG_CANDS + (1 + UG_ALTS) * starts.length + 5;
+  const ugOneX = (starts, later) => UG_XSEEDS[later] + UG_XROUNDS * 3 * UG_CANDS + (1 + UG_ALTS[later]) * starts.length;
   let ugBest = null, ugJob = null;
   // The sample runs a team is played on: UG_SURE seeds of the panel's own for the game day, a search's first UG_NUMS.
   // While the server seeds expeditions the numbers ahead are no better (a seed is its secret, drawn as one leaves), and
@@ -357,39 +358,29 @@
     try { r = await ugPlay(team, NS.Underground.themeOf(themeKey), start, n, (job.eng ||= {})); } catch (e) { fault('expedition', e); }
     job.last = Date.now() - at;
     job.done++;
-    const floors = Math.max(0, Math.floor(+r?.floors || 0)), out = job.exact ? ugRun(r, floors, start, team.find((m) => m.lent)) : floors;
+    const floors = Math.max(0, Math.floor(+r?.floors || 0)), lent = team.find((m) => m.lent), out = job.exact ? ugRun(r, floors, start, lent) : floors;
+    // A three with a friend's Pokémon counts a common geode less, so it goes only where it brings that much more than yours
+    if (job.exact && lent) out.value -= UG_GEODE * (ugGeodeW()[0] || 1);
     memo.set(key, out);
     return out;
   }
   const ugMean = (list) => list.reduce((sum, v) => sum + v, 0) / Math.max(1, list.length);
-  // A three's run on a number from a start floor (known seeds), by the odds of the tunnels it may go to ([key, chance]
-  // each): what it brings, its floors and its geodes by tier, each on those odds; its loot when the
-  // tunnel is known (sum), and the most floors it gets in any (top). A three with a friend's Pokémon counts a common
-  // geode less, so it goes only where it brings that much more than yours
-  async function ugOn(mons, odds, start, n, job) {
-    const rs = [];
-    for (const [th] of odds) rs.push(await ugSim(mons, th, start, n, job));
-    const w = (f) => odds.reduce((s, [, p], i) => s + p * f(rs[i]), 0), toll = mons.some((m) => m.lent) ? UG_GEODE * (ugGeodeW()[0] || 1) : 0;
-    return { value: w((r) => r.value) - toll, floors: w((r) => r.floors), geodes: [0, 1, 2, 3, 4].map((t) => w((r) => r.sum.geodes[t])), sum: rs.length === 1 ? rs[0].sum : null, top: Math.max(...rs.map((r) => r.floors)) };
-  }
   function ugThrees(list) {
     const out = [];
     for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) for (let c = b + 1; c < list.length; c++) out.push([list[a], list[b], list[c]]);
     return out;
   }
-  // A three in each order it can go in, the given one first
-  const ugOrders = (list) => (list.length < 2 ? [list] : list.flatMap((m, i) => ugOrders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [m, ...rest])));
   // A three the game's team picker lets go together, as Game.holdsOne has it: no two of one Pokémon (a shiny one and a
   // plain one of a kind count apart) and no pair it keeps apart (Reshiram with Kyurem or White Kyurem, Zekrom with
   // Kyurem or Black Kyurem); and one a friend lends at most
   const ugCanGo = (ps) => ps.filter((p) => p.mon.lent).length < 2 && ps.every((p, i) => !NS.Game.holdsOne(ps.slice(0, i).map((q) => q.mon.uid), p.mon));
-  // th: a tunnel, or on known seeds the odds of those a run may go to ([key, chance] each), a three then counting by what
-  // it brings on those odds (ugOn). find: its top searched for at once (the bays' plan), else only on request (the day's).
-  async function ugTunnel(th, pool, starts, nums, job, find = true) {
-    const odds = Array.isArray(th) ? th : [[th, 1]], key = odds[0][0], exact = !!job.exact, power = (p) => p.power;
-    const score = (p) => p.power * odds.reduce((s, [t, w]) => s + w * p.fit[t], 0);
-    // On a known seed a three goes strongest first, as Apply puts it in, and counts by what its run brings
-    const lead = (ps) => (exact ? [...ps].sort((a, b) => b.power - a.power || (a.mon.uid < b.mon.uid ? -1 : 1)) : ps).map((p) => p.mon);
+  // A three in the order it goes in on a known seed, as Apply puts it in: strongest first
+  const ugLead = (ps) => [...ps].sort((a, b) => b.power - a.power || (a.mon.uid < b.mon.uid ? -1 : 1)).map((p) => p.mon);
+  // find: its top searched for at once (the bays' plan), else only on request (the day's). later: 1 for a later run of
+  // the day's, its tunnel not known yet.
+  async function ugTunnel(th, pool, starts, nums, job, find = true, later = 0) {
+    const exact = !!job.exact, power = (p) => p.power, score = (p) => p.power * p.fit[th];
+    const lead = exact ? ugLead : (ps) => ps.map((p) => p.mon);
     // Each three's floors by sample run, by its uids; and the threes searches found, which later searches start from
     const played = new Map(), found = [];
     const three = (ps) => {
@@ -397,7 +388,7 @@
       if (!played.has(key)) played.set(key, { ps, by: new Map() });
       return played.get(key);
     };
-    const on = async (x, n) => { if (!x.by.has(n)) x.by.set(n, exact ? (await ugOn(lead(x.ps), odds, 1, n, job)).value : await ugSim(lead(x.ps), key, 1, n, job)); return x.by.get(n); };
+    const on = async (x, n) => { if (!x.by.has(n)) { const r = await ugSim(lead(x.ps), th, 1, n, job); x.by.set(n, exact ? r.value : r); } return x.by.get(n); };
     const mean = (x, ns) => ugMean(ns.map((n) => x.by.get(n)));
     // Of some threes, the UG_KEEP deepest on the first of some sample runs, played on the others too: the deepest on
     // average, of two as deep the deeper on the first
@@ -426,13 +417,13 @@
       // Besides your candidates, the strongest here of those friends lend
       const cands = ugField([...new Set([...top(free, power), ...top(free.filter((p) => p.power >= floor), score), ...top(left.filter((p) => p.mon.lent), score)])]);
       // It starts from the threes found before and those already played on the first sample run that these Pokémon
-      // make, and the UG_SEEDS new threes of the candidates strongest by either measure
+      // make, and the UG_SEEDS new threes of the candidates strongest by either measure (UG_XSEEDS on a known seed)
       const seeds = [...new Set([...found, ...played.values()])].filter((x) => x.ps.every((p) => !taken.has(p.mon.uid)) && (found.includes(x) || x.by.has(ns[0])));
       const seen = new Set(seeds), all = ugThrees(cands).filter(ugCanGo);
       const byScore = [...all].sort((a, b) => sum(score)(b) - sum(score)(a)), byPower = [...all].sort((a, b) => sum(power)(b) - sum(power)(a));
-      for (let i = 0, fresh = 0; fresh < UG_SEEDS && i < all.length; i++) {
+      for (let i = 0, fresh = 0, most = exact ? UG_XSEEDS[later] : UG_SEEDS; fresh < most && i < all.length; i++) {
         for (const ps of [byScore[i], byPower[i]]) {
-          const x = fresh < UG_SEEDS && three(ps);
+          const x = fresh < most && three(ps);
           if (x && !seen.has(x)) { seen.add(x); seeds.push(x); fresh++; }
         }
       }
@@ -462,7 +453,7 @@
       // With the runs it was played on, the first ones: its start floor plays the rest; on a known seed with the UG_ALTS
       // threes of the Pokémon free that bring the most after it
       const out = (x) => ({ ps: [...x.ps].sort((a, b) => b.power - a.power), at: nums.filter((n) => x.by.has(n)).map((n) => x.by.get(n)) });
-      const alts = exact && cur ? [...played.values()].filter((x) => x !== cur && x.by.has(nums[0]) && x.ps.every((p) => !taken.has(p.mon.uid))).sort((a, b) => b.by.get(nums[0]) - a.by.get(nums[0])).slice(0, UG_ALTS) : [];
+      const alts = exact && cur ? [...played.values()].filter((x) => x !== cur && x.by.has(nums[0]) && x.ps.every((p) => !taken.has(p.mon.uid))).sort((a, b) => b.by.get(nums[0]) - a.by.get(nums[0])).slice(0, UG_ALTS[later]) : [];
       return cur && { ...out(cur), alts: alts.map(out) };
     };
     // A three found, from the start floor you have opened bringing the most on average on the search's runs, then
@@ -477,38 +468,34 @@
       best.gain = gain(1, best.at);
       const tried = [];
       for (const s of starts.slice(1)) {
-        const r = await ugSim(mons, key, s, look[0], job);
+        const r = await ugSim(mons, th, s, look[0], job);
         if (r < s) break;   // it falls on the floor it starts on: deeper starts are no better
         tried.push({ start: s, at: [r], gain: gain(s, [r]) });
       }
       tried.sort((a, b) => ugValue(b.gain) - ugValue(a.gain));
       for (const c of tried.slice(0, UG_TRY)) {
-        for (const n of look.slice(1)) c.at.push(await ugSim(mons, key, c.start, n, job));
+        for (const n of look.slice(1)) c.at.push(await ugSim(mons, th, c.start, n, job));
         c.gain = gain(c.start, c.at);
         if (ugValue(c.gain) > ugValue(best.gain)) best = c;
       }
       const at = best.start === 1 ? [...x.at] : [...best.at];
-      for (const n of nums.slice(at.length)) at.push(await ugSim(mons, key, best.start, n, job));
+      for (const n of nums.slice(at.length)) at.push(await ugSim(mons, th, best.start, n, job));
       return { mons, start: best.start, nums, at, floors: Math.round(ugMean(at)), value: ugValue(gain(best.start, at)) };
     };
-    // On a known seed: the three, and the others its search found (pick), from each start floor you have opened while
-    // it gets past the floor it starts on (in a tunnel it may go to), then the best of those in each other order from
-    // its best start; the run bringing the most (ugRun, on the odds) is the team's, in its order, with its geodes by tier
-    // and how long it takes on those odds
+    // On a known seed: the three, and the others its search found (pick), from each start floor you have opened while it
+    // gets past the floor it starts on; the run bringing the most (ugRun) is the team's, with its loot
     const teamExact = async (x) => {
       const n = nums[0];
       let best = null;
-      const play = async (mons, s) => { const r = await ugOn(mons, odds, s, n, job); if (!best || r.value > best.r.value) best = { mons, start: s, r }; return r; };
       for (const y of [x, ...(x.alts || [])]) {
-        const first = lead(y.ps);
-        for (const s of starts) {
-          const r = await play(first, s);
-          if (s > 1 && r.top < s) break;   // it falls on the floor it starts on: deeper starts are no better
+        const mons = lead(y.ps);
+        for (const start of starts) {
+          const r = await ugSim(mons, th, start, n, job);
+          if (!best || r.value > best.value) best = { mons, start, nums: [n], at: [r.floors], ...r };
+          if (start > 1 && r.floors < start) break;   // it falls on the floor it starts on: deeper starts are no better
         }
       }
-      for (const mons of ugOrders(best.mons).slice(1)) await play(mons, best.start);
-      const r = best.r, floors = Math.round(r.floors);
-      return { mons: best.mons, start: best.start, nums: [n], at: [floors], floors, value: r.value, sum: r.sum, geodes: r.geodes };
+      return best;
     };
     const settle = exact ? teamExact : team;
     if (!find) return { top: null, pick, team: settle };

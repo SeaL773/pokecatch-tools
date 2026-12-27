@@ -28,8 +28,8 @@
 #cc-panel :is(.cc-radd,.cc-dexforms,.cc-ptog,.cc-chip){--e:var(--ring);border:1px solid var(--e);border-radius:2px;background:var(--cc-fill);box-shadow:inset 0 0 0 1px var(--e),inset 0 3px var(--cc-hi),inset 0 -3px var(--cc-lo)}
 #cc-panel :is(.cc-radd,.cc-dexforms,.cc-ptog,.cc-chip):hover:not(:disabled){--cc-fill:#363b4d;--cc-hi:#4b5065}
 #cc-panel :is(.cc-radd,.cc-dexforms,.cc-ptog,.cc-chip):active:not(:disabled){--cc-fill:#1a1e2e;--cc-hi:transparent;--cc-lo:transparent;translate:0 1px}
-#cc-panel :is(.cc-radd.cc-in,.cc-dexforms.cc-on,.cc-dexforms:has(input:checked),.cc-ptog.cc-on,.cc-chip.cc-on){--e:var(--gold5);--cc-hi:transparent;--cc-lo:transparent;background:rgba(246,196,69,.08);color:var(--acc)}
-#cc-panel :is(.cc-radd.cc-in,.cc-dexforms.cc-on,.cc-dexforms:has(input:checked),.cc-ptog.cc-on,.cc-chip.cc-on):hover:not(:disabled){--e:var(--acc);background:rgba(246,196,69,.14)}
+#cc-panel :is(.cc-radd.cc-in,.cc-dexforms.cc-on,.cc-dexforms:has(input:checked),.cc-ptog.cc-on){--e:var(--gold5);--cc-hi:transparent;--cc-lo:transparent;background:rgba(246,196,69,.08);color:var(--acc)}
+#cc-panel :is(.cc-radd.cc-in,.cc-dexforms.cc-on,.cc-dexforms:has(input:checked),.cc-ptog.cc-on):hover:not(:disabled){--e:var(--acc);background:rgba(246,196,69,.14)}
 /* The room between things, in steps of 4px: 4 between rows, tiles and lines that belong together; 8 between controls and
    under a title; --gap around a card, inside it and at the panel's sides: 12, on a phone 8 */
 #cc-panel.cc-open{display:flex}
@@ -251,6 +251,8 @@
 #cc-panel .cc-qi.cc-dragging{--e:var(--line2);position:relative;z-index:2;background:var(--card);box-shadow:inset 0 0 0 1px var(--e),0 4px rgba(0,0,0,.5)}
 #cc-panel .cc-qi.cc-before{box-shadow:inset 0 2px var(--acc)}
 #cc-panel .cc-qi.cc-after{box-shadow:inset 0 -2px var(--acc)}
+#cc-panel .cc-qi.cc-left{box-shadow:inset 2px 0 var(--acc)}
+#cc-panel .cc-qi.cc-right{box-shadow:inset -2px 0 var(--acc)}
 #cc-panel .cc-grip{align-self:stretch;padding:0;border:0;border-radius:2px;background:none;display:flex;align-items:center;justify-content:center;color:var(--faint);cursor:grab;-webkit-user-select:none;user-select:none;touch-action:none}
 #cc-panel .cc-qi[data-qi]{grid-template-columns:18px var(--pic) minmax(0,1fr) auto;gap:6px;padding-right:4px}
 @media (pointer:coarse){#cc-panel .cc-qi[data-qi]{grid-template-columns:32px var(--pic) minmax(0,1fr) auto}}
@@ -357,8 +359,7 @@
 #cc-panel .cc-chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #cc-panel .cc-chip{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 8px 0 4px;color:var(--text);cursor:pointer}
 #cc-panel .cc-chip:has(>.cc-sp){height:40px;padding-left:8px}
-#cc-panel .cc-chip:not(.cc-add)>.cc-ico{color:var(--faint)}
-#cc-panel .cc-chip.cc-add{padding:0 12px 0 9px}
+#cc-panel .cc-chip>.cc-ico{color:var(--faint)}
 #cc-panel .cc-chip-n{display:inline-grid;place-items:center;min-width:16px;height:16px;margin-left:3px;border-radius:2px;background:var(--line2);font:var(--quiet);line-height:16px}
 #cc-panel .cc-rk{display:inline-flex;align-items:center;gap:2px;height:16px;padding:0 6px 0 4px;border-radius:2px;background:rgba(246,196,69,.15);color:var(--acc);font:var(--quiet);line-height:14px}
 #cc-panel .cc-rk.cc-rare{padding:0 6px;background:rgba(168,85,247,.2);color:#c084fc}
@@ -428,8 +429,15 @@
 #cc-panel .cc-hero{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
 #cc-panel .cc-hero>span{color:var(--soft)}
 #cc-panel .cc-shsteer{margin-top:12px}
-#cc-panel .cc-shtargets{align-items:center;margin-top:8px}
-#cc-panel .cc-shtargets>span{margin-right:4px;color:var(--dim)}
+/* The shiny targets: two columns, more on a wider panel, one on a narrow phone. The line that marks where a dragged one goes shows through it */
+#cc-panel .cc-shtargets{margin-top:12px}
+#cc-panel .cc-shthead{display:flex;align-items:center;justify-content:space-between;color:var(--dim)}
+#cc-panel .cc-shpicks{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));margin-top:8px}
+#cc-panel .cc-shpicks>.cc-qi{grid-template-columns:var(--pic) minmax(0,1fr) auto;gap:4px;min-height:40px;padding:0 0 0 4px}
+#cc-panel .cc-shpicks>.cc-qi:has(>.cc-grip){grid-template-columns:20px var(--pic) minmax(0,1fr) auto}
+#cc-panel .cc-shpicks>.cc-qi>b{overflow:hidden;font:var(--name);text-overflow:ellipsis;white-space:nowrap}
+#cc-panel .cc-shpicks .cc-chip-n{margin:0;color:var(--soft)}
+#cc-panel .cc-shpicks>.cc-dragging{opacity:.8}
 /* A shiny ahead in one line: how far, its berry and when to eat it, its pick; dimmed when nothing in reach is caught */
 #cc-panel .cc-shlist{display:grid;grid-template-columns:minmax(96px,auto) 20px minmax(60px,1fr) auto;column-gap:8px}
 #cc-panel .cc-qi.cc-shrow{grid-column:1/-1;grid-template-columns:minmax(96px,auto) 20px minmax(60px,1fr) auto;grid-template-columns:subgrid;gap:8px;min-height:32px;padding:3px 12px}
@@ -612,8 +620,9 @@
 #cc-panel .cc-btviews>.cc-seg{flex:1;min-width:0}
 #cc-panel .cc-btviews>.cc-seg button{padding:0 4px}
 #cc-panel .cc-btviews>.cc-help{margin:0}
-#cc-panel .cc-btname .cc-bttype{height:16px;vertical-align:top}
-#cc-panel .cc-bttype .type{display:inline-block;min-width:0;margin:0;vertical-align:1px;line-height:15px}
+/* The game's type badge is taller than the line, which shows as much more above and below for it */
+#cc-panel .cc-btname .cc-line:has(.cc-bttype),#cc-panel .cc-bit:has(.cc-bttype){height:20px;margin:-2px 0;padding:2px 0}
+#cc-panel .cc-bttype .type{display:inline-block;min-width:0;margin:-1px 0;padding:1px 6px;vertical-align:top;font:var(--words);line-height:16px}
 #cc-panel .cc-btball{display:inline-flex;align-items:center;gap:2px;vertical-align:bottom}
 #cc-panel .cc-btball img,#cc-panel .cc-btic{width:20px;height:20px;margin:-2px 0;object-fit:none}
 #cc-panel .cc-btic{vertical-align:-5px}
@@ -989,6 +998,8 @@
 #cc-panel .cc-btviews>.cc-help::after{right:-2px}
 #cc-panel .cc-num,#cc-panel .cc-ptog,#cc-panel .cc-pqty,#cc-panel .cc-prow>.cc-radd,#cc-panel .cc-label .cc-podds,#cc-panel .cc-ugact>.cc-radd{height:32px}
 #cc-panel .cc-qi .cc-qadd{width:32px;height:32px}
+#cc-panel .cc-shpicks .cc-grip{position:relative}
+#cc-panel .cc-shpicks .cc-grip::after{content:"";position:absolute;inset:0 -8px 0 -4px}
 #cc-panel .cc-end>.cc-own{width:32px}
 #cc-panel .cc-dexrow .cc-every:last-child{margin-right:40px}
 #cc-panel .cc-renew>button{flex-basis:34px;height:34px}

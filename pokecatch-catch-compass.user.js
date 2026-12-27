@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.6
-// @builds       6.16.6 4683d5b759
+// @version      6.16.7
+// @builds       6.16.7 4683d5b759
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '4683d5b759';
-  const VERSION = '6.16.6';
+  const VERSION = '6.16.7';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -798,7 +798,7 @@
         stones: '游戏里的每块超级石，上方切换普通/异色，可以搜索，并按地区、获得状态和获得途径筛选；地区按它的宝可梦算。拿到过的有绿色的球；灰字是怎么拿到，点一行看全部途径。\n还没拿到的，名字下面先写这一种（普通或异色）还差多少：超级团体战从现在数起第几场打赢就掉，野生掉落还要赢几场，括号里是团体战什么时候出现。团体战每章一场，不定时出现，每次一小时，那一小时里有雾莲果生效就多留一小时；有的还要特定天气，要下雨或下雪的，当地自然下雨、下雪时也会出现；连着的几小时算同一场。Boss 有时是异色，拿到普通石后就一直是异色；打赢异色 Boss 才掉异色石。团体战输了也算一场，会掉的那一场输了就错过了，要等后面的。连续赢了很多场都没掉，之后每赢一场掉率都会提高一点。场数记在存档里，这次打不完，下次出现接着算。野生的成群出现时，每只各算一次掉落机会，所以还要赢的场数是平均值。\n野生掉落或章节超级团体战给的，可以加入追捕页的队列；卡洛斯联盟前加入的，等打完联盟才开始。\n拿到了还没用掉的（筛选「待使用」），再下一行是谁能用它，按游戏自己的规则：同色（升过阶的也行），不在培育屋、地下大洞穴或交换中。有能超级进化的，写等级最高的那只；只是暂时不在，写它在哪里；已经有这只超级宝可梦（同色），这块就用不上；一只都没有，写还需要哪一只：普通石可以把它（或它的低阶）加入队列，但已有这种宝可梦时队列不会再抓；异色石点「+」，把这只宝可梦设为异色页的目标。',
         shNext: '每场野生战斗都有编号，编号决定这一场是不是异色、球能不能抓住。战斗打到一半重开或换章，编号不算用掉。',
         shList: '没有果子图标的，到那一场就是异色；有图标的，要那种果子生效才是，旁边写着什么时候用。变暗的在能安排到的地方都抓不到。右边是这一场选定的宝可梦。',
-        shTargets: '下一只异色快到时，排在前面的目标优先。下面还可以给某一场单独选一只。添加时打开搜索框右边的「形态」，也能搜到其他形态（比如洛托姆的各种形态）。',
+        shTargets: '下一只异色快到时，排在前面的目标优先，拖动编号可以调整先后。下面还可以给某一场单独选一只。添加时打开搜索框右边的「形态」，也能搜到其他形态（比如洛托姆的各种形态）。',
         shOpts: '选定一只，这一场异色就只为它安排，之后再按目标来。\n推荐的在前：异色目标、攻略推荐（奖牌上是攻略名次）、游戏标「稀有」的、野外很难遇到的（「难遇」：哪里都只占不到 5% 的遭遇，悬停看最多占多少）、特殊形态，和能超级进化的宝可梦（Mega 标志：悬停看能变成哪只超级宝可梦，要先进化的也写明）。已有异色的（标着「已有」，同一进化链的也算）排在没有的后面。\n其他：这一场还能是的，都在「其他」下面。\n地区：只看计入这个地区异色图鉴的，不计入的只在「全部」里。只筛选这里的列表，异色定位照常。\n没写条件的现在就能落到；带时段、天气或潮汐图标的，要等到那个时候。选定这样一只再打开「等条件再抓」，会先去联盟挂机，不用掉场次，到时再回来抓。\n「出现」后的百分比：这一场异色是这个形态的机会（每次重开重新抽）。列出的都抓得住。\n第二行开头的地区：这只异色计入哪个地区的异色图鉴（地区形态算它原本的物种）。金色是那里还没有它，抓到能多收一只；灰色是已经有了，或者不计入（传说、幻之宝可梦和交换任务的宝可梦）。悬停看那个地区收集了多少。\n果子图标：要先吃这种果子，灰色表示不会替你吃。樱子果、墨莓果、蕉香果、谜芝果改变出现哪只，不改变是不是异色；包里有的，才会列出吃了它才遇到的宝可梦。',
         eggs: '根据存档推算孵化器里的蛋、下一颗蛋和之后的蛋。之后的蛋用档位的颜色标出怎样才是异色，按现在的亲代和靛莓果就是异色的会显示成异色。每颗新蛋用掉一次靛莓果加成，所以「喂果」的蛋等它成为下一颗时喂 1 颗就够。',
         twEggs: '每颗蛋孵出哪只异色已经定好，按打开顺序列出。得到新的异色后可能会变。',
@@ -810,8 +810,8 @@
         ugFossil: '复活的化石是不是异色，由存档里的化石计数事先定好，所以能算出往后第几只是异色。',
         ugGeode: '晶洞开出哪颗宝石，由存档里这一档已开的数量事先定好，所以能列出接下来每一颗。宝石从你拥有的宝可梦的属性里抽，抓到新属性后可能会变。金框比晶洞高一档，蓝框还会掉超级进化石。亮着的是手上的晶洞现在开就会得到的，变淡的要等再拿到晶洞。',
         ugLog: '每次派遣走了哪几层、几点出发、带回多少晶洞，点「+N」看队伍的名字和其他东西；日期下面是这一天的合计。至尊晶洞开出的超级石算在打开的那天。较早的记录只有晶洞。',
-        ugPlan: '用照搬游戏代码的模拟（不存档）为每个栏位的下一条通道找出要派的队伍，同一只宝可梦不会派两次。灰色的现在派不出去，鼠标移上去看原因。\n每一次掉什么由编号定好，所以派哪几个栏位、按什么顺序派也一起挑好了：按编号顺序派，并用「应用」设好队伍顺序和出发层，结果才准。\n还会把今天剩下的每一次都排上：一轮派完，等所有栏位都回来再派下一轮，那时每条通道都已知道，重新计算就能挑出最合适的搭配。后面几轮的通道出发时才抽，就按游戏的抽法算出每条通道的机会，按期望安排队伍（晶洞按宝石的碎片标价算，不按分解所得算，传说和至尊另加），强队留给能多拿的那一次。\n每队最多带 1 只好友能借的，下面写着好友的名字：还是优先用自己的，能多带回一个晶洞以上才借。点「应用」才会借，派出后它当天不能再借。',
-        battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍；队伍里有向好友借的宝可梦，也算在内。传说区域、精英、超级团体战和精英联盟，自己的赢不满时还会看好友现在能借的 1 只：明显更好才用，点「应用」才会借。团体战还会从好友能借给你的宝可梦里挑最多 4 只，空位由训练家补上；借来的一开打，当天就不能再借。「应用」像在游戏里选队一样换上它，道馆和游荡神兽换的是主队伍，点「还原原来的队伍」就换回来。有了结果后，名字旁的圆箭头是重新计算。胜率上面是赢的局数和模拟的局数，下面是赢一场的用时（按现在的游戏速度；团体战是打倒首领的回合数），胜率一样时选赢得更快的；写着「差不多」的，不比现在的队伍明显更好。「当前」是游戏现在会派上场的队伍，变灰的按规则不能上。一局都赢不了时，还会写出打得最远的一队，点「怎么练」就找练哪几只能赢。天气和昼夜会影响伤害，卡片上写着胜率按哪种算，变了会提示重新计算。传说区域的天气跟着你进去时所在的章节走；没进去时，按点「计算」那一刻所在的章节算。传说超级团体战在游戏预告下一场后就会列出，按开放时计算；卡片上可以点选要算的阶（捕获、精英 I 到 V、✦），打过的带 ✓。还没抓到的游荡神兽也列在「传说」里：在它现在所在的章节、它带来的天气下，队伍满血时遇到它来算，路上的对战不算在内。传说区域、章节的超级团体战和阿尔宙斯的捕获战要反复打：首领的血量不随上场的数量变，每只宝可梦都要轮流出手，弱的那只只会拖慢，所以推荐的队伍可能不满 6 只。打过的图也一样，挑又稳又快的队伍：全部打通后，「开荒」列出三张适合挂机的图，进入任意一张图后也会列出那张图。传说区域、游荡神兽、精英和超级团体战还会试禁用招式（只留能让对手中毒、灼伤或麻痹的招式），明显更好、另测 120 场仍然更好才列出，胜率按那 120 场算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。对战塔会试让等阶 II 及以下的宝可梦攻击招式只用能让对手中毒或灼伤的，同样的局数平均高 1 层以上才列出；对战塔每一局按开始时的禁用打到底，所以新的一局开始前「应用禁用」，开始后就可以「还原禁用」。追捕队列换队时不设禁用。',
+        ugPlan: '用照搬游戏代码的模拟（不存档）为每个栏位的下一条通道找出要派的队伍，同一只宝可梦不会派两次。灰色的现在派不出去，鼠标移上去看原因。\n每一次掉什么由编号定好，所以派哪几个栏位、按什么顺序派也一起挑好了：按编号顺序派，并用「应用」设好队伍顺序和出发层，结果才准。\n还会把今天剩下的每一次都排上：一轮派完，等所有栏位都回来再派下一轮，那时每条通道都已知道，重新计算就能挑出最合适的搭配。后面几轮的通道出发时才抽，先各按一条最可能的通道留好队伍，层数按每条通道的机会估算（晶洞按宝石的碎片标价算，不按分解所得算，传说和至尊另加），强队留给能多拿的那一次。\n每队最多带 1 只好友能借的，下面写着好友的名字：还是优先用自己的，能多带回一个晶洞以上才借。点「应用」才会借，派出后它当天不能再借。',
+        battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍；队伍里有向好友借的宝可梦，也算在内。传说区域、精英、超级团体战和精英联盟，自己的赢不满时还会看好友现在能借的 1 只：明显更好才用，点「应用」才会借。团体战还会从好友能借给你的宝可梦里挑最多 4 只，空位由训练家补上；借来的一开打，当天就不能再借。「应用」像在游戏里选队一样换上它，道馆和游荡神兽换的是主队伍，点「还原原来的队伍」就换回来。有了结果后，名字旁的圆箭头是重新计算。胜率上面是赢的局数和模拟的局数，下面是赢一场的用时（按现在的游戏速度；团体战是打倒首领的回合数），胜率一样时选赢得更快的；写着「差不多」的，不比现在的队伍明显更好。「当前」是游戏现在会派上场的队伍，变灰的按规则不能上。一局都赢不了时，还会写出打得最远的一队，点「怎么练」就找练哪几只能赢。天气和昼夜会影响伤害，卡片上写着胜率按哪种算，变了会提示重新计算。传说区域的天气跟着你进去时所在的章节走；没进去时，按点「计算」那一刻所在的章节算。章节的超级团体战只列出还有超级石没拿到的。传说超级团体战在游戏预告下一场后就会列出，按开放时计算；卡片上可以点选要算的阶（捕获、精英 I 到 V、✦），打过的带 ✓。还没抓到的游荡神兽也列在「传说」里：在它现在所在的章节、它带来的天气下，队伍满血时遇到它来算，路上的对战不算在内。传说区域、章节的超级团体战和阿尔宙斯的捕获战要反复打：首领的血量不随上场的数量变，每只宝可梦都要轮流出手，弱的那只只会拖慢，所以推荐的队伍可能不满 6 只。打过的图也一样，挑又稳又快的队伍：全部打通后，「开荒」列出三张适合挂机的图，进入任意一张图后也会列出那张图。传说区域、游荡神兽、精英和超级团体战还会试禁用招式（只留能让对手中毒、灼伤或麻痹的招式），明显更好、另测 120 场仍然更好才列出，胜率按那 120 场算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。对战塔会试让等阶 II 及以下的宝可梦攻击招式只用能让对手中毒或灼伤的，同样的局数平均高 1 层以上才列出；对战塔每一局按开始时的禁用打到底，所以新的一局开始前「应用禁用」，开始后就可以「还原禁用」。追捕队列换队时不设禁用。',
       },
     },
     en: {
@@ -1208,7 +1208,7 @@
         stones: 'Every Mega Stone in the game, normal or shiny (the switch at the top), with a search and filters for region, status and way; the region is its Pokémon’s. A green ball marks the ones found; the grey text says how to get it, and a click on a row shows every way.\nFor one not found yet, the line under its name says which fight from now drops that kind in its Mega Raid, if you win it, and the wins still to go where wild Pokémon drop it, with when the raid comes up in brackets. There is one raid per chapter; it comes up now and then for an hour, and stays the next hour too if a Rowap Berry works at any time in it. Some need a given weather; those that need rain or snow also come up whenever it rains or snows there. Hours in a row are one raid. Its boss is sometimes shiny, and always once the normal stone is found; only a shiny boss drops the shiny stone. A raid fight counts even when lost: lose the one that would drop the stone and you wait for a later one. After a long run of wins without the stone, each further win raises its chance a little. The count is kept in your save: a raid not finished in time goes on from there the next time it comes up. In a Horde, each wild Pokémon has its own chance to drop the stone, so the wins still to go are an average.\nOne that wild Pokémon drop or a chapter’s Mega Raid gives can be added to the Hunt tab’s queue; added before the Kalos League, it starts once the League is won.\nFor one found and not used yet (the Unused status), the next line says who can take it, by the game’s own rules: its colour, ranked or not, not at the Daycare, out in the Underground or in a trade. Of those that can Mega Evolve now, the highest level; else one only away for now, and where; with that Mega of that colour owned already, the stone has no use; with none at all, the one still needed: for a normal stone it (or its lower form) can be queued, though not while you hold that species, which the queue counts as done; for a shiny stone, + makes that Pokémon a target on the Shiny tab.',
         shNext: 'Every wild battle gets a number, and the number decides whether it is shiny and whether the ball holds. Leaving mid-battle doesn’t use the number up.',
         shList: 'No berry icon: shiny as it is. With one: shiny only while that berry works, and the row says when to eat it. Dimmed: nothing in reach would be caught. On the right: the Pokémon picked for that battle.',
-        shTargets: 'When a shiny is near, earlier targets go first. Below, you can also pick one for a single battle. To add another form (Rotom’s, say), turn on Forms beside the search.',
+        shTargets: 'When a shiny is near, earlier targets go first; drag a number to move its target. Below, you can also pick one for a single battle. To add another form (Rotom’s, say), turn on Forms beside the search.',
         shOpts: 'Pick one, and that shiny is steered for it alone; then your targets take over again.\nWorth catching first: your shiny targets, guide picks (the medal is the guide rank), Pokémon the game ranks Rare, those the wild rarely gives (Scarce: under 5% of encounters wherever met; hover it for the most), special forms, and those that Mega Evolve, as they are or once evolved (the Mega symbol: hover it for which Mega). Shinies you already own (marked owned, family included) come after those you don’t.\nOthers: everything else this battle can be.\nRegions: only the shinies that count in that region’s Shiny Pokédex; those that count in none show under All. This filters the list alone; steering goes on as before.\nA row with no condition can be landed now; one with a time, weather or tide icon needs that condition first. Pick one of those and turn on Wait for its time, and steering idles in a League meanwhile, using up no battles, then comes back for it.\nThe chance after the name: how likely the shiny shows as that form (redrawn on each restart). Every row listed is caught.\nThe region starting the second line: the Shiny Pokédex this shiny counts in (a regional form counts as its species). Gold while that Shiny Pokédex lacks it, so catching it adds one; grey once it has it, or when it counts in none (legendaries, mythicals and trade-quest Pokémon). Hover it for that region’s count.\nA berry icon means eat that berry first; greyed, it won’t be eaten for you. Cheri, Bluk, Nanab and Enigma Berries change which Pokémon appears, not whether it’s shiny; a Pokémon only one of them brings is listed while that berry is in your bag.',
         eggs: 'The eggs in the incubator, the next egg and those after it, worked out from your save. Those after it carry the colour of the tier that makes them shiny, and show shiny when the parents and Belue charges in place already do. Each new egg uses up one Belue charge, so for a Berry egg one berry fed once it is the next egg is enough.',
         twEggs: 'Each egg’s shiny is already decided; listed in the order you open them. A new shiny can change them.',
@@ -1220,8 +1220,8 @@
         ugFossil: 'Whether a revived fossil is shiny is fixed in advance by the fossil count in your save, so the next shiny is known.',
         ugGeode: 'Which gem a geode gives is fixed in advance by how many of that kind you have opened, so each one to come is listed. Gems are drawn from the types of the Pokémon you own, so a new type caught can change them. Gold: a tier above its geode; blue: a Mega Stone too. Bright: what the geodes you hold give now; faded: what later ones will.',
         ugLog: 'The floors each expedition went, when it left and the geodes it brought back (+N shows its team’s names and the rest), with the day’s total under the date. A Mega Stone from a Supreme Geode counts on the day you open it. Older runs only have their geodes.',
-        ugPlan: 'Uses a port of the game’s own simulation (nothing saved) to find the team each bay sends to its next tunnel, no Pokémon going twice. Faded ones cannot go now: hover for why.\nWhat a run brings is fixed by its number, so it also picks which bays send and in what order: send in the numbered order, with Apply setting the team order and start floor, for these results.\nIt also plans every run left today, round by round: once a round is sent, wait till every bay is back before sending the next, so every tunnel is known by then and working it out again finds the best match. The later rounds’ tunnels are drawn as the bays leave, so by how the game draws them each tunnel’s chance is worked out, and the teams are set to bring the most on those odds (each geode by its gem’s price in shards, not what breaking it gives, with extra for legendary and Supreme ones), a strong team waiting for the run it brings the most on.\nA team may take one your friends can lend, the friend’s name under it: your own come first, and it goes only where it brings a geode more. It is borrowed only once you press Apply, and cannot be borrowed again that day once sent.',
-        battle: 'Calc simulates the fight on a copy of your save and finds the best team in your PC, with a friend’s Pokémon the team has borrowed. In a legend zone, Elite, Mega Raid or Elite League your own do not win every time, it also weighs one your friends can lend now: used only where it clearly does better, and borrowed only once you press Apply. For a raid it also picks up to 4 of those your friends can lend, trainers taking the places left; once the raid starts, the borrowed are used up for the day. Apply puts it in as the game’s team picker does; for a gym or a roaming legendary, as your main team, and Put team back undoes that. Once there is a result, the round arrow beside the name works it out again. Above each chance are the runs won and played; under it, the time a win takes (at the game speed set; for a raid, the turns to bring the boss down). Of teams winning as often the faster is picked; About the same marks one not clearly better than the team you have. Now is the team the game sends in now, those its rules leave out greyed. When no team wins a run, the one that gets furthest is shown as Closest, and Train looks for which of yours to train to win. Weather and night change some damage: a card says which its chance was worked out for, and when that has changed. A legend’s zone has the weather of the chapter you go in from; until you are in it, it is worked out for the chapter you are in as you press the button. The Legendary Mega Raid is listed once the game names the next one, worked out as when it opens; its card picks the step to work out (Capture, Elite I to V, ✦), those beaten ticked. The roaming legendaries still free are under Legends too: each met by a team at full health in the chapter it is in, in the weather it brings, the fights on the way there left out. Legend zones, the chapters’ Mega Raids and Arceus’s capture fight are played again and again: the boss has the same health however many come and each Pokémon takes its turn, so a much weaker one only slows the win, and the best team may be short of six. A chapter beaten already goes the same way, the surest and fastest team picked: with everything beaten, Gyms lists three to play again and again, and any other once you enter it. For legend zones, roaming legendaries, Elite and Mega Raids it also tries banning moves (keeping only those that can poison, burn or paralyse the foe) and lists the bans when they clearly help and still do on 120 other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). For the Battle Tower it tries cutting the damaging moves of Pokémon of rank II or below to those that can poison or burn, listed when the same runs go a floor higher on average; a Tower run keeps the bans its Pokémon held as it started, to its end, so Apply bans before a run starts, and once it has you can Put back. The hunt queue puts teams in without bans.',
+        ugPlan: 'Uses a port of the game’s own simulation (nothing saved) to find the team each bay sends to its next tunnel, no Pokémon going twice. Faded ones cannot go now: hover for why.\nWhat a run brings is fixed by its number, so it also picks which bays send and in what order: send in the numbered order, with Apply setting the team order and start floor, for these results.\nIt also plans every run left today, round by round: once a round is sent, wait till every bay is back before sending the next, so every tunnel is known by then and working it out again finds the best match. The later rounds’ tunnels are drawn as the bays leave, so until then each run’s team is set for one of the likeliest, its floors an estimate over every tunnel it may draw (each geode counts by its gem’s price in shards, not what breaking it gives, with extra for legendary and Supreme ones), a strong team waiting for the run it brings the most on.\nA team may take one your friends can lend, the friend’s name under it: your own come first, and it goes only where it brings a geode more. It is borrowed only once you press Apply, and cannot be borrowed again that day once sent.',
+        battle: 'Calc simulates the fight on a copy of your save and finds the best team in your PC, with a friend’s Pokémon the team has borrowed. In a legend zone, Elite, Mega Raid or Elite League your own do not win every time, it also weighs one your friends can lend now: used only where it clearly does better, and borrowed only once you press Apply. For a raid it also picks up to 4 of those your friends can lend, trainers taking the places left; once the raid starts, the borrowed are used up for the day. Apply puts it in as the game’s team picker does; for a gym or a roaming legendary, as your main team, and Put team back undoes that. Once there is a result, the round arrow beside the name works it out again. Above each chance are the runs won and played; under it, the time a win takes (at the game speed set; for a raid, the turns to bring the boss down). Of teams winning as often the faster is picked; About the same marks one not clearly better than the team you have. Now is the team the game sends in now, those its rules leave out greyed. When no team wins a run, the one that gets furthest is shown as Closest, and Train looks for which of yours to train to win. Weather and night change some damage: a card says which its chance was worked out for, and when that has changed. A legend’s zone has the weather of the chapter you go in from; until you are in it, it is worked out for the chapter you are in as you press the button. A chapter’s Mega Raid is listed until you have both its Mega Stones. The Legendary Mega Raid is listed once the game names the next one, worked out as when it opens; its card picks the step to work out (Capture, Elite I to V, ✦), those beaten ticked. The roaming legendaries still free are under Legends too: each met by a team at full health in the chapter it is in, in the weather it brings, the fights on the way there left out. Legend zones, the chapters’ Mega Raids and Arceus’s capture fight are played again and again: the boss has the same health however many come and each Pokémon takes its turn, so a much weaker one only slows the win, and the best team may be short of six. A chapter beaten already goes the same way, the surest and fastest team picked: with everything beaten, Gyms lists three to play again and again, and any other once you enter it. For legend zones, roaming legendaries, Elite and Mega Raids it also tries banning moves (keeping only those that can poison, burn or paralyse the foe) and lists the bans when they clearly help and still do on 120 other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). For the Battle Tower it tries cutting the damaging moves of Pokémon of rank II or below to those that can poison or burn, listed when the same runs go a floor higher on average; a Tower run keeps the bans its Pokémon held as it started, to its end, so Apply bans before a run starts, and once it has you can Put back. The hunt queue puts teams in without bans.',
       },
     },
   };
@@ -4155,7 +4155,11 @@
   function toggleShinyPick(id) {
     if (!Number.isInteger(id) || id <= 0) return;
     if (!shinyPicks.delete(id)) { if (noHunt(id)) return; shinyPicks.add(id); }
-    store.set('shinyPicks', [...shinyPicks]);
+    shinyPicksSet([...shinyPicks]);
+  }
+  function shinyPicksSet(ids) {
+    shinyPicks = new Set(ids);
+    store.set('shinyPicks', ids);
     landRun = { n: -1, moves: 0 };
     cancelQueued();
     tick(true);
@@ -6219,10 +6223,10 @@
     return (hit + 0.5) / (take + 0.5);
   }
   const UG_CANDS = 10, UG_ONE = 3, UG_FLOOR = 0.6, UG_SEEDS = 12, UG_KEEP = 3, UG_ROUNDS = 3, UG_STEP = 0.01, UG_XROUNDS = 4;
-  const UG_NUMS = 3, UG_FINAL = 4, UG_TRY = 2, UG_SURE = 12, UG_ALTS = 3;
+  const UG_NUMS = 3, UG_FINAL = 4, UG_TRY = 2, UG_SURE = 12, UG_XSEEDS = [60, 12], UG_ALTS = [40, 3];
   const UG_PICK = UG_SEEDS + 3 * UG_KEEP * (UG_NUMS - 1) + 2 * 3 * UG_CANDS + (UG_FINAL + UG_FINAL / 2) * UG_NUMS;
   const ugOne = (starts) => UG_PICK + starts.length - 1 + UG_TRY * (UG_NUMS - 1) + UG_SURE - UG_NUMS;
-  const ugOneX = (starts) => UG_SEEDS + UG_XROUNDS * 3 * UG_CANDS + (1 + UG_ALTS) * starts.length + 5;
+  const ugOneX = (starts, later) => UG_XSEEDS[later] + UG_XROUNDS * 3 * UG_CANDS + (1 + UG_ALTS[later]) * starts.length;
   let ugBest = null, ugJob = null;
   const ugSeeds = (day) => Array.from({ length: UG_SURE }, (_, k) => `cc.${day}.${k}`);
   let ugMemo = { day: null, map: new Map() };
@@ -6270,35 +6274,29 @@
     try { r = await ugPlay(team, NS.Underground.themeOf(themeKey), start, n, (job.eng ||= {})); } catch (e) { fault('expedition', e); }
     job.last = Date.now() - at;
     job.done++;
-    const floors = Math.max(0, Math.floor(+r?.floors || 0)), out = job.exact ? ugRun(r, floors, start, team.find((m) => m.lent)) : floors;
+    const floors = Math.max(0, Math.floor(+r?.floors || 0)), lent = team.find((m) => m.lent), out = job.exact ? ugRun(r, floors, start, lent) : floors;
+    if (job.exact && lent) out.value -= UG_GEODE * (ugGeodeW()[0] || 1);
     memo.set(key, out);
     return out;
   }
   const ugMean = (list) => list.reduce((sum, v) => sum + v, 0) / Math.max(1, list.length);
-  async function ugOn(mons, odds, start, n, job) {
-    const rs = [];
-    for (const [th] of odds) rs.push(await ugSim(mons, th, start, n, job));
-    const w = (f) => odds.reduce((s, [, p], i) => s + p * f(rs[i]), 0), toll = mons.some((m) => m.lent) ? UG_GEODE * (ugGeodeW()[0] || 1) : 0;
-    return { value: w((r) => r.value) - toll, floors: w((r) => r.floors), geodes: [0, 1, 2, 3, 4].map((t) => w((r) => r.sum.geodes[t])), sum: rs.length === 1 ? rs[0].sum : null, top: Math.max(...rs.map((r) => r.floors)) };
-  }
   function ugThrees(list) {
     const out = [];
     for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) for (let c = b + 1; c < list.length; c++) out.push([list[a], list[b], list[c]]);
     return out;
   }
-  const ugOrders = (list) => (list.length < 2 ? [list] : list.flatMap((m, i) => ugOrders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [m, ...rest])));
   const ugCanGo = (ps) => ps.filter((p) => p.mon.lent).length < 2 && ps.every((p, i) => !NS.Game.holdsOne(ps.slice(0, i).map((q) => q.mon.uid), p.mon));
-  async function ugTunnel(th, pool, starts, nums, job, find = true) {
-    const odds = Array.isArray(th) ? th : [[th, 1]], key = odds[0][0], exact = !!job.exact, power = (p) => p.power;
-    const score = (p) => p.power * odds.reduce((s, [t, w]) => s + w * p.fit[t], 0);
-    const lead = (ps) => (exact ? [...ps].sort((a, b) => b.power - a.power || (a.mon.uid < b.mon.uid ? -1 : 1)) : ps).map((p) => p.mon);
+  const ugLead = (ps) => [...ps].sort((a, b) => b.power - a.power || (a.mon.uid < b.mon.uid ? -1 : 1)).map((p) => p.mon);
+  async function ugTunnel(th, pool, starts, nums, job, find = true, later = 0) {
+    const exact = !!job.exact, power = (p) => p.power, score = (p) => p.power * p.fit[th];
+    const lead = exact ? ugLead : (ps) => ps.map((p) => p.mon);
     const played = new Map(), found = [];
     const three = (ps) => {
       const key = ps.map((p) => p.mon.uid).sort().join('|');
       if (!played.has(key)) played.set(key, { ps, by: new Map() });
       return played.get(key);
     };
-    const on = async (x, n) => { if (!x.by.has(n)) x.by.set(n, exact ? (await ugOn(lead(x.ps), odds, 1, n, job)).value : await ugSim(lead(x.ps), key, 1, n, job)); return x.by.get(n); };
+    const on = async (x, n) => { if (!x.by.has(n)) { const r = await ugSim(lead(x.ps), th, 1, n, job); x.by.set(n, exact ? r.value : r); } return x.by.get(n); };
     const mean = (x, ns) => ugMean(ns.map((n) => x.by.get(n)));
     const deepest = async (list, ns) => {
       const few = [...new Set(list)];
@@ -6325,9 +6323,9 @@
       const seeds = [...new Set([...found, ...played.values()])].filter((x) => x.ps.every((p) => !taken.has(p.mon.uid)) && (found.includes(x) || x.by.has(ns[0])));
       const seen = new Set(seeds), all = ugThrees(cands).filter(ugCanGo);
       const byScore = [...all].sort((a, b) => sum(score)(b) - sum(score)(a)), byPower = [...all].sort((a, b) => sum(power)(b) - sum(power)(a));
-      for (let i = 0, fresh = 0; fresh < UG_SEEDS && i < all.length; i++) {
+      for (let i = 0, fresh = 0, most = exact ? UG_XSEEDS[later] : UG_SEEDS; fresh < most && i < all.length; i++) {
         for (const ps of [byScore[i], byPower[i]]) {
-          const x = fresh < UG_SEEDS && three(ps);
+          const x = fresh < most && three(ps);
           if (x && !seen.has(x)) { seen.add(x); seeds.push(x); fresh++; }
         }
       }
@@ -6352,7 +6350,7 @@
       if (last.length) cur = last.sort((a, b) => mean(b, most) - mean(a, most) || mean(b, more) - mean(a, more))[0];
       if (cur && !found.includes(cur)) found.push(cur);
       const out = (x) => ({ ps: [...x.ps].sort((a, b) => b.power - a.power), at: nums.filter((n) => x.by.has(n)).map((n) => x.by.get(n)) });
-      const alts = exact && cur ? [...played.values()].filter((x) => x !== cur && x.by.has(nums[0]) && x.ps.every((p) => !taken.has(p.mon.uid))).sort((a, b) => b.by.get(nums[0]) - a.by.get(nums[0])).slice(0, UG_ALTS) : [];
+      const alts = exact && cur ? [...played.values()].filter((x) => x !== cur && x.by.has(nums[0]) && x.ps.every((p) => !taken.has(p.mon.uid))).sort((a, b) => b.by.get(nums[0]) - a.by.get(nums[0])).slice(0, UG_ALTS[later]) : [];
       return cur && { ...out(cur), alts: alts.map(out) };
     };
     const team = async (x) => {
@@ -6364,34 +6362,32 @@
       best.gain = gain(1, best.at);
       const tried = [];
       for (const s of starts.slice(1)) {
-        const r = await ugSim(mons, key, s, look[0], job);
+        const r = await ugSim(mons, th, s, look[0], job);
         if (r < s) break;   // it falls on the floor it starts on: deeper starts are no better
         tried.push({ start: s, at: [r], gain: gain(s, [r]) });
       }
       tried.sort((a, b) => ugValue(b.gain) - ugValue(a.gain));
       for (const c of tried.slice(0, UG_TRY)) {
-        for (const n of look.slice(1)) c.at.push(await ugSim(mons, key, c.start, n, job));
+        for (const n of look.slice(1)) c.at.push(await ugSim(mons, th, c.start, n, job));
         c.gain = gain(c.start, c.at);
         if (ugValue(c.gain) > ugValue(best.gain)) best = c;
       }
       const at = best.start === 1 ? [...x.at] : [...best.at];
-      for (const n of nums.slice(at.length)) at.push(await ugSim(mons, key, best.start, n, job));
+      for (const n of nums.slice(at.length)) at.push(await ugSim(mons, th, best.start, n, job));
       return { mons, start: best.start, nums, at, floors: Math.round(ugMean(at)), value: ugValue(gain(best.start, at)) };
     };
     const teamExact = async (x) => {
       const n = nums[0];
       let best = null;
-      const play = async (mons, s) => { const r = await ugOn(mons, odds, s, n, job); if (!best || r.value > best.r.value) best = { mons, start: s, r }; return r; };
       for (const y of [x, ...(x.alts || [])]) {
-        const first = lead(y.ps);
-        for (const s of starts) {
-          const r = await play(first, s);
-          if (s > 1 && r.top < s) break;   // it falls on the floor it starts on: deeper starts are no better
+        const mons = lead(y.ps);
+        for (const start of starts) {
+          const r = await ugSim(mons, th, start, n, job);
+          if (!best || r.value > best.value) best = { mons, start, nums: [n], at: [r.floors], ...r };
+          if (start > 1 && r.floors < start) break;   // it falls on the floor it starts on: deeper starts are no better
         }
       }
-      for (const mons of ugOrders(best.mons).slice(1)) await play(mons, best.start);
-      const r = best.r, floors = Math.round(r.floors);
-      return { mons: best.mons, start: best.start, nums: [n], at: [floors], floors, value: r.value, sum: r.sum, geodes: r.geodes };
+      return best;
     };
     const settle = exact ? teamExact : team;
     if (!find) return { top: null, pick, team: settle };
@@ -6532,24 +6528,31 @@
         }
       }
       worlds = [...after.values()];
-      return [...odds].sort((x, y) => y[1] - x[1]);
+      const share = (p) => Math.round(p * 1e6);
+      return [...odds].sort((x, y) => share(y[1]) - share(x[1]) || themes.indexOf(x[0]) - themes.indexOf(y[0]));
     });
   }
   const UG_DAY = 3;
   async function ugDayPlan(st, pool, starts, n0, job) {
     const planned = ugPlanned(st), B = planned.length;
     if (!B) return null;
-    const one = ugOneX(starts), least = UG_GEODE * (ugGeodeW()[0] || 1), byUid = new Map(pool.map((p) => [p.mon.uid, p]));
-    const runs = Array.from({ length: st.left }, (_, k) => ({ n: n0 + k, bay: planned[k]?.bay ?? null, odds: k < B ? [[planned[k].next, 1]] : null, round: 1, team: null }));
-    const spare = ugBays(st).filter((b) => b.next && !planned.some((p) => p.bay === b.bay)).map((b) => ({ bay: b.bay, odds: [[b.next, 1]] }));
+    const sims = (list) => list.reduce((sum, r) => sum + ugOneX(starts, r.odds ? 1 : 0), 0), least = UG_GEODE * (ugGeodeW()[0] || 1), byUid = new Map(pool.map((p) => [p.mon.uid, p]));
+    const runs = Array.from({ length: st.left }, (_, k) => ({ n: n0 + k, bay: planned[k]?.bay ?? null, th: planned[k]?.next ?? null, odds: null, round: 1, team: null }));
+    const spare = ugBays(st).filter((b) => b.next && !planned.some((p) => p.bay === b.bay)).map((b) => ({ bay: b.bay, th: b.next }));
     const lay = () => {
       const { sends, rounds } = ugSends(st, runs.slice(0, B).map((r) => r.bay)), odds = ugOdds(st, sends, rounds);
-      runs.forEach((r, k) => { if (k >= B) { r.bay = sends[k]; r.odds = odds[k]; r.round = 1 + rounds.filter((i) => i <= k).length; } });
+      let had = [];
+      for (let k = B; k < runs.length; k++) {
+        if (rounds.includes(k)) had = [];
+        const [th] = odds[k].find(([t]) => !had.includes(t)) || odds[k][0];
+        had.push(th);
+        Object.assign(runs[k], { bay: sends[k], th, odds: odds[k], round: 1 + rounds.filter((i) => i <= k).length });
+      }
     };
     const searches = new Map();
     const search = (r) => {
-      const id = `${r.n}|${JSON.stringify(r.odds)}`;
-      if (!searches.has(id)) searches.set(id, ugTunnel(r.odds, pool, starts, [r.n], job, false));
+      const id = `${r.n}|${r.th}`;
+      if (!searches.has(id)) searches.set(id, ugTunnel(r.th, pool, starts, [r.n], job, false, r.odds ? 1 : 0));
       return searches.get(id);
     };
     const taken = (r) => {
@@ -6562,8 +6565,6 @@
     };
     const find = async (r) => { const s = await search(r), got = await s.pick(taken(r)); return got && s.team(got); };
     const settle = async (r, mons) => (await search(r)).team({ ps: mons.map((m) => byUid.get(m.uid)) });
-    const on = async (r, odds, t) => (await ugOn(t.mons, odds, t.start, r.n, job)).value;
-    const sims = (list) => list.reduce((s, r) => s + one * (r.odds?.length || 1), 0);
     const ids = (t) => t.mons.map((m) => m.uid).join();
     const movable = (r) => r.round === 1;
     const trade = async (reorder) => {
@@ -6578,30 +6579,31 @@
             const id = list.map((x) => `${x.r.n}:${x.bay}:${ids(x.t)}`).join('|') + (s ? `|${s.bay}` : '');
             if (tried.has(id)) return;
             let gain = 0;
-            for (const x of list) gain += (await on(x.r, x.odds, x.t)) - x.r.team.value;
+            for (const x of list) gain += (await ugSim(x.t.mons, x.th, x.t.start, x.r.n, job)).value - x.r.team.value;
             if (gain >= least && (!best || gain > best.gain)) best = { id, gain, list, s };
           };
           for (let i = 0; i < have.length; i++) for (let j = i + 1; j < have.length; j++) {
             const a = have[i], b = have[j];
-            await offer([{ r: a, bay: a.bay, odds: a.odds, t: b.team }, { r: b, bay: b.bay, odds: b.odds, t: a.team }]);
-            if (mine.includes(a) && mine.includes(b)) for (const [ta, tb] of [[a.team, b.team], [b.team, a.team]]) await offer([{ r: a, bay: b.bay, odds: b.odds, t: ta }, { r: b, bay: a.bay, odds: a.odds, t: tb }]);
+            await offer([{ r: a, bay: a.bay, th: a.th, t: b.team }, { r: b, bay: b.bay, th: b.th, t: a.team }]);
+            if (mine.includes(a) && mine.includes(b)) for (const [ta, tb] of [[a.team, b.team], [b.team, a.team]]) await offer([{ r: a, bay: b.bay, th: b.th, t: ta }, { r: b, bay: a.bay, th: a.th, t: tb }]);
             if (!movable(a) && !movable(b)) continue;
+            const swap = (t, out, into) => t.mons.map((m) => byUid.get((m === out ? into : m).uid));
             for (const p of a.team.mons) for (const q of b.team.mons) {
-              const ta = a.team.mons.map((m) => (m === p ? q : m)), tb = b.team.mons.map((m) => (m === q ? p : m));
-              if (ugCanGo(ta.map((mon) => ({ mon }))) && ugCanGo(tb.map((mon) => ({ mon })))) await offer([{ r: a, bay: a.bay, odds: a.odds, t: { mons: ta, start: a.team.start } }, { r: b, bay: b.bay, odds: b.odds, t: { mons: tb, start: b.team.start } }]);
+              const pa = swap(a.team, p, q), pb = swap(b.team, q, p);
+              if (ugCanGo(pa) && ugCanGo(pb)) await offer([{ r: a, bay: a.bay, th: a.th, t: { mons: ugLead(pa), start: a.team.start } }, { r: b, bay: b.bay, th: b.th, t: { mons: ugLead(pb), start: b.team.start } }]);
             }
           }
-          for (const a of mine) for (const s of spare) await offer([{ r: a, bay: s.bay, odds: s.odds, t: a.team }], s);
+          for (const a of mine) for (const s of spare) await offer([{ r: a, bay: s.bay, th: s.th, t: a.team }], s);
           if (!best) break;
           tried.add(best.id);
-          const { list, s } = best, was = list.map((x) => ({ bay: x.r.bay, odds: x.r.odds, value: x.r.team.value }));
-          if (s) [s.bay, s.odds] = [list[0].r.bay, list[0].r.odds];
-          for (const x of list) [x.r.bay, x.r.odds] = [x.bay, x.odds];
+          const { list, s } = best, was = list.map((x) => ({ bay: x.r.bay, th: x.r.th, value: x.r.team.value }));
+          if (s) [s.bay, s.th] = [list[0].r.bay, list[0].r.th];
+          for (const x of list) [x.r.bay, x.r.th] = [x.bay, x.th];
           const got = [];
           for (const x of list) got.push(await settle(x.r, x.t.mons));
           if (got.reduce((sum, t, i) => sum + t.value - was[i].value, 0) < least) {
-            list.forEach((x, i) => { [x.r.bay, x.r.odds] = [was[i].bay, was[i].odds]; });
-            if (s) [s.bay, s.odds] = [list[0].bay, list[0].odds];
+            list.forEach((x, i) => { [x.r.bay, x.r.th] = [was[i].bay, was[i].th]; });
+            if (s) [s.bay, s.th] = [list[0].bay, list[0].th];
             continue;
           }
           list.forEach((x, i) => { x.r.team = got[i]; moved.add(x.r); });
@@ -6614,16 +6616,14 @@
         }
       }
     };
-    job.total = job.done + sims(runs.slice(0, B)) + 2 * (st.left - B) * one;
-    for (const [k, r] of runs.entries()) {
-      if (k === B) { lay(); job.total = Math.max(job.total, job.done + sims(runs.slice(B))); }
-      r.team = await find(r);
-    }
+    lay();
+    job.total = job.done + sims(runs);
+    for (const r of runs) r.team = await find(r);
     await trade(true);
     if (st.left > B) {
-      const was = runs.map((r) => JSON.stringify(r.odds));
+      const was = runs.map((r) => r.th);
       lay();
-      const redo = runs.filter((r, k) => JSON.stringify(r.odds) !== was[k]);
+      const redo = runs.filter((r, k) => r.th !== was[k]);
       if (redo.length) {
         job.total = Math.max(job.total, job.done + sims(redo));
         for (const r of redo) {
@@ -6636,9 +6636,20 @@
     }
     const steps = runs.slice(0, B).map((r) => {
       const t = r.team;
-      return { bay: r.bay, th: r.odds[0][0], k: t ? 0 : null, mons: t?.mons || null, start: t?.start || 1, floors: t?.floors || 0, seed: r.n, sum: t?.sum || null };
+      return { bay: r.bay, th: r.th, k: t ? 0 : null, mons: t?.mons || null, start: t?.start || 1, floors: t?.floors || 0, seed: r.n, sum: t?.sum || null };
     });
-    const later = runs.slice(B).filter((r) => r.team).map((r) => ({ seed: r.n, round: r.round, bay: r.bay, odds: r.odds, mons: r.team.mons, start: r.team.start, floors: r.team.floors, geodes: r.team.geodes }));
+    const later = [], told = runs.slice(B).filter((r) => r.team);
+    job.total = Math.max(job.total, job.done + told.reduce((sum, r) => sum + r.odds.length, 0));
+    for (const { n, round, bay, odds, team } of told) {
+      const { mons, start } = team, geodes = [0, 0, 0, 0, 0];
+      let floors = 0;
+      for (const [th, p] of odds) {
+        const r = await ugSim(mons, th, start, n, job);
+        floors += p * r.floors;
+        r.sum.geodes.forEach((g, i) => { geodes[i] += p * g; });
+      }
+      later.push({ seed: n, round, bay, odds, mons, start, floors: Math.round(floors), geodes });
+    }
     return { steps, later };
   }
   function ugLive(st) {
@@ -11350,7 +11361,7 @@
   const shinyHeldMark = (id) => { const tip = shinyHeldTip(id); return tip ? `<span class="cc-shown" title="${esc(tip)}">${spark()}${T().shHave}</span>` : ''; };
   const condIcon = (k, name, glyph) => (PX[k] ? pxi(PX[k], 16, '', name) : `<span class="cc-glyph" title="${esc(name)}">${SVG[k] ? ico(k) : esc(glyph || '')}</span>`);
   const condIcons = (keys) => [...keys].map((k) => { const c = cond(k); return condIcon(k, c.name, c.icon); }).join('');
-  const gripBtn = (name) => `<button type="button" class="cc-grip" aria-label="${esc(T().qMove(name))}">${ico('grip')}</button>`;
+  const gripBtn = (name, face = ico('grip')) => `<button type="button" class="cc-grip" aria-label="${esc(T().qMove(name))}">${face}</button>`;
   const helpBtn = (k, text = '') => `<button class="cc-help" type="button" data-help="${k}"${text ? ` data-text="${esc(text)}"` : ''} aria-label="${esc(T().aHelp)}">${ico('help')}</button>`;
   const tog = (act, on, label, tip = '', attrs = '') => `<button class="cc-tog${on ? ' cc-on' : ''}" type="button" data-act="${act}"${attrs} aria-pressed="${on}"${tip ? ` title="${esc(tip)}"` : ''}><span>${label}</span><span class="cc-switch"><i></i></span></button>`;
   const addBtn = (attrs, on, add, added = T().dexIn) => `<button type="button" class="cc-radd cc-qadd${on ? ' cc-in' : ''}" ${attrs} aria-pressed="${on}" aria-label="${esc(add)}" title="${esc(on ? T().takeOut(added) : add)}">${ico(on ? 'check' : 'plus')}</button>`;
@@ -13354,8 +13365,8 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
 #cc-panel :is(.cc-radd,.cc-dexforms,.cc-ptog,.cc-chip){--e:var(--ring);border:1px solid var(--e);border-radius:2px;background:var(--cc-fill);box-shadow:inset 0 0 0 1px var(--e),inset 0 3px var(--cc-hi),inset 0 -3px var(--cc-lo)}
 #cc-panel :is(.cc-radd,.cc-dexforms,.cc-ptog,.cc-chip):hover:not(:disabled){--cc-fill:#363b4d;--cc-hi:#4b5065}
 #cc-panel :is(.cc-radd,.cc-dexforms,.cc-ptog,.cc-chip):active:not(:disabled){--cc-fill:#1a1e2e;--cc-hi:transparent;--cc-lo:transparent;translate:0 1px}
-#cc-panel :is(.cc-radd.cc-in,.cc-dexforms.cc-on,.cc-dexforms:has(input:checked),.cc-ptog.cc-on,.cc-chip.cc-on){--e:var(--gold5);--cc-hi:transparent;--cc-lo:transparent;background:rgba(246,196,69,.08);color:var(--acc)}
-#cc-panel :is(.cc-radd.cc-in,.cc-dexforms.cc-on,.cc-dexforms:has(input:checked),.cc-ptog.cc-on,.cc-chip.cc-on):hover:not(:disabled){--e:var(--acc);background:rgba(246,196,69,.14)}
+#cc-panel :is(.cc-radd.cc-in,.cc-dexforms.cc-on,.cc-dexforms:has(input:checked),.cc-ptog.cc-on){--e:var(--gold5);--cc-hi:transparent;--cc-lo:transparent;background:rgba(246,196,69,.08);color:var(--acc)}
+#cc-panel :is(.cc-radd.cc-in,.cc-dexforms.cc-on,.cc-dexforms:has(input:checked),.cc-ptog.cc-on):hover:not(:disabled){--e:var(--acc);background:rgba(246,196,69,.14)}
 /* The room between things, in steps of 4px: 4 between rows, tiles and lines that belong together; 8 between controls and
    under a title; --gap around a card, inside it and at the panel's sides: 12, on a phone 8 */
 #cc-panel.cc-open{display:flex}
@@ -13577,6 +13588,8 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
 #cc-panel .cc-qi.cc-dragging{--e:var(--line2);position:relative;z-index:2;background:var(--card);box-shadow:inset 0 0 0 1px var(--e),0 4px rgba(0,0,0,.5)}
 #cc-panel .cc-qi.cc-before{box-shadow:inset 0 2px var(--acc)}
 #cc-panel .cc-qi.cc-after{box-shadow:inset 0 -2px var(--acc)}
+#cc-panel .cc-qi.cc-left{box-shadow:inset 2px 0 var(--acc)}
+#cc-panel .cc-qi.cc-right{box-shadow:inset -2px 0 var(--acc)}
 #cc-panel .cc-grip{align-self:stretch;padding:0;border:0;border-radius:2px;background:none;display:flex;align-items:center;justify-content:center;color:var(--faint);cursor:grab;-webkit-user-select:none;user-select:none;touch-action:none}
 #cc-panel .cc-qi[data-qi]{grid-template-columns:18px var(--pic) minmax(0,1fr) auto;gap:6px;padding-right:4px}
 @media (pointer:coarse){#cc-panel .cc-qi[data-qi]{grid-template-columns:32px var(--pic) minmax(0,1fr) auto}}
@@ -13683,8 +13696,7 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
 #cc-panel .cc-chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #cc-panel .cc-chip{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 8px 0 4px;color:var(--text);cursor:pointer}
 #cc-panel .cc-chip:has(>.cc-sp){height:40px;padding-left:8px}
-#cc-panel .cc-chip:not(.cc-add)>.cc-ico{color:var(--faint)}
-#cc-panel .cc-chip.cc-add{padding:0 12px 0 9px}
+#cc-panel .cc-chip>.cc-ico{color:var(--faint)}
 #cc-panel .cc-chip-n{display:inline-grid;place-items:center;min-width:16px;height:16px;margin-left:3px;border-radius:2px;background:var(--line2);font:var(--quiet);line-height:16px}
 #cc-panel .cc-rk{display:inline-flex;align-items:center;gap:2px;height:16px;padding:0 6px 0 4px;border-radius:2px;background:rgba(246,196,69,.15);color:var(--acc);font:var(--quiet);line-height:14px}
 #cc-panel .cc-rk.cc-rare{padding:0 6px;background:rgba(168,85,247,.2);color:#c084fc}
@@ -13754,8 +13766,15 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
 #cc-panel .cc-hero{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
 #cc-panel .cc-hero>span{color:var(--soft)}
 #cc-panel .cc-shsteer{margin-top:12px}
-#cc-panel .cc-shtargets{align-items:center;margin-top:8px}
-#cc-panel .cc-shtargets>span{margin-right:4px;color:var(--dim)}
+/* The shiny targets: two columns, more on a wider panel, one on a narrow phone. The line that marks where a dragged one goes shows through it */
+#cc-panel .cc-shtargets{margin-top:12px}
+#cc-panel .cc-shthead{display:flex;align-items:center;justify-content:space-between;color:var(--dim)}
+#cc-panel .cc-shpicks{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));margin-top:8px}
+#cc-panel .cc-shpicks>.cc-qi{grid-template-columns:var(--pic) minmax(0,1fr) auto;gap:4px;min-height:40px;padding:0 0 0 4px}
+#cc-panel .cc-shpicks>.cc-qi:has(>.cc-grip){grid-template-columns:20px var(--pic) minmax(0,1fr) auto}
+#cc-panel .cc-shpicks>.cc-qi>b{overflow:hidden;font:var(--name);text-overflow:ellipsis;white-space:nowrap}
+#cc-panel .cc-shpicks .cc-chip-n{margin:0;color:var(--soft)}
+#cc-panel .cc-shpicks>.cc-dragging{opacity:.8}
 /* A shiny ahead in one line: how far, its berry and when to eat it, its pick; dimmed when nothing in reach is caught */
 #cc-panel .cc-shlist{display:grid;grid-template-columns:minmax(96px,auto) 20px minmax(60px,1fr) auto;column-gap:8px}
 #cc-panel .cc-qi.cc-shrow{grid-column:1/-1;grid-template-columns:minmax(96px,auto) 20px minmax(60px,1fr) auto;grid-template-columns:subgrid;gap:8px;min-height:32px;padding:3px 12px}
@@ -13938,8 +13957,9 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
 #cc-panel .cc-btviews>.cc-seg{flex:1;min-width:0}
 #cc-panel .cc-btviews>.cc-seg button{padding:0 4px}
 #cc-panel .cc-btviews>.cc-help{margin:0}
-#cc-panel .cc-btname .cc-bttype{height:16px;vertical-align:top}
-#cc-panel .cc-bttype .type{display:inline-block;min-width:0;margin:0;vertical-align:1px;line-height:15px}
+/* The game's type badge is taller than the line, which shows as much more above and below for it */
+#cc-panel .cc-btname .cc-line:has(.cc-bttype),#cc-panel .cc-bit:has(.cc-bttype){height:20px;margin:-2px 0;padding:2px 0}
+#cc-panel .cc-bttype .type{display:inline-block;min-width:0;margin:-1px 0;padding:1px 6px;vertical-align:top;font:var(--words);line-height:16px}
 #cc-panel .cc-btball{display:inline-flex;align-items:center;gap:2px;vertical-align:bottom}
 #cc-panel .cc-btball img,#cc-panel .cc-btic{width:20px;height:20px;margin:-2px 0;object-fit:none}
 #cc-panel .cc-btic{vertical-align:-5px}
@@ -14315,6 +14335,8 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
 #cc-panel .cc-btviews>.cc-help::after{right:-2px}
 #cc-panel .cc-num,#cc-panel .cc-ptog,#cc-panel .cc-pqty,#cc-panel .cc-prow>.cc-radd,#cc-panel .cc-label .cc-podds,#cc-panel .cc-ugact>.cc-radd{height:32px}
 #cc-panel .cc-qi .cc-qadd{width:32px;height:32px}
+#cc-panel .cc-shpicks .cc-grip{position:relative}
+#cc-panel .cc-shpicks .cc-grip::after{content:"";position:absolute;inset:0 -8px 0 -4px}
 #cc-panel .cc-end>.cc-own{width:32px}
 #cc-panel .cc-dexrow .cc-every:last-child{margin-right:40px}
 #cc-panel .cc-renew>button{flex-basis:34px;height:34px}
@@ -14884,28 +14906,36 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
   }
 
   let dragging = null;
-  function moveQueued(qi, over, before) {
-    const moved = queue[qi], target = queue[over], rest = queue.filter((_, i) => i !== qi);
-    rest.splice(rest.indexOf(target) + (before ? 0 : 1), 0, moved);
-    queue = rest;
-    saveQueue();
-    tick(true);
+  const SORTS = {
+    qi: { all: () => queue, name: (e) => qName(e), keep: (list) => { queue = list; saveQueue(); tick(true); } },
+    si: { all: () => [...shinyPicks], name: (id) => rawName(id), keep: (list) => shinyPicksSet(list) },
+  };
+  const sortRow = (el) => el.closest('.cc-qi[data-qi],.cc-qi[data-si]'), sortKey = (li) => ('qi' in li.dataset ? 'qi' : 'si');
+  function moveSorted(key, moved, over, before) {
+    const all = SORTS[key].all();
+    if (moved === over || !all.includes(moved) || !all.includes(over)) return false;
+    const rest = all.filter((x) => x !== moved);
+    rest.splice(rest.indexOf(over) + (before ? 0 : 1), 0, moved);
+    if (rest.every((x, i) => x === all[i])) return false;
+    SORTS[key].keep(rest);
+    return true;
   }
   function wireDrag() {
     let d = null;
-    const unmark = () => body.querySelectorAll('.cc-before,.cc-after').forEach((x) => x.classList.remove('cc-before', 'cc-after'));
+    const MARKS = ['cc-before', 'cc-after', 'cc-left', 'cc-right'];
+    const unmark = () => body.querySelectorAll(MARKS.map((x) => `.${x}`).join()).forEach((x) => x.classList.remove(...MARKS));
     const follow = () => {
-      d.li.style.transform = `translateY(${Math.min(d.hi, Math.max(d.lo, d.y - d.y0 + body.scrollTop - d.top0))}px)`;
+      const within = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v)), mx = within(d.x - d.x0, d.across), my = within(d.y - d.y0 + body.scrollTop - d.top0, d.down);
+      d.li.style.transform = `translate(${mx}px,${my}px)`;
       unmark();
-      const box = body.getBoundingClientRect(), y = Math.min(Math.max(d.y, box.top), box.bottom);
+      const box = body.getBoundingClientRect(), y = Math.min(Math.max(d.y, box.top), box.bottom), cols = d.across[0] < d.across[1];
       let best = null, far = Infinity;
-      for (const li of body.querySelectorAll('.cc-qi[data-qi]')) {
-        if (li === d.li) continue;
-        const r = li.getBoundingClientRect(), mid = (r.top + r.bottom) / 2;
-        if (Math.abs(y - mid) < far) { far = Math.abs(y - mid); best = { li, before: y < mid }; }
+      for (const li of body.querySelectorAll(`.cc-qi[data-${d.key}]`)) {
+        const own = li === d.li, r = li.getBoundingClientRect(), dy = y - (r.top + r.bottom) / 2 + (own ? my : 0), dx = cols ? d.x - (r.left + r.right) / 2 + (own ? mx : 0) : 0, off = Math.hypot(dx, dy);
+        if (off < far) { far = off; best = own ? null : { li, before: (cols ? dx : dy) < 0 }; }
       }
-      d.over = best && { qi: +best.li.dataset.qi, before: best.before };
-      if (best) best.li.classList.add(best.before ? 'cc-before' : 'cc-after');
+      d.over = best && { entry: d.all[+best.li.dataset[d.key]], before: best.before };
+      if (best) best.li.classList.add(MARKS[(cols ? 2 : 0) + (best.before ? 0 : 1)]);
     };
     const edge = () => {
       if (!d?.on) return;
@@ -14917,20 +14947,22 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
       d.raf = requestAnimationFrame(edge);
     };
     body.addEventListener('pointerdown', (e) => {
-      const li = e.target.closest('.cc-qi[data-qi]');
+      const li = sortRow(e.target);
       if (d || !li || e.button !== 0 || e.target.closest('button:not(.cc-grip)') || (e.pointerType !== 'mouse' && !e.target.closest('.cc-grip'))) return;
       if (e.pointerType === 'mouse') e.preventDefault();   // no text selection
-      d = { id: e.pointerId, qi: +li.dataset.qi, li, y: e.clientY, y0: e.clientY, top0: body.scrollTop, on: false, over: null, raf: 0 };
+      const key = sortKey(li);
+      d = { id: e.pointerId, key, entry: SORTS[key].all()[+li.dataset[key]], x: e.clientX, x0: e.clientX, y: e.clientY, y0: e.clientY, top0: body.scrollTop, on: false, over: null, raf: 0 };
     });
     window.addEventListener('pointermove', (e) => {
       if (!d || e.pointerId !== d.id) return;
-      d.y = e.clientY;
+      d.x = e.clientX; d.y = e.clientY;
       if (!d.on) {
-        if (Math.abs(d.y - d.y0) < 5) return;
-        d.li = body.querySelector(`.cc-qi[data-qi="${d.qi}"]`) || d.li;
-        const ol = d.li.parentElement;
-        d.lo = ol.offsetTop - d.li.offsetTop; d.hi = d.lo + ol.offsetHeight - d.li.offsetHeight;
-        d.on = true; dragging = d.qi;
+        if (Math.hypot(d.x - d.x0, d.y - d.y0) < 5) return;
+        const all = SORTS[d.key].all(), li = body.querySelector(`.cc-qi[data-${d.key}="${all.indexOf(d.entry)}"]`);
+        if (!li) { d = null; return; }
+        const ol = li.parentElement, left = ol.offsetLeft - li.offsetLeft, top = ol.offsetTop - li.offsetTop;
+        d.across = [left, left + ol.offsetWidth - li.offsetWidth]; d.down = [top, top + ol.offsetHeight - li.offsetHeight];
+        d.on = true; d.all = all; d.li = li; dragging = d.entry;
         d.li.classList.add('cc-dragging');
         d.raf = requestAnimationFrame(edge);
       }
@@ -14938,14 +14970,13 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
     });
     const drop = (e) => {
       if (!d || e.pointerId !== d.id) return;
-      const { on, over, qi, li, raf } = d;
+      const { on, over, key, entry, li, raf } = d;
       d = null;
       cancelAnimationFrame(raf);
       if (!on) return;
       dragging = null;
       li.classList.remove('cc-dragging'); li.style.transform = ''; unmark();
-      if (e.type === 'pointerup' && over && over.qi !== qi && queue[qi] && queue[over.qi]) moveQueued(qi, over.qi, over.before);
-      else render(true);
+      if (e.type !== 'pointerup' || !over || !moveSorted(key, entry, over.entry, over.before)) render(true);
     };
     window.addEventListener('pointerup', drop);
     window.addEventListener('pointercancel', drop);
@@ -14953,15 +14984,15 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
       const up = e.key === 'ArrowUp';
       if ((!up && e.key !== 'ArrowDown') || !e.target.matches('.cc-grip')) return;
       e.preventDefault();
-      const li = e.target.closest('.cc-qi'), next = up ? li.previousElementSibling : li.nextElementSibling;
+      const li = sortRow(e.target), next = up ? li.previousElementSibling : li.nextElementSibling;
       if (!next) return;
-      const moved = queue[+li.dataset.qi];
-      moveQueued(+li.dataset.qi, +next.dataset.qi, up);
-      const row = body.querySelector(`.cc-qi[data-qi="${queue.indexOf(moved)}"]`);
+      const key = sortKey(li), { all, name } = SORTS[key], list = all(), moved = list[+li.dataset[key]];
+      moveSorted(key, moved, list[+next.dataset[key]], up);
+      const row = body.querySelector(`.cc-qi[data-${key}="${all().indexOf(moved)}"]`);
       if (!row) return;   // caught meanwhile
       row.querySelector('.cc-grip').focus();
       const rows = [...row.parentElement.children];
-      els.say.textContent = T().qMoved(qName(moved), rows.indexOf(row) + 1, rows.length);
+      els.say.textContent = T().qMoved(name(moved), rows.indexOf(row) + 1, rows.length);
     });
   }
 
@@ -16467,9 +16498,9 @@ Lb61fM+VTTcnalZ1RzPkCIZzN5JEVP6ou+EUcK7Dzds+zHc6TO9uKKeOA3uJDPXcRNKq8dMJ`;
       seq = `<div class="cc-sec"><div class="cc-label"><span>${t.shSeqLabel}</span>${state ? `<span class="cc-meta">${state}</span>` : ''}${helpBtn('shList')}</div><ol class="cc-q cc-shlist">${rows}</ol></div>`;
     }
     const switches = `<div class="cc-shsteer">${steer}${pills ? `<div class="cc-ptogs">${pills}</div>` : ''}${pillSub}</div>`;
-    const chips = [...shinyPicks].map((id, i) => `<button class="cc-chip" type="button" data-shpick="${id}" title="${esc([rawName(id), shinyHeldTip(id)].filter(Boolean).join(' · '))}">${shinyPicks.size > 1 ? `<b class="cc-chip-n">${i + 1}</b>` : ''}<span class="cc-sp">${spr(id, 44, 38, true)}</span>${nameOf(id)}${ico('x')}</button>`).join('');
-    const addChip = `<button class="cc-chip cc-add${shSearchOpen ? ' cc-on' : ''}" type="button" data-shadd aria-expanded="${shSearchOpen}">${ico('plus')}${t.shAdd}</button>`;
-    const targets = `<div class="cc-chips cc-shtargets"><span>${t.shTargets}</span>${chips}${addChip}</div>`;
+    const chips = [...shinyPicks].map((id, i) => `<li class="cc-qi" data-si="${i}" title="${esc([rawName(id), shinyHeldTip(id)].filter(Boolean).join(' · '))}">${shinyPicks.size > 1 ? gripBtn(rawName(id), `<b class="cc-chip-n">${i + 1}</b>`) : ''}<span class="cc-sp">${spr(id, 44, 38, true)}</span><b>${nameOf(id)}</b><button class="cc-qx" type="button" data-shpick="${id}" aria-label="${esc(t.aRemove)}">${ico('x')}</button></li>`).join('');
+    const addBtn = `<button class="cc-radd${shSearchOpen ? ' cc-in' : ''}" type="button" data-shadd aria-expanded="${shSearchOpen}">${ico('plus')}${t.shAdd}</button>`;
+    const targets = `<div class="cc-shtargets"><div class="cc-shthead"><span>${t.shTargets}</span>${addBtn}</div>${chips ? `<ol class="cc-q cc-shpicks">${chips}</ol>` : ''}</div>`;
     let where = '';
     const ln = aim;
     if (ln && !shRoutesDone) {
@@ -17195,7 +17226,7 @@ ${prizes}`;
       body = notes + (r.plan ? btPlanHTML(f, r) : '');
       if (trains) folds = tryHTML(f);
     }
-    else if (btBanFight(f)) rows = btBanHTML(f, null);
+    else if (btBanFight(f)) rows = btBanHTML(f);
     else if (f.kind === 'tower') { const ban = btTowerBanHTML(f, null); rows = ban.rows; body = ban.notes; }
     if (back && !job && !rows.includes(back)) rows += btBackRow(was.team, back);
     folds = castRowHTML(f, job ? null : r) + folds;
@@ -17207,23 +17238,23 @@ ${prizes}`;
     return `<button type="button" class="cc-radd" data-bt-apply="${esc(f.key)}"${which === 'best' ? '' : ` data-bt-which="${which}"`}${bans ? ' data-bt-bans="1"' : ''}${busy || away || btJob ? ' disabled' : ''}${why ? ` title="${esc(why)}"` : ''}>${label}</button>`;
   }
   const moveName = (k) => panelMoves()?.[k] || tr(NS.MOVES?.[k]?.name || k);
-  function btBanHTML(f, r) {
-    const t = T(), b = r?.best.ban, sep = lang === 'zh' ? '、' : ', ';
-    const keeps = (list) => `<span class="cc-btkeeps">${list.map(([u, w]) => {
-      const m = btMon(u), text = (w.k === 's' ? t.btBanKeepSt : t.btBanKeep)(w.keep.map(moveName).join(sep));
-      return `<span class="cc-btkeep">${m ? sprRank(m) : ''}${esc(text)}</span>`;
-    }).join('')}</span>`;
-    const mine = banMine(r ? [...new Set([...(r.now?.held || r.now?.uids || []), ...r.best.uids])] : btHeld(f));
-    const undo = mine.length ? `<button type="button" class="cc-radd" data-bt-unban="${esc(mine.join(' '))}">${t.btBanUndo}</button>` : '';
-    if (!b) return mine.length ? btLineHTML(t.btBanMine, '', keeps(mine.map((u) => [u, banSet[u]])), undo, true) : '';
+  const btBanTeams = (f) => { const r = btRes[f.key]; return r?.best ? [...new Set([...(r.now?.held || r.now?.uids || []), ...r.best.uids])] : btHeld(f); };
+  const btKeepsHTML = (list) => `<span class="cc-btkeeps">${list.map(([u, w]) => {
+    const m = btMon(u), text = (w.k === 's' ? T().btBanKeepSt : T().btBanKeep)(w.keep.map(moveName).join(lang === 'zh' ? '、' : ', '));
+    return `<span class="cc-btkeep">${m ? sprRank(m) : ''}${esc(text)}</span>`;
+  }).join('')}</span>`;
+  const btUnbanHTML = (uids) => (uids.length ? `<button type="button" class="cc-radd" data-bt-unban="${esc(uids.join(' '))}">${T().btBanUndo}</button>` : '');
+  const btBanMineHTML = (uids) => (uids.length ? btLineHTML(T().btBanMine, '', btKeepsHTML(uids.map((u) => [u, banSet[u]])), btUnbanHTML(uids), true) : '');
+  function btBanHTML(f, r = null) {
+    const t = T(), b = r?.best.ban, mine = banMine(btBanTeams(f));
+    if (!b) return btBanMineHTML(mine);
     const on = Object.entries(b.bans).every(([u, w]) => banSame(NS.Game.getMon(u)?.ban, w.ban));
     return btHeadHTML(t.btBanHead)
-      + btLineHTML(t.btBanWith, btScoreHTML(f, { wins: b.wins, n: b.n }), keeps(Object.entries(b.bans)), on ? undo || doneHTML(t.btApplied) : btApplyHTML(f, r.best.uids, 'best', t.btBanSet, true), true);
+      + btLineHTML(t.btBanWith, btScoreHTML(f, { wins: b.wins, n: b.n }), btKeepsHTML(Object.entries(b.bans)), on ? btUnbanHTML(mine) || doneHTML(t.btApplied) : btApplyHTML(f, r.best.uids, 'best', t.btBanSet, true), true);
   }
   function btTowerBanHTML(f, r, score = null) {
     const t = T(), b = f.floor ? null : r?.ban, rank = BT_ROMAN[BT_TOWER_WEAK - 1] || BT_TOWER_WEAK;
-    const mine = banMine(Object.keys(banSet).filter((u) => banSet[u].tw));
-    const undo = mine.length ? `<button type="button" class="cc-radd" data-bt-unban="${esc(mine.join(' '))}">${t.btBanUndo}</button>` : '';
+    const mine = banMine(Object.keys(banSet).filter((u) => banSet[u].tw)), undo = btUnbanHTML(mine);
     const who = (n) => `<span class="cc-btc">${esc(t.btTowerBanWho(n, rank))}</span>`, note = (s) => `<div class="cc-btc">${s}</div>`;
     const stale = r?.stale ? `<div class="cc-btc cc-btlo">${t.btTowerBanStale}</div>` : '';
     if (!b) return mine.length ? { rows: btLineHTML(t.btBanMine, '', who(mine.length), undo, true), notes: note(f.floor ? t.btTowerBanBack : t.btTowerBanWhen) + stale } : { rows: '', notes: stale };
@@ -17284,10 +17315,13 @@ ${prizes}`;
     else sub = (caught ? t.btWbCaught : st.phase === 'gone' ? t.btWbGone : t.btWbOver)(weekdayAt(st.next));
     return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${spr(493, 44, 42)}</span><span class="cc-btname"><b>${nameOf(493)}</b><small>${esc(sub)}</small></span></div></div>`;
   }
+  const raidDone = (f) => f.kind === 'mch' && !raidStones(f.mch).length && btJob?.key !== f.key;
   function battleHTML() {
-    const t = T(), fights = btFights(), kindOf = (f) => (btHub(f) ? 'raid' : f.kind === 'mch' ? 'mega' : f.kind === 'roam' ? 'zone' : f.kind);
+    const t = T(), listed = btFights(), fights = listed.filter((f) => !raidDone(f)), kindOf = (f) => (btHub(f) ? 'raid' : f.kind === 'mch' ? 'mega' : f.kind === 'roam' ? 'zone' : f.kind);
     const draw = btRaidDraw(), views = BT_VIEWS.filter((v) => fights.some((f) => kindOf(f) === v) || (v === 'raid' && draw?.lane.length));
-    const lone = mainLone(fights), was = lone ? `<div class="cc-bt"><div class="cc-btg">${btBackRow(lone.team, btBackHTML(''))}</div></div>` : '';
+    const bansOf = (list) => banMine(list.filter(btBanFight).flatMap(btBanTeams)), left = [...new Set(bansOf(listed.filter(raidDone)))], shown = left.length ? bansOf(fights) : [];
+    const lone = mainLone(fights), rows = (lone ? btBackRow(lone.team, btBackHTML('')) : '') + btBanMineHTML(left.filter((u) => !shown.includes(u)));
+    const was = rows && `<div class="cc-bt"><div class="cc-btg">${rows}</div></div>`;
     if (!views.length) return `${was && `<div class="cc-sec">${was}</div>`}<div class="cc-sec cc-empty">${t.btNone}</div>`;
     const view = views.includes(btView) ? btView : views[0], job = btJob ? fights.find((f) => f.key === btJob.key) : null;
     const seg = (cls, attr, items, sel) => `<div class="cc-seg cc-wide cc-turns${cls}" role="group">${items.map(([k, label, busy]) => `<button type="button" ${attr}="${esc(k)}"${k === sel ? ' class="cc-sel"' : ''} aria-pressed="${k === sel}"${busy ? ' data-busy' : ''}>${label}</button>`).join('')}</div>`;

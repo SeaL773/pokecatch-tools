@@ -16,7 +16,7 @@
   // other bay has next; when that leaves none, of those it is not leaving for and no other bay shows; then of those it
   // is not leaving for. A bay with no next draws one as it is needed, of those no other bay shows or has next. A bay
   // back shows its expedition's tunnel till it is collected, as every bay is by a run starting a round (rounds).
-  // [key, chance] pairs for each run, likeliest first.
+  // [key, chance] pairs for each run, likeliest first, those as likely in the game's order.
   // The tunnels no bay shows or has next now (alike) are one like another to the draws: a world tells them by the order
   // they come in it (#0, #1, …), each standing for any of them as likely. Told by name, twelve tunnels (since v0.6.35)
   // make millions of worlds of a day's runs.
@@ -65,43 +65,55 @@
         }
       }
       worlds = [...after.values()];
-      return [...odds].sort((x, y) => y[1] - x[1]);
+      const share = (p) => Math.round(p * 1e6);
+      return [...odds].sort((x, y) => share(y[1]) - share(x[1]) || themes.indexOf(x[0]) - themes.indexOf(y[0]));
     });
   }
   // A run's loot is fixed by its number whatever the team (ugLoot): the team only decides how deep it gets, so how much
   // of it comes back. So on known seeds the plan takes every run left today, the k-th from now on S.under.n + k: first
-  // the plan's bays (ugPlanned), each to its known tunnel, then the rounds after (ugSends), each run to the tunnel its
-  // bay draws, on the odds the game's draws give it (ugOdds). A three counts on a run by what it brings there (ugRun)
-  // on those odds (ugOn). Each run gets a three, no Pokémon going twice, to bring the most in all: first each run in
-  // turn takes the three bringing the most there of those left (a tunnel's search, ugTunnel, on its odds); then, while
-  // a move gains a common geode's worth at least, the one gaining the most is made, if it still does once its teams
-  // play each start floor and order on their runs: two runs trading teams, or one Pokémon each way (one of the plan's
-  // bays among the two, each keeping its bay); two runs of the plan's bays trading bays, keeping their teams or trading
-  // them too (the bays wait till all are back, so leave in any order, each on any of their numbers); a run of the plan's
-  // bays going from a bay it leaves out (fewer runs left than bays). Then each run
-  // that moved searches again among the Pokémon the others leave; UG_DAY rounds at most. So a strong team waits for the
-  // run it brings the most on, and a weaker one goes where it does about as well (less than a common geode is well
-  // within how the odds swing). The later rounds' odds turn on the order the first leaves in, so they are then worked
-  // out again; the runs whose odds change play again and search again, and trade teams once more, the order now kept.
-  // later: the runs after the plan's bays, each with its round, its bay, its tunnel's odds, and its floors and geodes
-  // by tier on those odds.
+  // the plan's bays (ugPlanned), each to its known tunnel, then the rounds after (ugSends), whose tunnels their bays draw
+  // as they leave, so each of those runs is planned in one it may go to, the likeliest by the game's draws (ugOdds) that
+  // no other run of its round is planned in. By the time it leaves the tunnel is known and the plan worked out again, so
+  // what counts is which Pokémon it keeps for that number: planning over all the tunnels a run may go to, by their
+  // chances, takes four times the simulations, and a day brings less than when a part of those goes into wider searches
+  // where the tunnel is known (UG_XSEEDS; 160 days played through, planned again each round: 6% more, 1% either way). A
+  // three counts on a run by what it brings there (ugRun). Each run gets a three, no Pokémon going twice, to
+  // bring the most in all: first each run in turn takes the three bringing the most there of those left (a tunnel's
+  // search, ugTunnel); then, while a move gains a common geode's worth at least, the one gaining the most is made, if it
+  // still does once its teams play each start floor on their runs: two runs trading teams, or one Pokémon each way (one
+  // of the plan's bays among the two, each keeping its bay); two runs of the plan's bays trading bays, keeping their
+  // teams or trading them too (the bays wait till all are back, so leave in any order, each on any of their numbers); a
+  // run of the plan's bays going from a bay it leaves out (fewer runs left than bays). Then each run that moved searches
+  // again among the Pokémon the others leave; UG_DAY rounds at most. So a strong team waits for the run it brings the
+  // most on, and a weaker one goes where it does about as well. The later rounds' odds turn on the order the first
+  // leaves in, so they are then worked out again; the runs whose tunnels change play again and search again, and trade
+  // teams once more, the order now kept. later: the runs after the plan's bays, each with its round, its bay, its
+  // tunnel's odds, and its team's floors and geodes by tier on those odds.
   const UG_DAY = 3;
   async function ugDayPlan(st, pool, starts, n0, job) {
     const planned = ugPlanned(st), B = planned.length;
     if (!B) return null;
-    const one = ugOneX(starts), least = UG_GEODE * (ugGeodeW()[0] || 1), byUid = new Map(pool.map((p) => [p.mon.uid, p]));
-    const runs = Array.from({ length: st.left }, (_, k) => ({ n: n0 + k, bay: planned[k]?.bay ?? null, odds: k < B ? [[planned[k].next, 1]] : null, round: 1, team: null }));
+    const sims = (list) => list.reduce((sum, r) => sum + ugOneX(starts, r.odds ? 1 : 0), 0), least = UG_GEODE * (ugGeodeW()[0] || 1), byUid = new Map(pool.map((p) => [p.mon.uid, p]));
+    // Each run left today: its number, its bay, the tunnel it is planned in (th) and, past the first round, those it may
+    // go to (odds)
+    const runs = Array.from({ length: st.left }, (_, k) => ({ n: n0 + k, bay: planned[k]?.bay ?? null, th: planned[k]?.next ?? null, odds: null, round: 1, team: null }));
     // The bays the plan leaves out, each to its known tunnel
-    const spare = ugBays(st).filter((b) => b.next && !planned.some((p) => p.bay === b.bay)).map((b) => ({ bay: b.bay, odds: [[b.next, 1]] }));
+    const spare = ugBays(st).filter((b) => b.next && !planned.some((p) => p.bay === b.bay)).map((b) => ({ bay: b.bay, th: b.next }));
     const lay = () => {
       const { sends, rounds } = ugSends(st, runs.slice(0, B).map((r) => r.bay)), odds = ugOdds(st, sends, rounds);
-      runs.forEach((r, k) => { if (k >= B) { r.bay = sends[k]; r.odds = odds[k]; r.round = 1 + rounds.filter((i) => i <= k).length; } });
+      let had = [];
+      for (let k = B; k < runs.length; k++) {
+        if (rounds.includes(k)) had = [];
+        const [th] = odds[k].find(([t]) => !had.includes(t)) || odds[k][0];
+        had.push(th);
+        Object.assign(runs[k], { bay: sends[k], th, odds: odds[k], round: 1 + rounds.filter((i) => i <= k).length });
+      }
     };
-    // A run's search, by its number and odds
+    // A run's search, by its number and tunnel
     const searches = new Map();
     const search = (r) => {
-      const id = `${r.n}|${JSON.stringify(r.odds)}`;
-      if (!searches.has(id)) searches.set(id, ugTunnel(r.odds, pool, starts, [r.n], job, false));
+      const id = `${r.n}|${r.th}`;
+      if (!searches.has(id)) searches.set(id, ugTunnel(r.th, pool, starts, [r.n], job, false, r.odds ? 1 : 0));
       return searches.get(id);
     };
     // The Pokémon the other runs take, and those of friends the game lends no more once theirs have gone: one friend
@@ -116,8 +128,6 @@
     };
     const find = async (r) => { const s = await search(r), got = await s.pick(taken(r)); return got && s.team(got); };
     const settle = async (r, mons) => (await search(r)).team({ ps: mons.map((m) => byUid.get(m.uid)) });
-    const on = async (r, odds, t) => (await ugOn(t.mons, odds, t.start, r.n, job)).value;
-    const sims = (list) => list.reduce((s, r) => s + one * (r.odds?.length || 1), 0);
     const ids = (t) => t.mons.map((m) => m.uid).join();
     const movable = (r) => r.round === 1;
     const trade = async (reorder) => {
@@ -133,32 +143,33 @@
             const id = list.map((x) => `${x.r.n}:${x.bay}:${ids(x.t)}`).join('|') + (s ? `|${s.bay}` : '');
             if (tried.has(id)) return;
             let gain = 0;
-            for (const x of list) gain += (await on(x.r, x.odds, x.t)) - x.r.team.value;
+            for (const x of list) gain += (await ugSim(x.t.mons, x.th, x.t.start, x.r.n, job)).value - x.r.team.value;
             if (gain >= least && (!best || gain > best.gain)) best = { id, gain, list, s };
           };
           for (let i = 0; i < have.length; i++) for (let j = i + 1; j < have.length; j++) {
             const a = have[i], b = have[j];
-            await offer([{ r: a, bay: a.bay, odds: a.odds, t: b.team }, { r: b, bay: b.bay, odds: b.odds, t: a.team }]);
-            if (mine.includes(a) && mine.includes(b)) for (const [ta, tb] of [[a.team, b.team], [b.team, a.team]]) await offer([{ r: a, bay: b.bay, odds: b.odds, t: ta }, { r: b, bay: a.bay, odds: a.odds, t: tb }]);
+            await offer([{ r: a, bay: a.bay, th: a.th, t: b.team }, { r: b, bay: b.bay, th: b.th, t: a.team }]);
+            if (mine.includes(a) && mine.includes(b)) for (const [ta, tb] of [[a.team, b.team], [b.team, a.team]]) await offer([{ r: a, bay: b.bay, th: b.th, t: ta }, { r: b, bay: a.bay, th: a.th, t: tb }]);
             // One Pokémon each way, each run keeping its bay and start floor: one a run does about as well without may
             // bring more on another
             if (!movable(a) && !movable(b)) continue;
+            const swap = (t, out, into) => t.mons.map((m) => byUid.get((m === out ? into : m).uid));
             for (const p of a.team.mons) for (const q of b.team.mons) {
-              const ta = a.team.mons.map((m) => (m === p ? q : m)), tb = b.team.mons.map((m) => (m === q ? p : m));
-              if (ugCanGo(ta.map((mon) => ({ mon }))) && ugCanGo(tb.map((mon) => ({ mon })))) await offer([{ r: a, bay: a.bay, odds: a.odds, t: { mons: ta, start: a.team.start } }, { r: b, bay: b.bay, odds: b.odds, t: { mons: tb, start: b.team.start } }]);
+              const pa = swap(a.team, p, q), pb = swap(b.team, q, p);
+              if (ugCanGo(pa) && ugCanGo(pb)) await offer([{ r: a, bay: a.bay, th: a.th, t: { mons: ugLead(pa), start: a.team.start } }, { r: b, bay: b.bay, th: b.th, t: { mons: ugLead(pb), start: b.team.start } }]);
             }
           }
-          for (const a of mine) for (const s of spare) await offer([{ r: a, bay: s.bay, odds: s.odds, t: a.team }], s);
+          for (const a of mine) for (const s of spare) await offer([{ r: a, bay: s.bay, th: s.th, t: a.team }], s);
           if (!best) break;
           tried.add(best.id);
-          const { list, s } = best, was = list.map((x) => ({ bay: x.r.bay, odds: x.r.odds, value: x.r.team.value }));
-          if (s) [s.bay, s.odds] = [list[0].r.bay, list[0].r.odds];
-          for (const x of list) [x.r.bay, x.r.odds] = [x.bay, x.odds];
+          const { list, s } = best, was = list.map((x) => ({ bay: x.r.bay, th: x.r.th, value: x.r.team.value }));
+          if (s) [s.bay, s.th] = [list[0].r.bay, list[0].r.th];
+          for (const x of list) [x.r.bay, x.r.th] = [x.bay, x.th];
           const got = [];
           for (const x of list) got.push(await settle(x.r, x.t.mons));
           if (got.reduce((sum, t, i) => sum + t.value - was[i].value, 0) < least) {
-            list.forEach((x, i) => { [x.r.bay, x.r.odds] = [was[i].bay, was[i].odds]; });
-            if (s) [s.bay, s.odds] = [list[0].bay, list[0].odds];
+            list.forEach((x, i) => { [x.r.bay, x.r.th] = [was[i].bay, was[i].th]; });
+            if (s) [s.bay, s.th] = [list[0].bay, list[0].th];
             continue;
           }
           list.forEach((x, i) => { x.r.team = got[i]; moved.add(x.r); });
@@ -171,16 +182,14 @@
         }
       }
     };
-    job.total = job.done + sims(runs.slice(0, B)) + 2 * (st.left - B) * one;
-    for (const [k, r] of runs.entries()) {
-      if (k === B) { lay(); job.total = Math.max(job.total, job.done + sims(runs.slice(B))); }
-      r.team = await find(r);
-    }
+    lay();
+    job.total = job.done + sims(runs);
+    for (const r of runs) r.team = await find(r);
     await trade(true);
     if (st.left > B) {
-      const was = runs.map((r) => JSON.stringify(r.odds));
+      const was = runs.map((r) => r.th);
       lay();
-      const redo = runs.filter((r, k) => JSON.stringify(r.odds) !== was[k]);
+      const redo = runs.filter((r, k) => r.th !== was[k]);
       if (redo.length) {
         job.total = Math.max(job.total, job.done + sims(redo));
         for (const r of redo) {
@@ -193,9 +202,20 @@
     }
     const steps = runs.slice(0, B).map((r) => {
       const t = r.team;
-      return { bay: r.bay, th: r.odds[0][0], k: t ? 0 : null, mons: t?.mons || null, start: t?.start || 1, floors: t?.floors || 0, seed: r.n, sum: t?.sum || null };
+      return { bay: r.bay, th: r.th, k: t ? 0 : null, mons: t?.mons || null, start: t?.start || 1, floors: t?.floors || 0, seed: r.n, sum: t?.sum || null };
     });
-    const later = runs.slice(B).filter((r) => r.team).map((r) => ({ seed: r.n, round: r.round, bay: r.bay, odds: r.odds, mons: r.team.mons, start: r.team.start, floors: r.team.floors, geodes: r.team.geodes }));
+    const later = [], told = runs.slice(B).filter((r) => r.team);
+    job.total = Math.max(job.total, job.done + told.reduce((sum, r) => sum + r.odds.length, 0));
+    for (const { n, round, bay, odds, team } of told) {
+      const { mons, start } = team, geodes = [0, 0, 0, 0, 0];
+      let floors = 0;
+      for (const [th, p] of odds) {
+        const r = await ugSim(mons, th, start, n, job);
+        floors += p * r.floors;
+        r.sum.geodes.forEach((g, i) => { geodes[i] += p * g; });
+      }
+      later.push({ seed: n, round, bay, odds, mons, start, floors: Math.round(floors), geodes });
+    }
     return { steps, later };
   }
   // The plan's bays still to send, at most as many as the runs left today. A bay leaves the plan once it has gone since
@@ -257,7 +277,7 @@
     try { from = +JSON.parse(localStorage.getItem('pc-ug-from'))?.[bay] || 1; } catch {}
     return ugStarts(st).includes(from) ? from : 1;
   }
-  // Whether a bay's team is a step's three: in any order, or on a known seed in its own (who leads each fight)
+  // Whether a bay's team is a step's three: in any order, or on a known seed in its own (ugLead)
   function ugHolds(x) {
     const team = ugTeamOf(x.bay);
     return team.length === x.mons.length && (x.seed != null ? x.mons.every((m, i) => team[i] === m.uid) : x.mons.every((m) => team.includes(m.uid)));

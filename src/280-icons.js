@@ -100,7 +100,7 @@
   const condIcon = (k, name, glyph) => (PX[k] ? pxi(PX[k], 16, '', name) : `<span class="cc-glyph" title="${esc(name)}">${SVG[k] ? ico(k) : esc(glyph || '')}</span>`);
   const condIcons = (keys) => [...keys].map((k) => { const c = cond(k); return condIcon(k, c.name, c.icon); }).join('');
   // A queue row's grip: dragged by pointer, moved by the arrow keys while focused (wireDrag)
-  const gripBtn = (name) => `<button type="button" class="cc-grip" aria-label="${esc(T().qMove(name))}">${ico('grip')}</button>`;
+  const gripBtn = (name, face = ico('grip')) => `<button type="button" class="cc-grip" aria-label="${esc(T().qMove(name))}">${face}</button>`;
   // A (?) button: its text is the language's help entry, or one passed in that depends on the state
   const helpBtn = (k, text = '') => `<button class="cc-help" type="button" data-help="${k}"${text ? ` data-text="${esc(text)}"` : ''} aria-label="${esc(T().aHelp)}">${ico('help')}</button>`;
   // A switch row: what it does (its tip on hover), lit while on; its click goes by data-act

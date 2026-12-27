@@ -129,9 +129,11 @@
       seq = `<div class="cc-sec"><div class="cc-label"><span>${t.shSeqLabel}</span>${state ? `<span class="cc-meta">${state}</span>` : ''}${helpBtn('shList')}</div><ol class="cc-q cc-shlist">${rows}</ol></div>`;
     }
     const switches = `<div class="cc-shsteer">${steer}${pills ? `<div class="cc-ptogs">${pills}</div>` : ''}${pillSub}</div>`;
-    const chips = [...shinyPicks].map((id, i) => `<button class="cc-chip" type="button" data-shpick="${id}" title="${esc([rawName(id), shinyHeldTip(id)].filter(Boolean).join(' · '))}">${shinyPicks.size > 1 ? `<b class="cc-chip-n">${i + 1}</b>` : ''}<span class="cc-sp">${spr(id, 44, 38, true)}</span>${nameOf(id)}${ico('x')}</button>`).join('');
-    const addChip = `<button class="cc-chip cc-add${shSearchOpen ? ' cc-on' : ''}" type="button" data-shadd aria-expanded="${shSearchOpen}">${ico('plus')}${t.shAdd}</button>`;
-    const targets = `<div class="cc-chips cc-shtargets"><span>${t.shTargets}</span>${chips}${addChip}</div>`;
+    // The targets in columns, each with the place it goes in, by which it is dragged to another (wireDrag), and a button
+    // that drops it
+    const chips = [...shinyPicks].map((id, i) => `<li class="cc-qi" data-si="${i}" title="${esc([rawName(id), shinyHeldTip(id)].filter(Boolean).join(' · '))}">${shinyPicks.size > 1 ? gripBtn(rawName(id), `<b class="cc-chip-n">${i + 1}</b>`) : ''}<span class="cc-sp">${spr(id, 44, 38, true)}</span><b>${nameOf(id)}</b><button class="cc-qx" type="button" data-shpick="${id}" aria-label="${esc(t.aRemove)}">${ico('x')}</button></li>`).join('');
+    const addBtn = `<button class="cc-radd${shSearchOpen ? ' cc-in' : ''}" type="button" data-shadd aria-expanded="${shSearchOpen}">${ico('plus')}${t.shAdd}</button>`;
+    const targets = `<div class="cc-shtargets"><div class="cc-shthead"><span>${t.shTargets}</span>${addBtn}</div>${chips ? `<ol class="cc-q cc-shpicks">${chips}</ol>` : ''}</div>`;
     // What a shiny can be wherever steering can still put it, one row per evolution line, to pick from: steering goes
     // for a pick alone with that shiny, and for the targets otherwise. Lines worth catching first, then the others, of
     // one region or all. Above it, the shinies to pick for: the next one, then the others in the list ahead, those only
