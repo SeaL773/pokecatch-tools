@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Writes src/285-fonts.js: the panel's fonts, cut down to the characters it can show, as data in the script itself.
+"""Writes src/285-fonts.js: the panel's fonts, cut down to the characters it can show, as data in the script itself. The
+Latin is there as font files, the Chinese as dots, of which src/286-font-build.js makes the faces.
 
-    python3 tools/fonts.py [<game text>...] [--fonts folder] [--css faces.css]
+    python3 tools/fonts.py [<game text>...] [--fonts folder]
 
 It takes the characters of the script's own text (src/), of the everyday Chinese (EVERYDAY) and of the game's texts.
 <game text>: files with the game's words (its app.js, lang/lang-zh-Hans.*.js and lang-en.*.js), so every name in them is
   there. Without any, all characters the file has now stay
 --fonts: where the sources (SOURCES) lie, anywhere below it; what is not there is downloaded into it
---css: the same faces as a stylesheet too, for a page without the script
 
 Needs Python 3 with fonttools and brotli. Run it again when tests/fonts.test.mjs finds a character missing, or a new game
 build brings new names; then node build.mjs.
@@ -46,10 +46,11 @@ EVERYDAY = {ord(c) for c in (ROOT / 'tools/everyday.txt').read_text('utf-8') if 
     ord(bytes((0xA0 + row, 0xA0 + cell)).decode('gb2312')) for row in (1, 3) for cell in range(1, 95)}
 # Each glyph is also a colour layer of itself, in the text's colour (COLR version 1): Windows then draws it without
 # ClearType, whose colour fringes blur every upright of a pixel font, and on whole pixels wherever the text starts.
-# Browsers that do not know the table draw the plain glyphs, and so do Apple's, where the script hides it (SCRIPT)
+# Browsers that do not know the table draw the plain glyphs, and so do Apple's, where the script hides it. The Chinese
+# faces get theirs as the script builds them (src/286-font-build.js)
 COLOUR = True
 
-# What both Latin faces draw in CC Words and CC Title; Fusion Pixel has the rest
+# What the font files draw, in every family; the rest is Fusion Pixel's, as dots
 LATIN = {*range(0x20, 0x7F), *range(0xA0, 0x180), *map(ord, '–—‘’“”…−₽≈≤≥±')}
 # Characters of the script's own text the sources lack: a row of dots a line, the last one on the row told (0: standing
 # on the baseline). The advance is the drawing and a dot
@@ -90,10 +91,10 @@ NARROW = {'·': (1, 1), '‘': (0, 1), '’': (0, 1), '“': (0, 1), '”': (0, 
 
 
 SCRIPT = """  // ---------- The panel's fonts ----------
-  // Written by tools/fonts.py: change that file, not this one. Four families, each with only the characters this script
-  // and the game's Chinese and English texts use. CC Quiet is Fusion Pixel 12px for everything; CC Words (Jersey 10) and
-  // CC Title (Jersey 15) are Latin and digits alone, the stylesheet names CC Quiet after them for the rest; CC Fig is
-  // Jersey 10 with Fusion Pixel's Chinese. A few missing symbols were drawn for them.
+  // Written by tools/fonts.py: change that file, not this one. Only the characters this script and the game's Chinese and
+  // English texts use. Four families, each with its Latin and digits (LATIN_RANGE) as a font file here: CC Quiet Fusion
+  // Pixel 12px, CC Words and CC Fig Jersey 10, CC Title Jersey 15. All else is Fusion Pixel's, once for all of them, as
+  // dots: 286-font-build.js makes the faces of it. A few missing symbols were drawn for them.
   //
   // The font data below is not under this script's MIT License but under the SIL Open Font License, Version 1.1:
   // Fusion Pixel Font, Copyright (c) 2022, TakWolf (https://takwolf.com), https://github.com/TakWolf/fusion-pixel-font
@@ -104,29 +105,6 @@ SCRIPT = """  // ---------- The panel's fonts ----------
   //
 %OFL%
 %DATA%
-  // Family, data, which characters it is for (all by default), and how large it is drawn
-  const FONTS = [
-%FACES%
-  ];
-  // Read here, before the panel first draws, so it never shows in another font first. What the browser refuses is left to
-  // the system's font. Apple's browsers draw a glyph whose colour layer is itself as a solid box (an iPhone, December
-  // 2026): there the table of the layers, COLR, the first in each file's list (byte 48), goes by the number of one that
-  // nothing reads, PCLT, and the plain glyphs are drawn
-  function addFonts() {
-    const read = new Map(), apple = /^Apple/.test(navigator.vendor);   // CC Quiet and CC Fig share the Chinese
-    for (const [family, text, unicodeRange = 'U+0-10FFFF', sizeAdjust = '100%'] of FONTS) {
-      try {
-        if (!read.has(text)) {
-          const raw = atob(text), bytes = new Uint8Array(raw.length);
-          for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-          if (apple) bytes[48] = 21;
-          read.set(text, bytes);
-        }
-        document.fonts.add(new FontFace(family, read.get(text), { unicodeRange, sizeAdjust }));
-      } catch (err) { fault('fonts', err); }
-    }
-  }
-  if (typeof FontFace === 'function') addFonts();
 """
 
 
@@ -152,15 +130,78 @@ def source(folder, name):
 
 
 def present():
-    """The characters the written file has"""
-    data = re.search(r'FONT_HAN = `([^`]+)`', OUT.read_text('utf-8'))[1]
-    return set(TTFont(io.BytesIO(base64.b64decode(data))).getBestCmap())
+    """The characters the written file has as dots"""
+    data = base64.b64decode(re.search(r'FONT_DOTS = `([^`]+)`', OUT.read_text('utf-8'))[1])
+    bits, at, code, codes = int.from_bytes(data, 'big'), len(data) * 8, 0, set()
+
+    def read(n):
+        nonlocal at
+        at -= n
+        return bits >> at & (1 << n) - 1
+
+    for _ in range(read(16)):
+        code = code + 1 if read(1) else read(16)
+        codes.add(code)
+        read(4)
+        if w := read(4):
+            h = read(4)
+            read(8 + w * h)
+    return codes
 
 
-def outline(rows, bottom, dot):
-    """The outline of a drawing: its dots' outer edges, joined into loops, one point a corner"""
+def dots(glyph, glyf, dot):
+    """The dots a glyph inks, each by its lower left corner: what outline takes"""
+    points, ends, _ = glyph.getCoordinates(glyf)
+    ink, first = set(), 0
+    for end in ends:
+        loop = points[first:end + 1]
+        first = end + 1
+        # Every upright edge turns the dots to its right, so those within an odd number of loops stay
+        for (x, y), (to, up) in zip(loop, [*loop[1:], loop[0]]):
+            if x == to:
+                for row in range(min(y, up) // dot, max(y, up) // dot):
+                    ink ^= {(column, row) for column in range(x // dot, glyph.xMax // dot)}
+    return ink
+
+
+def drawn(bottom, rows):
+    """A drawing (ART) as dots, and its advance"""
     rows = rows.split()
-    ink = {(x, bottom + len(rows) - 1 - i) for i, row in enumerate(rows) for x, c in enumerate(row) if c == '#'}
+    return {(x, bottom + len(rows) - 1 - i) for i, row in enumerate(rows) for x, c in enumerate(row) if c == '#'}, max(map(len, rows)) + 1
+
+
+def packed(path, chars, dot, art):
+    """A source's characters as the dots 286-font-build.js reads, and which it has. In bits: how many there are (16);
+    then for each, in the order of their codes, 1 when its code is the one after the last, else 0 and the code (16); its
+    advance (4); how many dots wide its ink is (4), and unless that is 0, how high (4), the empty columns to its left (4),
+    the rows it stands above the third under the baseline (4), and its dots, row by row from the top"""
+    font = TTFont(path)
+    glyf, hmtx, cmap = font['glyf'], font['hmtx'], font.getBestCmap()
+    has = sorted(c for c in chars if c in cmap or chr(c) in art)
+    bits, last = [f'{len(has):016b}'], None
+    for c in has:
+        if chr(c) in art:
+            ink, wide = drawn(*art[chr(c)])
+        else:
+            glyph = glyf[cmap[c]]
+            ink, wide = dots(glyph, glyf, dot) if glyph.numberOfContours else set(), hmtx[cmap[c]][0] // dot
+        bits.append('1' if last is not None and c == last + 1 else f'0{c:016b}')
+        last = c
+        if not ink:
+            bits.append(f'{wide:04b}0000')
+            continue
+        (left, right), (low, high) = ((min(v), max(v)) for v in zip(*ink))
+        w, h = right - left + 1, high - low + 1
+        assert max(wide, w, h, left, low + 3) < 16 and min(left, low + 3) >= 0 and high < 13 and right < 12, f'{chr(c)} is too large'
+        bits += [f'{n:04b}' for n in (wide, w, h, left, low + 3)]
+        bits += ['1' if (x, y) in ink else '0' for y in range(high, low - 1, -1) for x in range(left, right + 1)]
+    bits = ''.join(bits)
+    bits += '0' * (-len(bits) % 8)
+    return int(bits, 2).to_bytes(len(bits) // 8, 'big'), set(has)
+
+
+def outline(ink, dot):
+    """The outline of a drawing's dots: their outer edges, joined into loops, one point a corner"""
     edges = {}
     for x, y in ink:   # clockwise, as TrueType fills
         for beside, a, b in (((x - 1, y), (x, y), (x, y + 1)), ((x, y + 1), (x, y + 1), (x + 1, y + 1)),
@@ -184,7 +225,7 @@ def outline(rows, bottom, dot):
         for x, y in turns[1:]:
             pen.lineTo((x * dot, y * dot))
         pen.closePath()
-    return pen.glyph(), (max(map(len, rows)) + 1) * dot
+    return pen.glyph()
 
 
 def face(path, family, chars, dot, size, height, art, features, narrow={}):
@@ -203,11 +244,11 @@ def face(path, family, chars, dot, size, height, art, features, narrow={}):
         glyph.coordinates.translate((before * dot - glyph.xMin, 0))
         glyph.recalcBounds(glyf)
         hmtx[name] = (glyph.xMax + after * dot, glyph.xMin)
-    for char, (bottom, rows) in art.items():
-        name = f'art{ord(char):04X}'
-        glyf[name], advance = outline(rows, bottom, dot)
+    for char, drawing in art.items():
+        name, (ink, wide) = f'art{ord(char):04X}', drawn(*drawing)
+        glyf[name] = outline(ink, dot)
         glyf[name].recalcBounds(glyf)
-        hmtx[name] = (advance, glyf[name].xMin)
+        hmtx[name] = (wide * dot, glyf[name].xMin)
         for table in font['cmap'].tables:
             if table.isUnicode():
                 table.cmap[ord(char)] = name
@@ -249,7 +290,6 @@ def main():
     args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     args.add_argument('texts', type=Path, nargs='*')
     args.add_argument('--fonts', type=Path, default=Path.home() / '.cache/pokecatch-tools-fonts')
-    args.add_argument('--css', type=Path)
     args = args.parse_args()
     texts = [*(p for p in sorted((ROOT / 'src').glob('*.js')) if p != OUT), *args.texts]
     used = {ord(c) for p in texts for c in p.read_text('utf-8') if c >= ' '} | LATIN | EVERYDAY | (set() if args.texts else present())
@@ -258,36 +298,28 @@ def main():
     def make(key, name, *how, **more):
         made[key], has[key] = face(source(args.fonts, name), *how, **more)
 
-    kern = ['kern', 'calt']
-    make('LATIN', JERSEY10, 'CC Words', LATIN, 75, 12, (13, 3), ART['jersey10'], ['tnum'])
-    make('HAN', FUSION, 'CC Quiet', used, 100, 12, (13, 3), ART['fusion12'], kern, narrow=NARROW)
+    make('WORDS', JERSEY10, 'CC Words', LATIN, 75, 12, (13, 3), ART['jersey10'], ['tnum'])
+    latin = has['WORDS']
+    small = {char: drawing for char, drawing in ART['fusion12'].items() if ord(char) in latin}
+    make('SMALL', FUSION, 'CC Quiet', latin, 100, 12, (13, 3), small, ['kern', 'calt'], narrow=NARROW)
     # The words' Latin again with the em of the original (18.6667 dots) and its height: the em is in the file, and no
     # descriptor all browsers know changes it for one FontFace
     make('FIG', JERSEY10, 'CC Fig', LATIN, 75, 56 / 3, (15, 5), ART['jersey10'], ['tnum'])
     # At 24px, where Fusion Pixel 12 has its dot on two pixels, Jersey 15 has it on one
     make('TITLE', JERSEY15, 'CC Title', LATIN, 50, 24, (26, 6), ART['jersey15'], ['tnum'])
-    assert has['TITLE'] == has['LATIN'] == has['FIG'], 'the Latin faces differ in their characters'
-    # The two faces of CC Fig have no character in common, so no browser has to choose between them
-    only = {'LATIN': ranges(has['LATIN']), 'HAN': ranges(set(range(0x110000)) - has['LATIN'])}
-    # Each face is decoded on its own, so CC Words and CC Title are Latin alone and the stylesheet names CC Quiet after
-    # them. Not so CC Fig: a Chinese unit beside a figure of 18.6667px has to come out at 12px, beside one of 37.3333px
-    # at 24px. A browser without size-adjust draws it as large as the figure
-    faces = [('CC Quiet', 'HAN', None, None), ('CC Words', 'LATIN', None, None), ('CC Title', 'TITLE', None, None),
-             ('CC Fig', 'HAN', 'HAN', '64.2857%'), ('CC Fig', 'FIG', 'LATIN', None)]
+    assert has['TITLE'] == latin == has['FIG'], 'the Latin faces differ in their characters'
+    made['DOTS'], has['DOTS'] = packed(source(args.fonts, FUSION), used - latin, 100, ART['fusion12'])
+    # The two faces of a family have no character in common, so no browser has to choose between them
+    only = {'LATIN': ranges(latin), 'HAN': ranges(set(range(0x110000)) - latin)}
     base = {k: base64.b64encode(v).decode() for k, v in made.items()}
     data = '\n'.join(f'  const FONT_{k} = `\n' + '\n'.join(textwrap.wrap(v, 120)) + '`;' for k, v in base.items())
     data += ''.join(f"\n  const {k}_RANGE = '{v}';" for k, v in only.items())
-    table = '\n'.join(f"    ['{family}', FONT_{k}{f', {r}_RANGE' if r else ''}{f", '{size}'" if size else ''}]," for family, k, r, size in faces)
     ofl = (ROOT / 'licenses/fonts/jersey-OFL.txt').read_text('utf-8').split('\n\n\n', 1)[1]
     OUT.write_text(SCRIPT.replace('%OFL%', textwrap.indent(ofl.strip(), '  // ', lambda line: True).replace(' \n', '\n'))
-                   .replace('%DATA%', data).replace('%FACES%', table), 'utf-8')
-    if args.css:
-        args.css.write_text(''.join(
-            f'@font-face{{font-family:"{family}";src:url(data:font/woff2;base64,{base[k]}) format("woff2");font-display:block;'
-            f'{f"unicode-range:{only[r]};" if r else ""}{f"size-adjust:{size};" if size else ""}}}\n' for family, k, r, size in faces), 'utf-8')
-    print(f'{len(used)} characters; left to the system font:', ''.join(map(chr, sorted(used - has['HAN'] - has['LATIN']))) or 'none')
+                   .replace('%DATA%', data), 'utf-8')
+    print(f'{len(used)} characters; left to the system font:', ''.join(map(chr, sorted(used - has['DOTS'] - latin))) or 'none')
     for k, v in made.items():
-        print(f'{k:12} {len(has[k]):5} characters {len(v):7} bytes of woff2 {len(base[k]):7} of text')
+        print(f'{k:6} {len(has[k]):5} characters {len(v):7} bytes {len(base[k]):7} of text')
     print(f'{OUT.relative_to(ROOT)}: {OUT.stat().st_size} bytes')
 
 
