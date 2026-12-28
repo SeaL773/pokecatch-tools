@@ -6277,7 +6277,8 @@ function twEggGame({ linked = true, solo = true, done = ['johto', 'hoenn'], shin
   const home = (id) => (id <= 151 ? 'kanto' : 'johto');
   Object.assign(g.ns.Game, {
     DEX: Object.fromEntries(ids.map((id) => [id, {}])), regionDone: (key) => done.includes(key),
-    nativeHome: home, famRoot: (id) => ({ 2: 1, 25: 172 })[id] ?? id,
+    nativeHome: home, famRoot: (id) => ({ 2: 1, 25: 172 })[id] ?? id, candyFamily: (id) => ({ 2: 1, 25: 172 })[id] ?? id,
+    ownedMons: () => g.state.mons, tradingMons: () => [], shinyGot: (id) => !!g.state.dex[id]?.shiny || g.state.mons.some((m) => m.shiny && m.id === id),
     famPool: (h, shiny) => g.state.mons.filter((m) => !!m.shiny === shiny && home(m.id) === h),
     isDup: (m, h) => g.state.mons.some((o) => o.shiny && o.id === m.id && home(o.id) === h),
     fixedRoll: (key, n) => { g.rolls.push(`${key}|${n}`); return rolls[n] ?? 0; },
@@ -6307,10 +6308,23 @@ test('Battle Tower eggs: each hatches the shiny the game picks from its week and
 test('Battle Tower eggs: a shiny of another form counts as its species, as the Tower counts it since v0.6.35', () => {
   // A shiny of a form of Charmander (10004) in Kanto's box: the floor-150 egg picks 152 of [1, 152, 172], not Charmander
   // of [1, 4, 152, 172], and the floor-200 one 1 of [1, 172]
-  const g = twEggGame({ rolls: { '2026-12-07:150': 0.4 } }), pool = g.ns.Game.famPool;
+  const g = twEggGame({ rolls: { '2026-12-07:150': 0.4 } }), pool = g.ns.Game.famPool, form = { uid: 'form', id: 10004, shiny: true };
   g.ns.FORMS.baseOf = (id) => (id === 10004 ? 4 : id);
-  g.ns.Game.famPool = (h, shiny) => [...pool(h, shiny), ...(h === 'kanto' && shiny ? [{ uid: 'form', id: 10004, shiny }] : [])];
+  g.ns.Game.famPool = (h, shiny) => [...pool(h, shiny), ...(h === 'kanto' && shiny ? [form] : [])];
+  g.ns.Game.ownedMons = () => [...g.state.mons, form];
   assert.deepEqual(twEggList(g).map((e) => e.id), [152, 1]);
+});
+test('Battle Tower eggs: a family whose shiny you had and no longer own, or have up for trade, counts as had, as the game counts it since v0.6.351; with every family had, a species not shiny in the dex comes first', () => {
+  // Ivysaur's shiny released and Charmander's up for trade: the floor-150 egg picks 172 of [152, 172], then 152
+  const g = twEggGame({ rolls: { '2026-12-07:150': 0.5 } });
+  g.state.dex = { 2: { shiny: 1 } };
+  g.ns.Game.tradingMons = () => [{ uid: 't', id: 4, shiny: true }];
+  assert.deepEqual(twEggList(g).map((e) => e.id), [172, 152]);
+  // Every family had, none of it owned: 1, whose own shiny the dex lacks; then every species was had, and as none is in
+  // its home, any but 1 and its family, 152 by its roll
+  const all = twEggGame({ rolls: { '2026-12-07:150': 0.99, '2026-12-07:200': 0.5 } });
+  all.state.dex = Object.fromEntries([2, 4, 152, 172].map((id) => [id, { shiny: 1 }]));
+  assert.deepEqual(twEggList(all).map((e) => e.id), [1, 152]);
 });
 test('Battle Tower eggs: none before the solo game for a linked account (the server picked); this week’s only while the Tower is open, past the floor paid out', () => {
   assert.equal(twEggGame({ solo: false }).run('towerEggs()'), null);
@@ -6322,13 +6336,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  // Turned off, the script touches nothing'));
-  const window = { BUILD: '4683d5b759', get top() { return window; } };
+  const window = { BUILD: 'ab134b0fa7', get top() { return window; } };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=4683d5b759`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=4683d5b759`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=ab134b0fa7`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=ab134b0fa7`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -11734,7 +11748,7 @@ test('raids: what a reroll of today\'s draw would give, as the game draws it fro
   g.state.trainer = { id: 'me' };
   g.state.dayDraw = { day: date, reg: 'sinnoh', regs, rerolled: null };
   const read = () => { g.run('btRaidMemo = null'); const d = g.run('btRaidDraw()'); return [d.reroll, d.next]; };
-  // Drawn by the game itself (build 4683d5b759, DayFile.raidReroll) for this seed and player
+  // Drawn by the game itself (build ab134b0fa7, DayFile.raidReroll) for this seed and player
   assert.deepEqual(read(), [true, 'unova']);
   // One of the regions the draw was from alone
   g.state.dayDraw.regs = ['sinnoh', 'johto'];
@@ -12609,7 +12623,7 @@ function titleGame(ends) {
   const asked = [], rests = [];
   let dice = null, line = null;
   const module = (kind) => ({ finish: () => { const S = g.ns.Game.S; rests.push([kind, S[kind].run, S === g.state]); } });
-  const g = game({ more: () => ({ LegendZones: { get: (id) => ({ id }) }, Clock: { sure: true }, Cloud: { checking: false }, Roaming: {}, WEATHER: {}, Raids: {}, WorldBoss: {}, MegaRaid: { capDone: () => false }, Tower: module('tower'), CandyRun: module('candy'), MegaChapters: { RAIDS: [{ key: 'gyaradosite', mega: 71301 }] } }), globals: {
+  const g = game({ more: () => ({ LegendZones: { get: (id) => ({ id }) }, Clock: { sure: true }, Cloud: { checking: false }, Roaming: {}, WEATHER: {}, Raids: {}, FriendLend: { isCopy: (u) => u.startsWith('f:'), friendOf: (uid) => ({ uid }) }, WorldBoss: {}, MegaRaid: { capDone: () => false }, Tower: module('tower'), CandyRun: module('candy'), MegaChapters: { RAIDS: [{ key: 'gyaradosite', mega: 71301 }] } }), globals: {
     port: { away: (adv, from, every, steps, loose) => {
       let goes = 0;
       asked.push({ dice, from, every, steps, loose, ...(adv.tower && !adv.tower.kind ? { record: g.ns.Game.S.tower.best.floor } : {}) });
@@ -12783,13 +12797,25 @@ test("title: the line tells of a legend's zone, Arceus's capture, a raid and a c
   assert.deepEqual(await from(left + 1), ['493', '现在进，一定抓到', `${m + 120} 关门，之后抓不到`]);
   // A raid, as today's; one the day ends for before the catch, or not caught by then
   let day = '2026-12-22';
-  Object.assign(g.ns.Raids, { dateKey: () => day, nextDay: () => left + HOUR, formOf: (id) => id * 100 + 4 });
+  Object.assign(g.ns.Raids, { dateKey: () => day, nextDay: () => left + HOUR, formOf: (id) => id * 100 + 4, teamKey: (reg) => `raid:${reg}` });
   const raid = { raid: true, reg: 'kalos', date: day, id: 666 };
   at({ event: raid });
   assert.deepEqual(await from(left), ['66604', `${m + 19} 后进，一定抓到`, `${m + 60} 关门，之后抓不到`]);
   assert.deepEqual(await from(left + 2), ['66604', `${m + 60} 关门前抓不到`, again]);
   // Away longer than the game plays, it is good for the moment, not up to the day's end
   assert.deepEqual(await from(long), ['66604', '现在进，一定抓到', '再等就不一定了']);
+  // One lent by a friend, picked while the raid is on, joins at its next try: worked out anew as it is picked, and as the
+  // list of friends comes with your friendship; one of yours in the team, or not lent any more, changes nothing
+  await from(left);
+  const goes = async () => { const n = t.asked.length; await t.shown(); return t.asked.length - n; };
+  let pts = 0;
+  g.ns.FriendLend.total = () => pts;
+  g.state.fl = { copies: { 'f:ash:1': { uid: 'f:ash:1', id: 94, level: 100, lent: { from: 'ash', u: '1' } } } };
+  g.state.eventTeams = { 'raid:kalos': ['a', 'f:ash:2'] };
+  assert.deepEqual([await goes(), (g.state.eventTeams['raid:kalos'].push('f:ash:1'), await goes()), await goes()], [0, 1, 0]);
+  pts = 80;
+  assert.deepEqual([await goes(), await goes()], [1, 0]);
+  delete g.state.eventTeams;
   day = '2026-12-23';
   assert.deepEqual(await from(left + 4), ['66604', '已经关门，抓不到了', '不用等，随时可以进']);
   // A chapter's Mega Raid, until both of its stones are had
@@ -12922,7 +12948,7 @@ test("battles: the cards of a legend's zone, Arceus's capture and a raid have th
   const odds = (p) => `离线 8 小时抓到的机会：${p}%`, how = '刷新后，标题画面写着几点进去一定抓到';
   let hours = 24;
   const m = Math.floor(Date.now() / MIN), ends = () => (m + 60 * hours) * MIN, early = (p) => `离线到 ${m + 60 * hours} 关门抓到的机会：${p}%`;
-  Object.assign(g.ns.Raids, { dateKey: () => 'd', nextDay: ends });
+  Object.assign(g.ns.Raids, { dateKey: () => 'd', nextDay: ends, teamKey: (reg) => `raid:${reg}` });
   g.ns.WorldBoss.state = () => ({ phase: 'capture', captureEnd: ends() });
   // 302.5 fights in 8 hours: 1 - (252/255) ** 302.5, 1 - 0.98 ** 100.8; a raid's 100.8 thrown, 150 of them or 60 to go
   const zone = { kind: 'zone', id: 145, foe: 145 }, wbz = { kind: 'wbz', id: 493, foe: 493 }, raid = { kind: 'raid', reg: 'kalos', date: 'd', pity: 0 };

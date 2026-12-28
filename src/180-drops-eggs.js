@@ -298,17 +298,24 @@
   // Tower is open. A game whose eggs the server settles (serverRolls) gets none: the server picks.
   // The species a Battle Tower egg can be, as the Tower lists them: those of Kanto and the regions you have completed,
   // not legendary, mythical or evolved, nor barred from eggs or held for quests (PENSION.NO_EGG, ONLINE_TRADE.QUEST); of
-  // them, the first kind there are any of: none of whose family is shiny in its home (Game.famPool; a form counts as its
-  // species, since v0.6.35), not shiny there itself, its shiny no duplicate there (Game.isDup), any; by national number,
-  // Pikachu when none. got: the shinies the eggs before put in each home.
+  // them, the first kind there are any of: none of whose family you ever had shiny, in the dex or owned, or else neither
+  // shiny in the dex itself nor a duplicate in its home (Game.neverShiny, since v0.6.351; not called, as it reads the dex
+  // of the save itself even in a sandbox, and so none of the eggs before); none of whose family is shiny in its home
+  // (Game.famPool; a form counts as its species, since v0.6.35), not shiny there itself, its shiny no duplicate there
+  // (Game.isDup), any; by national number, Pikachu when none. got: the shinies the eggs before put in each home.
   function towerEggPool(got = new Map()) {
     const G = NS.Game, C = NS.CONFIG, evolved = new Set(Object.values(NS.EVOLUTIONS || {}).flat().map((e) => e?.to));
     const regs = (NS.STORY?.REGIONS || []).filter((r) => Array.isArray(r.dex) && (r.key === 'kanto' || G.regionDone?.(r.key)));
     const barred = new Set([...(C.PENSION?.NO_EGG || []), ...(C.ONLINE_TRADE?.QUEST || [])]);
     const all = (NS.POKEDEX || []).filter((p) => G.DEX?.[p.id] && !p.legendary && !p.mythical && !evolved.has(p.id) && !barred.has(p.id)
       && regs.some((r) => p.id >= r.dex[0] && p.id <= r.dex[1])).map((p) => p.id);
+    const home = (id) => G.nativeHome(id, undefined), before = new Set([...got.values()].flat()), unown = new Set(NS.UNOWN?.ids || []), dex = G.S.dex || {};
+    const family = (id) => G.candyFamily(unown.has(+id) ? 201 : NS.FORMS?.baseOf?.(+id) ?? +id), twice = (id) => before.has(id) || G.isDup({ id, shiny: true }, home(id));
+    const had = new Set([...Object.keys(dex).filter((id) => dex[id]?.shiny), ...[...G.ownedMons(), ...G.tradingMons()].filter((m) => m?.shiny).map((m) => m.id), ...before].map(family));
+    const never = all.filter((id) => !had.has(family(id))), unseen = never.length ? never : all.filter((id) => !G.shinyGot(id) && !twice(id));
+    if (unseen.length) return unseen.sort((a, b) => a - b);
     // Each home's shinies, as species and as families, with those the eggs before put there
-    const home = (id) => G.nativeHome(id, undefined), pools = new Map();
+    const pools = new Map();
     const pool = (h) => {
       if (!pools.has(h)) { const ids = [...G.famPool(h, true).map((m) => NS.FORMS?.baseOf?.(m.id) ?? m.id), ...(got.get(h) || [])]; pools.set(h, { ids: new Set(ids), roots: new Set(ids.map((id) => G.famRoot(id))) }); }
       return pools.get(h);
@@ -317,7 +324,7 @@
     const first = fresh.filter((id) => !pool(home(id)).roots.has(G.famRoot(id)));
     // Game.isDup holds a shiny a duplicate only when its home has one, so the third kind matters, and is asked, only when
     // every species' shiny is in its home
-    const pick = first.length ? first : fresh.length ? fresh : all.filter((id) => !(got.get(home(id)) || []).includes(id) && !G.isDup({ id, shiny: true }, home(id)));
+    const pick = first.length ? first : fresh.length ? fresh : all.filter((id) => !twice(id));
     return (pick.length ? pick : all.length ? all : [25]).slice().sort((a, b) => a - b);
   }
   // Each Battle Tower egg in the order it opens, with the shiny it hatches: { w, f, won (waiting, else still to win), id };

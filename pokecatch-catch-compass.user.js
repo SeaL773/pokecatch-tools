@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.10
-// @builds       6.16.10 4683d5b759
+// @version      6.16.11
+// @builds       6.16.11 ab134b0fa7
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -59,8 +59,8 @@
   const requestAnimationFrame = (fn) => window.requestAnimationFrame(fn), cancelAnimationFrame = (id) => window.cancelAnimationFrame(id);
 
 (function runOnVerifiedBuild(start) {
-  const BUILD = '4683d5b759';
-  const VERSION = '6.16.10';
+  const BUILD = 'ab134b0fa7';
+  const VERSION = '6.16.11';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -6003,14 +6003,19 @@
     const barred = new Set([...(C.PENSION?.NO_EGG || []), ...(C.ONLINE_TRADE?.QUEST || [])]);
     const all = (NS.POKEDEX || []).filter((p) => G.DEX?.[p.id] && !p.legendary && !p.mythical && !evolved.has(p.id) && !barred.has(p.id)
       && regs.some((r) => p.id >= r.dex[0] && p.id <= r.dex[1])).map((p) => p.id);
-    const home = (id) => G.nativeHome(id, undefined), pools = new Map();
+    const home = (id) => G.nativeHome(id, undefined), before = new Set([...got.values()].flat()), unown = new Set(NS.UNOWN?.ids || []), dex = G.S.dex || {};
+    const family = (id) => G.candyFamily(unown.has(+id) ? 201 : NS.FORMS?.baseOf?.(+id) ?? +id), twice = (id) => before.has(id) || G.isDup({ id, shiny: true }, home(id));
+    const had = new Set([...Object.keys(dex).filter((id) => dex[id]?.shiny), ...[...G.ownedMons(), ...G.tradingMons()].filter((m) => m?.shiny).map((m) => m.id), ...before].map(family));
+    const never = all.filter((id) => !had.has(family(id))), unseen = never.length ? never : all.filter((id) => !G.shinyGot(id) && !twice(id));
+    if (unseen.length) return unseen.sort((a, b) => a - b);
+    const pools = new Map();
     const pool = (h) => {
       if (!pools.has(h)) { const ids = [...G.famPool(h, true).map((m) => NS.FORMS?.baseOf?.(m.id) ?? m.id), ...(got.get(h) || [])]; pools.set(h, { ids: new Set(ids), roots: new Set(ids.map((id) => G.famRoot(id))) }); }
       return pools.get(h);
     };
     const fresh = all.filter((id) => !pool(home(id)).ids.has(id));
     const first = fresh.filter((id) => !pool(home(id)).roots.has(G.famRoot(id)));
-    const pick = first.length ? first : fresh.length ? fresh : all.filter((id) => !(got.get(home(id)) || []).includes(id) && !G.isDup({ id, shiny: true }, home(id)));
+    const pick = first.length ? first : fresh.length ? fresh : all.filter((id) => !twice(id));
     return (pick.length ? pick : all.length ? all : [25]).slice().sort((a, b) => a - b);
   }
   let towerCache = { stamp: '', list: null };
@@ -9059,7 +9064,7 @@
           S.stats.wins++;
           const by = MC.trainerOf(b.megaRaid), place = adv.nodes[adv.node]?.name;
           adv.battle = null; adv.node++;
-          return [{ type: 'victory', kind: b.kind, money: 0 }, gem ? { type: 'megaGem', enemy: w, place, ...gem, ...(by ? { trainer: by } : {}) } : { type: 'megaRaidWon', enemy: w }];
+          return [{ type: 'victory', kind: b.kind, money: 0 }, gem ? { type: 'megaGem', enemy: w, place, ...gem, ...(by ? { trainer: by } : {}) } : { type: 'megaRaidWon', enemy: w, ...(MC.bothFound(b.megaRaid) ? { full: true } : {}) }];
         }
         const special = b.raid ? raidSure() && { prob: 1, ball: 'master-ball' } : b.zone && LZ.get(b.zone)?.wb && { prob: C.WORLDBOSS.CATCH };
         const ev = [], got = (away || adv.zone) && !b.zone && !b.raid ? null : catchOf(w, !!b.zone || !!b.raid, special || null);
@@ -9547,7 +9552,10 @@
         else if (closed()) out.end = 'shut';
         else if (n) w.meet(n);
         else if (done()) out.end = 'shut';
-        else again();
+        else {
+          if (v) RD.lentJoin(v.reg);
+          again();
+        }
         if (w.ties) {
           const met = foes || adv.battle?.enemies || [], theirs = met.filter((m) => w.tied.includes(m.uid));
           Object.assign(out, { end: 'tie', tied: [...w.tied.filter((u) => !theirs.some((m) => m.uid === u)).map((u) => G.getMon(u)), ...theirs].map((m) => m.id), foes: theirs.length });
@@ -14981,7 +14989,11 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
     if (forms) return foe === forms[0] ? Infinity : TW.weekEnds();
     return kind === 'mraid' ? MR.weekEnds() : wb?.phase === 'capture' ? wb.captureEnd : Infinity;
   }
-  const castTeam = () => NS.Game.teamMons().map((m) => [m.uid, m.id, m.level, m.rank, m.taste]);
+  const castTeam = () => {
+    const { Game: G, Raids: RD, FriendLend: FL } = NS, S = G.S, v = S.adv.event, of = (m) => [m.uid, m.id, m.level, m.rank, m.taste];
+    const join = v?.raid ? (S.eventTeams?.[RD.teamKey(v.reg)] || []).map((u) => FL.isCopy(u) && S.fl?.copies?.[u]).filter(Boolean) : [];
+    return [...G.teamMons().map(of), ...join.map((m) => [...of(m), m.shiny, m.sb, FL.total(FL.friendOf(m.lent.from))])];
+  };
   function castUp() {
     const G = NS?.Game, C = NS?.CONFIG, S = G?.S, adv = S?.adv, last = Math.round(+S?.lastTick);
     const at = rulesAccepted && ownsGameLock() && last > 0 && adv?.nodes?.length && !adv.pending && btEngine() ? castAt() : null;

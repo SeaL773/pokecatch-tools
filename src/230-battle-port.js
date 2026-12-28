@@ -545,7 +545,7 @@
           S.stats.wins++;
           const by = MC.trainerOf(b.megaRaid), place = adv.nodes[adv.node]?.name;
           adv.battle = null; adv.node++;
-          return [{ type: 'victory', kind: b.kind, money: 0 }, gem ? { type: 'megaGem', enemy: w, place, ...gem, ...(by ? { trainer: by } : {}) } : { type: 'megaRaidWon', enemy: w }];
+          return [{ type: 'victory', kind: b.kind, money: 0 }, gem ? { type: 'megaGem', enemy: w, place, ...gem, ...(by ? { trainer: by } : {}) } : { type: 'megaRaidWon', enemy: w, ...(MC.bothFound(b.megaRaid) ? { full: true } : {}) }];
         }
         const special = b.raid ? raidSure() && { prob: 1, ball: 'master-ball' } : b.zone && LZ.get(b.zone)?.wb && { prob: C.WORLDBOSS.CATCH };
         const ev = [], got = (away || adv.zone) && !b.zone && !b.raid ? null : catchOf(w, !!b.zone || !!b.raid, special || null);
@@ -1110,7 +1110,11 @@
         else if (closed()) out.end = 'shut';
         else if (n) w.meet(n);
         else if (done()) out.end = 'shut';
-        else again();
+        else {
+          // Friends' Pokémon picked while the raid is on join it at its next try (since v0.6.351), not after a defeat
+          if (v) RD.lentJoin(v.reg);
+          again();
+        }
         if (w.ties) {
           const met = foes || adv.battle?.enemies || [], theirs = met.filter((m) => w.tied.includes(m.uid));
           Object.assign(out, { end: 'tie', tied: [...w.tied.filter((u) => !theirs.some((m) => m.uid === u)).map((u) => G.getMon(u)), ...theirs].map((m) => m.id), foes: theirs.length });

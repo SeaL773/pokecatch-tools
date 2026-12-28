@@ -69,8 +69,13 @@
     if (forms) return foe === forms[0] ? Infinity : TW.weekEnds();
     return kind === 'mraid' ? MR.weekEnds() : wb?.phase === 'capture' ? wb.captureEnd : Infinity;
   }
-  // The team, with what its fights turn on: one a friend lends changes as they raise it
-  const castTeam = () => NS.Game.teamMons().map((m) => [m.uid, m.id, m.level, m.rank, m.taste]);
+  // The team, with what its fights turn on: one a friend lends changes as they raise it. With a raid's, those lent that
+  // join it at its next try, each with your friendship, which comes with the list of friends
+  const castTeam = () => {
+    const { Game: G, Raids: RD, FriendLend: FL } = NS, S = G.S, v = S.adv.event, of = (m) => [m.uid, m.id, m.level, m.rank, m.taste];
+    const join = v?.raid ? (S.eventTeams?.[RD.teamKey(v.reg)] || []).map((u) => FL.isCopy(u) && S.fl?.copies?.[u]).filter(Boolean) : [];
+    return [...G.teamMons().map(of), ...join.map((m) => [...of(m), m.shiny, m.sb, FL.total(FL.friendOf(m.lent.from))])];
+  };
   function castUp() {
     const G = NS?.Game, C = NS?.CONFIG, S = G?.S, adv = S?.adv, last = Math.round(+S?.lastTick);
     const at = rulesAccepted && ownsGameLock() && last > 0 && adv?.nodes?.length && !adv.pending && btEngine() ? castAt() : null;
