@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.8
-// @builds       6.16.8 4683d5b759
+// @version      6.16.9
+// @builds       6.16.9 4683d5b759
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -56,8 +56,8 @@
   // A userscript manager looks every name not declared in here up through a stand-in for the window, which is slow: those
   // the script's long calculations use are taken once, from the world the script runs in. The window's would be the
   // page's, which fail the script where it runs beside the page (on Firefox)
-  const { Array, Boolean, Date, Error, Float64Array, Infinity, Int32Array, Intl, JSON, Map, Math, NaN, Number, Object, Promise,
-    Proxy, Reflect, RegExp, Set, String, Uint8Array, WeakMap, WeakSet, document, globalThis, parseFloat, parseInt, undefined } = names;
+  const { Array, Boolean, DataView, Date, Error, Float64Array, Infinity, Int32Array, Intl, JSON, Map, Math, NaN, Number, Object,
+    Promise, Proxy, Reflect, RegExp, Set, String, Uint8Array, WeakMap, WeakSet, document, globalThis, parseFloat, parseInt, undefined } = names;
   // The page's own window, taken from its document: a manager gives the script a stand-in for it, which lacks what the
   // page set there
   const window = document.defaultView;
@@ -69,7 +69,7 @@
   // Keep Alive's copy of it (keptCopy) counts as it. BUILD, the one this version was made for, and URL are deployment
   // identifiers, not a digest of the response bytes.
   const BUILD = '4683d5b759';
-  const VERSION = '6.16.8';
+  const VERSION = '6.16.9';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';

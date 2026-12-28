@@ -14,10 +14,11 @@
 #cc-btn>img{width:32px;height:32px;image-rendering:pixelated}
 #cc-btn.cc-on::after{content:"";position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:var(--green,#4cc96a);box-shadow:0 0 0 2px var(--bg,#141826)}
 #cc-panel{--bg:#0e121c;--head:#121726;--card:#161b29;--card2:#1e2436;--line:#262d44;--line2:#363f5f;--text:#eef1f8;--soft:#c9cfe2;--dim:#9aa4bc;--faint:#8d98b3;--acc:#f6c445;--ink:#1a1405;--good:#56d27a;--shiny:#ffb648;--bad:#ff7b7b;--ring:#0a0d15;--well:#0a0d15;--gold5:rgba(246,196,69,.55);--pic:44px;--cc-fill:#252a3d;--cc-hi:#363b4d;--cc-lo:#060a1c;--gap:12px;position:fixed;right:76px;bottom:76px;z-index:99999;width:400px;height:600px;max-height:calc(100vh - 96px);overflow:hidden;display:none;flex-direction:column;background:var(--bg);color:var(--text);border-radius:2px;box-shadow:0 -2px var(--line2),0 2px var(--line2),-2px 0 var(--line2),2px 0 var(--line2),0 -4px var(--ring),0 4px var(--ring),-4px 0 var(--ring),4px 0 var(--ring),-2px -2px var(--ring),2px -2px var(--ring),-2px 2px var(--ring),2px 2px var(--ring),6px 8px rgba(0,0,0,.4);font:var(--words);font-synthesis:none;text-align:left;text-autospace:normal}
-/* The type, all of it on the pixel grid: Jersey 10 has one dot on one pixel at 18.6667px, the Chinese (285-fonts.js) at
-   12px. words: running text, its Latin and digits in Jersey 10. quiet: small print full of numbers. name: what a row is
-   about. title: a card's. fig: a number that is an answer. hero: the one a page is for */
-#cc-panel,#cc-toast{--words:400 12px/18px "CC Words","CC Quiet",system-ui,sans-serif;--quiet:400 12px/18px "CC Quiet",system-ui,sans-serif;--name:400 12px/18px "CC Words","CC Quiet",system-ui,sans-serif;--title:400 24px/28px "CC Title","CC Quiet",system-ui,sans-serif;--fig:400 18.6667px/18px "CC Fig",system-ui,sans-serif;--hero:400 37.3333px/36px "CC Fig",system-ui,sans-serif}
+/* The type, all of it on the pixel grid: Jersey 10 has one dot on one pixel at 18.6667px, the Chinese at 12px, in each
+   family with strokes as wide as its Latin's (286-font-build.js). words: running text, its Latin and digits in Jersey 10.
+   quiet: small print full of numbers, all of it thin. name: what a row is about. title: a card's. fig: a number that is
+   an answer. hero: the one a page is for */
+#cc-panel,#cc-toast{--words:400 12px/18px "CC Words",system-ui,sans-serif;--quiet:400 12px/18px "CC Quiet",system-ui,sans-serif;--name:400 12px/18px "CC Words",system-ui,sans-serif;--title:400 24px/28px "CC Title",system-ui,sans-serif;--fig:400 18.6667px/18px "CC Fig",system-ui,sans-serif;--hero:400 37.3333px/36px "CC Fig",system-ui,sans-serif}
 /* The edges, in dots of 2px. A corner is border-radius:2px cut square by corner-shape; border, shadow, outline and
    overflow follow it, so nothing is cut off. Browsers without it (Chrome and Edge have it since 139) show it round.
    An edge is a 1px border and 1px of inset shadow in one colour, --e: a state sets --e alone, and as it is inherited
@@ -922,7 +923,7 @@
 @media ${PHONE}{
 #cc-btn{right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));width:40px;height:40px}
 #cc-btn>img,#cc-panel .cc-logo{width:24px;height:24px}
-#cc-panel{--pic:36px;--title:400 20px/24px "CC Title","CC Quiet",system-ui,sans-serif}
+#cc-panel{--pic:36px;--title:400 20px/24px "CC Title",system-ui,sans-serif}
 #cc-panel :is(.cc-statei,.cc-tabi,.cc-tico){width:26px;height:26px}
 #cc-panel .cc-shm{width:11px;height:11px}
 #cc-panel .cc-lentb{width:13px;height:13px}

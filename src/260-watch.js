@@ -77,6 +77,7 @@
   // Over the panel, however often that is brought to front
   const toastOver = () => { if (toastEl) toastEl.style.zIndex = String((window.__pcZ || 100000) + 1); };
   function showToast(msg, undo = null, byKey = false) {
+    fontsNow();
     if (!toastEl) {
       toastEl = document.createElement('div');
       toastEl.id = 'cc-toast';

@@ -117,6 +117,7 @@
     const setOpen = (on, byKey = false) => {
       if (!on && matchMedia(PHONE).matches && toastEl?.classList.contains('cc-undo')) hideToast();
       if (byKey) btn.focus({ preventScroll: true });
+      if (on) fontsNow();
       panel.classList.toggle('cc-open', on); store.set('open', on); if (on) toFront(); render(true); keepOnScreen();
     };
     // The button drags too: a press that moves 5px or more moves it instead of opening the panel
@@ -556,7 +557,7 @@
     };
     grab.addEventListener('pointerdown', sheetMove);
     head.addEventListener('pointerdown', sheetMove);
-    if (store.get('open', false)) { panel.classList.add('cc-open'); requestAnimationFrame(keepOnScreen); }
+    if (store.get('open', false)) { fontsNow(); panel.classList.add('cc-open'); requestAnimationFrame(keepOnScreen); }
     loadNames(lang);
     watchPage();
   }
