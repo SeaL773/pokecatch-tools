@@ -6336,13 +6336,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  // Turned off, the script touches nothing'));
-  const window = { BUILD: 'ab134b0fa7', get top() { return window; } };
+  const window = { BUILD: 'fcec65bbe0', get top() { return window; } };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=ab134b0fa7`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=ab134b0fa7`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=fcec65bbe0`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=fcec65bbe0`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -11748,7 +11748,7 @@ test('raids: what a reroll of today\'s draw would give, as the game draws it fro
   g.state.trainer = { id: 'me' };
   g.state.dayDraw = { day: date, reg: 'sinnoh', regs, rerolled: null };
   const read = () => { g.run('btRaidMemo = null'); const d = g.run('btRaidDraw()'); return [d.reroll, d.next]; };
-  // Drawn by the game itself (build ab134b0fa7, DayFile.raidReroll) for this seed and player
+  // Drawn by the game itself (build fcec65bbe0, DayFile.raidReroll) for this seed and player
   assert.deepEqual(read(), [true, 'unova']);
   // One of the regions the draw was from alone
   g.state.dayDraw.regs = ['sinnoh', 'johto'];

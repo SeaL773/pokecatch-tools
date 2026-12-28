@@ -197,15 +197,16 @@ async function parityPage({ secs, seed, only }) {
     },
     // The time away (away) against the game's own (Adventure.offline): at a ✦, in a zone, at Arceus's capture, in a
     // chapter's Mega Raid (the clock put on to one, now and then to its last minutes), at a Legendary Mega Raid's capture
-    // or its ✦ (on its day, as often as not so late that it ends in the time away), at a raid, its allies and its misses
-    // so far drawn, or in a run of the Battle Tower or the Candy Factory (its day's type drawn here). The team is
-    // the one the game's matchup reckoning puts first of every species, at its best or still growing, no three as fast as
-    // each other and, half the time, no two, now and then only three to five of them, as the foe's rage goes by how many
-    // come (since v0.6.311); a run's is drawn at random. Now and then left a few steps in. Left at the
-    // first moment of a few whose catch comes in it, if any's does, else at one whose turns' order is set: as many steps
-    // before the catch (or before the place shuts, and the game leaves it, or the run is over), the same fights won and
-    // lost, all left as they were. The roaming legends are caught, as the game draws where one goes with its weather each
-    // time it is played; nor is a raid held whose day ends in the time away, or a run of the Tower whose week does.
+    // or its ✦ (on its day, as often as not so late that it ends in the time away), at a raid, its allies, those lent that
+    // join it on the way (since v0.6.351) and its misses so far drawn, or in a run of the Battle Tower or the Candy Factory
+    // (its day's type drawn here). The team is the one the game's matchup reckoning puts first of every species, at its
+    // best or still growing, no three as fast as each other and, half the time, no two, now and then only three to five of
+    // them, as the foe's rage goes by how many come (since v0.6.311); a run's is drawn at random. Now and then left a few
+    // steps in. Left at the first moment of a few whose catch comes in it, if any's does, else at one whose turns' order is
+    // set: as many steps before the catch (or before the place shuts, and the game leaves it, or the run is over), the same
+    // fights won and lost, all left as they were. The roaming legends are caught, as the game draws where one goes with its
+    // weather each time it is played; nor is a raid held whose day ends in the time away, or a run of the Tower whose week
+    // does.
     // The game counts that time from the last step it played, on a clock that reads Date.now and never goes back: a step
     // is played on another copy, then Date.now put on by the time away, nothing else of the page's running meanwhile.
     // Put right by the server's after that, the clock stands still until it is past where it was: put on to there first.
@@ -237,7 +238,10 @@ async function parityPage({ secs, seed, only }) {
         S.mons = ids.filter((id) => id !== f.foe && id !== f.id).map((id) => ({ ...G.makeMon(id, level), uid: `a${id}`, rank: grown ? 5 : 3 }));
         const worth = new Map(S.mons.map((m) => [m.uid, +A.counterParts(m, { id: f.foe, level: C.MAX_LEVEL, boss: true }).value || 0]));
         const apart = (u) => { const v = G.statsOf(G.getMon(u)).spe; return (fast[v] = (fast[v] || 0) + 1) <= most; };
-        team = G.eliteTeam([...worth.keys()].sort((x, y) => worth.get(y) - worth.get(x)).filter((u) => btCan(f, G.getMon(u)) && apart(u))).slice(0, what !== 'raid' && rnd() < 0.3 ? int(3, 5) : C.TEAM_SIZE || 6);
+        const able = [...worth.keys()].sort((x, y) => worth.get(y) - worth.get(x)).filter((u) => btCan(f, G.getMon(u)) && apart(u));
+        team = G.eliteTeam(able).slice(0, what !== 'raid' && rnd() < 0.3 ? int(3, 5) : C.TEAM_SIZE || 6);
+        // Half of the raids have one to four more lent, by two friends, picked while it runs: they join it at its next try
+        const late = what === 'raid' && rnd() < 0.5 ? able.map(G.getMon).filter((m) => !team.includes(m.uid) && !G.isLegend(m.id)).slice(0, int(1, C.RAID.LENT)).map((m, i) => ({ ...m, uid: `f:${i < 2 ? 'pal' : 'mate'}:${m.uid}`, lent: { from: i < 2 ? 'pal' : 'mate', name: i < 2 ? 'Pal' : 'Mate', u: m.uid } })) : [];
         S.mons = S.mons.filter((m) => team.includes(m.uid));
         // Hardly any team wins at a Legendary Mega Raid: half of them made twice as strong there, for its Ball to be thrown
         if (what === 'mraid' && rnd() < 0.5) for (const m of S.mons) m.statMult = 2;
@@ -269,7 +273,9 @@ async function parityPage({ secs, seed, only }) {
           const own = team.slice(0, C.RAID.MINE), date = RD.dateKey();
           const allies = S.mons.filter((m) => !own.includes(m.uid)).map((m, i) => ({ ...m, uid: `ally${i}`, xp: 0, rank: int(1, 3), bot: true, owner: 'ally', ...(rnd() < 0.5 ? { statMult: 1 + int(1, 5) / 50 } : {}) }));
           S.mons = S.mons.filter((m) => own.includes(m.uid));
-          Object.assign(S, { team: own, eventTeams: { [RD.teamKey(f.reg)]: own }, raids: { ...S.raids, done: {}, allies, pity: { [f.reg]: { n: pick([0, int(0, C.RAID.PITY - 1), C.RAID.PITY - int(1, 8)]), whole: true, date } } } });
+          S.fl = { copies: Object.fromEntries(late.map((m) => [m.uid, m])) };
+          const allyFrom = [['f-pal', 0, 2], ['bot-1', 2, 4]].map(([key, i, j]) => ({ key, name: key, sprite: 'red', mons: allies.slice(i, j).map((m) => m.uid) }));
+          Object.assign(S, { team: own, eventTeams: { [RD.teamKey(f.reg)]: [...own, ...late.map((m) => m.uid)] }, raids: { ...S.raids, done: {}, allies, allyFrom, pity: { [f.reg]: { n: pick([0, int(0, C.RAID.PITY - 1), C.RAID.PITY - int(1, 8)]), whole: true, date } } } });
           adv.event = { raid: true, reg: f.reg, date, id: f.foe, seq: `R:${f.reg}:${date}`, level: C.RAID.LEVEL, back: adv.chapter, loops: 0, loopMs: 0, loopSteps: 0, loopAway: 0, runMs: 0 };
           adv.nodes = RD.buildRun(adv.event);
         }
