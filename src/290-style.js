@@ -629,14 +629,16 @@
 #cc-panel .cc-btic{vertical-align:-5px}
 #cc-panel .cc-btbadge{display:inline-grid;place-items:center;margin:-4px 0 -4px 6px;vertical-align:middle}
 #cc-panel .cc-draw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-#cc-panel .cc-draw>span{--e:transparent;display:grid;grid-template-columns:var(--pic) minmax(0,1fr);grid-auto-rows:var(--pic);justify-items:center;align-items:center;gap:6px;min-width:0;padding:3px 6px 3px 2px;border:1px solid var(--e);border-radius:2px;background:var(--card);box-shadow:inset 0 0 0 1px var(--e)}
+#cc-panel .cc-draw>span{--e:transparent;display:grid;grid-template-columns:var(--pic) minmax(0,1fr);grid-auto-rows:minmax(var(--pic),auto);justify-items:center;align-items:center;gap:6px;min-width:0;padding:3px 6px 3px 2px;border:1px solid var(--e);border-radius:2px;background:var(--card);box-shadow:inset 0 0 0 1px var(--e)}
 #cc-panel .cc-draw>span.cc-sel{--e:var(--acc)}
+#cc-panel .cc-draw>span.cc-next{--e:var(--dim)}
 #cc-panel .cc-draw>span>img{align-self:end}
 #cc-panel .cc-draw>span>span{display:flex;flex-direction:column;justify-self:stretch;min-width:0}
 #cc-panel .cc-draw b,#cc-panel .cc-draw small{word-break:keep-all;overflow-wrap:anywhere}
 #cc-panel .cc-draw b{font:var(--name);line-height:16px}
 #cc-panel .cc-draw small{font:var(--words);line-height:14px;color:var(--dim)}
 #cc-panel .cc-draw .cc-sel small{color:var(--acc)}
+#cc-panel .cc-draw .cc-next small{color:var(--text)}
 /* The first column has one width, so the teams of all cards start at one place */
 #cc-panel .cc-btg{display:grid;grid-template-columns:minmax(86px,max-content) minmax(0,1fr) minmax(44px,max-content);align-items:center;gap:10px 8px;min-width:0;container-type:inline-size}
 #cc-panel .cc-btk{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:baseline;gap:2px 4px;min-height:34px;line-height:14px}

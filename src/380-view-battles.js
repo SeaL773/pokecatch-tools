@@ -359,15 +359,17 @@
   }
   // Today's draw on the game's Events page, heading its tab: the raids it can fall on, each region's boss today shiny
   // as the game shows it, the one drawn marked, and those whose shiny the save holds, its family's too, to weigh a
-  // reroll by; whether a reroll is left, or was used
+  // reroll by; what a reroll would give, marked as well, or only that one is left when that can't be known; or that it
+  // was used
   function btDrawHTML(d) {
     const t = T();
     if (!d?.lane.length) return '';
     const tile = (x) => {
-      const on = x.reg === d.drawn, where = t.btRaid(regionName(x.reg));
-      return `<span${on ? ' class="cc-sel"' : ''} title="${esc(`${rawName(x.form)} · ${where}`)}">${spr(x.form, 44, 42, true)}<span><b>${nameOf(x.form)}</b><small>${shinyHeldMark(x.boss)}${esc(where)}${on ? ` · ${t.btDrawn}` : ''}</small></span></span>`;
+      const on = x.reg === d.drawn, then = x === next, where = regionName(x.reg);
+      return `<span${on ? ' class="cc-sel"' : then ? ' class="cc-next"' : ''} title="${esc(`${rawName(x.form)} · ${t.btRaid(where)}`)}">${spr(x.form, 44, 42, true)}<span><b>${nameOf(x.form)}</b><small>${shinyHeldMark(x.boss)}${esc(where)}${on ? ` · ${t.btDrawn}` : then ? ` · ${t.btDrawThen}` : ''}</small></span></span>`;
     };
-    const sub = [t.btDrawSub(d.lane.length), d.rerolled ? t.btDrawRerolled : d.reroll ? t.btDrawReroll : ''].filter(Boolean).join(' · ');
+    const next = d.next && d.lane.find((x) => x.reg === d.next);
+    const sub = [t.btDrawSub(d.lane.length), d.rerolled ? t.btDrawRerolled : next ? t.btDrawNext(esc(rawName(next.form))) : d.reroll ? t.btDrawReroll : ''].filter(Boolean).join(' · ');
     return `<div class="cc-bt"><div class="cc-bth" title="${esc(t.btDrawTip)}"><span class="cc-sp"><img src="assets/ui/shiny-charm.png" alt=""></span><span class="cc-btname"><b>${t.btDraw}</b><small>${sub}</small></span></div><div class="cc-draw">${d.lane.map(tile).join('')}</div></div>`;
   }
   // The raids the game has yet to load today (no boss until its Event page is opened), as one card in their place: how

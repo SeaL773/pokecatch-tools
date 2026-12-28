@@ -5,7 +5,8 @@
 // of anyone's: every fight is played in the game's sandbox on a new game's save holding Pokémon drawn at random (their
 // species, levels, ranks and moves set aside), and only GET requests to the game's own origin pass, so nothing is
 // written to its servers. The fights of the day (raids, the Candy Factory, the Pokéblock boss) wait for a day the server
-// draws and are left out; a page holds the port to the game on those as it goes (btTrial).
+// draws and are left out; a page holds the port to the game on those as it goes (btTrial). What a reroll of the day's
+// raid draw gives, as the panel tells it (btRerollTo), is held to the game's own reroll as well.
 //
 //   node tests/parity.mjs [userscript.js] [--secs 90] [--seed 1] [--only zone,tower] [--out result.json]
 //
@@ -145,6 +146,23 @@ async function parityPage({ secs, seed, only }) {
     };
     const game = play(false), port = play(true);
     if (game !== port) throw new Error(`${kind} knockout (${tries} misses, shiny ${shiny}): the game ${game}, the port ${port}`);
+  }
+  // What a reroll of today's raid draw gives, as the panel tells it and as the game then draws it: on a file of the day
+  // made up (source), today's for this alone, with another seed, player and regions each time
+  async function rerolls() {
+    const DF = NS.DayFile, S = G.S, { trainer, dayDraw } = S, regs = NS.Raids.REGIONS().map((r) => r.key), day = DF.dayOf(G.time());
+    DF.file.day = day;
+    for (let i = 0; i < 300; i++) {
+      const from = regs.filter(() => rnd() < 0.7);
+      if (!from.length) continue;
+      DF.file.raids.seed = String(rnd());
+      S.trainer = { ...trainer, id: String(rnd()) };
+      S.dayDraw = { day, reg: pick(from), regs: from, rerolled: null };
+      const was = S.dayDraw.reg, told = btRerollTo(day), { data } = await DF.raidReroll(), got = data.error ? null : data.draw;
+      if (told !== got) throw new Error(`a reroll of today's raid, ${was} of ${from.join(', ')}: the game ${got ?? data.error}, the panel ${told}`);
+    }
+    Object.assign(S, { trainer, dayDraw });
+    DF.file.day = '';
   }
   const KINDS = {
     zone: () => { const z = pick(zones), hour = G.now() + int(0, 23) * 36e5; return legend('zone', z, 0, isOpen(z, hour) ? hour : undefined); },
@@ -347,6 +365,7 @@ async function parityPage({ secs, seed, only }) {
     for (const n of [C.LEGEND_PITY.FROM - 1, C.LEGEND_PITY.FROM, 500, 1000]) knockout('zone', n);
     knockout('zone', 500, true);
   }
+  await rerolls();
   // The time away puts the page's clock on, past the stay of the roaming legends the other kinds' save was made with:
   // played last, for the last sixth of the time
   for (let n = 0; performance.now() - t0 < secs * 1000; n++) {
@@ -474,8 +493,9 @@ async function open(source) {
 
 const script = readFileSync(file, 'utf8'), end = script.lastIndexOf('});');
 // The userscript with a way into its scope, for the fights alone. The game locks Math and its own settings as it loads:
-// before that Math.random and performance.now are put within reach, and the settings of its hordes are left open
-const source = `if (location.origin === ${JSON.stringify(GAME.slice(0, -1))}) { try { localStorage.setItem('cc-debug', '1'); localStorage.setItem('cc-open', 'false'); } catch {} }\n`
+// before that Math.random and performance.now are put within reach, and the settings of its hordes are left open. It
+// finds a file of no day in its storage, which rerolls fills
+const source = `if (location.origin === ${JSON.stringify(GAME.slice(0, -1))}) { try { localStorage.setItem('cc-debug', '1'); localStorage.setItem('cc-open', 'false'); localStorage.setItem('pokecatch.dayfile', '{"v":1,"day":"","raids":{}}'); } catch {} }\n`
   + `{ const real = Math.random, freeze = Object.freeze; Math.random = () => (window.__ccRandom ?? real)(); Object.freeze = (o) => (typeof o?.RIPOSTE === 'number' ? o : freeze(o)); }\n`
   + `{ const tick = performance.now.bind(performance); performance.now = () => (window.__ccTick ?? tick)(); }\n`
   + `${script.slice(0, end)}window.__ccIn = (code) => eval(code);\n${script.slice(end)}\n//# sourceURL=${NAME}\n`;

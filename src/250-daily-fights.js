@@ -59,8 +59,23 @@
   // list being drawn on each refresh.
   // With the game drawing one raid a day, today's draw as well (btRaidDraw): the raids it can fall on, one for each
   // region whose League you have beaten (the game's lane, those it marks won), each with its boss as fought today; the
-  // region drawn once the game has drawn it; whether a reroll is left, or was used.
+  // region drawn once the game has drawn it; whether a reroll is left, where it would land (btRerollTo), or was used.
   let btRaidMemo = null;
+  // The region a reroll of today's draw gives, null when it can't be known. With its file of the day the game draws on
+  // the device (DayFile.raidReroll): of the regions the draw was from, less the one drawn, the one whose text has the
+  // least hash, made of the file's seed, who you are and the region. Without the file its server draws
+  function btRerollTo(date) {
+    const DF = NS.DayFile, S = NS.Game.S, d = S.dayDraw, seed = DF?.on?.() && DF.file?.day === date && DF.file.raids?.seed;
+    if (!seed || d?.day !== date || d.rerolled || !d.regs) return null;
+    const who = S.trainer?.id || NS.Cloud?.user?.id || '', roll = (reg) => fnv1a(`${seed}|${who}|${reg}|reroll`);
+    return d.regs.filter((reg) => reg !== d.reg).sort((a, b) => roll(a) - roll(b) || a.localeCompare(b))[0] ?? null;
+  }
+  // The hash the game draws by, FNV-1a of a text
+  function fnv1a(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+    return h >>> 0;
+  }
   function btRaidDays() {
     const G = NS.Game, RD = NS.Raids, C = NS.CONFIG.RAID, S = G.S, R = S.raids;
     if (!RD?.regions || !C || !(S.adv?.badges?.includes(C.UNLOCK) || R?.ignoreLock)) return [];
@@ -72,7 +87,8 @@
         try {
           if (ready && RD.drawing?.()) {
             const lane = (RD.lane?.() || []).filter((x) => x.won && x.boss != null).map((x) => ({ reg: x.key, boss: x.boss, form: RD.formOf?.(x.boss, x.key, date) ?? x.boss }));
-            draw = { date, lane, drawn: RD.drawn?.() ?? null, reroll: !!RD.canReroll?.(), rerolled: !!RD.rerolledToday?.() };
+            const reroll = !!RD.canReroll?.();
+            draw = { date, lane, drawn: RD.drawn?.() ?? null, reroll, next: reroll ? btRerollTo(date) : null, rerolled: !!RD.rerolledToday?.() };
           }
         } catch { draw = null; }
         const FL = NS.FriendLend, free = FL.offers().filter((m) => !FL.lock(m));

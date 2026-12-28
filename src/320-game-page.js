@@ -169,8 +169,7 @@
   const TAKE_MAX = 0.95;
   // A tick's draw (ie): FNV-1a of its text, mixed, over 2^32
   function tickDraw(s) {
-    let h = 2166136261;
-    for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    let h = fnv1a(String(s));
     h ^= h >>> 15;
     h = Math.imul(h, 2246822507);
     h ^= h >>> 13;

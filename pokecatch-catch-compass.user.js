@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.9
-// @builds       6.16.9 4683d5b759
+// @version      6.16.10
+// @builds       6.16.10 4683d5b759
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '4683d5b759';
-  const VERSION = '6.16.9';
+  const VERSION = '6.16.10';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -776,7 +776,7 @@
       btTowerBanWhen: '新的一局开始前「应用禁用」；开始后就可以「还原禁用」，这一局仍按禁用打到底', btTowerBanBack: '这一局已按禁用开始，可以「还原禁用」了',
       btTowerBanStale: '存档和计算时不一样了（开始了新的一局，或手动改过禁用），请重新计算',
       btRaid: (r) => `${r}团体战`, btRaidTries: (n) => `今天挑战 ${n} 次`, btRaidPityReady: '已就绪', btRaidDone: '今天已抓到',
-      btDraw: '今日抽签', btDrawSub: (n) => `${n} 场里抽 1 场`, btDrawTip: '每天从打败过联盟的地区里抽一场', btDrawn: '抽中', btDrawReroll: '还能重抽 1 次', btDrawRerolled: '今天已重抽',
+      btDraw: '今日抽签', btDrawSub: (n) => `${n} 场里抽 1 场`, btDrawTip: '每天从打败过联盟的地区里抽一场，可以重抽 1 次。重抽的结果当天是定好的；打过抽中的那场，就不能再重抽了', btDrawn: '抽中', btDrawReroll: '还能重抽 1 次', btDrawNext: (n) => `重抽会变成${n}`, btDrawThen: '重抽后', btDrawRerolled: '今天已重抽',
       btRaidsIdle: (n) => `${n} 场团体战`, btRaidsLoad: '打开游戏的「活动」页后加载',
       btRaidNoAllies: '在游戏里打开一次这场团体战',
       btRaidWon: (w, n, turns) => `${n} 场赢 ${w} 场，平均 ${turns} 回合打倒首领`, btRaidBusy: '正在打这场团体战，离开后再应用',
@@ -1186,7 +1186,7 @@
       btTowerBanWhen: 'Apply bans before a run starts; once it has, you can Put back and the run keeps them to its end', btTowerBanBack: 'This run started with them: you can Put back now',
       btTowerBanStale: 'The save has changed since it was worked out (a run started, or bans were changed by hand): work it out again',
       btRaid: (r) => `${r} raid`, btRaidTries: (n) => `${n} ${n === 1 ? 'try' : 'tries'} today`, btRaidPityReady: 'ready', btRaidDone: 'Caught today',
-      btDraw: 'Today’s draw', btDrawSub: (n) => `1 of ${n} raids`, btDrawTip: 'One raid a day, drawn from the regions whose League you have beaten', btDrawn: 'Drawn', btDrawReroll: '1 reroll left', btDrawRerolled: 'Rerolled today',
+      btDraw: 'Today’s draw', btDrawSub: (n) => `1 of ${n} raids`, btDrawTip: 'One raid a day, drawn from the regions whose League you have beaten, with 1 reroll. What the reroll gives is set for the day; once you have fought the raid drawn, there is no reroll', btDrawn: 'Drawn', btDrawReroll: '1 reroll left', btDrawNext: (n) => `Reroll gives ${n}`, btDrawThen: 'Reroll', btDrawRerolled: 'Rerolled today',
       btRaidsIdle: (n) => `${n} raid${n === 1 ? '' : 's'}`, btRaidsLoad: 'Open the game’s Event page to load them',
       btRaidNoAllies: 'Open this raid in the game once',
       btRaidWon: (w, n, turns) => `Won ${w} of ${n}, the boss down in ${turns} turns on average`, btRaidBusy: 'This raid is under way; apply once you leave it',
@@ -9992,6 +9992,17 @@
     return { now: cur, best: cur && !better(best, cur) ? cur : best, pool: pool.length, at: Date.now() };
   }
   let btRaidMemo = null;
+  function btRerollTo(date) {
+    const DF = NS.DayFile, S = NS.Game.S, d = S.dayDraw, seed = DF?.on?.() && DF.file?.day === date && DF.file.raids?.seed;
+    if (!seed || d?.day !== date || d.rerolled || !d.regs) return null;
+    const who = S.trainer?.id || NS.Cloud?.user?.id || '', roll = (reg) => fnv1a(`${seed}|${who}|${reg}|reroll`);
+    return d.regs.filter((reg) => reg !== d.reg).sort((a, b) => roll(a) - roll(b) || a.localeCompare(b))[0] ?? null;
+  }
+  function fnv1a(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+    return h >>> 0;
+  }
   function btRaidDays() {
     const G = NS.Game, RD = NS.Raids, C = NS.CONFIG.RAID, S = G.S, R = S.raids;
     if (!RD?.regions || !C || !(S.adv?.badges?.includes(C.UNLOCK) || R?.ignoreLock)) return [];
@@ -10003,7 +10014,8 @@
         try {
           if (ready && RD.drawing?.()) {
             const lane = (RD.lane?.() || []).filter((x) => x.won && x.boss != null).map((x) => ({ reg: x.key, boss: x.boss, form: RD.formOf?.(x.boss, x.key, date) ?? x.boss }));
-            draw = { date, lane, drawn: RD.drawn?.() ?? null, reroll: !!RD.canReroll?.(), rerolled: !!RD.rerolledToday?.() };
+            const reroll = !!RD.canReroll?.();
+            draw = { date, lane, drawn: RD.drawn?.() ?? null, reroll, next: reroll ? btRerollTo(date) : null, rerolled: !!RD.rerolledToday?.() };
           }
         } catch { draw = null; }
         const FL = NS.FriendLend, free = FL.offers().filter((m) => !FL.lock(m));
@@ -13395,14 +13407,16 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
 #cc-panel .cc-btic{vertical-align:-5px}
 #cc-panel .cc-btbadge{display:inline-grid;place-items:center;margin:-4px 0 -4px 6px;vertical-align:middle}
 #cc-panel .cc-draw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-#cc-panel .cc-draw>span{--e:transparent;display:grid;grid-template-columns:var(--pic) minmax(0,1fr);grid-auto-rows:var(--pic);justify-items:center;align-items:center;gap:6px;min-width:0;padding:3px 6px 3px 2px;border:1px solid var(--e);border-radius:2px;background:var(--card);box-shadow:inset 0 0 0 1px var(--e)}
+#cc-panel .cc-draw>span{--e:transparent;display:grid;grid-template-columns:var(--pic) minmax(0,1fr);grid-auto-rows:minmax(var(--pic),auto);justify-items:center;align-items:center;gap:6px;min-width:0;padding:3px 6px 3px 2px;border:1px solid var(--e);border-radius:2px;background:var(--card);box-shadow:inset 0 0 0 1px var(--e)}
 #cc-panel .cc-draw>span.cc-sel{--e:var(--acc)}
+#cc-panel .cc-draw>span.cc-next{--e:var(--dim)}
 #cc-panel .cc-draw>span>img{align-self:end}
 #cc-panel .cc-draw>span>span{display:flex;flex-direction:column;justify-self:stretch;min-width:0}
 #cc-panel .cc-draw b,#cc-panel .cc-draw small{word-break:keep-all;overflow-wrap:anywhere}
 #cc-panel .cc-draw b{font:var(--name);line-height:16px}
 #cc-panel .cc-draw small{font:var(--words);line-height:14px;color:var(--dim)}
 #cc-panel .cc-draw .cc-sel small{color:var(--acc)}
+#cc-panel .cc-draw .cc-next small{color:var(--text)}
 /* The first column has one width, so the teams of all cards start at one place */
 #cc-panel .cc-btg{display:grid;grid-template-columns:minmax(86px,max-content) minmax(0,1fr) minmax(44px,max-content);align-items:center;gap:10px 8px;min-width:0;container-type:inline-size}
 #cc-panel .cc-btk{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:baseline;gap:2px 4px;min-height:34px;line-height:14px}
@@ -14615,8 +14629,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
 
   const TAKE_MAX = 0.95;
   function tickDraw(s) {
-    let h = 2166136261;
-    for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    let h = fnv1a(String(s));
     h ^= h >>> 15;
     h = Math.imul(h, 2246822507);
     h ^= h >>> 13;
@@ -16725,10 +16738,11 @@ ${prizes}`;
     const t = T();
     if (!d?.lane.length) return '';
     const tile = (x) => {
-      const on = x.reg === d.drawn, where = t.btRaid(regionName(x.reg));
-      return `<span${on ? ' class="cc-sel"' : ''} title="${esc(`${rawName(x.form)} · ${where}`)}">${spr(x.form, 44, 42, true)}<span><b>${nameOf(x.form)}</b><small>${shinyHeldMark(x.boss)}${esc(where)}${on ? ` · ${t.btDrawn}` : ''}</small></span></span>`;
+      const on = x.reg === d.drawn, then = x === next, where = regionName(x.reg);
+      return `<span${on ? ' class="cc-sel"' : then ? ' class="cc-next"' : ''} title="${esc(`${rawName(x.form)} · ${t.btRaid(where)}`)}">${spr(x.form, 44, 42, true)}<span><b>${nameOf(x.form)}</b><small>${shinyHeldMark(x.boss)}${esc(where)}${on ? ` · ${t.btDrawn}` : then ? ` · ${t.btDrawThen}` : ''}</small></span></span>`;
     };
-    const sub = [t.btDrawSub(d.lane.length), d.rerolled ? t.btDrawRerolled : d.reroll ? t.btDrawReroll : ''].filter(Boolean).join(' · ');
+    const next = d.next && d.lane.find((x) => x.reg === d.next);
+    const sub = [t.btDrawSub(d.lane.length), d.rerolled ? t.btDrawRerolled : next ? t.btDrawNext(esc(rawName(next.form))) : d.reroll ? t.btDrawReroll : ''].filter(Boolean).join(' · ');
     return `<div class="cc-bt"><div class="cc-bth" title="${esc(t.btDrawTip)}"><span class="cc-sp"><img src="assets/ui/shiny-charm.png" alt=""></span><span class="cc-btname"><b>${t.btDraw}</b><small>${sub}</small></span></div><div class="cc-draw">${d.lane.map(tile).join('')}</div></div>`;
   }
   function btRaidsIdleHTML(n) {

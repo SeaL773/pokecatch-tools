@@ -11494,9 +11494,10 @@ test('battles: Battle Tower bans going less than a floor higher on the same runs
 // turns. At the fall the game throws its ball: any catch rate left catches the boss and posts it to the news feed; then
 // it records the throw, which has its Raids page redrawn. A boss that cannot be caught (nocatch, as the game marks a
 // chapter's boss) leaves calm instead: no ball, nothing recorded. As in the game, a sandbox opens no other.
-function raidGame({ mons, held, friends = [], raids, used = [] }) {
+function raidGame({ mons, held, friends = [], raids, used = [], more = {} }) {
   const date = '2026-12-06', posts = [], emits = [], teamKey = (r) => `raid:${r}`;
   const g = game({ more: () => ({
+    ...more,
     LegendZones: { ZONES: [], ROAM_ZONES: [], leagueOpen: () => false, leagueBest: () => 0 },
     News: { share: (x) => posts.push(x) },
     Cloud: { friends: { list: friends } },
@@ -11710,7 +11711,7 @@ test('raids: today\'s draw lists the raids it can fall on, a region whose League
   });
   const before = JSON.stringify(g.state);
   const read = () => { g.run('btRaidMemo = null'); return JSON.parse(g.run('JSON.stringify(btRaidDraw())')); };
-  assert.deepEqual(read(), { date: '2026-12-06', lane: [{ reg: 'kanto', boss: 6, form: 6 }, { reg: 'johto', boss: 666, form: 66604 }], drawn: null, reroll: false, rerolled: false });
+  assert.deepEqual(read(), { date: '2026-12-06', lane: [{ reg: 'kanto', boss: 6, form: 6 }, { reg: 'johto', boss: 666, form: 66604 }], drawn: null, reroll: false, next: null, rerolled: false });
   drawn = 'johto';
   let d = read();
   assert.deepEqual([d.drawn, d.reroll, d.rerolled], ['johto', true, false]);
@@ -11721,6 +11722,31 @@ test('raids: today\'s draw lists the raids it can fall on, a region whose League
   // With no draw, each region's raid stands on its own
   g.ns.Raids.drawing = () => false;
   assert.equal(read(), null);
+});
+test('raids: what a reroll of today\'s draw would give, as the game draws it from its file of the day; without that file, or once used, nothing is said', () => {
+  const date = '2026-12-06', regs = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos'];
+  const DayFile = { on: () => true, file: { day: date, raids: { seed: 'abc' } } }, g = raidGame({ mons: [], held: [], more: { DayFile } });
+  let left = true;
+  Object.assign(g.ns.Raids, {
+    drawing: () => true, formOf: (id) => id, canReroll: () => left, rerolledToday: () => !left, drawn: () => g.state.dayDraw.reg,
+    lane: () => regs.map((key, i) => ({ key, boss: 101 + i, won: true })),
+  });
+  g.state.trainer = { id: 'me' };
+  g.state.dayDraw = { day: date, reg: 'sinnoh', regs, rerolled: null };
+  const read = () => { g.run('btRaidMemo = null'); const d = g.run('btRaidDraw()'); return [d.reroll, d.next]; };
+  // Drawn by the game itself (build 4683d5b759, DayFile.raidReroll) for this seed and player
+  assert.deepEqual(read(), [true, 'unova']);
+  // One of the regions the draw was from alone
+  g.state.dayDraw.regs = ['sinnoh', 'johto'];
+  assert.deepEqual(read(), [true, 'johto']);
+  g.state.dayDraw.regs = regs;
+  for (const file of [null, { day: '2026-12-05', raids: { seed: 'abc' } }, { day: date, raids: {} }]) {
+    DayFile.file = file;
+    assert.deepEqual(read(), [true, null]);
+  }
+  DayFile.file = { day: date, raids: { seed: 'abc' } };
+  left = false;
+  assert.deepEqual(read(), [false, null]);
 });
 
 // Arceus on a fake game: its World Boss module's state (the shield's second day, damage ×1.5) and its reckoning as the
