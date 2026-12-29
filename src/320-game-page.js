@@ -63,7 +63,8 @@
   const ownMons = () => NS?.Game?.S?.mons || [];
   // A Rainbow Pokéblock draws through TASTES.draw from the tastes the Pokémon has, on Game.fixedRoll('taste',
   // '<uid>:<n>', slot), n the Rainbow Pokéblocks it had before (its td): the game's useMystery. Its draws are set
-  // ahead, and only its own blocks move them on.
+  // ahead, and only its own blocks move them on. The tastes it has need not come out of those before: a save can hold
+  // some drawn otherwise (issue 31), and the next draws hold all the same. tests/parity.mjs holds this to the game.
   const TASTE_LOOK = 99;   // draws looked through for the first right one
   function tasteDraws(m, n, t = m.taste || null) {
     const out = [], from = Math.max(0, Math.floor(+m.td || 0));
@@ -74,15 +75,6 @@
       out.push({ up: Object.keys(t.up)[0], dn: t.h });
     }
     return out;
-  }
-  // The save's tastes drawn again from none, each Pokémon's blocks in turn: the forecast shows only while every one
-  // comes out as the save holds it. One from another trainer drew on that trainer's rolls, so it is left out.
-  let tasteCheck = { key: null, ok: true };
-  function tastesAgree() {
-    const mons = ownMons().filter((m) => m.taste?.h && !m.ot && Math.floor(+m.td || 0) > 0);
-    const key = mons.map((m) => `${m.uid}:${m.td}:${m.taste.h}`).join(' ');
-    if (key !== tasteCheck.key) tasteCheck = { key, ok: mons.every((m) => tasteDraws({ uid: m.uid }, Math.floor(+m.td)).at(-1).dn === m.taste.h) };
-    return tasteCheck.ok;
   }
   // The Pokémon a game card shows: its species and shininess by its sprite, then its level, its HP, its wins and its
   // experience; none when several are alike in all of them
@@ -108,14 +100,14 @@
     const t = T(), rec = tasteRecOf(id);
     const icon = (k) => `<img src="${esc(itemSrc(NS.TASTES.ITEM[k]))}" alt="">`;
     const name = (k) => t.gtTaste(t.btTastes[k], t.gtStats[k]);
-    const draws = m && tastesAgree() ? tasteDraws(m, TASTE_LOOK) : null;
+    const draws = m ? tasteDraws(m, TASTE_LOOK) : null;
     const now = draws && rec && m.taste?.h === rec.dn ? (m.taste.up?.[rec.up] > 0 ? t.gtDone : t.gtHateDone) : '';
     // The heading's help is the game's own button: its page script opens and places the tip
     const head = `<h5 class="cc-gt-h">${t.gtTitle}${NS.UI?.helpTip ? NS.UI.helpTip(esc(t.gtTitle), esc(t.gtTip)) : ''}</h5>`
       + (rec ? `<div class="cc-gt-rec">${icon(rec.up)}<div>${t.gtRecLine(`<b>${t.gtRoles[rec.role]}</b>`,
         `<span class="cc-up">${t.gtLike(t.gtStats[rec.up])}</span>`, `<span class="cc-dn">${t.gtDislike(t.gtStats[rec.dn])}</span>`)}`
         + `${rec.sub ? `<small>${t.gtSplit(t.gtStats[rec.up], t.gtStats[rec.sub])}</small>` : ''}${now ? `<small class="cc-gt-warn">${now}</small>` : ''}</div></div>` : '');
-    if (!draws) return `${head}<p class="cc-gt-note">${m ? t.gtOff : t.gtWhich}</p>`;
+    if (!draws) return `${head}<p class="cc-gt-note">${t.gtWhich}</p>`;
     const hateAt = rec ? draws.findIndex((d) => d.dn === rec.dn) + 1 : 0;
     const bothAt = rec ? draws.findIndex((d) => d.dn === rec.dn && d.up === rec.up) + 1 : 0;
     const cells = draws.slice(0, 5).map((d, i) => {

@@ -319,9 +319,9 @@
     if (n > held) { const { low, by } = tryLow(k); tryTake(gems, low, (n - held) * by); }
   }
   // What a change of one of your Pokémon takes: the Rainbow Pokéblocks until it dislikes the stat wanted (its own draws,
-  // set ahead: tasteDraws; null when not told), then the ones of the liked taste until it is full (the game's own
-  // feeding, NS.TASTES.feed, on a copy; not told for two liked, which share it as they are fed), or what that is known to
-  // come to (fed); the gems of the ranks up, of its types and rarity (Underground.rankKeys), with those you hold and how
+  // set ahead: tasteDraws; null when none looked at does), then the ones of the liked taste until it is full (the game's
+  // own feeding, NS.TASTES.feed, on a copy; not told for two liked, which share it as they are fed), or what that is known
+  // to come to (fed); the gems of the ranks up, of its types and rarity (Underground.rankKeys), with those you hold and how
   // many of the rest these can be fused into; and the level it has to be at. Nothing of one not yours to train: one you
   // have yet to get, or a friend's
   function tryCosts(s, fed = null) {
@@ -340,7 +340,7 @@
     else if (e.taste?.up.length) {
       let t = m.taste || null, rainbow = 0, n = 0;
       if (t?.h !== e.taste.dn) {
-        const draws = tastesAgree() ? tasteDraws(m, TASTE_LOOK) : [], i = draws.findIndex((d) => d.dn === e.taste.dn);
+        const draws = tasteDraws(m, TASTE_LOOK), i = draws.findIndex((d) => d.dn === e.taste.dn);
         rainbow = i < 0 ? null : i + 1;
         t = i < 0 ? null : { h: draws[i].dn, up: { [draws[i].up]: TS.finv(NS.CONFIG.TASTES.LIKE0) }, sw: {}, n: 0 };
       }

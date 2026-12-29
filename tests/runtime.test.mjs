@@ -11948,11 +11948,10 @@ test("tastes: the window's block gives the guide's pick, edges the draws that fi
   assert.deepEqual([...html.matchAll(/class="cc-gt-d(?: ([^"]*))?"/g)].map((m) => m[1] || ''), marks);
   assert.doesNotMatch(html, /cc-gt-warn|cc-gt-note/);
 });
-test('tastes: one at the pick is warned off another Rainbow Pokéblock; one not told apart, or a save the draws do not give, gets no forecast', () => {
+test('tastes: one at the pick is warned off another Rainbow Pokéblock; one not told apart gets no forecast', () => {
   const g = tasteGame([
     { uid: 'k', id: 64602, taste: { h: 'atk', up: { spa: 9, def: 3 } } },   // likes Sp. Atk, dislikes Attack: the pick
     { uid: 'h', id: 64602, taste: { h: 'atk', up: { spe: 9 } } },           // the dislike only
-    { uid: 'r', id: 6 },
   ]);
   assert.match(g.run('tasteHTML(64602, ownMons()[0])'), /class="cc-gt-warn">已经是推荐的口味：再喂彩虹方块，讨厌的口味一定会换掉</);
   assert.match(g.run('tasteHTML(64602, ownMons()[1])'), /class="cc-gt-warn">讨厌的口味已经对了：再喂彩虹方块会先把它换掉</);
@@ -11960,19 +11959,18 @@ test('tastes: one at the pick is warned off another Rainbow Pokéblock; one not 
   assert.match(which, /特攻手/);
   assert.match(which, /有几只一模一样，分不出是哪一只/);
   assert.doesNotMatch(which, /cc-gt-ds/);
-  // A save's tastes drawn again from none: one from another trainer drew on that trainer's rolls and does not count
-  const r = g.state.mons[2], other = (k) => TASTE_ORDER.find((x) => x !== k);
-  feedRainbow(g, r);
-  feedRainbow(g, r);
-  const traded = { uid: 't', id: 6, ot: 'Ann' };
-  feedRainbow(g, traded);
-  traded.taste = { ...traded.taste, h: other(traded.taste.h) };
-  g.state.mons.push(traded);
-  assert.match(g.run('tasteHTML(6, ownMons()[2])'), /cc-gt-ds/);
-  r.taste = { ...r.taste, h: other(r.taste.h) };
-  const off = g.run('tasteHTML(6, ownMons()[2])');
-  assert.match(off, /游戏抽口味的方式和预期对不上，先不预测/);
-  assert.doesNotMatch(off, /cc-gt-ds/);
+});
+test('tastes: one whose tastes its own count of Rainbow Pokéblocks does not give (issue 31) stops no forecast, its own next draws included', () => {
+  const g = tasteGame([{ uid: 'odd', id: 464 }, { uid: 'exe', id: 103 }]), [odd] = g.state.mons;
+  feedRainbow(g, odd);
+  odd.taste = { ...odd.taste, h: TASTE_ORDER.find((k) => k !== odd.taste.h && !odd.taste.up[k]) };
+  for (const [i, m] of g.state.mons.entries()) {
+    assert.match(g.run(`tasteHTML(${m.id}, ownMons()[${i}])`), /cc-gt-ds/);
+    for (const want of forecast(g, i, 4)) {
+      feedRainbow(g, m);
+      assert.deepEqual(tasteOf(m), want);
+    }
+  }
 });
 test("tastes: the card's Pokémon is told by its sprite, level, HP, wins and experience; two alike in all of them are not guessed", () => {
   const g = tasteGame([

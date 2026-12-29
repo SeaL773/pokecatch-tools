@@ -6,7 +6,8 @@
 // species, levels, ranks and moves set aside), and only GET requests to the game's own origin pass, so nothing is
 // written to its servers. The fights of the day (raids, the Candy Factory, the Pokéblock boss) wait for a day the server
 // draws and are left out; a page holds the port to the game on those as it goes (btTrial). What a reroll of the day's
-// raid draw gives, as the panel tells it (btRerollTo), is held to the game's own reroll as well.
+// raid draw gives, as the panel tells it (btRerollTo), is held to the game's own reroll as well, and so is what the next
+// Rainbow Pokéblocks draw (tasteDraws) to the game's own feeding of them.
 //
 //   node tests/parity.mjs [userscript.js] [--secs 90] [--seed 1] [--only zone,tower] [--out result.json]
 //
@@ -163,6 +164,23 @@ async function parityPage({ secs, seed, only }) {
     }
     Object.assign(S, { trainer, dayDraw });
     DF.file.day = '';
+  }
+  // What a Pokémon's next Rainbow Pokéblocks draw, as the panel tells it and as the game then feeds them: with no tastes
+  // yet, or some, however many it had (td, which a save can lack), for another player each time
+  function tastes() {
+    const { ORDER, BASE } = NS.TASTES;
+    for (let i = 0; i < 300; i++) {
+      const m = mon(50, false), dn = pick(ORDER), had = rnd() < 0.7;
+      m.uid += `-${rnd()}`;
+      if (had) m.taste = { h: dn, up: { [pick(ORDER.filter((k) => k !== dn))]: BASE() }, sw: {}, n: 0 }; else delete m.taste;
+      if (rnd() < 0.7) m.td = int(0, 12);
+      G.sandbox({ ...save([m]), trainer: { id: String(rnd()), since: int(1, 1e9), feats: {} } }, () => {
+        G.addItem('mystery-candy', 6);
+        const held = G.S.mons[0], was = JSON.stringify([held.td, held.taste]), told = tasteDraws(held, 6).map((d) => `${d.up}-${d.dn}`);
+        const got = told.map(() => { const t = G.useMystery(held.uid)?.taste; return t ? `${Object.keys(t.up)[0]}-${t.h}` : 'none'; });
+        if (told.join() !== got.join()) throw new Error(`the Rainbow Pokéblocks of ${held.uid}, ${was}: the game ${got}, the panel ${told}`);
+      });
+    }
   }
   const KINDS = {
     zone: () => { const z = pick(zones), hour = G.now() + int(0, 23) * 36e5; return legend('zone', z, 0, isOpen(z, hour) ? hour : undefined); },
@@ -372,6 +390,7 @@ async function parityPage({ secs, seed, only }) {
     knockout('zone', 500, true);
   }
   await rerolls();
+  tastes();
   // The time away puts the page's clock on, past the stay of the roaming legends the other kinds' save was made with:
   // played last, for the last sixth of the time
   for (let n = 0; performance.now() - t0 < secs * 1000; n++) {

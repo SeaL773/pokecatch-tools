@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.14
-// @builds       6.16.14 94ea9c5723
+// @version      6.16.15
+// @builds       6.16.15 94ea9c5723
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '94ea9c5723';
-  const VERSION = '6.16.14';
+  const VERSION = '6.16.15';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -732,7 +732,6 @@
       gtDone: '已经是推荐的口味：再喂彩虹方块，讨厌的口味一定会换掉',
       gtHateDone: '讨厌的口味已经对了：再喂彩虹方块会先把它换掉',
       gtWhich: '有几只一模一样，分不出是哪一只，所以不预测',
-      gtOff: '游戏抽口味的方式和预期对不上，先不预测',
       cmTitle: '从哪一级起用神奇糖果',
       cmTip: '神奇糖果每颗固定升 1 级，所以留给最费经验的等级。棕色段用经验糖果，蓝色段用神奇糖果，斜纹段随你选：靠左省经验糖果，靠右省神奇糖果。黄线是默认位置，两种用得最均衡。拖动后会记住，别的宝可梦也按同样的标准。',
       cmFrom: (l) => `Lv.${l} 起用神奇糖果`, cmNone: '只用经验糖果',
@@ -1140,7 +1139,6 @@
       gtDone: 'Already the recommended tastes: another Rainbow Pokéblock always changes its dislike',
       gtHateDone: 'Its dislike is already right: another Rainbow Pokéblock changes it first',
       gtWhich: 'Several are exactly alike and it cannot tell which this is: no forecast',
-      gtOff: 'The game draws tastes differently than expected: no forecast',
       cmTitle: 'Rare Candies: from which level',
       cmTip: 'A Rare Candy always gives exactly one level, so it is worth the most on the levels that take the most experience. Brown takes EXP candies, blue takes Rare Candies, and the striped part is your call: further left saves EXP candies, further right saves Rare Candies. The yellow line is the default, the best balance of the two. Where you drag it is kept, and other Pokémon go by the same measure.',
       cmFrom: (l) => `Rare Candies from Lv. ${l}`, cmNone: 'EXP candies only',
@@ -10614,7 +10612,7 @@
     else if (e.taste?.up.length) {
       let t = m.taste || null, rainbow = 0, n = 0;
       if (t?.h !== e.taste.dn) {
-        const draws = tastesAgree() ? tasteDraws(m, TASTE_LOOK) : [], i = draws.findIndex((d) => d.dn === e.taste.dn);
+        const draws = tasteDraws(m, TASTE_LOOK), i = draws.findIndex((d) => d.dn === e.taste.dn);
         rainbow = i < 0 ? null : i + 1;
         t = i < 0 ? null : { h: draws[i].dn, up: { [draws[i].up]: TS.finv(NS.CONFIG.TASTES.LIKE0) }, sw: {}, n: 0 };
       }
@@ -14570,13 +14568,6 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
     }
     return out;
   }
-  let tasteCheck = { key: null, ok: true };
-  function tastesAgree() {
-    const mons = ownMons().filter((m) => m.taste?.h && !m.ot && Math.floor(+m.td || 0) > 0);
-    const key = mons.map((m) => `${m.uid}:${m.td}:${m.taste.h}`).join(' ');
-    if (key !== tasteCheck.key) tasteCheck = { key, ok: mons.every((m) => tasteDraws({ uid: m.uid }, Math.floor(+m.td)).at(-1).dn === m.taste.h) };
-    return tasteCheck.ok;
-  }
   function monOfCard(card) {
     const id = dexIdOf(card);
     if (!id) return null;
@@ -14596,13 +14587,13 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
     const t = T(), rec = tasteRecOf(id);
     const icon = (k) => `<img src="${esc(itemSrc(NS.TASTES.ITEM[k]))}" alt="">`;
     const name = (k) => t.gtTaste(t.btTastes[k], t.gtStats[k]);
-    const draws = m && tastesAgree() ? tasteDraws(m, TASTE_LOOK) : null;
+    const draws = m ? tasteDraws(m, TASTE_LOOK) : null;
     const now = draws && rec && m.taste?.h === rec.dn ? (m.taste.up?.[rec.up] > 0 ? t.gtDone : t.gtHateDone) : '';
     const head = `<h5 class="cc-gt-h">${t.gtTitle}${NS.UI?.helpTip ? NS.UI.helpTip(esc(t.gtTitle), esc(t.gtTip)) : ''}</h5>`
       + (rec ? `<div class="cc-gt-rec">${icon(rec.up)}<div>${t.gtRecLine(`<b>${t.gtRoles[rec.role]}</b>`,
         `<span class="cc-up">${t.gtLike(t.gtStats[rec.up])}</span>`, `<span class="cc-dn">${t.gtDislike(t.gtStats[rec.dn])}</span>`)}`
         + `${rec.sub ? `<small>${t.gtSplit(t.gtStats[rec.up], t.gtStats[rec.sub])}</small>` : ''}${now ? `<small class="cc-gt-warn">${now}</small>` : ''}</div></div>` : '');
-    if (!draws) return `${head}<p class="cc-gt-note">${m ? t.gtOff : t.gtWhich}</p>`;
+    if (!draws) return `${head}<p class="cc-gt-note">${t.gtWhich}</p>`;
     const hateAt = rec ? draws.findIndex((d) => d.dn === rec.dn) + 1 : 0;
     const bothAt = rec ? draws.findIndex((d) => d.dn === rec.dn && d.up === rec.up) + 1 : 0;
     const cells = draws.slice(0, 5).map((d, i) => {

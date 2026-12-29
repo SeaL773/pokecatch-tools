@@ -331,7 +331,6 @@
       gtDone: '已经是推荐的口味：再喂彩虹方块，讨厌的口味一定会换掉',
       gtHateDone: '讨厌的口味已经对了：再喂彩虹方块会先把它换掉',
       gtWhich: '有几只一模一样，分不出是哪一只，所以不预测',
-      gtOff: '游戏抽口味的方式和预期对不上，先不预测',
       // Rare Candies in the game's candy window (candyPlan)
       cmTitle: '从哪一级起用神奇糖果',
       cmTip: '神奇糖果每颗固定升 1 级，所以留给最费经验的等级。棕色段用经验糖果，蓝色段用神奇糖果，斜纹段随你选：靠左省经验糖果，靠右省神奇糖果。黄线是默认位置，两种用得最均衡。拖动后会记住，别的宝可梦也按同样的标准。',
@@ -745,7 +744,6 @@
       gtDone: 'Already the recommended tastes: another Rainbow Pokéblock always changes its dislike',
       gtHateDone: 'Its dislike is already right: another Rainbow Pokéblock changes it first',
       gtWhich: 'Several are exactly alike and it cannot tell which this is: no forecast',
-      gtOff: 'The game draws tastes differently than expected: no forecast',
       // Rare Candies in the game's candy window (candyPlan)
       cmTitle: 'Rare Candies: from which level',
       cmTip: 'A Rare Candy always gives exactly one level, so it is worth the most on the levels that take the most experience. Brown takes EXP candies, blue takes Rare Candies, and the striped part is your call: further left saves EXP candies, further right saves Rare Candies. The yellow line is the default, the best balance of the two. Where you drag it is kept, and other Pokémon go by the same measure.',
