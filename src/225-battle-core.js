@@ -129,7 +129,10 @@
     const [inA, inF, queue, field, want, there] = Array.from({ length: 6 }, () => new Array(MOST).fill(null));
     // By seat: its speed as the order goes by it, its matchup, its experience
     const spe = new Float64Array(MOST), edge = new Float64Array(MOST), xp = new Float64Array(MOST), sums = new Float64Array(128), resists = [];
-    var S = null, power = 1, counter = 1, burst = 1, nA = 0, nF = 0, sentA = 0, sentF = 0, turn = 0, calm = 0, struck = 0, fills = 0, q = 0, qn = 0, over = 0, ties = 0, standing = -1, changed = 0, sorted = 0, tally = null;
+    // What a hit adds to a legend's rage by how many of yours stand (since v0.6.354: the fewer, the more), and what fills
+    // it: the game's TEAM / n and RAGE, ten times over, as whole numbers
+    const ADDS = Array.from({ length: TEAM + 1 }, (_, n) => 10 * TEAM / (RAGE_TEAM ? Math.max(1, n) : TEAM)), FULL = 10 * RAGE;
+    var S = null, power = 1, counter = 1, burst = 1, nA = 0, nF = 0, sentA = 0, sentF = 0, turn = 0, calm = 0, rage = 0, q = 0, qn = 0, over = 0, ties = 0, standing = -1, changed = 0, sorted = 0, tally = null;
     function isUp(from, to) { for (let i = from; i < to; i++) if (seats[i].hp > 0) return true; return false; }
     function caseAt(p, x, y) { const c = p.cases[x.st * 6 + y.st]; return c !== null ? c : caseOf(p, x.st, y.st); }
 
@@ -242,8 +245,8 @@
       }
       for (let j = 0; j < n; j++) down(field[j]);
     }
-    // The legend's rage: hit, it strikes one back, or all of them once it is full, at the hit (struck) that fills it
-    // (fills). What scales these strikes is reckoned as the fight begins (counter, burst)
+    // The legend's rage: hit, it strikes one back, or all of them once it is full. What scales these strikes is reckoned
+    // as the fight begins (counter, burst)
     function strike(x, y, b, k) {
       const n = roll(b, x, y, k);
       if (n > 0) { calm = 0; hurt(y, n); }
@@ -253,10 +256,10 @@
       for (let i = 0; i < sentF && x === null; i++) if (inF[i] !== null && inF[i].hp > 0 && inF[i].f.boss > 0) x = inF[i];
       if (x === null || x.st === SLEEP || x.st === FREEZE) return;
       if (x.st === PARA && rnd() < PARA_BLOCK) return;
-      struck++;
       const n = mine();
+      rage += ADDS[n];
       if (n === 0) return;
-      if (struck < fills) {
+      if (rage < FULL) {
         const y = anyOf(n), p = met(y, x).from, c = caseAt(p, x, y), b = S.mid > 0 ? c.mid : c.back;
         strike(x, y, b !== null ? b : backOf(p, c, S.mid), counter);
         down(y);
@@ -264,7 +267,7 @@
       }
       const own = x.f.burst, all = own < 0 ? bestOn(x, n) : -1;
       for (let j = 0; j < n; j++) { const y = field[j], p = met(y, x).from, c = caseAt(p, x, y); strike(x, y, own < 0 ? blowOf(p, c, all) : p.raw[own] !== 0 ? blowOf(p, c, own) : c.best, burst); }
-      struck = 0;
+      rage = 0;
       for (let j = 0; j < n; j++) down(field[j]);
     }
 
@@ -467,7 +470,7 @@
       for (let i = 0; i < foes.length; i++) { const x = seats[nA + i]; x.f = foes[i]; x.hp = x.full = most || x.f.hp; x.st = x.slept = x.lost = x.bit = x.sure = x.cap = x.lock = 0; }
       for (let i = 0; i < nF; i++) { const x = seats[i]; x.on = x.due = x.conf = x.landed = 0; }
       if (naps) inflict(seats[nA], SLEEP);
-      sentA = sentF = turn = calm = struck = over = 0;
+      sentA = sentF = turn = calm = rage = over = 0;
       sendIn();
       order();
     }
@@ -520,10 +523,6 @@
       try {
         for (let i = 0; i < MOST; i++) seats[i].mine = +(i < nA);
         for (let i = 0; i < nA; i++) seats[i].own = yours(list[i]);
-        // As many hits as fill the rage
-        const each = TEAM / (RAGE_TEAM && nA ? Math.min(TEAM, nA) : TEAM);
-        fills = 0;
-        for (let rage = 0; rage < RAGE - 1e-9; rage += each) fills++;
         for (let r = 0; r < n; r++, o += 5) {
           for (let i = 0; i < 4; i++) state[i] = dice[4 * r + i];
           used = DRAWS;

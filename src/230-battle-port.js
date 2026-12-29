@@ -815,12 +815,11 @@
         if (!boss || !done.some((x) => x.type === 'attack' && x.target === boss.uid && x.damage > 0)) return [];
         if (boss.status === 'sleep' || boss.status === 'freeze') return [];
         if (boss.status === 'paralysis' && rnd() < C.BOSS_STATUS.PARA_BLOCK) return [{ type: 'status', uid: boss.uid, side: 'enemy', status: 'paralysis', what: 'block' }];
-        const LEG = C.LEGEND_ZONE, ev = [], z = LZ.get(b.zone) || {};
-        // The fewer were brought, the more each blow fills it (since v0.6.311): the burst comes as often as at six
-        boss.rage = Math.min(boss.rageMax, boss.rage + C.TEAM_SIZE / (LEG.RAGE_TEAM && b.brought ? b.brought : C.TEAM_SIZE));
+        const LEG = C.LEGEND_ZONE, ev = [], z = LZ.get(b.zone) || {}, mons = alliesIn(b);
+        // The fewer of yours stand, the more each blow fills it (since v0.6.354): the burst comes as often as at six
+        boss.rage = Math.min(boss.rageMax, boss.rage + C.TEAM_SIZE / (LEG.RAGE_TEAM ? Math.max(1, Math.min(C.TEAM_SIZE, mons.length)) : C.TEAM_SIZE));
         const full = boss.rage >= boss.rageMax - 1e-9;
         ev.push({ type: 'rage', uid: boss.uid, rage: boss.rage, full });
-        const mons = alliesIn(b);
         if (!mons.length) return ev;
         const strike = (def, k, n) => {
           const dodge = z.burst && typeEff(MOVES[z.burst]?.type, G.DEX[def.id].types, true) === 0;
@@ -875,7 +874,6 @@
         adv.battle = c;
         onFight();
         sendIn(c);
-        c.brought = Math.min(C.TEAM_SIZE, activeTeam().length);
         queue(c);
         S.stats.battles++;
       }
@@ -896,6 +894,8 @@
         if (n.type !== 'static' && !n.megaRaid) throw new Error(`meet ${n.type}`);
         const m = Object.assign(G.makeMon(n.raid ? NS.Raids.formOf(n.id, adv.event.reg, adv.event.date) : x.id, x.level, { shiny: !!x.shiny }), { foe: true, hp: 1 });
         if (n.elite) Object.assign(m, { rank: n.elite, elite: n.elite });
+        // A ✦'s figures are up by a share of its own (since v0.6.354), not by a wild shiny's
+        if (n.chroma) m.sb = C.ELITE.CHROMA.STAT * 100;
         if (up > 1) m.aura = up;
         if (n.megaRaid) {
           const k = MC.knobs(n.megaRaid);

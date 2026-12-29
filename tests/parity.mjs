@@ -201,7 +201,7 @@ async function parityPage({ secs, seed, only }) {
     // join it on the way (since v0.6.351) and its misses so far drawn, or in a run of the Battle Tower or the Candy Factory
     // (its day's type drawn here). The team is the one the game's matchup reckoning puts first of every species, at its
     // best or still growing, no three as fast as each other and, half the time, no two, now and then only three to five of
-    // them, as the foe's rage goes by how many come (since v0.6.311); a run's is drawn at random. Now and then left a few
+    // them, as the foe's rage goes by how many stand (since v0.6.354); a run's is drawn at random. Now and then left a few
     // steps in. Left at the first moment of a few whose catch comes in it, if any's does, else at one whose turns' order is
     // set: as many steps before the catch (or before the place shuts, and the game leaves it, or the run is over), the same
     // fights won and lost, all left as they were. The roaming legends are caught, as the game draws where one goes with its

@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.13
-// @builds       6.16.13 fcec65bbe0
+// @version      6.16.14
+// @builds       6.16.14 94ea9c5723
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -59,8 +59,8 @@
   const requestAnimationFrame = (fn) => window.requestAnimationFrame(fn), cancelAnimationFrame = (id) => window.cancelAnimationFrame(id);
 
 (function runOnVerifiedBuild(start) {
-  const BUILD = 'fcec65bbe0';
-  const VERSION = '6.16.13';
+  const BUILD = '94ea9c5723';
+  const VERSION = '6.16.14';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -8056,7 +8056,8 @@
     const seats = Array.from({ length: MOST }, (_, i) => ({ i, mine: 0, f: null, own: null, hp: 0, full: 0, st: 0, slept: 0, lost: 0, bit: 0, cap: 0, lock: 0, burnt: 0, conf: 0, landed: 0, sure: 0, due: 0, on: 0 }));
     const [inA, inF, queue, field, want, there] = Array.from({ length: 6 }, () => new Array(MOST).fill(null));
     const spe = new Float64Array(MOST), edge = new Float64Array(MOST), xp = new Float64Array(MOST), sums = new Float64Array(128), resists = [];
-    var S = null, power = 1, counter = 1, burst = 1, nA = 0, nF = 0, sentA = 0, sentF = 0, turn = 0, calm = 0, struck = 0, fills = 0, q = 0, qn = 0, over = 0, ties = 0, standing = -1, changed = 0, sorted = 0, tally = null;
+    const ADDS = Array.from({ length: TEAM + 1 }, (_, n) => 10 * TEAM / (RAGE_TEAM ? Math.max(1, n) : TEAM)), FULL = 10 * RAGE;
+    var S = null, power = 1, counter = 1, burst = 1, nA = 0, nF = 0, sentA = 0, sentF = 0, turn = 0, calm = 0, rage = 0, q = 0, qn = 0, over = 0, ties = 0, standing = -1, changed = 0, sorted = 0, tally = null;
     function isUp(from, to) { for (let i = from; i < to; i++) if (seats[i].hp > 0) return true; return false; }
     function caseAt(p, x, y) { const c = p.cases[x.st * 6 + y.st]; return c !== null ? c : caseOf(p, x.st, y.st); }
 
@@ -8167,10 +8168,10 @@
       for (let i = 0; i < sentF && x === null; i++) if (inF[i] !== null && inF[i].hp > 0 && inF[i].f.boss > 0) x = inF[i];
       if (x === null || x.st === SLEEP || x.st === FREEZE) return;
       if (x.st === PARA && rnd() < PARA_BLOCK) return;
-      struck++;
       const n = mine();
+      rage += ADDS[n];
       if (n === 0) return;
-      if (struck < fills) {
+      if (rage < FULL) {
         const y = anyOf(n), p = met(y, x).from, c = caseAt(p, x, y), b = S.mid > 0 ? c.mid : c.back;
         strike(x, y, b !== null ? b : backOf(p, c, S.mid), counter);
         down(y);
@@ -8178,7 +8179,7 @@
       }
       const own = x.f.burst, all = own < 0 ? bestOn(x, n) : -1;
       for (let j = 0; j < n; j++) { const y = field[j], p = met(y, x).from, c = caseAt(p, x, y); strike(x, y, own < 0 ? blowOf(p, c, all) : p.raw[own] !== 0 ? blowOf(p, c, own) : c.best, burst); }
-      struck = 0;
+      rage = 0;
       for (let j = 0; j < n; j++) down(field[j]);
     }
 
@@ -8361,7 +8362,7 @@
       for (let i = 0; i < foes.length; i++) { const x = seats[nA + i]; x.f = foes[i]; x.hp = x.full = most || x.f.hp; x.st = x.slept = x.lost = x.bit = x.sure = x.cap = x.lock = 0; }
       for (let i = 0; i < nF; i++) { const x = seats[i]; x.on = x.due = x.conf = x.landed = 0; }
       if (naps) inflict(seats[nA], SLEEP);
-      sentA = sentF = turn = calm = struck = over = 0;
+      sentA = sentF = turn = calm = rage = over = 0;
       sendIn();
       order();
     }
@@ -8407,9 +8408,6 @@
       try {
         for (let i = 0; i < MOST; i++) seats[i].mine = +(i < nA);
         for (let i = 0; i < nA; i++) seats[i].own = yours(list[i]);
-        const each = TEAM / (RAGE_TEAM && nA ? Math.min(TEAM, nA) : TEAM);
-        fills = 0;
-        for (let rage = 0; rage < RAGE - 1e-9; rage += each) fills++;
         for (let r = 0; r < n; r++, o += 5) {
           for (let i = 0; i < 4; i++) state[i] = dice[4 * r + i];
           used = DRAWS;
@@ -9302,11 +9300,10 @@
         if (!boss || !done.some((x) => x.type === 'attack' && x.target === boss.uid && x.damage > 0)) return [];
         if (boss.status === 'sleep' || boss.status === 'freeze') return [];
         if (boss.status === 'paralysis' && rnd() < C.BOSS_STATUS.PARA_BLOCK) return [{ type: 'status', uid: boss.uid, side: 'enemy', status: 'paralysis', what: 'block' }];
-        const LEG = C.LEGEND_ZONE, ev = [], z = LZ.get(b.zone) || {};
-        boss.rage = Math.min(boss.rageMax, boss.rage + C.TEAM_SIZE / (LEG.RAGE_TEAM && b.brought ? b.brought : C.TEAM_SIZE));
+        const LEG = C.LEGEND_ZONE, ev = [], z = LZ.get(b.zone) || {}, mons = alliesIn(b);
+        boss.rage = Math.min(boss.rageMax, boss.rage + C.TEAM_SIZE / (LEG.RAGE_TEAM ? Math.max(1, Math.min(C.TEAM_SIZE, mons.length)) : C.TEAM_SIZE));
         const full = boss.rage >= boss.rageMax - 1e-9;
         ev.push({ type: 'rage', uid: boss.uid, rage: boss.rage, full });
-        const mons = alliesIn(b);
         if (!mons.length) return ev;
         const strike = (def, k, n) => {
           const dodge = z.burst && typeEff(MOVES[z.burst]?.type, G.DEX[def.id].types, true) === 0;
@@ -9358,7 +9355,6 @@
         adv.battle = c;
         onFight();
         sendIn(c);
-        c.brought = Math.min(C.TEAM_SIZE, activeTeam().length);
         queue(c);
         S.stats.battles++;
       }
@@ -9373,6 +9369,7 @@
         if (n.type !== 'static' && !n.megaRaid) throw new Error(`meet ${n.type}`);
         const m = Object.assign(G.makeMon(n.raid ? NS.Raids.formOf(n.id, adv.event.reg, adv.event.date) : x.id, x.level, { shiny: !!x.shiny }), { foe: true, hp: 1 });
         if (n.elite) Object.assign(m, { rank: n.elite, elite: n.elite });
+        if (n.chroma) m.sb = C.ELITE.CHROMA.STAT * 100;
         if (up > 1) m.aura = up;
         if (n.megaRaid) {
           const k = MC.knobs(n.megaRaid);
