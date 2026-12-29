@@ -85,6 +85,8 @@
   store.del('shinyOptAll');   // the shiny list's switch between those worth catching and all is gone
   // The chapter tab's parts that fold away: its Pokémon, and its drops
   let monsOpen = store.get('monsOpen', true) !== false, dropsOpen = store.get('dropsOpen', true) !== false;
+  // The shiny tab's targets the battle can't be, folded away until opened
+  let missOpen = store.get('missOpen', false) === true;
   // The Pokédex view lives only in this page: the national Pokédex, every status
   let dexScope = 'national', dexFilter = 'all', dexQuery = '', dexForms = false, dexPage = 0, dexOpen = null;
   // Its Pokémon, the regions' Shiny Pokédexes or its Mega Stones

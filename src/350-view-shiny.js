@@ -41,6 +41,17 @@
       }
     }
   }
+  // The targets a battle can't be, by why (T().shMiss) as names: a line for each reason while they are few, else folded
+  // away under how many they are, and opened, the reasons with their counts over the names
+  const SH_MISS_LINES = 3;
+  function shMissHTML(why) {
+    const t = T(), n = [...why.values()].reduce((sum, names) => sum + names.length, 0), few = n <= SH_MISS_LINES;
+    const lines = !few && !missOpen ? '' : Object.keys(t.shMiss).filter((k) => why.has(k)).map((k) => {
+      const names = why.get(k), list = names.join(t.listSep);
+      return `<div class="cc-missline">${few ? esc(t.shMissFor(list, t.shMiss[k])) : `<b>${esc(t.shMiss[k])} ·&nbsp;${names.length}</b>${esc(list)}`}</div>`;
+    }).join('');
+    return few ? lines : `<div class="cc-misses"><button type="button" class="cc-foldbtn" data-miss-toggle aria-expanded="${missOpen}">${ico('down')}<span>${t.shMissAll(n)}</span></button>${lines}</div>`;
+  }
   // The next wild shiny: how far away and where on this run; steering and its berries; the targets; the shinies ahead;
   // and what the next one can be wherever steering can still put it. In an event, league, tower or legend zone its
   // battles take no number, and the rest still holds.
@@ -227,22 +238,22 @@
       // A pick this battle cannot catch now is marked, with why. It is judged again on every look and counts again once
       // it can be caught; meanwhile steering goes for the targets.
       const dead = chosen != null ? missOf(chosen) : null;
-      // Each target this battle cannot be anywhere in reach, by why, so steering cannot land it this time
-      const why = new Map();
-      if (chosen == null || dead) {
-        for (const id of shinyPicks) {
-          const k = missOf(id);
-          if (k) why.set(k, [...(why.get(k) || []), rawName(id)]);
-        }
-      }
-      const MISS = { draw: t.shMissDraw, rate: t.shMissRate, roam: t.shMissRoam, none: t.shMissNone, ball: t.shMissBall, late: t.shMissLate, later: t.shMissLater };
-      const missLine = [...why].map(([k, names]) => `<div class="cc-missline">${esc(MISS[k](names))}</div>`).join('');
       // The pick shows as its row; a line names it, to cancel, while that row is on another page or not listed
       const offPage = chosen != null && !pageRows.some((o) => o.base === r.pick);
       // A pick of yours can be held (holdFor): its switch, and once on, where battles pass (Stay put, or a region and
       // then its chapter) and the League waited in, as the Battles page's region buttons
       const own = choiceAt(wn), leagues = own?.id && !own.auto ? leaguesOpen() : [], held = leagues.length > 0 && !!own.hold;
-      const deadTip = held && dead === 'later' && pickLater(wn, sel.mult) ? t.shPickParkTip(LAND_AHEAD, leagueName(holdLeague()[0])) : t.shPickDeadTip;
+      const parks = held && dead === 'later' && !!pickLater(wn, sel.mult);
+      const deadTip = parks ? t.shPickParkTip(LAND_AHEAD, leagueName(holdLeague()[0])) : t.shPickDeadTip;
+      // Each target this battle cannot be anywhere in reach, by why, so steering cannot land it this time; none while the
+      // battle is a pick's alone
+      const why = new Map();
+      if (chosen == null || (dead && !parks)) {
+        for (const id of shinyPicks) {
+          const k = missOf(id);
+          if (k) why.set(k, [...(why.get(k) || []), rawName(id)]);
+        }
+      }
       let holdUi = leagues.length ? tog('shhold', held, t.shHold, t.shHoldTip(LAND_AHEAD), ` data-shn="${wn}"`) : '';
       if (held) {
         const idleSeg = (attr, items, on) => `<div class="cc-seg cc-wide cc-turns">${items.map(([k, label]) => `<button type="button" ${attr}="${esc(String(k))}"${k === on ? ' class="cc-sel"' : ''}>${esc(label)}</button>`).join('')}</div>`;
@@ -252,7 +263,7 @@
           + `<span>${t.shIdleLeague}</span>${idleSeg('data-idle-league', leagues.map((L) => [L[0], regionName(regionOfCh(L[0]))]), lsel)}</div>`;
       }
       const pick = (offPage ? sub(`${esc((choiceAt(wn)?.auto ? t.shPickedAuto : t.shPicked)(rawName(chosen)))}${dead ? ` · <b class="cc-warn">${dead === 'later' ? t.shPickWait : t.shPickDead}</b>` : ''} <button class="cc-link" type="button" data-shchoose="${chosen}" data-shn="${wn}">${t.shUnchoose}</button>`) : '')
-        + (dead ? `<div class="cc-missline">${esc(MISS[dead]([rawName(chosen)]))}</div>${sub(esc(deadTip))}` : '')
+        + (dead ? `<div class="cc-missline">${esc(t.shMissFor(rawName(chosen), t.shMiss[dead]))}</div>${sub(esc(deadTip))}` : '')
         + holdUi
         + (chosen != null && !shinyAuto ? sub(esc(t.shChoiceOff), ' cc-warn') : '');
       const awayAt = shinyElsewhere(wn, sel.mult);
@@ -267,7 +278,7 @@
       const regSeg = regs.length > 1 ? `<div class="cc-seg cc-wide cc-turns cc-quiet" role="group" aria-label="${t.shOptRegs}">${[['', t.shOptAll], ...regs.map((k) => [k, regionName(k)])].map(([k, l]) => `<button type="button" data-shopt-reg="${esc(k)}"${k === only ? ' class="cc-sel"' : ''} aria-pressed="${k === only}">${esc(l)}</button>`).join('')}</div>` : '';
       // Nothing to list says why, pointing to the other battles above when there are any
       const opts = r.rows.length ? `${regSeg}<ol class="cc-q">${rows}</ol>${pager}` : r.failed || !ready ? '' : `<div class="cc-empty">${esc(t.shNoneWhy(shinyNoneWhy(r)))}</div>`;
-      where = `<div class="cc-sec"><div class="cc-label"><span>${label}</span>${helpBtn('shOpts', t.help.shOpts + '\n' + t.shRecSrc)}</div>${turnSeg}${pick}${missLine}${opts ? `<div class="cc-optlist">${opts}</div>` : ''}${ready ? '' : `<div class="cc-empty">${t.shLaterWorking}</div>`}</div>`;
+      where = `<div class="cc-sec"><div class="cc-label"><span>${label}</span>${helpBtn('shOpts', t.help.shOpts + '\n' + t.shRecSrc)}</div>${turnSeg}${pick}${shMissHTML(why)}${opts ? `<div class="cc-optlist">${opts}</div>` : ''}${ready ? '' : `<div class="cc-empty">${t.shLaterWorking}</div>`}</div>`;
     }
     return `<div class="cc-sec">${head}${switches}${targets}</div>` + seq + where;
   }

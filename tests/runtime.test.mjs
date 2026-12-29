@@ -3904,6 +3904,17 @@ test('shiny tab: the list shows one region\'s Shiny Pokédex at a time when it h
   // One region's rows alone need no buttons, whatever is kept
   lists.hoenn = []; assert.deepEqual([regs(), s.rows()], [[], [4, 5, 1, 150]]);
 });
+test('shiny tab: the targets a battle can\'t be each show why while they are few; more fold away under their number, opened by reason', () => {
+  const g = shinyTab(laterGame({ 'cc-shinyAuto': 'false' }));
+  const html = (why) => g.run(`shMissHTML(new Map(${JSON.stringify(why)}))`);
+  assert.equal(html([]), '');
+  assert.equal(html([['none', ['A', 'B']], ['later', ['C']]]),
+    '<div class="cc-missline">C：要等它那一行标的时段或天气</div><div class="cc-missline">A、B：当前没有道路能遇到</div>');
+  const many = [['none', ['A', 'B', 'D']], ['later', ['C']]];
+  assert.match(html(many), /aria-expanded="false".*4 个目标现在抓不到/); assert.doesNotMatch(html(many), /cc-missline/);
+  g.run('missOpen = true');
+  assert.match(html(many), /aria-expanded="true".*<b>要等它那一行标的时段或天气 ·&nbsp;1<\/b>C<\/div>.*<b>当前没有道路能遇到 ·&nbsp;3<\/b>A、B、D<\/div>/);
+});
 test("shiny tab: when to eat a berry reads as battles left and, once the pace is known, about how long; no battle's own number is shown", () => {
   const make = (stored) => {
     const g = shinyTab(shinyGame({ wildN: 5000, stored: { 'cc-shinyAuto': 'false', 'cc-berryAuto': 'true', ...stored } }));

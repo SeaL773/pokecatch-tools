@@ -362,6 +362,7 @@
       }
       if (e.target.closest('[data-mons-toggle]')) { monsOpen = !monsOpen; store.set('monsOpen', monsOpen); render(true); return; }
       if (e.target.closest('[data-drops-toggle]')) { dropsOpen = !dropsOpen; store.set('dropsOpen', dropsOpen); render(true); return; }
+      if (e.target.closest('[data-miss-toggle]')) { missOpen = !missOpen; store.set('missOpen', missOpen); render(true); return; }
       // What wipes or reorders can be taken back from its toast; a click without a pointer (detail 0) came from the keys
       const byKey = e.detail === 0;
       if (e.target.closest('[data-drops-reset]')) { const undo = resetDrops(); render(true); showToast(T().dropsCleared, undo, byKey); return; }

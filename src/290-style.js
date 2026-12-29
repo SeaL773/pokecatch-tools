@@ -457,6 +457,12 @@
 #cc-panel .cc-tslot .cc-hb{width:20px;height:20px;object-fit:none}
 #cc-panel .cc-picked{justify-self:end;display:grid;grid-template-columns:minmax(0,1fr) var(--pic);align-items:center;gap:8px;height:calc(var(--pic) - 6px);color:var(--good);text-align:right}
 #cc-panel .cc-missline{margin-top:8px;color:var(--faint)}
+/* Many of them fold away under one line; opened, each reason stands over its names */
+#cc-panel .cc-misses{margin:12px 0}
+#cc-panel .cc-misses>.cc-foldbtn{width:100%}
+#cc-panel .cc-misses>.cc-missline{padding-left:18px;color:var(--dim)}
+#cc-panel .cc-missline>b{display:block;font:var(--words);color:var(--soft)}
+#cc-panel .cc-missline>b::first-letter{text-transform:uppercase}
 #cc-panel .cc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:4px}
 #cc-panel .cc-cell{--e:transparent;position:relative;height:40px;padding-bottom:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--card2)}
 #cc-panel .cc-cell img{max-width:none;max-height:none;flex:none}
@@ -691,7 +697,7 @@
 #cc-panel .cc-btcast i{font:var(--fig);line-height:16px;color:var(--text)}
 #cc-panel .cc-tryfold{display:flex;align-items:center;gap:6px}
 #cc-panel .cc-tryfold>.cc-help{margin:0}
-#cc-panel .cc-tryfold>.cc-foldbtn>span{font:var(--name);color:var(--soft)}
+#cc-panel :is(.cc-tryfold,.cc-misses)>.cc-foldbtn>span{font:var(--name);color:var(--soft)}
 #cc-panel .cc-try>.cc-bar{margin:0}
 #cc-panel .cc-try>.cc-bar[hidden]{display:block;visibility:hidden}
 #cc-panel .cc-tryfigs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(min-content,1fr);gap:8px}

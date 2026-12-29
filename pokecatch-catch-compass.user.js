@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.12
-// @builds       6.16.11 ab134b0fa7 fcec65bbe0
+// @version      6.16.13
+// @builds       6.16.13 fcec65bbe0
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = 'fcec65bbe0';
-  const VERSION = '6.16.12';
+  const VERSION = '6.16.13';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -589,10 +589,8 @@
       shOptRare: '稀有', shOptRareTip: (lack) => (lack ? '游戏里的「稀有」宝可梦，你还没有它的异色' : '游戏里的「稀有」宝可梦，你已有它的异色；再抓一只不会提高异色图鉴加成'),
       shOptScarce: '难遇', shOptScarceTip: (p) => (p ? `野外很难遇到：最多只占 ${p} 的遭遇` : '野外遭遇表里没有，只在特殊情况遇到'), shOptForm: '形态', shOptFormTip: (n) => `${n}的特殊形态`,
       shOptShare: (p) => `出现 ${p}`, shOptShareTip: (n) => `这一场在这里遇到的是这条进化链，哪一阶段每次重开重新抽：以${n}出现的机会。捕获由场次固定，遇到就抓得住（有果子图标的要先吃捕获果子）`,
-      shMissDraw: (names) => `${names.join('、')}：这一场在其出没处都是别的宝可梦`, shMissRate: (names) => `${names.join('、')}：这一场在其地区不是异色`,
-      shMissRoam: (names) => `${names.join('、')}：所在章节有游荡宝可梦，无法安排`, shMissNone: (names) => `${names.join('、')}：当前没有道路能遇到`,
-      shMissBall: (names) => `${names.join('、')}：这一场投球无法捕获`, shMissLate: (names) => `${names.join('、')}：这一场已来不及安排`,
-      shMissLater: (names) => `${names.join('、')}：这一场现在落不到，要等它那一行标的时段或天气`, shPickWait: '待条件', shClear: '无天气', shDay: () => '明天', shLaterFrom: (a) => `${a} 起`, shLaterSpan: (a, b) => `${a}–${b}`,
+      shMiss: { later: '要等它那一行标的时段或天气', draw: '这一场在其出没处都是别的宝可梦', rate: '这一场在其地区不是异色', ball: '这一场投球无法捕获', late: '这一场已来不及安排', roam: '所在章节有游荡宝可梦，无法安排', none: '当前没有道路能遇到' },
+      shMissFor: (names, why) => `${names}：${why}`, shMissAll: (n) => `${n} 个目标现在抓不到`, shPickWait: '待条件', shClear: '无天气', shDay: () => '明天', shLaterFrom: (a) => `${a} 起`, shLaterSpan: (a, b) => `${a}–${b}`,
       shFresh: (a, b) => (a === b ? `重开后第 ${a} 场` : `重开后第 ${a}–${b} 场`), shFreshNow: '立即重开即可',
       shFar: (k, then) => `异色还要 ${num(k)} 场；${then}`, shFarBerry: (k, b, then) => `吃了${b}才有的异色还要 ${num(k)} 场；${then}`,
       shFarAt: (a) => `剩 ${a} 场以内才开始安排`, shFarGo: (a, to) => `剩 ${a} 场时去${to}守着`, shFarPark: (a, place, at) => `剩 ${a} 场时去${place}挂机，等到 ${at}`,
@@ -999,10 +997,8 @@
       shOptRare: 'Rare', shOptRareTip: (lack) => (lack ? 'A Pokémon the game ranks Rare, whose shiny you do not have yet' : 'A Pokémon the game ranks Rare, whose shiny you have; another one adds nothing to the Shiny Pokédex bonus'),
       shOptScarce: 'Scarce', shOptScarceTip: (p) => (p ? `Rarely met in the wild: ${p} of encounters at most` : 'Not in the wild tables; met only in special encounters'), shOptForm: 'Form', shOptFormTip: (n) => `A special form of ${n}`,
       shOptShare: (p) => `${p} chance`, shOptShareTip: (n) => `This battle here meets this evolution line, its stage drawn anew on each restart: the chance it shows as ${n}. The capture is fixed by the battle: met is caught (with a berry icon, after a capture berry)`,
-      shMissDraw: (names) => `${names.join(', ')}: this battle is another Pokémon wherever it appears`, shMissRate: (names) => `${names.join(', ')}: this battle is no shiny in its region`,
-      shMissRoam: (names) => `${names.join(', ')}: a roamer holds its chapters, so it cannot be steered there`, shMissNone: (names) => `${names.join(', ')}: no route gives it now`,
-      shMissBall: (names) => `${names.join(', ')}: the one ball does not hold in this battle`, shMissLate: (names) => `${names.join(', ')}: this battle is too close to steer`,
-      shMissLater: (names) => `${names.join(', ')}: this battle cannot be it now, only at the time of day or weather its row shows`, shPickWait: 'waits for its time', shClear: 'No weather', shDay: (at) => new Date(at).toLocaleDateString('en-US', { weekday: 'short' }), shLaterFrom: (a) => `from ${a}`, shLaterSpan: (a, b) => `${a}–${b}`,
+      shMiss: { later: 'only at the time or weather its row shows', draw: 'this battle is another Pokémon wherever it appears', rate: 'this battle is no shiny in its region', ball: 'the one ball does not hold in this battle', late: 'this battle is too close to steer', roam: 'a roamer holds its chapters, so it cannot be steered there', none: 'no route gives it now' },
+      shMissFor: (names, why) => `${names}: ${why}`, shMissAll: (n) => `${n} targets can’t be caught now`, shPickWait: 'waits for its time', shClear: 'No weather', shDay: (at) => new Date(at).toLocaleDateString('en-US', { weekday: 'short' }), shLaterFrom: (a) => `from ${a}`, shLaterSpan: (a, b) => `${a}–${b}`,
       shFresh: (a, b, inTip) => (a === b ? `battle ${a}` : `battles ${a}–${b}`) + (inTip ? ' after a restart' : ''), shFreshNow: 'restart now',
       shFar: (k, then) => `Next shiny: ${num(k)} to go; ${then}`, shFarBerry: (k, b, then) => `Next shiny, with a ${b}: ${num(k)} to go; ${then}`,
       shFarAt: (a) => `steering starts within ${a}`, shFarGo: (a, to) => `moving to ${to} within ${a}`, shFarPark: (a, place, at) => `idling in the ${place} within ${a} until ${at}`,
@@ -1292,6 +1288,7 @@
   store.del('ugAheadFrom');   // the geodes ahead's start floor pick is gone
   store.del('shinyOptAll');   // the shiny list's switch between those worth catching and all is gone
   let monsOpen = store.get('monsOpen', true) !== false, dropsOpen = store.get('dropsOpen', true) !== false;
+  let missOpen = store.get('missOpen', false) === true;
   let dexScope = 'national', dexFilter = 'all', dexQuery = '', dexForms = false, dexPage = 0, dexOpen = null;
   const DEX_VIEWS = ['mons', 'shiny', 'stones'];
   let dexView = oneOf(store.get('dexView', 'mons'), DEX_VIEWS, 'mons');
@@ -13243,6 +13240,12 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
 #cc-panel .cc-tslot .cc-hb{width:20px;height:20px;object-fit:none}
 #cc-panel .cc-picked{justify-self:end;display:grid;grid-template-columns:minmax(0,1fr) var(--pic);align-items:center;gap:8px;height:calc(var(--pic) - 6px);color:var(--good);text-align:right}
 #cc-panel .cc-missline{margin-top:8px;color:var(--faint)}
+/* Many of them fold away under one line; opened, each reason stands over its names */
+#cc-panel .cc-misses{margin:12px 0}
+#cc-panel .cc-misses>.cc-foldbtn{width:100%}
+#cc-panel .cc-misses>.cc-missline{padding-left:18px;color:var(--dim)}
+#cc-panel .cc-missline>b{display:block;font:var(--words);color:var(--soft)}
+#cc-panel .cc-missline>b::first-letter{text-transform:uppercase}
 #cc-panel .cc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:4px}
 #cc-panel .cc-cell{--e:transparent;position:relative;height:40px;padding-bottom:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--card2)}
 #cc-panel .cc-cell img{max-width:none;max-height:none;flex:none}
@@ -13477,7 +13480,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
 #cc-panel .cc-btcast i{font:var(--fig);line-height:16px;color:var(--text)}
 #cc-panel .cc-tryfold{display:flex;align-items:center;gap:6px}
 #cc-panel .cc-tryfold>.cc-help{margin:0}
-#cc-panel .cc-tryfold>.cc-foldbtn>span{font:var(--name);color:var(--soft)}
+#cc-panel :is(.cc-tryfold,.cc-misses)>.cc-foldbtn>span{font:var(--name);color:var(--soft)}
 #cc-panel .cc-try>.cc-bar{margin:0}
 #cc-panel .cc-try>.cc-bar[hidden]{display:block;visibility:hidden}
 #cc-panel .cc-tryfigs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(min-content,1fr);gap:8px}
@@ -14127,6 +14130,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
       }
       if (e.target.closest('[data-mons-toggle]')) { monsOpen = !monsOpen; store.set('monsOpen', monsOpen); render(true); return; }
       if (e.target.closest('[data-drops-toggle]')) { dropsOpen = !dropsOpen; store.set('dropsOpen', dropsOpen); render(true); return; }
+      if (e.target.closest('[data-miss-toggle]')) { missOpen = !missOpen; store.set('missOpen', missOpen); render(true); return; }
       const byKey = e.detail === 0;
       if (e.target.closest('[data-drops-reset]')) { const undo = resetDrops(); render(true); showToast(T().dropsCleared, undo, byKey); return; }
       const uga = e.target.closest('[data-ug-apply]');
@@ -15886,6 +15890,15 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
       }
     }
   }
+  const SH_MISS_LINES = 3;
+  function shMissHTML(why) {
+    const t = T(), n = [...why.values()].reduce((sum, names) => sum + names.length, 0), few = n <= SH_MISS_LINES;
+    const lines = !few && !missOpen ? '' : Object.keys(t.shMiss).filter((k) => why.has(k)).map((k) => {
+      const names = why.get(k), list = names.join(t.listSep);
+      return `<div class="cc-missline">${few ? esc(t.shMissFor(list, t.shMiss[k])) : `<b>${esc(t.shMiss[k])} ·&nbsp;${names.length}</b>${esc(list)}`}</div>`;
+    }).join('');
+    return few ? lines : `<div class="cc-misses"><button type="button" class="cc-foldbtn" data-miss-toggle aria-expanded="${missOpen}">${ico('down')}<span>${t.shMissAll(n)}</span></button>${lines}</div>`;
+  }
   function shinyHTML() {
     if (!shinyPass) return withShiny(shinyHTML);
     const t = T(), adv = ADV();
@@ -16027,18 +16040,17 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
         try { return shinyMiss(id, wn, sel.mult); } catch { return 'none'; }
       };
       const dead = chosen != null ? missOf(chosen) : null;
+      const offPage = chosen != null && !pageRows.some((o) => o.base === r.pick);
+      const own = choiceAt(wn), leagues = own?.id && !own.auto ? leaguesOpen() : [], held = leagues.length > 0 && !!own.hold;
+      const parks = held && dead === 'later' && !!pickLater(wn, sel.mult);
+      const deadTip = parks ? t.shPickParkTip(LAND_AHEAD, leagueName(holdLeague()[0])) : t.shPickDeadTip;
       const why = new Map();
-      if (chosen == null || dead) {
+      if (chosen == null || (dead && !parks)) {
         for (const id of shinyPicks) {
           const k = missOf(id);
           if (k) why.set(k, [...(why.get(k) || []), rawName(id)]);
         }
       }
-      const MISS = { draw: t.shMissDraw, rate: t.shMissRate, roam: t.shMissRoam, none: t.shMissNone, ball: t.shMissBall, late: t.shMissLate, later: t.shMissLater };
-      const missLine = [...why].map(([k, names]) => `<div class="cc-missline">${esc(MISS[k](names))}</div>`).join('');
-      const offPage = chosen != null && !pageRows.some((o) => o.base === r.pick);
-      const own = choiceAt(wn), leagues = own?.id && !own.auto ? leaguesOpen() : [], held = leagues.length > 0 && !!own.hold;
-      const deadTip = held && dead === 'later' && pickLater(wn, sel.mult) ? t.shPickParkTip(LAND_AHEAD, leagueName(holdLeague()[0])) : t.shPickDeadTip;
       let holdUi = leagues.length ? tog('shhold', held, t.shHold, t.shHoldTip(LAND_AHEAD), ` data-shn="${wn}"`) : '';
       if (held) {
         const idleSeg = (attr, items, on) => `<div class="cc-seg cc-wide cc-turns">${items.map(([k, label]) => `<button type="button" ${attr}="${esc(String(k))}"${k === on ? ' class="cc-sel"' : ''}>${esc(label)}</button>`).join('')}</div>`;
@@ -16048,7 +16060,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
           + `<span>${t.shIdleLeague}</span>${idleSeg('data-idle-league', leagues.map((L) => [L[0], regionName(regionOfCh(L[0]))]), lsel)}</div>`;
       }
       const pick = (offPage ? sub(`${esc((choiceAt(wn)?.auto ? t.shPickedAuto : t.shPicked)(rawName(chosen)))}${dead ? ` · <b class="cc-warn">${dead === 'later' ? t.shPickWait : t.shPickDead}</b>` : ''} <button class="cc-link" type="button" data-shchoose="${chosen}" data-shn="${wn}">${t.shUnchoose}</button>`) : '')
-        + (dead ? `<div class="cc-missline">${esc(MISS[dead]([rawName(chosen)]))}</div>${sub(esc(deadTip))}` : '')
+        + (dead ? `<div class="cc-missline">${esc(t.shMissFor(rawName(chosen), t.shMiss[dead]))}</div>${sub(esc(deadTip))}` : '')
         + holdUi
         + (chosen != null && !shinyAuto ? sub(esc(t.shChoiceOff), ' cc-warn') : '');
       const awayAt = shinyElsewhere(wn, sel.mult);
@@ -16058,7 +16070,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
       const turnSeg = turns.length > 1 ? `<div class="cc-seg cc-wide cc-turns cc-grid2">${turns.map((x) => `<button type="button" data-shopt-n="${x.n}"${x === sel ? ' class="cc-sel"' : ''} title="${esc(turnTip(x))}"><span class="cc-tl">${t.shToGo(num(x.n - f.w))}</span><span class="cc-ts">${x.berry ? `<img src="${esc(itemSrc(x.berry))}" width="14" height="14" alt="">` : ''}</span><span class="cc-ts">${choiceFor(x.n) ? ico('check') : ''}</span></button>`).join('')}</div>` : '';
       const regSeg = regs.length > 1 ? `<div class="cc-seg cc-wide cc-turns cc-quiet" role="group" aria-label="${t.shOptRegs}">${[['', t.shOptAll], ...regs.map((k) => [k, regionName(k)])].map(([k, l]) => `<button type="button" data-shopt-reg="${esc(k)}"${k === only ? ' class="cc-sel"' : ''} aria-pressed="${k === only}">${esc(l)}</button>`).join('')}</div>` : '';
       const opts = r.rows.length ? `${regSeg}<ol class="cc-q">${rows}</ol>${pager}` : r.failed || !ready ? '' : `<div class="cc-empty">${esc(t.shNoneWhy(shinyNoneWhy(r)))}</div>`;
-      where = `<div class="cc-sec"><div class="cc-label"><span>${label}</span>${helpBtn('shOpts', t.help.shOpts + '\n' + t.shRecSrc)}</div>${turnSeg}${pick}${missLine}${opts ? `<div class="cc-optlist">${opts}</div>` : ''}${ready ? '' : `<div class="cc-empty">${t.shLaterWorking}</div>`}</div>`;
+      where = `<div class="cc-sec"><div class="cc-label"><span>${label}</span>${helpBtn('shOpts', t.help.shOpts + '\n' + t.shRecSrc)}</div>${turnSeg}${pick}${shMissHTML(why)}${opts ? `<div class="cc-optlist">${opts}</div>` : ''}${ready ? '' : `<div class="cc-empty">${t.shLaterWorking}</div>`}</div>`;
     }
     return `<div class="cc-sec">${head}${switches}${targets}</div>` + seq + where;
   }
