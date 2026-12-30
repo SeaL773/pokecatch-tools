@@ -315,13 +315,16 @@
   // The game draws its Pokémon to scale, a Tynamo 14 px wide and a Kyogre 58; here each covers about as much of its box,
   // so an evolution stands no larger than the rest of the list. A small one grows by a half or to its double, one near
   // that size stays as drawn, and only a large one shrinks, so most keep whole dots; at a size in between the browser
-  // averages larger dots down, which keeps them even. A pixel icon (data-px) grows by whole steps into its box. On a
-  // phone (z) the panel's pictures are all smaller by the same part, as their boxes are (--pic).
+  // averages larger dots down, which keeps them even. A pixel icon (data-px) grows by whole steps into its box. One of a
+  // row of things (data-even) has its longer side as long as its box, as the game's art of a shard is 16 px and of a
+  // fossil 25; what is within about three of that stays as drawn, its dots whole. On a phone (z) the panel's pictures
+  // are all smaller by the same part, as their boxes are (--pic).
   function paint(img, s, z = 1) {
     if (!s) { img.style.visibility = 'hidden'; return; }
     const w = +img.dataset.w, h = +img.dataset.h, fit = Math.min(w / s.w, h / s.h);
     const even = Math.min(0.82 * fit, 0.52 * Math.min(w, h) / s.side);
-    const k = z * (img.dataset.px ? (fit > 0.75 ? Math.max(1, Math.floor(fit)) : fit) : [2, 1.5, 1].find((x) => x <= 1.1 * even) ?? even);
+    const k = z * (img.dataset.px ? (fit > 0.75 ? Math.max(1, Math.floor(fit)) : fit) : img.dataset.even ? (fit > 0.9 && fit < 1.2 ? 1 : fit)
+      : [2, 1.5, 1].find((x) => x <= 1.1 * even) ?? even);
     const n = (img.dataset.px && z === 1) || Number.isInteger(k) ? 1 : k > 1 ? 3 : 2;
     img.src = dots(s, n);
     img.style.width = Math.round(s.w * k) + 'px';

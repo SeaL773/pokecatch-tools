@@ -96,6 +96,10 @@
   const ico = (k) => `<svg class="cc-ico" viewBox="-1 -1 12 12" shape-rendering="crispEdges" aria-hidden="true">${SVG[k]}</svg>`;
   // A pixel icon trimmed to its art and grown by whole steps into a box (see paint)
   const pxi = (src, box, cls = '', title = '') => `<img class="cc-px${cls ? ' ' + cls : ''}" data-spr="${esc(src)}" data-w="${box}" data-h="${box}" data-px="1" alt=""${title ? ` title="${esc(title)}"` : ''}>`;
+  // One of a row of things in the middle of its place, its art as large as the others' whatever part of its picture it
+  // fills. A drawing (.svg, the Link Cable's) names no size, so browsers cut a part out of it each at another scale, or
+  // paint none of it: it shows whole, as the game has it, at the 32 px of an item's picture (the stylesheet)
+  const evi = (src, box = 21) => `<span class="cc-ev"><img ${/\.svg$/.test(src) ? `src="${esc(src)}"` : `data-spr="${esc(src)}" data-w="${box}" data-h="${box}" data-even="1"`} alt=""></span>`;
   const spark = () => `<img class="cc-spark" src="${GAME_PX.spark}" alt="">`;
   // A shiny the save holds of a species, its own or its family's (any stage: one it evolves from or into): which, for a
   // title, and its plain mark

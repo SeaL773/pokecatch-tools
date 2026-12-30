@@ -1615,6 +1615,7 @@ function panelLoad(g, stubs, code) {
   g.run(Object.entries(stubs).filter(([name]) => g.run(`typeof ${name}`) === 'undefined').map(([, line]) => `${line}\n`).join('') + code);
 }
 const escLine = () => source.slice(source.indexOf('  const esc = '), source.indexOf('\n', source.indexOf('  const esc = ')));
+const eviLine = () => source.slice(source.indexOf('  const evi = '), source.indexOf('\n', source.indexOf('  const evi = ')));
 const words = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 // The queue's row for a stone, with the panel's place names; what the harness lacks of the panel stubbed
 function stoneRowOf(g, gem) {
@@ -4093,6 +4094,37 @@ test('shiny pick: with the automatic pick on, a near shiny with no pick and no t
   const far = make({}, [141]); far.run('tick()'); assert.equal(far.values.has('cc-shinyChoice'), false);
   const off = make(); off.run('tick()'); off.run('setShinyAutoPick(false)');
   assert.equal(off.values.has('cc-shinyChoice'), false); assert.equal(off.values.get('cc-shinyAutoPick'), 'false');
+});
+test('shiny pick: picked for you, a guide pick you lack comes first, then what fills the most of the Shiny Pokédex as it evolves, then a shiny you do not hold now, had once or never, then any; one you got meanwhile gives way', () => {
+  const g = shinyGame({ stored: { 'cc-shinyPicks': '[]', 'cc-shinyAutoPick': 'true' } }), G = g.ns.Game, got = new Set(), caught = new Set();
+  // The cave meets 1 (a line of one), 10 (evolves twice), 20 (once) and 900, which no Shiny Pokédex lists; the forest 333
+  const ids = [1, 10, 11, 12, 20, 21, 333, 900];
+  Object.assign(G.DEX, Object.fromEntries(ids.map((id) => [id, { captureRate: 255, types: ['water'] }])));
+  G.PREVO = { 11: { from: 10, level: 20 }, 12: { from: 11, level: 40 }, 21: { from: 20, level: 20 } };
+  g.ns.STORY.REGIONS[0].dex = [1, 400];
+  const listed = ids.filter((id) => id !== 900), first = g.ns.STORY.REGIONS[0].key;
+  Object.assign(G, { shinyDex: (k) => (k === first ? { ids: listed, n: 0, all: listed.length, need: 1 } : { ids: [], all: 0 }), shinyGot: (id) => got.has(id), dexState: (id, shiny) => (shiny && caught.has(id) ? 'caught' : 'seen') });
+  g.run('previewWild = (node) => ({ kind: "guess", level: 5, entries: (node.species?.[0] ?? 1) === 1 ? [{ id: 1, p: 0.4 }, { id: 10, p: 0.1 }, { id: 20, p: 0.2 }, { id: 900, p: 0.3 }] : [{ id: node.species[0], p: 1 }] })');
+  g.run('shinyRecs = () => recs'); g.run('var recs = [{ target: 1, id: 1, rank: 9 }]');
+  const pick = () => { g.run('tick()'); const c = JSON.parse(g.values.get('cc-shinyChoice') ?? '[]')[0]; return c ? [c.id, !!c.auto] : null; };
+  const have = (...list) => { for (const id of list) { got.add(id); caught.add(id); } };
+  assert.deepEqual(pick(), [1, true]);
+  // The guide's got by another way before the battle comes: three species, then two, then one
+  g.run('recs = []'); have(1); assert.deepEqual(pick(), [10, true]);
+  have(10, 11, 12); assert.deepEqual(pick(), [20, true]);
+  // One you hold fills its evolution by itself; catching another adds nothing
+  have(20); g.state.mons.push({ uid: 's20', id: 20, shiny: true, level: 5 }); assert.deepEqual(pick(), [333, true]);
+  // None listed left, the one you lack; with that too, any
+  have(333); assert.deepEqual(pick(), [900, true]);
+  have(900); assert.ok(pick()[1]);
+  // Had once but gone since: first the one with none of its family left, else the one whose later stages are still there
+  caught.delete(10); assert.deepEqual(pick(), [10, true]);
+  caught.delete(20); assert.deepEqual(pick(), [20, true]);
+  caught.add(10).add(20);
+  // A better one back in reach takes the place of what was picked for you, never of your own pick or cancel
+  got.delete(1); caught.delete(1); assert.deepEqual(pick(), [1, true]);
+  g.run('chooseShiny(20, 101)'); assert.deepEqual(pick(), [20, false]);
+  g.run('chooseShiny(20, 101)'); assert.deepEqual(pick(), [0, false]);
 });
 test('shiny pick: a pick no place can catch now gives way to the targets, kept, and takes over again once it can be caught', () => {
   // At 101 the one ball needs 0.85 ** 4: the target holds alone, the pick only after a capture berry
@@ -7671,7 +7703,7 @@ function ugTab(g) {
       innerWidth: 'const innerWidth = 1280;', esc: escLine(), big: 'const big = String;', itemSrc: 'const itemSrc = (k) => k;', nameOf: 'const nameOf = (id) => String(id);',
       spr: "const spr = (id) => `<i data-sp=\"${id}\"></i>`;", helpBtn: "const helpBtn = () => '';", doneHTML: 'const doneHTML = (s) => s;',
       RANKS: "const RANKS = [''];", rankOf: 'const rankOf = () => 0;', rankBadge: "const rankBadge = () => '';", shinyBadge: "const shinyBadge = () => '';",
-      lentBadge: "const lentBadge = () => '';",
+      lentBadge: "const lentBadge = () => '';", evi: eviLine(),
     }, ugTabSource + ugApplySource);
   }
   return g;
@@ -7875,7 +7907,7 @@ test('underground geodes ahead: a run says each tier it brings once, Supreme and
   panelLoad(g, {}, ugAheadSource);
   g.run('btEng = { ugLoot: (to, theme, start, n) => { const at = n === 7 ? { 1: 0, 2: 2, 3: 2, 4: 2, 40: 3, 52: 3, 60: 4 } : { 5: 1, 6: 1 }; return Array.from({ length: to }, (_, i) => (i + 1 in at ? [{ k: \'geode\', t: at[i + 1] }] : [])); } }');
   const rows = g.run('ugAheadHTML(ugState())').split('class="cc-ugrun"').slice(1, 3).map((row) => row.split('class="cc-uggs"').slice(1)
-    .map((line) => [...line.split('<span class="cc-ugd"')[0].matchAll(/<img class="cc-geo"[^>]*>(?:<small>|<span>)?(.*?)<\/s/g)].map((m) => m[1].replace(/<[^>]+>/g, ''))));
+    .map((line) => [...line.split('<span class="cc-ugd"')[0].matchAll(/<span class="cc-ev">.*?<\/span>(?:<small>|<span>)?(.*?)<\/s/g)].map((m) => m[1].replace(/<[^>]+>/g, ''))));
   assert.deepEqual(rows, [[['60', g.run('ugList([40, 52])')], ['×3', '']], [['×2']]]);
 });
 test('underground exact runs: one leaving out of the plan’s order changes the runs after it; a free bay shows what its team as it stands gets if sent now', async () => {
@@ -8102,17 +8134,18 @@ test('mining record: a run with a friend\'s Pokémon along counts as any other',
 });
 test('underground today: an expedition with a friend\'s Pokémon along brings its money, shards and items with that friend\'s share more, its geodes as they are; a share the game would not pay changes nothing', () => {
   const g = ugTab(ugGame({ simulate: async () => ({ floors: 0 }) }));
+  g.run("ugLootOpen = 'bay0'");
   const loot = [[{ k: 'money', n: 1000 }, { k: 'shards', n: 14 }], [{ k: 'geode', t: 2 }, { k: 'item', id: 'potion' }], Array.from({ length: 5 }, () => ({ k: 'item', id: 'elixir' }))];
   const shown = (fb) => {
     g.state.under.slots = [{ id: 'e1', bay: 0, theme: 'volcanic', from: 1, start: 0, end: 9e15, mons: [{ uid: 'a', id: 289 }], res: { floors: 3, loot, at: [20, 40, 60] }, ...(fb == null ? {} : { fb }) }];
-    const html = g.run('ugTodayHTML(ugState())'), n = (src) => +(new RegExp(`src="${src}"[^>]*>(?:<small>×(\\d+)</small>)?`).exec(html)?.[1] ?? 1);
+    const html = g.run('ugTodayHTML(ugState())'), n = (src) => +(new RegExp(`data-spr="${src}"[^>]*></span>(?:<small>×(\\d+)</small>)?`).exec(html)?.[1] ?? 1);
     return [+/([\d]+) ₽/.exec(html)[1], n('event-shard'), n('elixir'), n('potion'), (html.match(/geode/g) || []).length > 0];
   };
   assert.deepEqual(shown(), [1000, 14, 5, 1, true]);
   assert.deepEqual(shown(0.15), [1150, 16, 6, 1, true]);
   assert.deepEqual(shown(0.9), [1000, 14, 5, 1, true]);
 });
-test('underground today: a bay out keeps its geodes to one row, the Supreme and legendary ones still ahead by the next floors that fit, and all else to another, the rest of it behind one button that shows every floor as well; one more than fits needs no button', () => {
+test('underground today: a bay out shows its geodes alone, in one row, the Supreme and legendary ones still ahead by the next floors that fit; all else is behind one button that shows every floor as well', () => {
   const g = ugTab(ugGame({ simulate: async () => ({ floors: 0 }) })), items = (n) => Array.from({ length: n }, (_, i) => ({ k: 'item', id: `berry-${i}` }));
   g.ns.Underground.progress = () => ({ floor: 2, done: false });
   // Two floors are behind it, with a legendary geode; those ahead lie on the floors given, the lower tiers on the sixth
@@ -8120,14 +8153,15 @@ test('underground today: a bay out keeps its geodes to one row, the Supreme and 
     const loot = Array.from({ length: 400 }, (_, i) => (i === 0 || legend.includes(i + 1) ? [{ k: 'geode', t: 3 }] : i === 3 ? [{ k: 'geode', t: 4 }, ...items(n)] : i === 1 ? [] : i === 5 ? [0, 1, 2].flatMap((t) => Array.from({ length: low }, () => ({ k: 'geode', t }))) : []));
     g.state.under.slots = [{ id: 'e1', bay: 0, theme: 'volcanic', from: 1, start: 0, end: 9e15, mons: [{ uid: 'a', id: 289 }], res: { floors: 400, loot, at: loot.map((_, i) => (i + 1) * 20) } }];
     const html = g.run('ugTodayHTML(ugState())');
-    return [[...html.matchAll(/cc-ugat"[^>]*><img[^>]*geode-(\w+)[^>]*><span>(.*?)<\/span>/g)].map((m) => [m[1], m[2].replace(/<[^>]+>/g, '')]), (html.match(/src="berry-/g) || []).length, /data-ug-loot="(\w+)"[^>]*>([^<]*)</.exec(html)?.slice(1) ?? null];
+    return [[...html.matchAll(/cc-ugat"[^>]*><span class="cc-ev"><img[^>]*geode-(\w+)[^>]*><\/span><span>(.*?)<\/span>/g)].map((m) => [m[1], m[2].replace(/<[^>]+>/g, '')]), (html.match(/data-spr="berry-/g) || []).length, /data-ug-loot="(\w+)"[^>]*>([^<]*)</.exec(html)?.slice(1) ?? null];
   };
   const mega = ['mega', '4'], floors = [mega, ['legendary', '3、5']];
-  assert.deepEqual(shown(7), [floors, 7, null]);
-  assert.deepEqual(shown(8), [floors, 6, ['bay0', '+2']]);
+  assert.deepEqual(shown(0), [floors, 0, null]);
+  assert.deepEqual(shown(1), [floors, 0, ['bay0', '+1']]);
+  assert.deepEqual(shown(8), [floors, 0, ['bay0', '+8']]);
   // Six legendary floors beside all other tiers: the next ones that fit, and dots; every one of them once opened, or on hover
   const six = [144, 191, 211, 270, 310, 312];
-  assert.deepEqual(shown(8, six, 3)[0], [mega, ['legendary', '144、191、211…']]);
+  assert.deepEqual(shown(8, six, 3)[0], [mega, ['legendary', '144、191…']]);
   assert.ok(g.run('ugTodayHTML(ugState())').includes(six.join('、')));
   g.run("ugLootOpen = 'bay0'");
   assert.deepEqual(shown(8, six, 3), [[mega, ['legendary', six.join('、')]], 8, ['bay0', '收起']]);
@@ -8253,11 +8287,11 @@ test('mining record: a run keeps the geodes collecting pays out: of the floors c
 // The record's days as { the day in all, its rows }, each with its geodes, the money, the other icons (picture, count) and
 // what its button says; open: the run that shows whole
 function ugLogPage(g) {
-  panelLoad(ugTab(g), { ico: "const ico = (k) => `<i data-ico=\"${k}\"></i>`;" }, source.slice(source.indexOf("  // A team's names, each kept whole"), source.indexOf("  // The fossils' next shiny (fossilShiny)")));
+  panelLoad(ugTab(g), { ico: "const ico = (k) => `<i data-ico=\"${k}\"></i>`;", PHONE: "const PHONE = '', PHONE_PIC = 1;", matchMedia: 'const matchMedia = () => ({ matches: false });' }, source.slice(source.indexOf("  // A team's names, each kept whole"), source.indexOf("  // The fossils' next shiny (fossilShiny)")));
   const read = (html) => ({
     text: (/^<div class="cc-ughd"><b>([^<]*)<\/b>/.exec(html) || [])[1] ?? null, money: +(/cc-ugm">([\d.]+) ₽/.exec(html) || [])[1] || 0, more: (/>(\+\d+|收起)<\/button>/.exec(html) || [])[1] ?? null,
-    geodes: [...html.matchAll(/geode-(\w+)\.png" alt="">(?:<small>×(\d+)<\/small>)?/g)].map((m) => [m[1], +(m[2] || 1)]),
-    rest: [...html.matchAll(/<img src="([^"]+)" alt="">(?:<small>×(\d+)<\/small>)?/g)].map((m) => [m[1], +(m[2] || 1)]),
+    geodes: [...html.matchAll(/geode-(\w+)\.png"[^>]*><\/span>(?:<small>×(\d+)<\/small>)?/g)].map((m) => [m[1], +(m[2] || 1)]),
+    rest: [...html.matchAll(/<img data-spr="(?![^"]*geode-)([^"]+)"[^>]*><\/span>(?:<small>×(\d+)<\/small>)?/g)].map((m) => [m[1], +(m[2] || 1)]),
   });
   return (d, open = null) => {
     g.run(`ugLogAt = ${JSON.stringify(d)}; ugLootOpen = ${JSON.stringify(open)}`);
@@ -8265,14 +8299,16 @@ function ugLogPage(g) {
     return { total: lines.filter((x) => !x.startsWith('<span class="cc-ugsp">')).map(read)[0] || null, rows: lines.filter((x) => x.startsWith('<span class="cc-ugsp">')).map(read) };
   };
 }
-test('mining record: a day shows all its runs brought, added up the same way above them; the geodes alone when a run was recorded before the rest was kept, nothing above when one has not even those; a Mega Stone from a geode joins its day; a run says how many kinds more it brought and shows them opened', () => {
+test('mining record: a day shows the geodes its runs brought above them, all else opened, added up the same way; the geodes alone when a run was recorded before the rest was kept, nothing above when one has not even those; a Mega Stone from a geode joins its day; a run says how many kinds more it brought and shows them opened', () => {
   const run = (d, floors, g, b) => ({ d, k: `${d}-${floors}`, mons: [{ id: 1 }], floors, ...(g ? { g } : {}), ...(b ? { b } : {}) });
   const runs = [run('d1', 4, [0, 0, 0, 0, 0]), run('d2', 6, [1, 0, 0, 0, 0]), run('d2', 2), run('d3', 4, [3, 0, 0, 2, 0], { m: 100, s: 2, i: { potion: 1 } }), run('d3', 5, [2, 1, 0, 1, 0]),
     run('d4', 9, [1, 0, 0, 0, 0], { m: 250, s: 3, i: { potion: 2 }, f: { 138: 1 }, p: { fire: 2 } }), run('d4', 8, [0, 0, 1, 0, 0], { m: 50, s: 1, i: { potion: 1, elixir: 1 } })];
   const stones = [{ d: 'd4', k: 'steelixite', s: false }, { d: 'd5', k: 'sablenite', s: true }];
   const g = ugGame({ simulate: async () => ({ floors: 0 }), stored: { 'cc-ugLog': JSON.stringify({ teams: [], seen: [], runs, stones }) } }), day = ugLogPage(g);
+  const d4 = { text: '带回 2 个晶洞', money: 300, geodes: [['rare', 1], ['common', 1]] };
+  assert.deepEqual(day('d4', 'day d4').total, { ...d4, more: '收起', rest: [['steelixite', 1], ['plate-fire', 1], ['helix-fossil', 1], ['event-shard', 4], ['potion', 3], ['elixir', 1]] });
   assert.deepEqual(day('d4'), {
-    total: { text: '带回 2 个晶洞', money: 300, more: null, geodes: [['rare', 1], ['common', 1]], rest: [['steelixite', 1], ['plate-fire', 1], ['helix-fossil', 1], ['event-shard', 4], ['potion', 3], ['elixir', 1]] },
+    total: { ...d4, more: '+6', rest: [] },
     rows: [{ text: null, money: 0, more: '+5', geodes: [['common', 1]], rest: [] }, { text: null, money: 0, more: '+4', geodes: [['rare', 1]], rest: [] }],
   });
   assert.deepEqual(day('d4', 'd4-9 0').rows, [{ text: null, money: 250, more: '收起', geodes: [['common', 1]], rest: [['plate-fire', 1], ['helix-fossil', 1], ['event-shard', 3], ['potion', 2]] },
@@ -8284,9 +8320,16 @@ test('mining record: a day shows all its runs brought, added up the same way abo
   assert.deepEqual([d2.total, d2.rows.map((x) => x.geodes)], [null, [[['common', 1]], []]]);
   assert.deepEqual(day('d1').total, { text: '带回 0 个晶洞', money: 0, more: null, geodes: [], rest: [] });
   // A day with a stone and no run
-  assert.deepEqual(day('d5'), { total: { text: null, money: 0, more: null, geodes: [], rest: [['sablenite', 1]] }, rows: [] });
+  assert.deepEqual(day('d5'), { total: { text: null, money: 0, more: '+1', geodes: [], rest: [] }, rows: [] });
+  assert.deepEqual(day('d5', 'day d5').total.rest, [['sablenite', 1]]);
   g.run('lang = "en"');
   assert.equal(day('d3').total.text, '9 geodes');
+});
+test("underground and pachinko icons: a drawing that names no size (the Link Cable's .svg) shows as the game has it; cut out of a canvas it came out in part, and blank in Firefox 128", () => {
+  const g = ugGame({ simulate: async () => ({ floors: 0 }) });
+  panelLoad(g, { esc: escLine(), evi: eviLine() }, '');
+  assert.match(g.run("evi('assets/ui/link-cable.svg')"), /<img src="assets\/ui\/link-cable\.svg" alt="">/);
+  assert.match(g.run("evi('assets/items/metal-coat.png')"), /<img data-spr="assets\/items\/metal-coat\.png"/);
 });
 test('mining record: what a run brought is kept only when well formed, so a tampered record shows its geodes alone', () => {
   const g = ugGame({ simulate: async () => ({ floors: 0 }) });

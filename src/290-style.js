@@ -544,12 +544,14 @@
 #cc-panel .cc-uglog .cc-ugth{margin-right:4px;color:var(--soft)}
 #cc-panel .cc-uglog .cc-ugth>i{display:inline-block;width:16px;text-align:center}
 /* The day's geodes stand over its other things, column by column, and every button at the right edge */
-#cc-panel .cc-uglog>.cc-uggs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-columns:repeat(6,round(down,14.28%,1px)) minmax(0,1fr);gap:2px 0}
+#cc-panel .cc-uglog>.cc-ugln{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-columns:repeat(6,round(down,14.28%,1px)) minmax(0,1fr);gap:2px 0}
+#cc-panel .cc-uglog>.cc-ugln>.cc-uggs{display:contents}
+#cc-panel .cc-uglog>.cc-ugln>.cc-ugmore{grid-column:-2;justify-self:end}
 #cc-panel .cc-uglog>.cc-ugts{margin-top:4px}
 #cc-panel .cc-uglog>.cc-ugsp+div>.cc-ughd{gap:4px}
 #cc-panel .cc-uglog>.cc-ugsp+div .cc-uggs{flex-wrap:nowrap;gap:0}
 #cc-panel .cc-uglog>.cc-ugsp+div .cc-uggs>.cc-ugi{flex:0 1 42px;gap:0}
-#cc-panel .cc-uglog>.cc-ugsp+div img.cc-geo{width:20px;height:20px;margin:0;image-rendering:auto}
+#cc-panel .cc-uglog>.cc-ugsp+div .cc-ev{width:20px;height:20px}
 #cc-panel .cc-ugn{color:var(--dim)}
 #cc-panel .cc-ugy,#cc-panel .cc-ugn.cc-ugy{color:var(--acc)}
 #cc-panel .cc-ugl{display:grid;grid-template-columns:repeat(auto-fill,64px);align-items:center;gap:2px 0;min-width:0}
@@ -557,14 +559,17 @@
 #cc-panel .cc-ugts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) minmax(0,1fr);grid-template-columns:repeat(6,round(down,14.28%,1px)) minmax(0,1fr);align-items:center;gap:2px 0;min-width:0}
 #cc-panel .cc-ugloot{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}
 #cc-panel .cc-ugi{position:relative;display:inline-flex;align-items:center;gap:1px;height:24px;font:var(--quiet);white-space:nowrap}
-/* Item art is 32px with a margin round at most 23 drawn ones, so 24 of it fit at one to one; a geode's is 50, halved */
-#cc-panel .cc-ugi img{flex:none;width:24px;height:24px;object-fit:none;image-rendering:pixelated}
-#cc-panel .cc-ugi img.cc-geo{flex:none;width:25px;height:25px;margin:-1px -1px 0 0;object-fit:fill;image-rendering:pixelated}
-#cc-panel .cc-ugi>.cc-shm{left:-3px;top:-2px;width:14px;height:14px;object-fit:fill}
+/* Each icon in the middle of a place of 24, its art brought to the size of the others (evi) */
+#cc-panel .cc-ev{display:grid;flex:none;place-items:center;width:24px;height:24px}
+#cc-panel .cc-ev>img{max-width:none;image-rendering:pixelated}
+#cc-panel .cc-ev>img[src$=".svg"]{width:32px;height:32px;margin:-6px}
+#cc-panel .cc-ugi>.cc-shm{left:-3px;top:-2px;width:14px;height:14px}
 #cc-panel .cc-ugmore{height:22px;padding:0 6px;border:1px solid var(--line2);background:none;color:var(--soft)}
-#cc-panel .cc-ugts>.cc-ugmore{grid-column:-2;justify-self:end}
+/* The geodes, and at the line's end the button for all else; it keeps its place when they run on to a second line */
+#cc-panel .cc-ugln{display:flex;align-items:flex-start;gap:10px;min-width:0}
+#cc-panel .cc-ugln>.cc-ugmore{flex:none;margin:1px 0 1px auto}
 #cc-panel .cc-ugi small{font:var(--quiet);color:var(--soft)}
-#cc-panel .cc-ugmany small{margin-left:-4px}
+#cc-panel .cc-ugmany>.cc-ev{width:21px}
 #cc-panel .cc-ugat{align-items:flex-start;gap:3px;height:auto;font:var(--words);line-height:24px;white-space:normal;color:var(--acc)}
 #cc-panel .cc-ugat i{margin-right:-5px;font-style:normal}
 #cc-panel .cc-ugm{color:var(--soft);white-space:nowrap}
@@ -936,8 +941,9 @@
 #cc-panel .cc-shm{width:11px;height:11px}
 #cc-panel .cc-lentb{width:13px;height:13px}
 #cc-panel .cc-bth>.cc-sp>img.cc-bthead{width:44px;height:42px;margin:-4px;scale:.8}
-#cc-panel .cc-ugi img.cc-geo{width:20px;height:20px;margin:0;image-rendering:auto}
-#cc-panel .cc-ugat img.cc-geo{margin-top:2px}
+#cc-panel .cc-ugi>.cc-ev{width:20px;height:20px}
+#cc-panel .cc-ev>img[src$=".svg"]{width:26px;height:26px;margin:-4px}
+#cc-panel .cc-ugat>.cc-ev{margin-top:2px}
 #cc-panel{left:8px!important;right:8px!important;top:auto!important;bottom:calc(84px + env(safe-area-inset-bottom,0px) + var(--cc-lift,0px))!important;width:auto;height:68vh;height:68dvh;max-height:calc(100vh - 100px - var(--cc-lift,0px));max-height:calc(100dvh - 100px - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px) - var(--cc-lift,0px));--gap:8px;transition:height .2s ease,bottom .2s ease}
 #cc-panel.cc-full{height:calc(100vh - 100px);height:calc(100dvh - 100px - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px))}
 #cc-panel.cc-drag{transition:none}

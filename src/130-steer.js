@@ -517,18 +517,28 @@
     cancelQueued();
     tick(true);
   }
-  // With the switch on, the next shiny within LAND_AHEAD battles that has no pick and lands on no target gets one: of
-  // what it can be in reach whose one ball holds, or holds after a capture berry in the bag, the guide's best-ranked
-  // recommendation, never one only draw berries give. It stays while it stays in reach; you can change or cancel it.
+  // With the switch on, the next shiny within LAND_AHEAD battles that has no pick of yours and lands on no target gets
+  // one, of what it can be in reach whose one ball holds, or holds after a capture berry in the bag, never one only draw
+  // berries give: the guide's best-ranked recommendation you lack; with none, the one that fills the most species the
+  // Shiny Pokédexes lack, caught and then evolved (shinyLacks, dexPath); then one whose shiny you do not hold now, had
+  // once or never, its family's neither, then one whose family's you do; then any. Ties go to the one picked already,
+  // then in the rows' order. It is weighed again each time, so what you got meanwhile gives way; you can change or
+  // cancel it.
   function autoChoose() {
     const next = shinyAutoPick ? landNext() : null;
     if (!next || next.n - wildNext() > LAND_AHEAD) return;
     const c = choiceAt(next.n);
     if (c && !c.auto) return;
     const r = shinyRows(next.n, next.mult), can = r.rows.filter((o) => (o.ok || o.eat) && !o.draws);
-    if (c && can.some((o) => o.base === r.pick)) return;
-    const best = can.some((o) => o.target != null) ? null : can.filter((o) => o.rec).sort((a, b) => a.rec.rank - b.rec.rank)[0];
-    if (best || c) setChoice(next.n, best ? { n: next.n, id: best.id, who: trainerKey(), auto: true } : null);
+    let best = null;
+    if (can.length && !can.some((o) => o.target != null)) {
+      best = can.filter((o) => o.rec).sort((a, b) => a.rec.rank - b.rec.rank)[0];
+      if (!best) {
+        const left = shinyLacks(), by = new Map(can.map((o) => [o, { fills: dexPath(o.id, true, left).length, held: shinyOwned(o.id) + shinyHeld(o.id) }]));
+        best = can.sort((a, b) => by.get(b).fills - by.get(a).fills || by.get(a).held - by.get(b).held || (b.base === r.pick) - (a.base === r.pick))[0];
+      }
+    }
+    if (best ? best.base !== r.pick : c) setChoice(next.n, best ? { n: next.n, id: best.id, who: trainerKey(), auto: true } : null);
   }
   function setShinyAutoPick(on) {
     shinyAutoPick = on; store.set('shinyAutoPick', on);

@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.15
-// @builds       6.16.15 94ea9c5723
+// @version      6.16.16
+// @builds       6.16.16 94ea9c5723
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '94ea9c5723';
-  const VERSION = '6.16.15';
+  const VERSION = '6.16.16';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -577,7 +577,7 @@
       shStepHere: (s, k) => (k > 0 ? `第 ${s} 步，还剩 ${k} 步` : '就在本步'), shNotRun: '这一轮遇不到', shShiny: '异色',
       shTargets: '异色目标', shSearch: '搜索宝可梦，设为异色目标', shOwned: '已有异色', shHave: '已有', shOwnedFam: (n) => `已有异色${n}（同一进化链，进化或孵蛋就有）`, shAdd: '添加',
       shAuto: '异色定位', shAutoTip: (a) => `异色定位：下一只异色还有 ${a} 场以内时，换到能让它落在目标上的章节，在合适的时候重开（需打开游戏的自动捕捉）。要吃果子才抓得住或才出现时，到时替你吃一颗。选定后打开「等条件再抓」，这一场异色就只留给它：没到它的时段或天气时，先去联盟挂机等着。这一轮里还有异色要打（在前面或正在打）时，追捕队列和其他自动先等这一场打完。`,
-      shAutoPick: '自动选定', shAutoPickTip: (a) => `自动选定：下一只异色还有 ${a} 场以内、你没选、目标也落不到时，从攻略推荐里选名次最高、抓得住的那只（不选要吃樱子果、墨莓果、蕉香果或谜芝果的）。可以改选或取消。`,
+      shAutoPick: '自动选定', shAutoPickTip: (a) => `自动选定：下一只异色还有 ${a} 场以内、你没选、目标也落不到时，替你选一只抓得住的。先选攻略推荐里你还没有的，按名次；没有就选抓到再一路进化、能给异色图鉴补上最多种的；再没有就选现在手上没有的，以前有过的也算；都有就任选一只。不选要吃樱子果、墨莓果、蕉香果或谜芝果的。可以改选或取消。`,
       shCanBe: '可以是哪只', shCanBeNone: '这一场抓不到', shIn: (k, s) => `${num(k)} 场后${s ? `（约 ${s}）` : ''}`, shInNext: '下一场', shInNow: '这一场', shWorking: '正在算这一场能是哪些宝可梦…', shLaterWorking: '正在算之后 24 小时…', shNoCatch: '抓不到', shNoCatchTip: '能安排到的地方现在都抓不住这只异色',
       shNoneWhy: (k) => ({ none: '能去的章节里都不是异色', late: '太近了，重开也赶不上', ball: '投球抓不住，吃捕获果子也不行' })[k],
       shOptAll: '全部', shOptRegs: '地区', shOptOthers: '其他',
@@ -984,7 +984,7 @@
       shStepHere: (s, k) => (k > 0 ? `Step ${s}, ${k} steps away` : 'At this step'), shNotRun: 'Not on this run', shShiny: 'Shiny',
       shTargets: 'Shiny targets', shSearch: 'Search a Pokémon to target its shiny', shOwned: 'shiny owned', shHave: 'owned', shOwnedFam: (n) => `Shiny ${n} owned (same family: it evolves or breeds into this one)`, shAdd: 'Add',
       shAuto: 'Steer to shinies', shAutoTip: (a) => `Steer to shinies: when the next shiny is within ${a} wild battles, moves to a chapter where it lands on a target and restarts at the right moment (the game's auto capture must be on). When a berry is needed to catch it or make it appear, eats one in time. Turn on Wait for its time under a pick, and that shiny is kept for it alone, idling in a League until its time of day or weather. A shiny still ahead on this run, or in battle now, is played out before the hunt queue or any other automatic move goes on.`,
-      shAutoPick: 'Pick for me', shAutoPickTip: (a) => `Pick for me: when the next shiny is within ${a} wild battles, has no pick and lands on no target, picks the top-ranked guide pick that can be caught (never one needing a Cheri, Bluk, Nanab or Enigma Berry). Change or cancel it anytime.`,
+      shAutoPick: 'Pick for me', shAutoPickTip: (a) => `Pick for me: when the next shiny is within ${a} wild battles, has no pick and lands on no target, picks one that can be caught: the top-ranked guide pick you do not have; else the one that adds the most species to your Shiny Pokédex once caught and evolved all the way; else a shiny you do not hold now, even one you had before; else any. Never one needing a Cheri, Bluk, Nanab or Enigma Berry. Change or cancel it anytime.`,
       shCanBe: 'What it can be', shCanBeNone: 'Nothing can be caught', shIn: (k, s) => `in ${num(k)} battle${k === 1 ? '' : 's'}${s ? ` (about ${s})` : ''}`, shInNext: 'in the next battle', shInNow: 'on now', shWorking: 'Working out what this battle can be…', shLaterWorking: 'Working out the next 24 hours…', shNoCatch: 'No catch', shNoCatchTip: "Nothing steering can reach would catch this shiny now",
       shNoneWhy: (k) => ({ none: 'No chapter in reach makes it a shiny', late: 'Too close for a restart to reach', ball: 'The one ball misses, even with capture berries' })[k],
       shOptAll: 'All', shOptRegs: 'Regions', shOptOthers: 'Others',
@@ -4188,9 +4188,15 @@
     const c = choiceAt(next.n);
     if (c && !c.auto) return;
     const r = shinyRows(next.n, next.mult), can = r.rows.filter((o) => (o.ok || o.eat) && !o.draws);
-    if (c && can.some((o) => o.base === r.pick)) return;
-    const best = can.some((o) => o.target != null) ? null : can.filter((o) => o.rec).sort((a, b) => a.rec.rank - b.rec.rank)[0];
-    if (best || c) setChoice(next.n, best ? { n: next.n, id: best.id, who: trainerKey(), auto: true } : null);
+    let best = null;
+    if (can.length && !can.some((o) => o.target != null)) {
+      best = can.filter((o) => o.rec).sort((a, b) => a.rec.rank - b.rec.rank)[0];
+      if (!best) {
+        const left = shinyLacks(), by = new Map(can.map((o) => [o, { fills: dexPath(o.id, true, left).length, held: shinyOwned(o.id) + shinyHeld(o.id) }]));
+        best = can.sort((a, b) => by.get(b).fills - by.get(a).fills || by.get(a).held - by.get(b).held || (b.base === r.pick) - (a.base === r.pick))[0];
+      }
+    }
+    if (best ? best.base !== r.pick : c) setChoice(next.n, best ? { n: next.n, id: best.id, who: trainerKey(), auto: true } : null);
   }
   function setShinyAutoPick(on) {
     shinyAutoPick = on; store.set('shinyAutoPick', on);
@@ -4850,21 +4856,30 @@
     }
     return evoKidMap.get(id) || [];
   }
+  function dexPath(id, own, left) {
+    let best = [];
+    for (const k of evoKids(id)) { const p = dexPath(k, true, left); if (p.length > best.length) best = p; }
+    return own && left.has(eggBase(id)) ? [eggBase(id), ...best] : best;
+  }
+  function dexEvolve(left, held, take) {
+    for (const m of held.filter((x) => x.shiny && !(x.rank > 0)).sort((a, b) => lineDepth(b.id) - lineDepth(a.id))) { const p = dexPath(m.id, false, left); if (p.length) take(m.id, p); }
+  }
+  function shinyLacks() {
+    const left = new Set(shinyDexes().filter((x) => regionOpen(x.key)).flatMap((x) => x.d.ids).filter((id) => !NS.Game.shinyGot(id)));
+    if (left.size) dexEvolve(left, heldMons().map((x) => x.m).filter((m) => eggIsId(m.id)), (_, p) => { for (const x of p) left.delete(x); });
+    return left;
+  }
   const SDEX_WAYS = ['evolve', 'wild', 'egg', 'other'];
   function shinyDexPlan(d) {
     const G = NS.Game, left = new Set(d.ids.filter((id) => !G.shinyGot(id))), rows = new Map();
-    const path = (id, own) => {
-      let best = [];
-      for (const k of evoKids(id)) { const p = path(k, true); if (p.length > best.length) best = p; }
-      return own && left.has(eggBase(id)) ? [eggBase(id), ...best] : best;
-    };
+    const path = (id, own) => dexPath(id, own, left);
     const take = (way, id, p, more = {}) => {
       for (const x of p) left.delete(x);
       const r = rows.get(way + id);
       if (r) { r.fills.push(...p); r.times++; } else rows.set(way + id, { way, id, fills: p, gain: p.length, times: 1, odds: 0, ...more });
     };
     const held = left.size ? heldMons().map((x) => x.m).filter((m) => eggIsId(m.id)) : [];
-    for (const m of held.filter((x) => x.shiny && !(x.rank > 0)).sort((a, b) => lineDepth(b.id) - lineDepth(a.id))) { const p = path(m.id, false); if (p.length) take('evolve', m.id, p); }
+    dexEvolve(left, held, (id, p) => take('evolve', id, p));
     const lines = new Map();
     for (const id of left.size ? routeWild() : []) {
       if (noHunt(id) || !path(id, true).length) continue;
@@ -11254,7 +11269,8 @@
     if (!s) { img.style.visibility = 'hidden'; return; }
     const w = +img.dataset.w, h = +img.dataset.h, fit = Math.min(w / s.w, h / s.h);
     const even = Math.min(0.82 * fit, 0.52 * Math.min(w, h) / s.side);
-    const k = z * (img.dataset.px ? (fit > 0.75 ? Math.max(1, Math.floor(fit)) : fit) : [2, 1.5, 1].find((x) => x <= 1.1 * even) ?? even);
+    const k = z * (img.dataset.px ? (fit > 0.75 ? Math.max(1, Math.floor(fit)) : fit) : img.dataset.even ? (fit > 0.9 && fit < 1.2 ? 1 : fit)
+      : [2, 1.5, 1].find((x) => x <= 1.1 * even) ?? even);
     const n = (img.dataset.px && z === 1) || Number.isInteger(k) ? 1 : k > 1 ? 3 : 2;
     img.src = dots(s, n);
     img.style.width = Math.round(s.w * k) + 'px';
@@ -11372,6 +11388,7 @@
   }
   const ico = (k) => `<svg class="cc-ico" viewBox="-1 -1 12 12" shape-rendering="crispEdges" aria-hidden="true">${SVG[k]}</svg>`;
   const pxi = (src, box, cls = '', title = '') => `<img class="cc-px${cls ? ' ' + cls : ''}" data-spr="${esc(src)}" data-w="${box}" data-h="${box}" data-px="1" alt=""${title ? ` title="${esc(title)}"` : ''}>`;
+  const evi = (src, box = 21) => `<span class="cc-ev"><img ${/\.svg$/.test(src) ? `src="${esc(src)}"` : `data-spr="${esc(src)}" data-w="${box}" data-h="${box}" data-even="1"`} alt=""></span>`;
   const spark = () => `<img class="cc-spark" src="${GAME_PX.spark}" alt="">`;
   const shinyHeldTip = (id) => { const held = shinyFamilyHeld(id), t = T(); return held == null ? '' : held === id ? t.shOwned : t.shOwnedFam(rawName(held)); };
   const shinyHeldMark = (id) => { const tip = shinyHeldTip(id); return tip ? `<span class="cc-shown" title="${esc(tip)}">${spark()}${T().shHave}</span>` : ''; };
@@ -13322,12 +13339,14 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
 #cc-panel .cc-uglog .cc-ugth{margin-right:4px;color:var(--soft)}
 #cc-panel .cc-uglog .cc-ugth>i{display:inline-block;width:16px;text-align:center}
 /* The day's geodes stand over its other things, column by column, and every button at the right edge */
-#cc-panel .cc-uglog>.cc-uggs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-columns:repeat(6,round(down,14.28%,1px)) minmax(0,1fr);gap:2px 0}
+#cc-panel .cc-uglog>.cc-ugln{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-columns:repeat(6,round(down,14.28%,1px)) minmax(0,1fr);gap:2px 0}
+#cc-panel .cc-uglog>.cc-ugln>.cc-uggs{display:contents}
+#cc-panel .cc-uglog>.cc-ugln>.cc-ugmore{grid-column:-2;justify-self:end}
 #cc-panel .cc-uglog>.cc-ugts{margin-top:4px}
 #cc-panel .cc-uglog>.cc-ugsp+div>.cc-ughd{gap:4px}
 #cc-panel .cc-uglog>.cc-ugsp+div .cc-uggs{flex-wrap:nowrap;gap:0}
 #cc-panel .cc-uglog>.cc-ugsp+div .cc-uggs>.cc-ugi{flex:0 1 42px;gap:0}
-#cc-panel .cc-uglog>.cc-ugsp+div img.cc-geo{width:20px;height:20px;margin:0;image-rendering:auto}
+#cc-panel .cc-uglog>.cc-ugsp+div .cc-ev{width:20px;height:20px}
 #cc-panel .cc-ugn{color:var(--dim)}
 #cc-panel .cc-ugy,#cc-panel .cc-ugn.cc-ugy{color:var(--acc)}
 #cc-panel .cc-ugl{display:grid;grid-template-columns:repeat(auto-fill,64px);align-items:center;gap:2px 0;min-width:0}
@@ -13335,14 +13354,17 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
 #cc-panel .cc-ugts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) minmax(0,1fr);grid-template-columns:repeat(6,round(down,14.28%,1px)) minmax(0,1fr);align-items:center;gap:2px 0;min-width:0}
 #cc-panel .cc-ugloot{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}
 #cc-panel .cc-ugi{position:relative;display:inline-flex;align-items:center;gap:1px;height:24px;font:var(--quiet);white-space:nowrap}
-/* Item art is 32px with a margin round at most 23 drawn ones, so 24 of it fit at one to one; a geode's is 50, halved */
-#cc-panel .cc-ugi img{flex:none;width:24px;height:24px;object-fit:none;image-rendering:pixelated}
-#cc-panel .cc-ugi img.cc-geo{flex:none;width:25px;height:25px;margin:-1px -1px 0 0;object-fit:fill;image-rendering:pixelated}
-#cc-panel .cc-ugi>.cc-shm{left:-3px;top:-2px;width:14px;height:14px;object-fit:fill}
+/* Each icon in the middle of a place of 24, its art brought to the size of the others (evi) */
+#cc-panel .cc-ev{display:grid;flex:none;place-items:center;width:24px;height:24px}
+#cc-panel .cc-ev>img{max-width:none;image-rendering:pixelated}
+#cc-panel .cc-ev>img[src$=".svg"]{width:32px;height:32px;margin:-6px}
+#cc-panel .cc-ugi>.cc-shm{left:-3px;top:-2px;width:14px;height:14px}
 #cc-panel .cc-ugmore{height:22px;padding:0 6px;border:1px solid var(--line2);background:none;color:var(--soft)}
-#cc-panel .cc-ugts>.cc-ugmore{grid-column:-2;justify-self:end}
+/* The geodes, and at the line's end the button for all else; it keeps its place when they run on to a second line */
+#cc-panel .cc-ugln{display:flex;align-items:flex-start;gap:10px;min-width:0}
+#cc-panel .cc-ugln>.cc-ugmore{flex:none;margin:1px 0 1px auto}
 #cc-panel .cc-ugi small{font:var(--quiet);color:var(--soft)}
-#cc-panel .cc-ugmany small{margin-left:-4px}
+#cc-panel .cc-ugmany>.cc-ev{width:21px}
 #cc-panel .cc-ugat{align-items:flex-start;gap:3px;height:auto;font:var(--words);line-height:24px;white-space:normal;color:var(--acc)}
 #cc-panel .cc-ugat i{margin-right:-5px;font-style:normal}
 #cc-panel .cc-ugm{color:var(--soft);white-space:nowrap}
@@ -13714,8 +13736,9 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
 #cc-panel .cc-shm{width:11px;height:11px}
 #cc-panel .cc-lentb{width:13px;height:13px}
 #cc-panel .cc-bth>.cc-sp>img.cc-bthead{width:44px;height:42px;margin:-4px;scale:.8}
-#cc-panel .cc-ugi img.cc-geo{width:20px;height:20px;margin:0;image-rendering:auto}
-#cc-panel .cc-ugat img.cc-geo{margin-top:2px}
+#cc-panel .cc-ugi>.cc-ev{width:20px;height:20px}
+#cc-panel .cc-ev>img[src$=".svg"]{width:26px;height:26px;margin:-4px}
+#cc-panel .cc-ugat>.cc-ev{margin-top:2px}
 #cc-panel{left:8px!important;right:8px!important;top:auto!important;bottom:calc(84px + env(safe-area-inset-bottom,0px) + var(--cc-lift,0px))!important;width:auto;height:68vh;height:68dvh;max-height:calc(100vh - 100px - var(--cc-lift,0px));max-height:calc(100dvh - 100px - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px) - var(--cc-lift,0px));--gap:8px;transition:height .2s ease,bottom .2s ease}
 #cc-panel.cc-full{height:calc(100vh - 100px);height:calc(100dvh - 100px - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px))}
 #cc-panel.cc-drag{transition:none}
@@ -16117,7 +16140,7 @@ ${jack(L7, f.seven, afford)}${jack(LBAR, f.bar, afford)}${jack(f.small ? three(f
     const tierOf = new Map(PACHI_BOX.flatMap((tier, i) => tier.map(([k]) => [k, i])));
     const tier = (id) => tierOf.get(id) ?? (/-stone$/.test(id) ? tierOf.get('stone') : /^exp-candy-/.test(id) ? 1 : -1);
     const haul = Object.entries(won).filter(([id, n]) => id && +n > 0).sort(([a, x], [b, y]) => tier(b) - tier(a) || y - x)
-      .map(([id, n]) => `<span class="cc-ugi" title="${esc(itemName(id))}"><img src="${esc(itemSrc(id))}" alt="${esc(itemName(id))}"><small>×${num(n)}</small></span>`).join('');
+      .map(([id, n]) => `<span class="cc-ugi" title="${esc(itemName(id))}">${evi(itemSrc(id))}<small>×${num(n)}</small></span>`).join('');
     const cell = (b) => `<span class="cc-cell${b.top ? ' cc-top' : b.stone ? ' cc-stone' : ''}" title="${esc(`${t.pcAt(b.at)} · ${name(b)}`)}">${icon(b)}<small>${b.at}</small></span>`;
     const later = f.top.filter((b) => b.at > f.next.length);
     const cells = f.next.map(cell).join('') + (later.length ? `<span class="cc-cellgap" aria-hidden="true">…</span>${later.map(cell).join('')}` : '');
@@ -16218,15 +16241,15 @@ ${prizes}`;
     }).join('')}</div>`;
   };
   const ugHM = (ms) => { const m = Math.max(1, Math.ceil(ms / 60000)); return T().shHM(Math.floor(m / 60), m % 60); };
-  const ugGeodeChip = (i, n, title = ugGeodeName(i)) => `<span class="cc-ugi" title="${esc(title)}"><img class="cc-geo" src="${esc(ugGeodeSrc(i))}" alt="">${n > 1 ? `<small>×${big(n)}</small>` : ''}</span>`;
+  const ugGeodeChip = (i, n, box) => `<span class="cc-ugi" title="${esc(ugGeodeName(i))}">${evi(ugGeodeSrc(i), box)}${n > 1 ? `<small>×${big(n)}</small>` : ''}</span>`;
   const ugList = (floors) => floors.join(lang === 'zh' ? '、' : ', ');
-  const ugFloorChip = (i, floors, n = floors.length) => `<span class="cc-ugi cc-ugat" title="${esc(`${ugGeodeName(i)} · ${T().ugFloors(ugList(floors), floors.length)}`)}"><img class="cc-geo" src="${esc(ugGeodeSrc(i))}" alt=""><span>${floors.slice(0, n).join(lang === 'zh' ? '<i>、</i>' : ', ')}${n < floors.length ? '…' : ''}</span></span>`;
-  function ugGeodeRow(geodes, at = {}, floors = {}) {
-    const row = [4, 3, 2, 1, 0].filter((i) => geodes[i]).map((i) => (at[i]?.length ? ugFloorChip(i, at[i], floors[i]) : ugGeodeChip(i, geodes[i]))).join('');
+  const ugFloorChip = (i, floors, n = floors.length) => `<span class="cc-ugi cc-ugat" title="${esc(`${ugGeodeName(i)} · ${T().ugFloors(ugList(floors), floors.length)}`)}">${evi(ugGeodeSrc(i))}<span>${floors.slice(0, n).join(lang === 'zh' ? '<i>、</i>' : ', ')}${n < floors.length ? '…' : ''}</span></span>`;
+  function ugGeodeRow(geodes, at = {}, floors = {}, box) {
+    const row = [4, 3, 2, 1, 0].filter((i) => geodes[i]).map((i) => (at[i]?.length ? ugFloorChip(i, at[i], floors[i]) : ugGeodeChip(i, geodes[i], box))).join('');
     return row && `<div class="cc-uggs">${row}</div>`;
   }
-  function ugFloorRoom(geodes, at) {
-    let room = Math.min(334, innerWidth - 76) + 10;
+  function ugFloorRoom(geodes, at, more) {
+    let room = Math.min(334, innerWidth - 76) + 10 - (more ? 30 + 6 * String(more).length : 0);
     for (const [i, n] of geodes.entries()) if (n) room -= at[i]?.length ? 30 : 35 + (n > 1 ? 6 + 6 * String(n).length : 0);
     const fit = (i, keep) => {
       const all = at[i]?.length || 0, n = all * 31 <= room - keep ? all : Math.max(1, Math.floor((room - keep - 9) / 31));
@@ -16236,9 +16259,9 @@ ${prizes}`;
     const legend = at[3]?.length || 0;
     return { 4: fit(4, legend && (legend > 1 ? 40 : 31)), 3: fit(3, 0) };
   }
-  function ugThings(sum, { max = 6, key = '' } = {}) {
+  function ugThings(sum) {
     const L = UGC().LOOT, t = T(), chips = [];
-    const add = (src, title, n, shiny) => chips.push(`<span class="cc-ugi${n > 99 ? ' cc-ugmany' : ''}" title="${esc(shiny ? `${title} · ${t.monShiny}` : title)}"><img src="${esc(src)}" alt="">${shinyBadge({ shiny })}${n > 1 ? `<small>×${big(n)}</small>` : ''}</span>`);
+    const add = (src, title, n, shiny) => chips.push(`<span class="cc-ugi${n > 99 ? ' cc-ugmany' : ''}" title="${esc(shiny ? `${title} · ${t.monShiny}` : title)}">${evi(src)}${shinyBadge({ shiny })}${n > 1 ? `<small>×${big(n)}</small>` : ''}</span>`);
     for (const { k, s } of sum.stones || []) add(itemSrc(k), itemName(k), 1, s);
     for (const p of sum.plates) add(itemSrc(`plate-${p.type}`), [tr(L.PLATES?.[p.type] || ''), p.f && t.ugFloors(p.f, 1)].filter(Boolean).join(' · '), 1);
     const fossils = {};
@@ -16246,12 +16269,17 @@ ${prizes}`;
     for (const [id, n] of Object.entries(fossils)) add(itemSrc(UG_FOSSIL_ITEM[parseInt(id)] || 'old-amber'), rawName(parseInt(id)), n, id.endsWith('*'));
     if (sum.shards) add(itemSrc('event-shard'), itemName('event-shard'), sum.shards);
     for (const [id, n] of Object.entries(sum.items).sort((a, b) => ugItemPrice(b[0]) - ugItemPrice(a[0]))) add(itemSrc(id), itemName(id), n);
-    if (!chips.length) return '';
-    const open = ugLootOpen === key, more = chips.length - max > 1 ? chips.length - max : 0;   // one more takes no more room than the button
-    const rest = more ? `<button type="button" class="cc-ugi cc-ugmore" data-ug-loot="${esc(key)}" aria-expanded="${open}"${open ? '' : ` title="${t.ugLootMore(more)}" aria-label="${t.ugLootMore(more)}"`}>${open ? t.ugLootLess : `+${more}`}</button>` : '';
-    return `<div class="cc-ugts">${(more && !open ? chips.slice(0, max) : chips).join('')}${rest}</div>`;
+    return chips;
   }
-  const ugLootHTML = (sum, { at = {}, ...o } = {}) => ugGeodeRow(sum.geodes, at, ugLootOpen === o.key ? {} : ugFloorRoom(sum.geodes, at)) + ugThings(sum, o);
+  const ugMoreBtn = (key, n) => {
+    const t = T(), open = ugLootOpen === key, tip = t.ugLootMore(n);
+    return n ? `<button type="button" class="cc-ugi cc-ugmore" data-ug-loot="${esc(key)}" aria-expanded="${open}"${open ? '' : ` title="${tip}" aria-label="${tip}"`}>${open ? t.ugLootLess : `+${n}`}</button>` : '';
+  };
+  const ugThingsRow = (things) => (things.length ? `<div class="cc-ugts">${things.join('')}</div>` : '');
+  function ugLootHTML(sum, { at = {}, key = '' } = {}) {
+    const things = ugThings(sum), open = ugLootOpen === key, geo = ugGeodeRow(sum.geodes, at, open ? {} : ugFloorRoom(sum.geodes, at, things.length));
+    return geo || things.length ? `<div class="cc-ugln">${geo}${ugMoreBtn(key, things.length)}</div>${open ? ugThingsRow(things) : ''}` : '';
+  }
   const ugMoney = (sum) => (sum.money ? `<span class="cc-ugm">${big(sum.money)} ₽</span>` : '');
   function ugTwins(mons) {
     const G = NS.Game, t = T(), by = new Map(), out = new Map();
@@ -16336,7 +16364,7 @@ ${prizes}`;
       const tag = first ? `<span class="cc-pill cc-gold" title="${esc(t.ugSendTo(bay))}">${t.ugNowTag}</span>`
         : out ? `<span class="cc-pill" title="${esc(t.ugBackTo(bay))}">${t.ugBackTag}</span>` : '';
       const [apply, note] = x.mons ? ugApplyHTML(st, x, out) : ['', ''];
-      const sum = exact && !live.moved ? x.sum : null, loot = sum ? `<div class="cc-ugloot">${ugLootHTML(sum, { max: 5, key: `plan${x.bay}` })}</div>` : '';
+      const sum = exact && !live.moved ? x.sum : null, loot = sum ? `<div class="cc-ugloot">${ugLootHTML(sum, { key: `plan${x.bay}` })}</div>` : '';
       const right = !x.mons || (exact && live.moved) ? '' : exact ? deep(x.start, x.floors, t.ugReachTip) : deep(x.start, x.floors, t.ugReachAboutTip, true);
       const body = x.mons ? `${ugTeamHTML(x.mons, twins, why)}${loot || apply ? `<div class="cc-ugfoot">${loot}<div class="cc-ugact">${sum ? ugMoney(sum) : ''}${apply}</div></div>` : ''}${note}` : `<div class="cc-ugn">${t.ugAny}</div>`;
       return row([exact && t.ugNth(i + 1), bay, ugThemeTag(x.th)].filter(Boolean).join(' · '), tag, body, first, right);
@@ -16436,12 +16464,12 @@ ${prizes}`;
       const tip = esc([rawName(m.id), m.s && t.monShiny, m.r && t.rankTip(RANKS[m.r] || m.r)].filter(Boolean).join(' · '));
       return `<span class="cc-pic" role="img" aria-label="${tip}" title="${tip}">${spr(m.id, 36, 34, m.s)}${shinyBadge({ shiny: m.s })}${rankBadge(m.r)}</span>`;
     };
+    const small = matchMedia(PHONE).matches ? 16 / PHONE_PIC : 16;
     const rows = runs.map((e) => {
-      const key = `${e.k} ${e.at}`, open = ugLootOpen === key, at = time(e.at), sum = ugLogSum([e]), geo = ugGeodeRow(sum.geodes);
-      const more = (sum.money > 0) + (sum.shards > 0) + sum.plates.length + new Set(sum.fossils).size + Object.keys(sum.items).length, tip = t.ugLootMore(more);
-      const btn = more ? `<button type="button" class="cc-ugi cc-ugmore" data-ug-loot="${esc(key)}" aria-expanded="${open}"${open ? '' : ` title="${tip}" aria-label="${tip}"`}>${open ? t.ugLootLess : `+${more}`}</button>` : '';
+      const key = `${e.k} ${e.at}`, open = ugLootOpen === key, at = time(e.at), sum = ugLogSum([e]), geo = ugGeodeRow(sum.geodes, {}, {}, small);
+      const more = (sum.money > 0) + (sum.shards > 0) + sum.plates.length + new Set(sum.fossils).size + Object.keys(sum.items).length, btn = ugMoreBtn(key, more);
       const lines = `<div class="cc-ughd">${e.th ? ugThemeTag(e.th) : ''}<b>${t.ugAheadRun(e.from, e.floors)}</b>${at ? `<small>${at}</small>` : ''}</div>${geo || btn ? `<div class="cc-ughd">${geo}${btn}</div>` : ''}`;
-      const rest = more && open ? `<div class="cc-ughd"><span class="cc-ugnm">${ugNames(e.mons)}</span>${ugMoney(sum)}</div>${ugThings(sum, { max: Infinity })}` : '';
+      const rest = more && open ? `<div class="cc-ughd"><span class="cc-ugnm">${ugNames(e.mons)}</span>${ugMoney(sum)}</div>${ugThingsRow(ugThings(sum))}` : '';
       return `<div class="cc-uglog"><span class="cc-ugsp">${e.mons.map(pic).join('')}</span><div>${lines}</div>${rest}</div>`;
     }).join('');
     return `<div class="cc-sec"><div class="cc-label"><span>${t.ugLog}</span><span class="cc-meta">${runs.length ? t.ugRuns(runs.length) : ''}</span>${helpBtn('ugLog')}</div>${pager}${total}${rows}</div>`;
