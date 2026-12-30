@@ -138,7 +138,7 @@
         NS.Game.sandbox({ ...S, mega: copy(S.mega), megaRaid: copy(S.megaRaid) }, () => {
           const next = MR?.closed() ? MR.next() : null;
           for (const z of MR ? LZ.MEGA_ZONES || [] : []) {
-            const step = MR.nextStep(z.id), ahead = next?.boss === z.id;
+            const step = MR.nextStep(z.id), ahead = !!next && (next.bosses || [next.boss]).includes(z.id);
             if (!step || !(ahead ? MR.unlocked() && MR.ready(z.id) : MR.open(z.id))) continue;
             const tier = btMegaPick[z.id] || step, week = ahead ? next.week : MR.weekKey();
             weekly.push({ kind: 'mraid', key: btMegaKey(z.id, week, tier, ahead), id: z.id, reg: z.region, foe: LZ.eliteFoe(z) ?? z.id, tier, chroma: tier === BT_CHROMA ? 2 : 0, week, ...(ahead ? { ahead, at: MR.weekEnds() } : {}), team: `zone:${z.id}` });
@@ -160,9 +160,9 @@
       } catch {}
     }
     list.push(...btGymList(adv));
-    // Arceus while its shield can be hit, then its capture fight until caught, today's raids and the week's Legendary
-    // Mega Raid
-    try { const w = btWorldBoss(); if (w) list.push(w); } catch {}
+    // Arceus while its shield can be hit, then its capture fight until caught and its second shield, today's raids and
+    // the week's Legendary Mega Raid
+    try { list.push(...btWorldBoss()); } catch {}
     try { list.push(...btRaidDays()); } catch {}
     list.push(...weekly);
     // The Candy Factory and the Pokéblock boss once open, with today's type or boss as the game loaded it (none before
@@ -258,7 +258,7 @@
   // (Arceus's those who attacked today rest, which its plan keeps to); else the game's link rule for the zone or for
   // the region
   const btDaily = (f) => f.kind === 'bloc' || f.kind === 'candy';
-  const btCan = (f, m) => { try { return f.kind === 'raid' || f.kind === 'wb' || (btDaily(f) ? !!(f.kind === 'bloc' ? NS.BlocBoss : NS.CandyRun).allowed(m) : NS.Game.can(m, btZone(f) ? 'zone' : 'region', btZone(f) ? f.id : f.reg) == null); } catch { return false; } };
+  const btCan = (f, m) => { try { return f.kind === 'raid' || (f.kind === 'wb' ? !NS.Game.isArceus(m.id) : btDaily(f) ? !!(f.kind === 'bloc' ? NS.BlocBoss : NS.CandyRun).allowed(m) : NS.Game.can(m, btZone(f) ? 'zone' : 'region', btZone(f) ? f.id : f.reg) == null); } catch { return false; } };
   const btSize = (f) => (f.kind === 'bloc' ? NS.CONFIG.BLOC_BOSS?.TEAM : f.kind === 'candy' ? NS.CONFIG.CANDY_RUN?.TEAM : 0) || NS.CONFIG.TEAM_SIZE || 6;
   // The game's team rules, asked of its own functions: one of each Pokémon (of each species in Elite fights and Elite
   // Leagues), one Mega, no pair it keeps apart (Reshiram with White Kyurem, Zekrom with Black Kyurem), and in Elite

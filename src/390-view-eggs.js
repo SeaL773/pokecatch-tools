@@ -9,7 +9,7 @@
 
     const inc = v.incubator.map((e) => {
       const pill = e.shiny === true ? shinyPill : e.shiny === false ? '' : `<span class="cc-pill">${t.eggPending}</span>`;
-      const line = `${e.k === null ? '' : `#${e.k} · `}${e.ready ? `<span class="cc-okc">${t.eggReady}</span>` : hm(e.left)}`;
+      const line = `${e.k === null ? '' : `#${e.k} · `}${e.twinOf == null ? '' : `${t.eggTwin(e.twinOf)} · `}${e.ready ? `<span class="cc-okc">${t.eggReady}</span>` : hm(e.left)}`;
       return `<li class="cc-qi cc-ri"><span class="cc-sp">${spr(e.id, 44, 42, e.shiny === true)}</span><span class="cc-qn"><b>${nameOf(e.id)}</b><small>${line}</small></span>${pill}<div class="cc-bar"><i style="width:${e.pct}%"></i></div></li>`;
     }).join('');
     // An empty incubator has no card: the page's help goes to the next egg's, its count to the last one drawn here
@@ -31,7 +31,7 @@
     // colour of what it takes to be shiny, and shiny when the parents and Belue charges in place make it so
     if (v.later.length) {
       const cells = v.later.map((e) => {
-        const tip = `#${e.k} · ${rawName(e.species)} · ${t.eggFrom(rawName(e.parent))}${e.tier >= 0 ? ` · ${t.eggTierTips[e.tier]}` : ''}`;
+        const tip = `#${e.k} · ${rawName(e.species)} · ${t.eggFrom(rawName(e.parent))}${e.twinOf == null ? '' : ` · ${t.eggTwin(e.twinOf)}`}${e.tier >= 0 ? ` · ${t.eggTierTips[e.tier]}` : ''}`;
         return `<span class="cc-cell cc-eggcell${e.shiny ? ' cc-eggshiny' : ''}" title="${esc(tip)}">${spr(e.species, 40, 36, !!e.shiny)}${
           e.tier >= 0 ? `<i class="cc-eggmark cc-et${e.tier}"></i>` : ''}<small>#${e.k}</small></span>`;
       }).join('');

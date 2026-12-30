@@ -323,7 +323,7 @@
     return out.length ? out.sort((a, b) => a.d - b.d || a.from - b.from) : null;
   }
   // A shiny option's Mega title: for each species that takes a stone, the Megas it becomes
-  const megaTip = (o) => (o.mega || []).map((x) => T().shOptMega(x.from === o.id ? '' : rawName(x.from), x.megas.map(rawName).join(' / '))).join(' · ');
+  const megaTip = (o) => (o.mega || []).map((x) => T().shOptMega(x.from === o.id ? '' : rawName(x.from), x.megas.map((id) => rawName(id)).join(' / '))).join(' · ');
   // Each region's Shiny Pokédex as the game counts it (Game.shinyDex), as { key, d }, in its order of the regions
   function shinyDexes() {
     const out = [];

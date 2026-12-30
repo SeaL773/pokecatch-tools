@@ -99,6 +99,9 @@
     // Raid's capture step, caught that way too
     const tierText = (x) => (x === BT_CHROMA ? t.btChroma(cxPct()) : x === BT_MCAP ? t.btMcap(cxPct()) : t.btTier(BT_ROMAN[x - 1] || x));
     const tier = () => tierText(f.tier);
+    // A type as the game's own badge, named on hover; the word when the game gives no badge. Without its data-type, on
+    // whose hover the game opens its type chart, there under the panel
+    const typeOf = (k) => { const n = esc(t.typeNames[k] || k); let b = ''; try { b = (NS.UI.typeBadge(k, true) || '').replace(/ data-type="[^"]*"/, ''); } catch {} return b ? `<span class="cc-bttype" title="${n}">${b}</span>` : n; };
     let icon = null, name = '', sub = '', stay = '', img = '', imgTip = '', badge = '', shiny = false;
     if (f.kind === 'wbz') {
       // Arceus's capture fight: how long it can still be caught
@@ -135,10 +138,7 @@
       sub = f.day ? [t.btBloc, taste(), f.played ? t.btPlayed : f.runs ? t.btRunsToday(f.runs, f.per) : ''].filter(Boolean).join(' · ') : '';
     } else if (f.kind === 'candy') {
       img = itemSrc('rare-candy'); name = esc(t.btCandy);
-      // The type of the day as the game's own type badge, named on hover; the word when the game gives no badge. Without
-      // its data-type, on whose hover the game opens its type chart, there under the panel
-      const type = () => { const n = esc(t.typeNames[f.day.type] || f.day.type); let b = ''; try { b = (NS.UI.typeBadge(f.day.type, true) || '').replace(/ data-type="[^"]*"/, ''); } catch {} return b ? `<span class="cc-bttype" title="${n}">${b}</span>` : n; };
-      sub = [f.day ? t.btCandySub(type(), f.best) : '', f.played ? t.btPlayed : f.runs ? t.btRunsToday(f.runs, f.per) : ''].filter(Boolean).join(' · ');
+      sub = [f.day ? t.btCandySub(typeOf(f.day.type), f.best) : '', f.played ? t.btPlayed : f.runs ? t.btRunsToday(f.runs, f.per) : ''].filter(Boolean).join(' · ');
     } else if (f.kind === 'tower') {
       img = BT_TOWER_PIC; name = esc(t.btTower);
       sub = [f.best ? t.btTowerBest(f.best) : t.btTowerNone, f.floor ? t.btTowerAt(f.floor) : ''].filter(Boolean).join(' · ');
@@ -151,10 +151,13 @@
       const ball = () => { const n = esc(itemName('master-ball')); return `<span class="cc-btball"><img src="${esc(itemSrc('master-ball'))}" alt="${n}" title="${n}">${f.pity >= C.PITY - 1 ? t.btRaidPityReady : `${f.pity}/${C.PITY}`}</span>`; };
       sub = [f.boss != null ? here : '', f.done ? t.btRaidDone : f.tries ? t.btRaidTries(f.tries) : '', !f.done && f.pity ? ball() : ''].filter(Boolean).join(' · ');
     } else if (f.kind === 'wb') {
-      // Arceus: the day of its shield, the day's boost and today's attacks left
+      // Arceus: the day of its shield, the day's boost and today's attacks left; of its second shield, the type, with
+      // which of its bars that is when each has its own, today's attacks left, and last, as a narrow card has no room for
+      // it, how long it can still be hit
       const st = f.st, C = NS.CONFIG.WORLDBOSS;
       icon = 493; name = nameOf(493);
-      sub = [t.btWbDay(st.day + 1, C.SHIELD_DAYS), st.boost > 1 ? t.btWbBoost(st.boost) : '', t.btWbLeft(f.left)].filter(Boolean).join(' · ');
+      sub = (st.two ? [t.btWbTwo, typeOf(st.type) + (st.types ? ` ${t.btWbBar(st.bars - st.barsLeft + 1, st.bars)}` : ''), t.btWbLeft(f.left), t.btWbHit(ugHM(st.shieldEnd - gameNow()))]
+        : [t.btWbDay(st.day + 1, C.SHIELD_DAYS), st.boost > 1 ? t.btWbBoost(st.boost) : '', t.btWbLeft(f.left)]).filter(Boolean).join(' · ');
     } else {
       // A gym or a chapter with no gym: the chapter's name (a gym's named after its badge; with its region when another),
       // the chapter its way starts from when it is another (a League beaten goes by its own name), what it is best to
@@ -273,6 +276,8 @@
     // Tower, those set for it
     else if (btBanFight(f)) rows = btBanHTML(f);
     else if (f.kind === 'tower') { const ban = btTowerBanHTML(f, null); rows = ban.rows; body = ban.notes; }
+    // Arceus's second shield up, yet to be hit by one who has not caught it
+    if (f.locks) body = `<div class="cc-btc">${t.btWbLocks}</div>${body}`;
     // The main team to put back, where no row above offers it: not worked out since the page loaded, or on another card
     if (back && !job && !rows.includes(back)) rows += btBackRow(was.team, back);
     // What the time away brings there, where the game is at it before the fight is worked out too
@@ -380,7 +385,8 @@
   }
   // Arceus with no fight to work out, as the game's Event page still shows it: caught this edition, the capture over
   // or the shield held, each with when the next edition starts, or the first edition to come once the game shows it;
-  // the capture time left should its capture fight be missing. Nothing while the game knows of no edition.
+  // the capture time left should its capture fight be missing. Caught, with its second shield down, how long its Elite
+  // tiers stay open. Nothing while the game knows of no edition.
   function btWbIdleHTML() {
     const t = T(), WB = NS.WorldBoss, S = NS.Game.S;
     let st, caught = false;
@@ -391,6 +397,7 @@
       if (!st.next || !(S.wb?.live || S.seen?.[493] || S.dex?.[493])) return '';
       sub = t.btWbSoon(weekdayAt(st.next));
     } else if (st.phase === 'capture' && !caught) sub = t.btWbCap(ugHM(st.captureEnd - gameNow()));
+    else if (st.phase === 'capture' && st.second?.fallAt) sub = t.btWbElite(ugHM(st.captureEnd - gameNow()));
     else if (!st.next) return '';
     else sub = (caught ? t.btWbCaught : st.phase === 'gone' ? t.btWbGone : t.btWbOver)(weekdayAt(st.next));
     return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${spr(493, 44, 42)}</span><span class="cc-btname"><b>${nameOf(493)}</b><small>${esc(sub)}</small></span></div></div>`;

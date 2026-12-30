@@ -246,32 +246,43 @@
   // boost), with today's attacks left and the Pokémon that attacked today read from the save as it stands, as the
   // module's own getters set the day up in the save; shown while its shield can be hit. Once it is down, while the game
   // lets Arceus be caught (not caught yet this edition), its capture fight: the game's legend zone of Arceus, fought with
-  // that zone's team (zone:493) as any legend zone is.
+  // that zone's team (zone:493) as any legend zone is. Beside it, since v0.6.40, the second shield that comes up once
+  // someone has caught Arceus (WorldBoss.second, a state as the first's with two: true): of a type, or of one for each
+  // of its bars, known as the bar comes up, so each type is another fight here; attacked with the same team kept, its
+  // attacks and who made them on a record of their own (S.wb.s2). One who has yet to catch Arceus cannot attack it
+  // (barred), which the capture fight's card tells (locks).
   function btWorldBoss() {
-    const WB = NS.WorldBoss, C = NS.CONFIG.WORLDBOSS, S = NS.Game.S;
-    if (!WB?.state || !C || !WB.open()) return null;
-    const st = WB.state();
-    if (st.phase === 'capture') {
+    const WB = NS.WorldBoss, C = NS.CONFIG.WORLDBOSS, S = NS.Game.S, list = [];
+    if (!WB?.state || !C || !WB.open()) return list;
+    const st = WB.state(), s2 = WB.second(), two = s2?.phase === 'shield' ? s2 : null, barred = !!two && !!WB.barred(two);
+    if (st.phase === 'capture' && WB.catchable(st)) {
       const z = NS.LegendZones.get(493);
-      return z?.wb && WB.catchable(st) ? { kind: 'wbz', key: `wbz:${st.n}`, id: z.id, reg: z.region, foe: zoneFoe(z) ?? z.id, team: `zone:${z.id}`, st } : null;
+      if (z?.wb) list.push({ kind: 'wbz', key: `wbz:${st.n}`, id: z.id, reg: z.region, foe: zoneFoe(z) ?? z.id, team: `zone:${z.id}`, st, locks: barred });
     }
-    if (st.phase !== 'shield') return null;
-    const wb = S.wb || {}, today = wb.ed === st.n && wb.day === st.day;
-    return { kind: 'wb', key: `wb:${st.n}:${st.day}`, team: 'wb', st, left: Math.max(0, C.PER_DAY - (today ? +wb.n || 0 : 0)), used: today ? Object.keys(wb.used || {}) : [] };
+    const on = st.phase === 'shield' ? st : barred ? null : two;
+    if (on) {
+      const wb = wbRecord(on), today = wb.ed === on.n && wb.day === on.day;
+      list.push({ kind: 'wb', key: `wb:${on.n}:${on.day}${on.two ? `:${on.type}` : ''}`, team: 'wb', st: on, left: Math.max(0, C.PER_DAY - (today ? +wb.n || 0 : 0)), used: today ? Object.keys(wb.used || {}) : [] });
+    }
+    return list;
   }
+  // The save's record of a shield's attacks, the second's kept in the first's
+  const wbRecord = (st) => (st.two ? NS.Game.S.wb?.s2 : NS.Game.S.wb) || {};
   // Arceus's attacks: the game settles each from the team's power alone (WorldBoss.plan, which its attack plays: the
   // longer a team holds the more it deals, and how long it holds grows with its power, up to a cap), so they are worked
   // out exactly, at the middle of the game's ±10% spread. Today's attacks left are planned together, a Pokémon attacking
   // once a day: first as the game picks each attack's team (the strongest by power not resting, one of each Pokémon,
-  // none it keeps apart), then Pokémon are swapped between the attacks while the day's damage grows, as past the cap a
-  // team's power adds less than it would to another; the strongest attack first. The team in place is the one the game
-  // sends: the attack's team as held, or the game's own pick, which it puts in when its page opens with none picked today
-  // or with one that attacked today in it.
+  // none it keeps apart, no Arceus since v0.6.40), then Pokémon are swapped between the attacks while the day's damage
+  // grows, as past the cap a team's power adds less than it would to another; the strongest attack first. Against the
+  // second shield one of a type strong against it deals more (typeMul), by which the game picks, but holds no longer for
+  // it: so the most powerful left out are tried in each place too. The team in place is the one the game sends: the
+  // attack's team as held, or the game's own pick, which it puts in when its page opens with none picked today, with one
+  // gone, resting or an Arceus in it, or with its own pick for the type before.
   async function btWbSearch(f) {
-    const G = NS.Game, WB = NS.WorldBoss, C = NS.CONFIG.WORLDBOSS, S = G.S, boost = f.st.boost || 1, used = new Set(f.used);
-    const box = (S.mons || []).filter((m) => m && !used.has(m.uid)), pw = new Map(box.map((m) => [m.uid, +WB.power(m) || 0]));
-    const sorted = [...box].sort((a, b) => pw.get(b.uid) - pw.get(a.uid));
-    const dmg = (t) => (t.length ? WB.plan(t, boost, 0.5).dmg : 0), sum = (ts) => ts.reduce((s, t) => s + dmg(t), 0);
+    const G = NS.Game, WB = NS.WorldBoss, C = NS.CONFIG.WORLDBOSS, S = G.S, { st } = f, boost = st.boost || 1, used = new Set(f.used);
+    const box = (S.mons || []).filter((m) => m && !used.has(m.uid) && !G.isArceus(m.id)), pw = new Map(box.map((m) => [m.uid, +WB.power(m) || 0]));
+    const hit = new Map(box.map((m) => [m.uid, pw.get(m.uid) * WB.typeMul(m, st)])), sorted = [...box].sort((a, b) => hit.get(b.uid) - hit.get(a.uid));
+    const deal = (t, roll) => WB.plan(t, boost, roll, st).dmg, dmg = (t) => (t.length ? deal(t, 0.5) : 0), sum = (ts) => ts.reduce((s, t) => s + dmg(t), 0);
     const ok = (t) => t.every((m, i) => t.slice(0, i).every((x) => G.beingOf(x) !== G.beingOf(m) && !G.teamApart(m, x)));
     const gamePick = (skip) => {
       const beings = new Set(), team = [];
@@ -286,9 +297,15 @@
     const game = [], taken = new Set();
     for (let k = 0; k < f.left; k++) { const t = gamePick(taken); if (!t.length) break; t.forEach((m) => taken.add(m.uid)); game.push(t); }
     if (!game.length) return { none: true, at: Date.now() };
-    const plan = game.map((t) => [...t]);
+    const plan = game.map((t) => [...t]), kin = new Map();
+    // The most powerful of those left out, of one Pokémon no more than there are attacks
+    const spare = st.two ? box.filter((m) => !taken.has(m.uid)).sort((a, b) => pw.get(b.uid) - pw.get(a.uid)).filter((m) => { const b = G.beingOf(m), k = kin.get(b) || 0; kin.set(b, k + 1); return k < f.left; }).slice(0, C.TEAM * f.left) : [];
     for (let pass = 0; pass < 50; pass++) {
       let moved = false;
+      for (let i = 0; i < plan.length; i++) for (let a = 0; a < plan[i].length; a++) for (let b = 0; b < spare.length; b++) {
+        const t = plan[i].map((m, x) => (x === a ? spare[b] : m));
+        if (ok(t) && dmg(t) > dmg(plan[i])) { spare[b] = plan[i][a]; plan[i] = t; moved = true; }
+      }
       for (let i = 0; i < plan.length; i++) for (let j = i + 1; j < plan.length; j++) for (let a = 0; a < plan[i].length; a++) for (let b = 0; b < plan[j].length; b++) {
         const ti = plan[i].map((m, x) => (x === a ? plan[j][b] : m)), tj = plan[j].map((m, x) => (x === b ? plan[i][a] : m));
         if (ok(ti) && ok(tj) && dmg(ti) + dmg(tj) > dmg(plan[i]) + dmg(plan[j])) { plan[i] = ti; plan[j] = tj; moved = true; }
@@ -296,9 +313,10 @@
       if (!moved) break;
     }
     plan.sort((a, b) => dmg(b) - dmg(a));
-    const held = (S.eventTeams?.wb || []).map((u) => G.getMon(u)).filter(Boolean);
-    const keeps = S.wb?.pick === `${f.st.n}:${f.st.day}` && held.length > 0 && !held.some((m) => used.has(m.uid));
-    const row = (t) => ({ uids: t.map((m) => m.uid), dmg: dmg(t), lo: WB.plan(t, boost, 0).dmg, hi: WB.plan(t, boost, 1).dmg, s: Math.round(WB.duration(t)) });
+    const wb = wbRecord(st), list = S.eventTeams?.wb || [], held = list.map((u) => G.getMon(u)).filter(Boolean);
+    const keeps = wb.pick === `${st.n}:${st.day}` && held.length > 0 && held.length === list.length && !held.some((m) => used.has(m.uid) || G.isArceus(m.id))
+      && !(st.types && wb.auto && wb.auto[0] !== st.type && wb.auto[1] === list.join());
+    const row = (t) => ({ uids: t.map((m) => m.uid), dmg: dmg(t), lo: deal(t, 0), hi: deal(t, 1), s: Math.round(WB.duration(t)) });
     return { now: { ...row(keeps ? held : game[0]), game: !keeps }, best: row(plan[0]), later: plan.slice(1).map(row), total: sum(plan), gameTotal: sum(game), at: Date.now() };
   }
   // A fight under way keeps its team, as does a Candy Factory run and a raid being played
@@ -451,7 +469,7 @@
     const list = btOnRun(f) ? btMainTeam(f.reg) : G.eventTeam(f.team);
     if (btOnRun(f)) mainNote(f.reg, uids, key);
     list.splice(0, list.length, ...uids);
-    if (f.kind === 'wb') (G.S.wb ||= {}).pick = `${f.st.n}:${f.st.day}`;
+    if (f.kind === 'wb') { const wb = (G.S.wb ||= {}); (f.st.two ? (wb.s2 ||= {}) : wb).pick = `${f.st.n}:${f.st.day}`; }
     const set = cuts ? banApply(cuts) : [];
     G.save();
     banTold(set);

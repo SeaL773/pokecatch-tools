@@ -6217,6 +6217,40 @@ test("eggs: gift eggs waiting for room take the next numbers first, so the dayca
   assert.deepEqual({ ...v.nextEgg }, { k: 7, parent: 6, parentShiny: false, species: 4, shiny: true });
   assert.match(eggTab(g).run('eggHTML()'), /赠送蛋 2 颗排在前面 · 靛莓果加成 1 颗/);
 });
+test('eggs: since v0.6.40 the supports lay nothing, a shiny Ditto lifts the shiny chances by what they add, and an egg can hold a twin, which takes the next number and Belue charge', () => {
+  const g = eggGame([{ id: 6 }], { patch: (s) => { s.pension.mons.push({ mon: { id: 132, shiny: true }, sup: 1 }, { mon: { id: 113, rank: 1 }, sup: 1 }); s.pension.bx = 0; } }), G = g.ns.Game;
+  const twoAsked = [], sups = () => G.S.pension.mons.filter((x) => x.sup);
+  Object.assign(G, {
+    penSupports: sups, pensionDitto: () => sups().find((x) => x.mon.id === 132)?.mon || null, supportKey: (id) => (id === 113 ? 'hatch' : null),
+    support: (key) => (key === 'eggs' ? 2 : null), supportRank: (m) => m.rank, twinRate: (rank) => [10, 20][rank],
+    // Egg 6 holds a twin; eggs 5, 7 and 9 roll between the base rate and twice it
+    fixedRoll: (key, n, slot = 0) => { if (key === 'two') { twoAsked.push(n); return n === 6 ? 0.15 : 0.5; } return slot ? 0 : [2, 5, 7, 9].includes(n) ? 1.5 / 512 : 0.9; },
+  });
+  const seen = () => { const v = g.run('eggView()'); return [v.nextEgg, ...v.later].slice(0, 5).map((e) => [e.k, e.parent, e.shiny, e.twinOf ?? null]); };
+  const before = eggSaveText(g);
+  assert.deepEqual(seen(), [[5, 6, true, null], [6, 6, false, null], [7, 6, true, 6], [8, 6, false, null], [9, 6, true, null]]);
+  assert.ok(!twoAsked.includes(7));   // a twin holds none
+  assert.equal(g.run('eggView()').later.length, 16);
+  assert.equal(eggSaveText(g), before);
+  // A Ditto that is not shiny adds nothing; a Belue Berry then reaches the next egg alone, and the egg and its twin one each
+  g.state.pension.mons[1].mon.shiny = false;
+  assert.deepEqual(seen().map((x) => x[2]), [false, false, false, false, false]);
+  g.state.pension.bx = 2;
+  assert.deepEqual(seen().map((x) => x[2]), [true, false, false, false, false]);
+  g.state.pension.bx = 3;
+  assert.deepEqual(seen().map((x) => x[2]), [true, false, true, false, false]);
+  // A lower rank's rate misses that twin, and a species there is one of never holds any
+  g.state.pension.mons[2].mon.rank = 0;
+  assert.deepEqual(seen().map((x) => x[3]), [null, null, null, null, null]);
+  g.state.pension.mons[2].mon.rank = 1;
+  g.ns.CONFIG.PENSION = { ...EGG_PENSION, ONE_ONLY: [4] };
+  assert.deepEqual(seen().map((x) => x[3]), [null, null, null, null, null]);
+  // In the incubator an egg keeps what its Ditto added (sd), and its twin rolls on its own number and charge
+  const now = G.now();
+  g.state.pension.eggs = [{ k: 1, id: 4, sd: 2, bx: 1, laidAt: now - 1000, hatchAt: now + 60000, two: { uid: 'b', k: 2 } }, { k: 2, id: 4, laidAt: now - 1000, hatchAt: now + 60000 }];
+  assert.deepEqual(g.run('eggView()').incubator.map((e) => [e.k, e.id, e.shiny, e.twinOf ?? null]), [[1, 4, false, null], [2, 4, true, 1], [2, 4, false, null]]);
+  assert.match(eggTab(g).run('eggHTML()'), /#2 · #1 的双胞胎 · /);
+});
 test("eggs: an egg's colour is what it takes to be shiny from its own roll; the sparkle follows the parents and Belue charges in place", () => {
   // Eggs 5 to 9: under the base rate, under twice it, under the shiny-parent rate, under twice that, above them all
   const rolls = { 5: 0.5 / 512, 6: 1.5 / 512, 7: 0.03, 8: 0.1, 9: 0.5 };
@@ -6433,13 +6467,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  // Turned off, the script touches nothing'));
-  const window = { BUILD: '94ea9c5723', get top() { return window; } };
+  const window = { BUILD: '4e68b45bee', get top() { return window; } };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=94ea9c5723`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=94ea9c5723`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=4e68b45bee`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=4e68b45bee`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -10506,8 +10540,15 @@ test('Mega Raids: since v0.6.33 a raid stays a second hour when a roaming berry 
   // Working now, up to before the next raid, then up to into it
   assert.deepEqual(times([0, 3], { at: t0 - 5 * MIN, until: t0 + 55 * MIN }), [[0, 0.5, 2, true], [3, 3, 4, false]]);
   assert.deepEqual(times([0, 3], { at: t0 - 5 * MIN, until: (s0 + 3) * HOUR + MIN }), [[0, 0.5, 2, true], [3, 3, 5, false]]);
-  // Two raids an hour apart: with the first one's second hour in between they are one, since v0.6.332
-  assert.deepEqual(times([0, 2], { at: t0, until: t0 + HOUR }), [[0, 0.5, 3, true]]);
+  // Since v0.6.40 it is away the hour after the one the berry gave it, even one that would bring it up, and back after
+  assert.deepEqual(times([0, 2], { at: t0, until: t0 + HOUR }), [[0, 0.5, 2, true]]);
+  const rain = (...slots) => { g.ns.WEATHER.roll = (node, slot) => (slots.includes(slot - s0) ? 'rain' : null); on = ['new']; };
+  rain(3);
+  assert.deepEqual(times([0, 2], { at: t0, until: t0 + HOUR }), [[0, 0.5, 2, true], [3, 3, 4, false]]);
+  // Two hours in a row of its own need no berry, which then gives the hour after the second
+  rain(1);
+  assert.deepEqual(times([0], { at: t0, until: t0 + HOUR }), [[0, 0.5, 3, true]]);
+  rain();
   // Its own hour over: eaten in its last minute it is still up, for this hour; eaten since, it is not
   assert.deepEqual(times([-1], { at: s0 * HOUR - MIN, until: (s0 + 1) * HOUR - MIN }), [[-1, 0.5, 1, true]]);
   assert.deepEqual(times([-1], { at: s0 * HOUR, until: (s0 + 1) * HOUR }), []);
@@ -10562,8 +10603,10 @@ test('queue Mega Raid: a raid up for hours in a row, kept by the berry or anothe
   const { g, t0, s0 } = chapterRaidGame({ mons: fillers(), trainer: true, rolls: { 'mraid:slowbronite': { 1: [0.5, 0.01] } } });
   Object.assign(g.ns.CONFIG, { BUFF_STACK: 8, BUFF_MIN: 60 });
   g.ns.WEATHER.hours = () => [{ at: t0 - HOUR, key: 'rain' }];
-  g.ns.WEATHER.chance = (key, slot) => ((key === 'mraid:slowbronite' ? [0, 2, 4] : [1]).includes(slot - s0) ? 0.01 : 0.5);
-  g.state.buffs = { roam: { key: 'rowap', at: t0, until: t0 + 10 * 60000 } };
+  g.ns.WEATHER.chance = (key, slot) => ((key === 'mraid:slowbronite' ? [0, 4] : [1]).includes(slot - s0) ? 0.01 : 0.5);
+  const raid = g.ns.MegaChapters.RAIDS.find((r) => r.key === 'slowbronite');
+  g.ns.WEATHER.roll = (node, slot) => (slot === s0 + 1 && raid.at.includes(node.name) ? 'rain' : null);
+  g.state.buffs = { roam: { key: 'rowap', at: t0, until: t0 + 40 * 60000 } };
   let now = t0;
   Object.assign(g.ns.Game, { time: () => now, now: () => now });
   g.run('enqueueStone("slowbronite"); auto = false; qauto = true; tick()');
@@ -11862,7 +11905,7 @@ test('raids: what a reroll of today\'s draw would give, as the game draws it fro
   g.state.trainer = { id: 'me' };
   g.state.dayDraw = { day: date, reg: 'sinnoh', regs, rerolled: null };
   const read = () => { g.run('btRaidMemo = null'); const d = g.run('btRaidDraw()'); return [d.reroll, d.next]; };
-  // Drawn by the game itself (build 94ea9c5723, DayFile.raidReroll) for this seed and player
+  // Drawn by the game itself (build 4e68b45bee, DayFile.raidReroll) for this seed and player
   assert.deepEqual(read(), [true, 'unova']);
   // One of the regions the draw was from alone
   g.state.dayDraw.regs = ['sinnoh', 'johto'];
@@ -11883,20 +11926,23 @@ test('raids: what a reroll of today\'s draw would give, as the game draws it fro
 // are counted. Pokémon of the same id are the same Pokémon to the game's rules.
 function wbGame({ mons, wb = null }) {
   const calls = [], dur = (P) => Math.min(80, Math.max(20, 60 * Math.sqrt(P / 1300)));
-  const plan = (team, boost = 1, r = Math.random()) => {
-    const d = dur(team.reduce((s, m) => s + m.power, 0)), rows = team.map((m) => ({ uid: m.uid, id: m.id, dmg: Math.round(m.power * d * (1 + 0.1 * (2 * r - 1)) * boost) }));
+  // Against the second shield those of the type strong against its own deal half as much again
+  const mul = (m, st) => (st?.two && m.good === st.type ? 1.5 : 1);
+  const plan = (team, boost = 1, r = Math.random(), st = null) => {
+    const d = dur(team.reduce((s, m) => s + m.power, 0)), rows = team.map((m) => ({ uid: m.uid, id: m.id, dmg: Math.round(m.power * d * (1 + 0.1 * (2 * r - 1)) * boost * mul(m, st)) }));
     return { dur: d, boost, rows, dmg: rows.reduce((s, x) => s + x.dmg, 0) };
   };
   const g = game({ more: () => ({
     LegendZones: { ZONES: [], ROAM_ZONES: [], leagueOpen: () => false, leagueBest: () => 0 },
     WorldBoss: {
       state: () => ({ phase: 'shield', n: 4, day: 1, boost: 1.5 }), open: () => true, power: (m) => m.power, duration: (t) => dur(t.reduce((s, m) => s + m.power, 0)), plan,
+      second: () => null, typeMul: mul, barred: () => null,
       ...Object.fromEntries(['mine', 'left', 'resting', 'autoTeam', 'why', 'attack'].map((k) => [k, () => { calls.push(k); throw new Error(k); }])),
     },
   }) });
   const G = g.ns.Game, getMon = (u) => G.S.mons.find((m) => m.uid === u);
   Object.assign(G, {
-    getMon, beingOf: (m) => m && `mon:${m.id}`, teamApart: () => false, holdsOne: (list, m) => list.some((u) => getMon(u)?.id === m?.id),
+    getMon, isArceus: (id) => id === 493, beingOf: (m) => m && `mon:${m.id}`, teamApart: () => false, holdsOne: (list, m) => list.some((u) => getMon(u)?.id === m?.id),
     eventTeam: (key) => (G.S.eventTeams[key] ||= []), can: () => 'not here',
   });
   Object.assign(g.ns.CONFIG, { TEAM_SIZE: 6, WORLDBOSS: { PER_DAY: 3, TEAM: 6, SHIELD_DAYS: 3 } });
@@ -11907,9 +11953,10 @@ function wbGame({ mons, wb = null }) {
 }
 test('Arceus: today\'s attacks left are planned together, past the cap the strongest shared out so the day deals more than the game\'s own picks; who attacked today rests; Apply puts the next team in and keeps it', async () => {
   // Six strong (500) and six weak (250), and the strongest of all attacked today. Two attacks left: the game's own picks
-  // put the six strong together, past the cap; three and three hold nearly as long each and deal more in all
+  // put the six strong together, past the cap; three and three hold nearly as long each and deal more in all. Arceus,
+  // stronger than any, may not attack (v0.6.40)
   const strong = [1, 2, 3, 4, 5, 6].map((i) => ({ uid: `s${i}`, id: 100 + i, power: 500 })), weak = [1, 2, 3, 4, 5, 6].map((i) => ({ uid: `w${i}`, id: 200 + i, power: 250 }));
-  const g = wbGame({ mons: [...strong, ...weak, { uid: 'r', id: 300, power: 900 }], wb: { ed: 4, day: 1, used: { r: 1 }, n: 1, dmg: 1 } });
+  const g = wbGame({ mons: [...strong, ...weak, { uid: 'r', id: 300, power: 900 }, { uid: 'god', id: 493, power: 1000 }], wb: { ed: 4, day: 1, used: { r: 1 }, n: 1, dmg: 1 } });
   const before = JSON.stringify(g.state);
   const res = await battleOf(g, 'wb');
   const kinds = (x) => Array.from(x.uids).map((u) => u[0]).sort().join('');
@@ -11925,6 +11972,57 @@ test('Arceus: today\'s attacks left are planned together, past the cap the stron
   assert.deepEqual(Array.from(g.state.eventTeams.wb), Array.from(res.best.uids));
   assert.deepEqual([g.state.wb.pick, g.state.wb.n, JSON.stringify(g.state.wb.used)], ['4:1', 1, '{"r":1}']);
   assert.ok(g.calls.some((c) => c[0] === 'save'));
+});
+test('Arceus: none of your own Arceus is sent against it, neither planned nor taken for the team in place; the game puts its own pick in for a team holding one', async () => {
+  const mons = [1, 2, 3, 4, 5, 6, 7].map((i) => ({ uid: `s${i}`, id: 100 + i, power: 500 - i })), god = { uid: 'god', id: 493, power: 900 };
+  const g = wbGame({ mons: [god, ...mons], wb: { ed: 4, day: 1, used: {}, n: 2, dmg: 1, pick: '4:1' } });
+  g.state.eventTeams = { wb: ['god', 's1', 's2'] };
+  const res = await battleOf(g, 'wb'), six = ['s1', 's2', 's3', 's4', 's5', 's6'];
+  assert.deepEqual([Array.from(res.best.uids), res.now.game, Array.from(res.now.uids)], [six, true, six]);
+  assert.deepEqual([g.run('btCan(btFights().find((x) => x.kind === "wb"), btMon("god"))'), g.run('btCan(btFights().find((x) => x.kind === "wb"), btMon("s1"))')], [false, true]);
+});
+test('Arceus: its second shield is its own fight for each type it takes, with its own attacks and who made them; those strong against the type come first, unless a stronger one left out makes the team deal more; one yet to catch Arceus is told to', async () => {
+  // Six of the type hit for 300 and a half more (450). Of the plain ones, 440 deals a little less by itself but adds to
+  // how long all hold; 301 adds next to nothing
+  const typed = [1, 2, 3, 4, 5, 6].map((i) => ({ uid: `t${i}`, id: 100 + i, power: 300, good: 'dragon' }));
+  const plain = [{ uid: 'big', id: 201, power: 440 }, { uid: 'low', id: 202, power: 301 }], tired = { uid: 'r1', id: 203, power: 440 };
+  const g = wbGame({ mons: [...typed, ...plain, tired], wb: { ed: 4, day: 2, used: { t1: 1 }, n: 3, pick: '4:2', s2: { ed: 4, day: 3, used: { r1: 1 }, n: 2 } } }), H = 3600e3;
+  const s2 = { two: true, phase: 'shield', n: 4, day: 3, boost: 1, type: 'dragon', types: ['dragon', null, null], bars: 3, barsLeft: 3, shieldEnd: Date.now() + 5 * H };
+  let barred = null, second = s2, caught = true;
+  Object.assign(g.ns.LegendZones, { get: (id) => (id === 493 ? { id: 493, wb: true, region: 'sinnoh', level: 100 } : undefined) });
+  Object.assign(g.ns.WorldBoss, { state: () => ({ phase: 'capture', n: 4, captureEnd: Date.now() + 5 * H }), catchable: () => !caught, second: () => second, barred: () => barred });
+  const fights = () => JSON.parse(g.run('JSON.stringify(btFights().filter((x) => x.kind === "wb" || x.kind === "wbz").map((x) => [x.key, x.left ?? null, x.used ?? null, !!x.locks]))'));
+  // The first shield's attacks, all made, count for nothing here
+  assert.deepEqual(fights(), [['wb:4:3:dragon', 1, ['r1'], false]]);
+  const res = await battleOf(g, 'wb');
+  const kinds = Array.from(res.best.uids).map((u) => u.replace(/^t\d$/, 't')).sort().join(' ');
+  assert.equal(kinds, 'big t t t t t');
+  assert.ok(res.total > res.gameTotal, `${res.total} > ${res.gameTotal}`);
+  assert.deepEqual([res.now.game, Array.from(res.now.uids)], [true, typed.map((m) => m.uid)]);
+  assert.equal(res.now.dmg, g.ns.WorldBoss.plan(typed, 1, 0.5, s2).dmg);
+  // Apply marks today's pick on the second shield's record alone, and it is the team in place from then on
+  assert.equal(g.run('btApply("wb:4:3:dragon")'), true);
+  assert.deepEqual([g.state.wb.pick, g.state.wb.s2.pick, g.state.wb.s2.n], ['4:2', '4:3', 2]);
+  const put = await battleOf(g, 'wb'); assert.deepEqual([put.now.game, Array.from(put.now.uids)], [false, Array.from(res.best.uids)]);
+  // The next bar brings another type: what was worked out for the last is not shown for it. The game's own pick for the
+  // last type gives way to one for this; a team of yours stays
+  second = { ...s2, type: 'ice', types: ['dragon', 'ice', null], barsLeft: 2 };
+  assert.deepEqual([fights()[0][0], g.run('btRes["wb:4:3:ice"] || null'), g.run('btApply("wb:4:3:dragon")')], ['wb:4:3:ice', null, false]);
+  assert.equal((await battleOf(g, 'wb')).now.game, false);
+  g.state.wb.s2.auto = ['dragon', g.state.eventTeams.wb.join()];
+  assert.equal((await battleOf(g, 'wb')).now.game, true);
+  // Arceus yet to be caught: its capture fight alone, which says so; caught in an earlier edition, both
+  caught = false; barred = 'Capture d\'abord Arceus';
+  assert.deepEqual(fights(), [['wbz:4', null, null, true]]);
+  assert.match(rowOf(g, '(x) => x.kind === "wbz"'), /第二面护盾已出现，抓到阿尔宙斯后才能攻击/);
+  barred = null;
+  assert.doesNotMatch(rowOf(g, '(x) => x.kind === "wbz"'), /第二面护盾/);
+  const told = rowOf(g, '(x) => x.kind === "wb"').replace(/<[^>]*>/g, '');
+  assert.match(told, /第二面护盾 · 冰 第 2\/3 条 · 今天剩 1 次 · 还能打 /);
+  assert.deepEqual(fights().map((x) => [x[0], x[3]]), [['wbz:4', false], ['wb:4:3:ice', false]]);
+  // Down, it is hit no more
+  second = { ...s2, phase: 'capture', fallAt: Date.now() }; caught = true;
+  assert.deepEqual(fights(), []);
 });
 test('Arceus: once its shield is down its capture fight is worked out as the game\'s legend zone of it, with that zone\'s team; the copy plays Arceus as a spirit, so no Ball is thrown; caught, its fight is gone', () => {
   const g = wbGame({ mons: [] });
@@ -11955,6 +12053,10 @@ test('Arceus: with no fight to work out, the Events page still shows it as the g
   assert.doesNotMatch(card(), /<button/);
   st = { phase: 'over', n: 4, captureEnd: Date.now() - 3600e3, next };
   assert.match(sub(), new RegExp(`^这一期已抓到 · 下一期 ${when}$`));
+  // Its second shield down as well: how long its Elite tiers stay open
+  st = { phase: 'capture', n: 4, captureEnd: Date.now() + 3600e3, next, second: { fallAt: Date.now() - 1 } };
+  assert.equal(sub(), '两面护盾都已倒下 · 精英还开放 1:00');
+  st = { phase: 'over', n: 4, captureEnd: Date.now() - 3600e3, next };
   caught = false;
   assert.match(sub(), new RegExp(`^捕获已结束 · 下一期 ${when}$`));
   st = { phase: 'gone', n: 4, next };
@@ -12735,7 +12837,7 @@ function titleGame(ends) {
   const asked = [], rests = [];
   let dice = null, line = null;
   const module = (kind) => ({ finish: () => { const S = g.ns.Game.S; rests.push([kind, S[kind].run, S === g.state]); } });
-  const g = game({ more: () => ({ LegendZones: { get: (id) => ({ id }) }, Clock: { sure: true }, Cloud: { checking: false }, Roaming: {}, WEATHER: {}, Raids: {}, FriendLend: { isCopy: (u) => u.startsWith('f:'), friendOf: (uid) => ({ uid }) }, WorldBoss: {}, MegaRaid: { capDone: () => false }, Tower: module('tower'), CandyRun: module('candy'), MegaChapters: { RAIDS: [{ key: 'gyaradosite', mega: 71301 }] } }), globals: {
+  const g = game({ more: () => ({ LegendZones: { get: (id) => ({ id, wb: id === 493 }) }, Clock: { sure: true }, Cloud: { checking: false }, Roaming: {}, WEATHER: {}, Raids: {}, FriendLend: { isCopy: (u) => u.startsWith('f:'), friendOf: (uid) => ({ uid }) }, WorldBoss: {}, MegaRaid: { capDone: () => false }, Tower: module('tower'), CandyRun: module('candy'), MegaChapters: { RAIDS: [{ key: 'gyaradosite', mega: 71301 }] } }), globals: {
     port: { away: (adv, from, every, steps, loose) => {
       let goes = 0;
       asked.push({ dice, from, every, steps, loose, ...(adv.tower && !adv.tower.kind ? { record: g.ns.Game.S.tower.best.floor } : {}) });
@@ -12907,6 +13009,9 @@ test("title: the line tells of a legend's zone, Arceus's capture, a raid and a c
   g.ns.WorldBoss.state = () => ({ phase: 'capture', captureEnd: left + 2 * HOUR });
   at({ zone: { id: 493, foe: 493 } });
   assert.deepEqual(await from(left + 1), ['493', '现在进，一定抓到', `${m + 120} 关门，之后抓不到`]);
+  // Its shiny, at the ✦ of its Elite tiers, no longer than that
+  at({ zone: { id: 493, foe: 49316, elite: 5, chroma: 1 } });
+  assert.deepEqual(await from(left + 1), ['49316 ✦', '现在进，一定抓到', `${m + 120} 关门，之后抓不到`]);
   // A raid, as today's; one the day ends for before the catch, or not caught by then
   let day = '2026-12-22';
   Object.assign(g.ns.Raids, { dateKey: () => day, nextDay: () => left + HOUR, formOf: (id) => id * 100 + 4, teamKey: (reg) => `raid:${reg}` });

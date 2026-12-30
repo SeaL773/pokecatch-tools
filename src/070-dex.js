@@ -251,7 +251,7 @@
           // MegaRaid.unlocked as the game reckons it, without the save record its getter creates
           let open = false;
           try { open = !!MR.on?.() && (M.open ? !!M.open() : true) && (kalosDone() || !!S.megaRaid?.ignoreLock || !!NS.STORY?.KALOS_PREVIEW); } catch {}
-          out.push({ k: 'megaLegend', base, week: MR.boss?.() === id, locked: !open });
+          out.push({ k: 'megaLegend', base, week: (MR.bosses?.() || [MR.boss?.()]).includes(id), locked: !open });
           // Its shiny is the catch at the end of the raid, once its last tier is won
           const stage = LZm?.chromaOn ? +LZm.chromaStage(id) || 0 : 0;
           if (MR.on?.()) out.push({ k: 'chromaMega', done: stage >= 3, locked: stage < 2 });

@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.17
-// @builds       6.16.17 94ea9c5723
+// @version      6.16.18
+// @builds       6.16.18 4e68b45bee
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -59,8 +59,8 @@
   const requestAnimationFrame = (fn) => window.requestAnimationFrame(fn), cancelAnimationFrame = (id) => window.cancelAnimationFrame(id);
 
 (function runOnVerifiedBuild(start) {
-  const BUILD = '94ea9c5723';
-  const VERSION = '6.16.17';
+  const BUILD = '4e68b45bee';
+  const VERSION = '6.16.18';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -635,7 +635,7 @@
       puTiers: ['常见', '少见', '稀有', '传说', '至尊'], puGem: (type, tier) => `${type}宝石（${TEXT.zh.puTiers[tier] || ''}）`,
       eggNoSave: '尚未读取存档',
       eggInc: '孵化器', eggReady: '可孵化',
-      eggNext: '下一颗', eggNoParent: '培育屋中没有可生蛋的宝可梦', eggFrom: (p) => `亲代 ${p}`, eggBerry: (n) => `靛莓果加成 ${n} 颗`, eggGifts: (n) => `赠送蛋 ${n} 颗排在前面`,
+      eggNext: '下一颗', eggNoParent: '培育屋中没有可生蛋的宝可梦', eggFrom: (p) => `亲代 ${p}`, eggTwin: (k) => `#${k} 的双胞胎`, eggBerry: (n) => `靛莓果加成 ${n} 颗`, eggGifts: (n) => `赠送蛋 ${n} 颗排在前面`,
       eggByTier: '各档下一颗异色蛋', eggLater: (n) => `接下来 ${n} 颗`,
       eggTiers: ['必中', '喂果', '异色亲代', '亲代+果'],
       eggTierTips: ['谁生都是异色', '喂了靛莓果就是异色', '亲代是异色才是异色', '异色亲代加靛莓果才是异色'],
@@ -777,7 +777,8 @@
       btRaidsIdle: (n) => `${n} 场团体战`, btRaidsLoad: '打开游戏的「活动」页后加载',
       btRaidNoAllies: '在游戏里打开一次这场团体战',
       btRaidWon: (w, n, turns) => `${n} 场赢 ${w} 场，平均 ${turns} 回合打倒首领`, btRaidBusy: '正在打这场团体战，离开后再应用',
-      btWbDay: (d, n) => `护盾第 ${d}/${n} 天`, btWbBoost: (x) => `×${x}`, btWbLeft: (n) => `今天剩 ${n} 次`, btWbCap: (left) => `还能抓 ${left}`,
+      btWbDay: (d, n) => `护盾第 ${d}/${n} 天`, btWbBoost: (x) => `×${x}`, btWbLeft: (n) => `今天剩 ${n} 次`, btWbCap: (left) => `还能抓 ${left}`, btWbLocks: '第二面护盾已出现，抓到阿尔宙斯后才能攻击',
+      btWbTwo: '第二面护盾', btWbBar: (k, n) => `第 ${k}/${n} 条`, btWbHit: (left) => `还能打 ${left}`, btWbElite: (left) => `两面护盾都已倒下 · 精英还开放 ${left}`,
       btWbCaught: (w) => `这一期已抓到 · 下一期 ${w}`, btWbOver: (w) => `捕获已结束 · 下一期 ${w}`, btWbGone: (w) => `护盾撑住了 · 下一期 ${w}`, btWbSoon: (w) => `${w} 开始`,
       btWbNoLeft: '今天的攻击已用完', btWbDmg: (n) => `伤害 ${n}`, btWbTip: (lo, hi, s) => `实际在 ${lo} 到 ${hi} 之间（游戏随机 ±10%）；这支队伍撑 ${s} 秒`,
       btWbGame: '游戏自选', btWbNext: (k) => `第 ${k} 次`, btWbTotal: (k, total) => `今天 ${k} 次合计伤害 ${total}`, btWbGameTotal: (n) => `全按游戏自选是 ${n}`,
@@ -797,7 +798,7 @@
         shList: '没有果子图标的，到那一场就是异色；有图标的，要那种果子生效才是，旁边写着什么时候用。变暗的在能安排到的地方都抓不到。右边是这一场选定的宝可梦。',
         shTargets: '下一只异色快到时，排在前面的目标优先，拖动编号可以调整先后。下面还可以给某一场单独选一只。添加时打开搜索框右边的「形态」，也能搜到其他形态（比如洛托姆的各种形态）。',
         shOpts: '选定一只，这一场异色就只为它安排，之后再按目标来。\n推荐的在前：异色目标、攻略推荐（奖牌上是攻略名次）、游戏标「稀有」的、野外很难遇到的（「难遇」：哪里都只占不到 5% 的遭遇，悬停看最多占多少）、特殊形态，和能超级进化的宝可梦（Mega 标志：悬停看能变成哪只超级宝可梦，要先进化的也写明）。已有异色的（标着「已有」，同一进化链的也算）排在没有的后面。\n其他：这一场还能是的，都在「其他」下面。\n地区：只看计入这个地区异色图鉴的，不计入的只在「全部」里。只筛选这里的列表，异色定位照常。\n没写条件的现在就能落到；带时段、天气或潮汐图标的，要等到那个时候。选定这样一只再打开「等条件再抓」，会先去联盟挂机，不用掉场次，到时再回来抓。\n「出现」后的百分比：这一场异色是这个形态的机会（每次重开重新抽）。列出的都抓得住。\n第二行开头的地区：这只异色计入哪个地区的异色图鉴（地区形态算它原本的物种）。金色是那里还没有它，抓到能多收一只；灰色是已经有了，或者不计入（传说、幻之宝可梦和交换任务的宝可梦）。悬停看那个地区收集了多少。\n果子图标：要先吃这种果子，灰色表示不会替你吃。樱子果、墨莓果、蕉香果、谜芝果改变出现哪只，不改变是不是异色；包里有的，才会列出吃了它才遇到的宝可梦。',
-        eggs: '根据存档推算孵化器里的蛋、下一颗蛋和之后的蛋。之后的蛋用档位的颜色标出怎样才是异色，按现在的亲代和靛莓果就是异色的会显示成异色。每颗新蛋用掉一次靛莓果加成，所以「喂果」的蛋等它成为下一颗时喂 1 颗就够。',
+        eggs: '根据存档推算孵化器里的蛋、下一颗蛋和之后的蛋。之后的蛋用档位的颜色标出怎样才是异色，按现在的亲代和靛莓果就是异色的会显示成异色。每颗新蛋用掉一次靛莓果加成，所以「喂果」的蛋等它成为下一颗时喂 1 颗就够。支援位的加成已经算进去；双胞胎和前一颗蛋同种，占下一个编号，也用掉一次靛莓果加成。',
         twEggs: '每颗蛋孵出哪只异色已经定好，按打开顺序列出。得到新的异色后可能会变。',
         slots: '数字是到下一次中奖还要转几次。绿色表示你的钱够转到那一次。卡片底部是钱够转几次、转完共得多少币；金框是其中币最多的倍率（悬停看转到第几次就停）。',
         pachi: '中间的洞留住弹珠时会给一件道具，第几颗给什么是定好的。金框是好奖品，「…」后面是更往后的好奖品。',
@@ -1042,7 +1043,7 @@
       puTiers: ['Common', 'Uncommon', 'Rare', 'Legendary', 'Supreme'], puGem: (type, tier) => `${TEXT.en.puTiers[tier] || ''} ${type} Gem`,
       eggNoSave: 'No save yet',
       eggInc: 'Incubator', eggReady: 'Ready',
-      eggNext: 'Next egg', eggNoParent: 'Nothing here can breed', eggFrom: (p) => `from ${p}`, eggBerry: (n) => `Belue ×2: ${n} left`, eggGifts: (n) => `${n} gift ${n === 1 ? 'egg' : 'eggs'} ahead`,
+      eggNext: 'Next egg', eggNoParent: 'Nothing here can breed', eggFrom: (p) => `from ${p}`, eggTwin: (k) => `twin of #${k}`, eggBerry: (n) => `Belue ×2: ${n} left`, eggGifts: (n) => `${n} gift ${n === 1 ? 'egg' : 'eggs'} ahead`,
       eggByTier: 'Next shiny egg by tier', eggLater: (n) => `Next ${n} eggs`,
       eggTiers: ['Sure', 'Berry', 'Shiny parent', 'Both'],
       eggTierTips: ['Shiny whoever lays it', 'Shiny with a Belue Berry fed', 'Shiny only from a shiny parent', 'Shiny with a shiny parent and a Belue Berry'],
@@ -1184,7 +1185,8 @@
       btRaidsIdle: (n) => `${n} raid${n === 1 ? '' : 's'}`, btRaidsLoad: 'Open the game’s Event page to load them',
       btRaidNoAllies: 'Open this raid in the game once',
       btRaidWon: (w, n, turns) => `Won ${w} of ${n}, the boss down in ${turns} turns on average`, btRaidBusy: 'This raid is under way; apply once you leave it',
-      btWbDay: (d, n) => `shield day ${d}/${n}`, btWbBoost: (x) => `×${x}`, btWbLeft: (n) => `${n} left today`, btWbCap: (left) => `catchable for ${left}`,
+      btWbDay: (d, n) => `shield day ${d}/${n}`, btWbBoost: (x) => `×${x}`, btWbLeft: (n) => `${n} left today`, btWbCap: (left) => `catchable for ${left}`, btWbLocks: 'Second shield up: catch Arceus to attack it',
+      btWbTwo: '2nd shield', btWbBar: (k, n) => `bar ${k}/${n}`, btWbHit: (left) => `${left} left to hit it`, btWbElite: (left) => `both shields down · Elite open ${left}`,
       btWbCaught: (w) => `caught this edition · next edition ${w}`, btWbOver: (w) => `capture over · next edition ${w}`, btWbGone: (w) => `the shield held · next edition ${w}`, btWbSoon: (w) => `starts ${w}`,
       btWbNoLeft: 'No attacks left today', btWbDmg: (n) => `${n} damage`, btWbTip: (lo, hi, s) => `${lo} to ${hi} as the game rolls it (±10%); this team holds ${s} s`,
       btWbGame: 'Game’s pick', btWbNext: (k) => `Attack ${k}`, btWbTotal: (k, total) => `Today’s ${k} attacks: ${total} damage`, btWbGameTotal: (n) => `The game’s own picks: ${n}`,
@@ -1204,7 +1206,7 @@
         shList: 'No berry icon: shiny as it is. With one: shiny only while that berry works, and the row says when to eat it. Dimmed: nothing in reach would be caught. On the right: the Pokémon picked for that battle.',
         shTargets: 'When a shiny is near, earlier targets go first; drag a number to move its target. Below, you can also pick one for a single battle. To add another form (Rotom’s, say), turn on Forms beside the search.',
         shOpts: 'Pick one, and that shiny is steered for it alone; then your targets take over again.\nWorth catching first: your shiny targets, guide picks (the medal is the guide rank), Pokémon the game ranks Rare, those the wild rarely gives (Scarce: under 5% of encounters wherever met; hover it for the most), special forms, and those that Mega Evolve, as they are or once evolved (the Mega symbol: hover it for which Mega). Shinies you already own (marked owned, family included) come after those you don’t.\nOthers: everything else this battle can be.\nRegions: only the shinies that count in that region’s Shiny Pokédex; those that count in none show under All. This filters the list alone; steering goes on as before.\nA row with no condition can be landed now; one with a time, weather or tide icon needs that condition first. Pick one of those and turn on Wait for its time, and steering idles in a League meanwhile, using up no battles, then comes back for it.\nThe chance after the name: how likely the shiny shows as that form (redrawn on each restart). Every row listed is caught.\nThe region starting the second line: the Shiny Pokédex this shiny counts in (a regional form counts as its species). Gold while that Shiny Pokédex lacks it, so catching it adds one; grey once it has it, or when it counts in none (legendaries, mythicals and trade-quest Pokémon). Hover it for that region’s count.\nA berry icon means eat that berry first; greyed, it won’t be eaten for you. Cheri, Bluk, Nanab and Enigma Berries change which Pokémon appears, not whether it’s shiny; a Pokémon only one of them brings is listed while that berry is in your bag.',
-        eggs: 'The eggs in the incubator, the next egg and those after it, worked out from your save. Those after it carry the colour of the tier that makes them shiny, and show shiny when the parents and Belue charges in place already do. Each new egg uses up one Belue charge, so for a Berry egg one berry fed once it is the next egg is enough.',
+        eggs: 'The eggs in the incubator, the next egg and those after it, worked out from your save. Those after it carry the colour of the tier that makes them shiny, and show shiny when the parents and Belue charges in place already do. Each new egg uses up one Belue charge, so for a Berry egg one berry fed once it is the next egg is enough. What your supports add is counted in; a twin is the same species as the egg before it, takes the next number and uses up a Belue charge of its own.',
         twEggs: 'Each egg’s shiny is already decided; listed in the order you open them. A new shiny can change them.',
         slots: 'Numbers are spins until each win. Green: your money lasts that long. Each card ends with the spins your money affords and the coins they pay in all; gold marks the bet that pays the most (hover for the spin to stop at).',
         pachi: 'The middle hole sometimes keeps a ball and gives an item; what each kept ball gives is fixed. Gold marks a good prize; after the “…” come good prizes further on.',
@@ -2349,7 +2351,7 @@
         if (MR?.BOSSES?.includes(id)) {
           let open = false;
           try { open = !!MR.on?.() && (M.open ? !!M.open() : true) && (kalosDone() || !!S.megaRaid?.ignoreLock || !!NS.STORY?.KALOS_PREVIEW); } catch {}
-          out.push({ k: 'megaLegend', base, week: MR.boss?.() === id, locked: !open });
+          out.push({ k: 'megaLegend', base, week: (MR.bosses?.() || [MR.boss?.()]).includes(id), locked: !open });
           const stage = LZm?.chromaOn ? +LZm.chromaStage(id) || 0 : 0;
           if (MR.on?.()) out.push({ k: 'chromaMega', done: stage >= 3, locked: stage < 2 });
         }
@@ -2881,7 +2883,8 @@
     if (!b || (b.side === 'from' && S.link?.side === 'to')) return false;
     return [[b.at ?? b.until - C.BUFF_STACK * C.BUFF_MIN * 60000, b.until], b.was].some((x) => x && x[0] < from + ms && x[1] > from);
   }
-  const raidIn = (r, node, slot) => raidOnAt(r, node, slot) || (raidOnAt(r, node, slot - 1) && raidBoosted(slot - 1));
+  const raidKept = (r, node, slot) => raidBoosted(slot - 1) && !raidOnAt(r, node, slot) && raidOnAt(r, node, slot - 1) && !raidKept(r, node, slot - 2);
+  const raidIn = (r, node, slot) => (raidOnAt(r, node, slot) ? !raidKept(r, node, slot - 1) : raidKept(r, node, slot));
   function raidSlot(r, node, slot) {
     if (!raidIn(r, node, slot)) return null;
     let ep = slot;
@@ -4728,7 +4731,7 @@
     }
     return out.length ? out.sort((a, b) => a.d - b.d || a.from - b.from) : null;
   }
-  const megaTip = (o) => (o.mega || []).map((x) => T().shOptMega(x.from === o.id ? '' : rawName(x.from), x.megas.map(rawName).join(' / '))).join(' · ');
+  const megaTip = (o) => (o.mega || []).map((x) => T().shOptMega(x.from === o.id ? '' : rawName(x.from), x.megas.map((id) => rawName(id)).join(' / '))).join(' · ');
   function shinyDexes() {
     const out = [];
     for (const r of NS.STORY.REGIONS || []) {
@@ -5927,6 +5930,16 @@
   function eggLayers(s, mons) {
     try { return mons.length ? NS.Game.sandbox({ ...s, mega: s.mega && JSON.parse(JSON.stringify(s.mega)) }, () => mons.filter((m) => NS.Game.canLay(m))) : []; } catch { return []; }
   }
+  function eggSupports(s) {
+    const G = NS.Game;
+    if (typeof G.penSupports !== 'function') return { boost: 1, twin: 0 };
+    try {
+      return G.sandbox({ ...s }, () => {
+        const hatch = G.penSupports().find((x) => G.supportKey(x.mon.id) === 'hatch');
+        return { boost: (G.pensionDitto()?.shiny && +G.support('eggs')) || 1, twin: hatch ? +G.twinRate(G.supportRank(hatch.mon)) || 0 : 0 };
+      });
+    } catch { return { boost: 1, twin: 0 }; }
+  }
 
   function eggRead() {
     let s;
@@ -5938,8 +5951,8 @@
     const regions = NS.STORY?.REGIONS || [];
     const ranges = ['kanto', ...eggArr(s.travel?.to), s.link?.to].filter((k) => typeof k === 'string')
       .map((k) => regions.find((r) => r.key === k)?.dex).filter((d) => Array.isArray(d) && d.length === 2);
-    const mons = eggArr(p.mons).map((x) => x && x.mon).filter((m) => m && typeof m === 'object' && eggIsId(m.id));
-    const gifts = eggArr(p.wait).length, R = eggRates();
+    const mons = eggArr(p.mons).map((x) => x && !x.sup && x.mon).filter((m) => m && typeof m === 'object' && eggIsId(m.id));
+    const gifts = eggArr(p.wait).length, R = eggRates(), { boost, twin } = eggSupports(s);
     return {
       save: s,
       server: serverRolls(),
@@ -5950,7 +5963,9 @@
       parents: eggLayers(s, mons),
       charges: +p.bx || 0,
       rates: R,
-      tiers: [R.base, R.base * R.berry, R.parent, R.parent * R.berry],
+      boost,
+      tiers: [R.base, R.base * R.berry, R.parent, R.parent * R.berry].map((m) => m * boost),
+      twin: (k, species) => !eggArr(eggPension().ONE_ONLY).includes(species) && twin > 0 && NS.Game.fixedRoll('two', k) * 100 < twin,
       isOpen: (id) => { const b = eggBase(id), n = NS.Game.DEX?.[b]?.num ?? b; return ranges.some(([a, z]) => n >= a && n <= z); },
     };
   }
@@ -5967,14 +5982,23 @@
     if (k !== null && spiky && sp === spiky.egg && eggArr(spiky.parents).includes(pid) && st.roll(k, 2) < spiky.rate) sp = spiky.form;
     return sp;
   }
-  function eggWillBeShiny(st, k) {
-    const p = eggParentAt(st, k), R = st.rates;
+  function eggLine(st, n) {
+    const out = [];
+    for (let k = st.next; out.length < n; k++) {
+      const p = eggParentAt(st, k), species = eggSpeciesOf(st, p.id, k);
+      out.push({ k, p, species });
+      if (st.twin(k, species)) out.push({ k: ++k, p, species, twin: true });
+    }
+    return out.slice(0, n);
+  }
+  function eggWillBeShiny(st, k, p = eggParentAt(st, k)) {
+    const R = st.rates;
     if (!p) return false;
-    return st.roll(k) < (p.shiny ? Math.max(R.parent, R.base) : R.base) * (k - st.next < st.charges ? R.berry : 1);
+    return st.roll(k) < (p.shiny ? Math.max(R.parent, R.base) : R.base) * (k - st.next < st.charges ? R.berry : 1) * st.boost;
   }
   const eggTier = (st, k) => { const r = st.roll(k); return st.tiers.findIndex((m) => r < m); };
-  const eggRateOf = (sp, bx, R = eggRates()) => Math.max(sp ? (+sp === 2 ? R.parent : R.old) : 0, R.base) * (bx ? R.berry : 1);
-  const eggFormulaShiny = (st, e) => (Number.isInteger(e.k) ? st.roll(e.k) < eggRateOf(e.sp, e.bx, st.rates) : null);
+  const eggRateOf = (sp, bx, R = eggRates(), sd = 1) => Math.max(sp ? (+sp === 2 ? R.parent : R.old) : 0, R.base) * (bx ? R.berry : 1) * (sd || 1);
+  const eggFormulaShiny = (st, e) => (Number.isInteger(e.k) ? st.roll(e.k) < eggRateOf(e.sp, e.bx, st.rates, e.sd) : null);
   function eggResult(st, e) {
     const locked = eggArr(eggPension().SHINY_LOCK).includes(e.id);
     if (Number.isInteger(e.so) && !locked) return e.so === 1;
@@ -5982,6 +6006,11 @@
     if (locked) return false;
     if (st.server && Number.isInteger(e.k)) return null;
     return eggFormulaShiny(st, e);
+  }
+  function eggTwin(e) {
+    if (!e.two || typeof e.two !== 'object') return null;
+    const { so, bx, two, ...rest } = e;
+    return { ...rest, ...two, id: e.id };
   }
 
   function eggView() {
@@ -5991,23 +6020,24 @@
     const view = {
       server: st.server, next: st.next, gifts: st.gifts, charges: eggCount(st.charges) ?? 0,
       hatched: eggCount(+st.save.stats?.hatched), noParent: !st.parents.length,
-      incubator: st.eggs.map((e) => {
-        const hatchAt = +e.hatchAt || 0, span = hatchAt - (+e.laidAt || 0), left = Math.max(0, hatchAt - now);
-        return {
-          k: Number.isInteger(e.k) ? e.k : null, id: e.id, left, ready: left <= 0,
+      incubator: st.eggs.flatMap((e) => {
+        const hatchAt = +e.hatchAt || 0, span = hatchAt - (+e.laidAt || 0), left = Math.max(0, hatchAt - now), no = (x) => (Number.isInteger(x.k) ? x.k : null), twin = eggTwin(e);
+        const egg = {
+          k: no(e), id: e.id, left, ready: left <= 0,
           pct: span > 0 ? Math.max(0, Math.min(100, Math.round((1 - left / span) * 100))) : 100,
           shiny: eggResult(st, e),
         };
+        return twin ? [egg, { ...egg, k: no(twin), shiny: eggResult(st, twin), twinOf: egg.k }] : [egg];
       }),
       nextEgg: null, later: [], tiers: st.server ? [] : st.tiers.map(() => null),
     };
-    const p0 = eggParentAt(st, st.next);
-    if (!p0) return view;
-    view.nextEgg = { k: st.next, parent: p0.id, parentShiny: !!p0.shiny, species: eggSpeciesOf(st, p0.id, st.next), shiny: st.server ? null : eggWillBeShiny(st, st.next) };
-    for (let i = 1; i <= EGG_LATER; i++) {
-      const k = st.next + i, p = eggParentAt(st, k), e = { k, parent: p.id, species: eggSpeciesOf(st, p.id, k) };
-      view.later.push(st.server ? e : { ...e, tier: eggTier(st, k), shiny: eggWillBeShiny(st, k) });
-    }
+    if (!st.parents.length) return view;
+    const [first, ...later] = eggLine(st, 1 + EGG_LATER);
+    view.nextEgg = { k: first.k, parent: first.p.id, parentShiny: !!first.p.shiny, species: first.species, shiny: st.server ? null : eggWillBeShiny(st, first.k) };
+    view.later = later.map(({ k, p, species, twin }) => {
+      const e = { k, parent: p.id, species, ...(twin ? { twinOf: k - 1 } : {}) };
+      return st.server ? e : { ...e, tier: eggTier(st, k), shiny: eggWillBeShiny(st, k, p) };
+    });
     if (st.server) return view;
     for (let i = 0, left = view.tiers.length; left && i < EGG_SEARCH; i++) {
       const tier = eggTier(st, st.next + i);
@@ -7050,7 +7080,7 @@
         NS.Game.sandbox({ ...S, mega: copy(S.mega), megaRaid: copy(S.megaRaid) }, () => {
           const next = MR?.closed() ? MR.next() : null;
           for (const z of MR ? LZ.MEGA_ZONES || [] : []) {
-            const step = MR.nextStep(z.id), ahead = next?.boss === z.id;
+            const step = MR.nextStep(z.id), ahead = !!next && (next.bosses || [next.boss]).includes(z.id);
             if (!step || !(ahead ? MR.unlocked() && MR.ready(z.id) : MR.open(z.id))) continue;
             const tier = btMegaPick[z.id] || step, week = ahead ? next.week : MR.weekKey();
             weekly.push({ kind: 'mraid', key: btMegaKey(z.id, week, tier, ahead), id: z.id, reg: z.region, foe: LZ.eliteFoe(z) ?? z.id, tier, chroma: tier === BT_CHROMA ? 2 : 0, week, ...(ahead ? { ahead, at: MR.weekEnds() } : {}), team: `zone:${z.id}` });
@@ -7072,7 +7102,7 @@
       } catch {}
     }
     list.push(...btGymList(adv));
-    try { const w = btWorldBoss(); if (w) list.push(w); } catch {}
+    try { list.push(...btWorldBoss()); } catch {}
     try { list.push(...btRaidDays()); } catch {}
     list.push(...weekly);
     try {
@@ -7142,7 +7172,7 @@
     try { return (b ? (b.kind === 'static' ? [[b.id, ST.staticLevel(f.ch, b)]] : ST.trainerTeam(f.ch, b)) : ST.gymTeam(f.ch, f.gym)) || (b || f.gym).team || []; } catch { return (b || f.gym).team || []; }
   };
   const btDaily = (f) => f.kind === 'bloc' || f.kind === 'candy';
-  const btCan = (f, m) => { try { return f.kind === 'raid' || f.kind === 'wb' || (btDaily(f) ? !!(f.kind === 'bloc' ? NS.BlocBoss : NS.CandyRun).allowed(m) : NS.Game.can(m, btZone(f) ? 'zone' : 'region', btZone(f) ? f.id : f.reg) == null); } catch { return false; } };
+  const btCan = (f, m) => { try { return f.kind === 'raid' || (f.kind === 'wb' ? !NS.Game.isArceus(m.id) : btDaily(f) ? !!(f.kind === 'bloc' ? NS.BlocBoss : NS.CandyRun).allowed(m) : NS.Game.can(m, btZone(f) ? 'zone' : 'region', btZone(f) ? f.id : f.reg) == null); } catch { return false; } };
   const btSize = (f) => (f.kind === 'bloc' ? NS.CONFIG.BLOC_BOSS?.TEAM : f.kind === 'candy' ? NS.CONFIG.CANDY_RUN?.TEAM : 0) || NS.CONFIG.TEAM_SIZE || 6;
   function btFits(f, uids, box = null) {
     const G = NS.Game, check = () => (btElite(f) || f.kind === 'league' ? G.eliteTeam(uids).length === uids.length
@@ -10164,22 +10194,26 @@
     return { now, best: top, pool: pool.length, at: Date.now(), sky: f.sky || null };
   }
   function btWorldBoss() {
-    const WB = NS.WorldBoss, C = NS.CONFIG.WORLDBOSS, S = NS.Game.S;
-    if (!WB?.state || !C || !WB.open()) return null;
-    const st = WB.state();
-    if (st.phase === 'capture') {
+    const WB = NS.WorldBoss, C = NS.CONFIG.WORLDBOSS, S = NS.Game.S, list = [];
+    if (!WB?.state || !C || !WB.open()) return list;
+    const st = WB.state(), s2 = WB.second(), two = s2?.phase === 'shield' ? s2 : null, barred = !!two && !!WB.barred(two);
+    if (st.phase === 'capture' && WB.catchable(st)) {
       const z = NS.LegendZones.get(493);
-      return z?.wb && WB.catchable(st) ? { kind: 'wbz', key: `wbz:${st.n}`, id: z.id, reg: z.region, foe: zoneFoe(z) ?? z.id, team: `zone:${z.id}`, st } : null;
+      if (z?.wb) list.push({ kind: 'wbz', key: `wbz:${st.n}`, id: z.id, reg: z.region, foe: zoneFoe(z) ?? z.id, team: `zone:${z.id}`, st, locks: barred });
     }
-    if (st.phase !== 'shield') return null;
-    const wb = S.wb || {}, today = wb.ed === st.n && wb.day === st.day;
-    return { kind: 'wb', key: `wb:${st.n}:${st.day}`, team: 'wb', st, left: Math.max(0, C.PER_DAY - (today ? +wb.n || 0 : 0)), used: today ? Object.keys(wb.used || {}) : [] };
+    const on = st.phase === 'shield' ? st : barred ? null : two;
+    if (on) {
+      const wb = wbRecord(on), today = wb.ed === on.n && wb.day === on.day;
+      list.push({ kind: 'wb', key: `wb:${on.n}:${on.day}${on.two ? `:${on.type}` : ''}`, team: 'wb', st: on, left: Math.max(0, C.PER_DAY - (today ? +wb.n || 0 : 0)), used: today ? Object.keys(wb.used || {}) : [] });
+    }
+    return list;
   }
+  const wbRecord = (st) => (st.two ? NS.Game.S.wb?.s2 : NS.Game.S.wb) || {};
   async function btWbSearch(f) {
-    const G = NS.Game, WB = NS.WorldBoss, C = NS.CONFIG.WORLDBOSS, S = G.S, boost = f.st.boost || 1, used = new Set(f.used);
-    const box = (S.mons || []).filter((m) => m && !used.has(m.uid)), pw = new Map(box.map((m) => [m.uid, +WB.power(m) || 0]));
-    const sorted = [...box].sort((a, b) => pw.get(b.uid) - pw.get(a.uid));
-    const dmg = (t) => (t.length ? WB.plan(t, boost, 0.5).dmg : 0), sum = (ts) => ts.reduce((s, t) => s + dmg(t), 0);
+    const G = NS.Game, WB = NS.WorldBoss, C = NS.CONFIG.WORLDBOSS, S = G.S, { st } = f, boost = st.boost || 1, used = new Set(f.used);
+    const box = (S.mons || []).filter((m) => m && !used.has(m.uid) && !G.isArceus(m.id)), pw = new Map(box.map((m) => [m.uid, +WB.power(m) || 0]));
+    const hit = new Map(box.map((m) => [m.uid, pw.get(m.uid) * WB.typeMul(m, st)])), sorted = [...box].sort((a, b) => hit.get(b.uid) - hit.get(a.uid));
+    const deal = (t, roll) => WB.plan(t, boost, roll, st).dmg, dmg = (t) => (t.length ? deal(t, 0.5) : 0), sum = (ts) => ts.reduce((s, t) => s + dmg(t), 0);
     const ok = (t) => t.every((m, i) => t.slice(0, i).every((x) => G.beingOf(x) !== G.beingOf(m) && !G.teamApart(m, x)));
     const gamePick = (skip) => {
       const beings = new Set(), team = [];
@@ -10194,9 +10228,14 @@
     const game = [], taken = new Set();
     for (let k = 0; k < f.left; k++) { const t = gamePick(taken); if (!t.length) break; t.forEach((m) => taken.add(m.uid)); game.push(t); }
     if (!game.length) return { none: true, at: Date.now() };
-    const plan = game.map((t) => [...t]);
+    const plan = game.map((t) => [...t]), kin = new Map();
+    const spare = st.two ? box.filter((m) => !taken.has(m.uid)).sort((a, b) => pw.get(b.uid) - pw.get(a.uid)).filter((m) => { const b = G.beingOf(m), k = kin.get(b) || 0; kin.set(b, k + 1); return k < f.left; }).slice(0, C.TEAM * f.left) : [];
     for (let pass = 0; pass < 50; pass++) {
       let moved = false;
+      for (let i = 0; i < plan.length; i++) for (let a = 0; a < plan[i].length; a++) for (let b = 0; b < spare.length; b++) {
+        const t = plan[i].map((m, x) => (x === a ? spare[b] : m));
+        if (ok(t) && dmg(t) > dmg(plan[i])) { spare[b] = plan[i][a]; plan[i] = t; moved = true; }
+      }
       for (let i = 0; i < plan.length; i++) for (let j = i + 1; j < plan.length; j++) for (let a = 0; a < plan[i].length; a++) for (let b = 0; b < plan[j].length; b++) {
         const ti = plan[i].map((m, x) => (x === a ? plan[j][b] : m)), tj = plan[j].map((m, x) => (x === b ? plan[i][a] : m));
         if (ok(ti) && ok(tj) && dmg(ti) + dmg(tj) > dmg(plan[i]) + dmg(plan[j])) { plan[i] = ti; plan[j] = tj; moved = true; }
@@ -10204,9 +10243,10 @@
       if (!moved) break;
     }
     plan.sort((a, b) => dmg(b) - dmg(a));
-    const held = (S.eventTeams?.wb || []).map((u) => G.getMon(u)).filter(Boolean);
-    const keeps = S.wb?.pick === `${f.st.n}:${f.st.day}` && held.length > 0 && !held.some((m) => used.has(m.uid));
-    const row = (t) => ({ uids: t.map((m) => m.uid), dmg: dmg(t), lo: WB.plan(t, boost, 0).dmg, hi: WB.plan(t, boost, 1).dmg, s: Math.round(WB.duration(t)) });
+    const wb = wbRecord(st), list = S.eventTeams?.wb || [], held = list.map((u) => G.getMon(u)).filter(Boolean);
+    const keeps = wb.pick === `${st.n}:${st.day}` && held.length > 0 && held.length === list.length && !held.some((m) => used.has(m.uid) || G.isArceus(m.id))
+      && !(st.types && wb.auto && wb.auto[0] !== st.type && wb.auto[1] === list.join());
+    const row = (t) => ({ uids: t.map((m) => m.uid), dmg: dmg(t), lo: deal(t, 0), hi: deal(t, 1), s: Math.round(WB.duration(t)) });
     return { now: { ...row(keeps ? held : game[0]), game: !keeps }, best: row(plan[0]), later: plan.slice(1).map(row), total: sum(plan), gameTotal: sum(game), at: Date.now() };
   }
   const btBusy = (f) => {
@@ -10313,7 +10353,7 @@
     const list = btOnRun(f) ? btMainTeam(f.reg) : G.eventTeam(f.team);
     if (btOnRun(f)) mainNote(f.reg, uids, key);
     list.splice(0, list.length, ...uids);
-    if (f.kind === 'wb') (G.S.wb ||= {}).pick = `${f.st.n}:${f.st.day}`;
+    if (f.kind === 'wb') { const wb = (G.S.wb ||= {}); (f.st.two ? (wb.s2 ||= {}) : wb).pick = `${f.st.n}:${f.st.day}`; }
     const set = cuts ? banApply(cuts) : [];
     G.save();
     banTold(set);
@@ -15011,7 +15051,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
     return at({ id, shiny: star, star, ends: castEnds(z.elite ? 'elite' : zone.wb ? 'wbz' : 'zone', null, z.id, id) });
   }
   function castEnds(kind, date, id, foe) {
-    const { LegendZones: LZ, MegaRaid: MR, Raids: RD, Tower: TW, WorldBoss: WB } = NS, wb = kind === 'wbz' ? WB.state() : null, forms = kind === 'zone' && LZ.get(id)?.forms;
+    const { LegendZones: LZ, MegaRaid: MR, Raids: RD, Tower: TW, WorldBoss: WB } = NS, wb = kind !== 'raid' && LZ.get(id)?.wb ? WB.state() : null, forms = kind === 'zone' && LZ.get(id)?.forms;
     if (kind === 'raid') return date === RD.dateKey() ? RD.nextDay() : Infinity;
     if (forms) return foe === forms[0] ? Infinity : TW.weekEnds();
     return kind === 'mraid' ? MR.weekEnds() : wb?.phase === 'capture' ? wb.captureEnd : Infinity;
@@ -15236,7 +15276,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
       if (h.choices?.length > 1) notes.push(h.k === 'egg' ? t.howRandom(h.choices.length) : t.howChoice(h.choices.length));
       else if (h.once || h.trade) notes.push(t.howOnce);
       if (h.normalOnly) notes.push(t.howNormalOnly);
-      if (h.starter?.length) notes.push(t.howStarter(h.starter.map(rawName).join(' / ')));
+      if (h.starter?.length) notes.push(t.howStarter(h.starter.map((id) => rawName(id)).join(' / ')));
       if (h.badge && h.k !== 'drop') notes.push(t.howAfter(tr(h.badge)));
       if (h.gone) notes.push(t.howGone);
       else if (h.done) notes.push(t.howDone);
@@ -15252,7 +15292,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
       case 'gift': return t.howGift(at());
       case 'egg': return t.howEgg(at());
       case 'fossil': return t.howFossil(itemName(h.item), at());
-      case 'drop': return t.howDrop(at(), [h.e.badge && t.howAfter(tr(h.e.badge)), h.e.eggs && t.howEggs(h.e.eggs), h.e.team && t.howTeam(h.e.team.map(rawName).join(' / ')), h.e.skies?.map((k) => cond(k).name).join(' / ')].filter(Boolean).join(' · '), lootEggShiny(h.once, h.e));
+      case 'drop': return t.howDrop(at(), [h.e.badge && t.howAfter(tr(h.e.badge)), h.e.eggs && t.howEggs(h.e.eggs), h.e.team && t.howTeam(h.e.team.map((id) => rawName(id)).join(' / ')), h.e.skies?.map((k) => cond(k).name).join(' / ')].filter(Boolean).join(' · '), lootEggShiny(h.once, h.e));
       case 'trade': return t.howTrade(tr(h.place), rawName(h.give));
       case 'casino': return t.howCasino(tr(h.name), h.price);
       case 'lays': return t.howLays(rawName(h.from));
@@ -16605,6 +16645,7 @@ ${prizes}`;
     const t = T(), LZ = NS.LegendZones, ST = NS.STORY, r = btRes[f.key], job = btJob?.key === f.key ? btJob : null;
     const tierText = (x) => (x === BT_CHROMA ? t.btChroma(cxPct()) : x === BT_MCAP ? t.btMcap(cxPct()) : t.btTier(BT_ROMAN[x - 1] || x));
     const tier = () => tierText(f.tier);
+    const typeOf = (k) => { const n = esc(t.typeNames[k] || k); let b = ''; try { b = (NS.UI.typeBadge(k, true) || '').replace(/ data-type="[^"]*"/, ''); } catch {} return b ? `<span class="cc-bttype" title="${n}">${b}</span>` : n; };
     let icon = null, name = '', sub = '', stay = '', img = '', imgTip = '', badge = '', shiny = false;
     if (f.kind === 'wbz') {
       icon = 493; name = nameOf(493);
@@ -16634,8 +16675,7 @@ ${prizes}`;
       sub = f.day ? [t.btBloc, taste(), f.played ? t.btPlayed : f.runs ? t.btRunsToday(f.runs, f.per) : ''].filter(Boolean).join(' · ') : '';
     } else if (f.kind === 'candy') {
       img = itemSrc('rare-candy'); name = esc(t.btCandy);
-      const type = () => { const n = esc(t.typeNames[f.day.type] || f.day.type); let b = ''; try { b = (NS.UI.typeBadge(f.day.type, true) || '').replace(/ data-type="[^"]*"/, ''); } catch {} return b ? `<span class="cc-bttype" title="${n}">${b}</span>` : n; };
-      sub = [f.day ? t.btCandySub(type(), f.best) : '', f.played ? t.btPlayed : f.runs ? t.btRunsToday(f.runs, f.per) : ''].filter(Boolean).join(' · ');
+      sub = [f.day ? t.btCandySub(typeOf(f.day.type), f.best) : '', f.played ? t.btPlayed : f.runs ? t.btRunsToday(f.runs, f.per) : ''].filter(Boolean).join(' · ');
     } else if (f.kind === 'tower') {
       img = BT_TOWER_PIC; name = esc(t.btTower);
       sub = [f.best ? t.btTowerBest(f.best) : t.btTowerNone, f.floor ? t.btTowerAt(f.floor) : ''].filter(Boolean).join(' · ');
@@ -16648,7 +16688,8 @@ ${prizes}`;
     } else if (f.kind === 'wb') {
       const st = f.st, C = NS.CONFIG.WORLDBOSS;
       icon = 493; name = nameOf(493);
-      sub = [t.btWbDay(st.day + 1, C.SHIELD_DAYS), st.boost > 1 ? t.btWbBoost(st.boost) : '', t.btWbLeft(f.left)].filter(Boolean).join(' · ');
+      sub = (st.two ? [t.btWbTwo, typeOf(st.type) + (st.types ? ` ${t.btWbBar(st.bars - st.barsLeft + 1, st.bars)}` : ''), t.btWbLeft(f.left), t.btWbHit(ugHM(st.shieldEnd - gameNow()))]
+        : [t.btWbDay(st.day + 1, C.SHIELD_DAYS), st.boost > 1 ? t.btWbBoost(st.boost) : '', t.btWbLeft(f.left)]).filter(Boolean).join(' · ');
     } else {
       const st = f.boss || f.gym;
       img = btTrainerSrc(st); imgTip = img ? tr(st.leader || st.trainer || st.name || '') : '';
@@ -16732,6 +16773,7 @@ ${prizes}`;
     }
     else if (btBanFight(f)) rows = btBanHTML(f);
     else if (f.kind === 'tower') { const ban = btTowerBanHTML(f, null); rows = ban.rows; body = ban.notes; }
+    if (f.locks) body = `<div class="cc-btc">${t.btWbLocks}</div>${body}`;
     if (back && !job && !rows.includes(back)) rows += btBackRow(was.team, back);
     folds = castRowHTML(f, job ? null : r) + folds;
     if (f.kind === 'gym') rows = btLineHTML(t.btFoeTeam, f.next ? `<span class="cc-btl">${esc(t.btCap(f.cap))}</span>` : '', `<span class="cc-ugsp">${btGymTeam(f).map(([id, lv]) => `<span class="cc-pic" title="${esc(`${rawName(id)} Lv.${lv}`)}">${spr(id, 44, 42)}<i class="cc-lvb">${lv}</i></span>`).join('')}</span>`) + rows;
@@ -16816,6 +16858,7 @@ ${prizes}`;
       if (!st.next || !(S.wb?.live || S.seen?.[493] || S.dex?.[493])) return '';
       sub = t.btWbSoon(weekdayAt(st.next));
     } else if (st.phase === 'capture' && !caught) sub = t.btWbCap(ugHM(st.captureEnd - gameNow()));
+    else if (st.phase === 'capture' && st.second?.fallAt) sub = t.btWbElite(ugHM(st.captureEnd - gameNow()));
     else if (!st.next) return '';
     else sub = (caught ? t.btWbCaught : st.phase === 'gone' ? t.btWbGone : t.btWbOver)(weekdayAt(st.next));
     return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${spr(493, 44, 42)}</span><span class="cc-btname"><b>${nameOf(493)}</b><small>${esc(sub)}</small></span></div></div>`;
@@ -17016,7 +17059,7 @@ ${prizes}`;
 
     const inc = v.incubator.map((e) => {
       const pill = e.shiny === true ? shinyPill : e.shiny === false ? '' : `<span class="cc-pill">${t.eggPending}</span>`;
-      const line = `${e.k === null ? '' : `#${e.k} · `}${e.ready ? `<span class="cc-okc">${t.eggReady}</span>` : hm(e.left)}`;
+      const line = `${e.k === null ? '' : `#${e.k} · `}${e.twinOf == null ? '' : `${t.eggTwin(e.twinOf)} · `}${e.ready ? `<span class="cc-okc">${t.eggReady}</span>` : hm(e.left)}`;
       return `<li class="cc-qi cc-ri"><span class="cc-sp">${spr(e.id, 44, 42, e.shiny === true)}</span><span class="cc-qn"><b>${nameOf(e.id)}</b><small>${line}</small></span>${pill}<div class="cc-bar"><i style="width:${e.pct}%"></i></div></li>`;
     }).join('');
     const hatched = v.hatched ? t.eggHatched(num(v.hatched)) : '', help = helpBtn('eggs');
@@ -17034,7 +17077,7 @@ ${prizes}`;
     }
     if (v.later.length) {
       const cells = v.later.map((e) => {
-        const tip = `#${e.k} · ${rawName(e.species)} · ${t.eggFrom(rawName(e.parent))}${e.tier >= 0 ? ` · ${t.eggTierTips[e.tier]}` : ''}`;
+        const tip = `#${e.k} · ${rawName(e.species)} · ${t.eggFrom(rawName(e.parent))}${e.twinOf == null ? '' : ` · ${t.eggTwin(e.twinOf)}`}${e.tier >= 0 ? ` · ${t.eggTierTips[e.tier]}` : ''}`;
         return `<span class="cc-cell cc-eggcell${e.shiny ? ' cc-eggshiny' : ''}" title="${esc(tip)}">${spr(e.species, 40, 36, !!e.shiny)}${
           e.tier >= 0 ? `<i class="cc-eggmark cc-et${e.tier}"></i>` : ''}<small>#${e.k}</small></span>`;
       }).join('');

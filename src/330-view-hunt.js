@@ -40,7 +40,7 @@
       if (h.choices?.length > 1) notes.push(h.k === 'egg' ? t.howRandom(h.choices.length) : t.howChoice(h.choices.length));
       else if (h.once || h.trade) notes.push(t.howOnce);
       if (h.normalOnly) notes.push(t.howNormalOnly);
-      if (h.starter?.length) notes.push(t.howStarter(h.starter.map(rawName).join(' / ')));
+      if (h.starter?.length) notes.push(t.howStarter(h.starter.map((id) => rawName(id)).join(' / ')));
       if (h.badge && h.k !== 'drop') notes.push(t.howAfter(tr(h.badge)));
       if (h.gone) notes.push(t.howGone);
       else if (h.done) notes.push(t.howDone);
@@ -56,7 +56,7 @@
       case 'gift': return t.howGift(at());
       case 'egg': return t.howEgg(at());
       case 'fossil': return t.howFossil(itemName(h.item), at());
-      case 'drop': return t.howDrop(at(), [h.e.badge && t.howAfter(tr(h.e.badge)), h.e.eggs && t.howEggs(h.e.eggs), h.e.team && t.howTeam(h.e.team.map(rawName).join(' / ')), h.e.skies?.map((k) => cond(k).name).join(' / ')].filter(Boolean).join(' · '), lootEggShiny(h.once, h.e));
+      case 'drop': return t.howDrop(at(), [h.e.badge && t.howAfter(tr(h.e.badge)), h.e.eggs && t.howEggs(h.e.eggs), h.e.team && t.howTeam(h.e.team.map((id) => rawName(id)).join(' / ')), h.e.skies?.map((k) => cond(k).name).join(' / ')].filter(Boolean).join(' · '), lootEggShiny(h.once, h.e));
       case 'trade': return t.howTrade(tr(h.place), rawName(h.give));
       case 'casino': return t.howCasino(tr(h.name), h.price);
       case 'lays': return t.howLays(rawName(h.from));

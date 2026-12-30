@@ -60,11 +60,12 @@
     return at({ id, shiny: star, star, ends: castEnds(z.elite ? 'elite' : zone.wb ? 'wbz' : 'zone', null, z.id, id) });
   }
   // When the game shuts a fight by itself, by the kind its card has (Infinity: never): a raid with its day, one of a day
-  // gone by staying as it is; a Legendary Mega Raid with its own day; Arceus with its capture; a zone of forms (Deoxys's)
-  // with its week, as the game then draws another of those yet to be caught, the first one alone staying until it is. The
-  // game goes by the moment one comes in, not by that of the steps played, but for a Legendary Mega Raid (castAt)
+  // gone by staying as it is; a Legendary Mega Raid with its own day; Arceus, its Elite tiers and its shiny too (since
+  // v0.6.40), with its capture; a zone of forms (Deoxys's) with its week, as the game then draws another of those yet to
+  // be caught, the first one alone staying until it is. The game goes by the moment one comes in, not by that of the
+  // steps played, but for a Legendary Mega Raid (castAt)
   function castEnds(kind, date, id, foe) {
-    const { LegendZones: LZ, MegaRaid: MR, Raids: RD, Tower: TW, WorldBoss: WB } = NS, wb = kind === 'wbz' ? WB.state() : null, forms = kind === 'zone' && LZ.get(id)?.forms;
+    const { LegendZones: LZ, MegaRaid: MR, Raids: RD, Tower: TW, WorldBoss: WB } = NS, wb = kind !== 'raid' && LZ.get(id)?.wb ? WB.state() : null, forms = kind === 'zone' && LZ.get(id)?.forms;
     if (kind === 'raid') return date === RD.dateKey() ? RD.nextDay() : Infinity;
     if (forms) return foe === forms[0] ? Infinity : TW.weekEnds();
     return kind === 'mraid' ? MR.weekEnds() : wb?.phase === 'capture' ? wb.captureEnd : Infinity;

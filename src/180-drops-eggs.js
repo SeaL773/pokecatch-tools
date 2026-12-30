@@ -181,6 +181,19 @@
   function eggLayers(s, mons) {
     try { return mons.length ? NS.Game.sandbox({ ...s, mega: s.mega && JSON.parse(JSON.stringify(s.mega)) }, () => mons.filter((m) => NS.Game.canLay(m))) : []; } catch { return []; }
   }
+  // What the daycare's supports (v0.6.40) do to the eggs laid with them in place, asked of the game in its sandbox:
+  // boost, what a shiny breeding Ditto multiplies an egg's shiny chance by (its egg keeps it: sd); twin, the percent of
+  // eggs that hold a second one
+  function eggSupports(s) {
+    const G = NS.Game;
+    if (typeof G.penSupports !== 'function') return { boost: 1, twin: 0 };
+    try {
+      return G.sandbox({ ...s }, () => {
+        const hatch = G.penSupports().find((x) => G.supportKey(x.mon.id) === 'hatch');
+        return { boost: (G.pensionDitto()?.shiny && +G.support('eggs')) || 1, twin: hatch ? +G.twinRate(G.supportRank(hatch.mon)) || 0 : 0 };
+      });
+    } catch { return { boost: 1, twin: 0 }; }
+  }
 
   function eggRead() {
     let s;
@@ -192,9 +205,10 @@
     const regions = NS.STORY?.REGIONS || [];
     const ranges = ['kanto', ...eggArr(s.travel?.to), s.link?.to].filter((k) => typeof k === 'string')
       .map((k) => regions.find((r) => r.key === k)?.dex).filter((d) => Array.isArray(d) && d.length === 2);
-    const mons = eggArr(p.mons).map((x) => x && x.mon).filter((m) => m && typeof m === 'object' && eggIsId(m.id));
+    // The supports sit in the same list as the guests (sup) and lay nothing
+    const mons = eggArr(p.mons).map((x) => x && !x.sup && x.mon).filter((m) => m && typeof m === 'object' && eggIsId(m.id));
     // Gift eggs waiting for room in the incubator take the next numbers: the game places them before the daycare lays
-    const gifts = eggArr(p.wait).length, R = eggRates();
+    const gifts = eggArr(p.wait).length, R = eggRates(), { boost, twin } = eggSupports(s);
     return {
       save: s,
       server: serverRolls(),
@@ -205,7 +219,9 @@
       parents: eggLayers(s, mons),
       charges: +p.bx || 0,
       rates: R,
-      tiers: [R.base, R.base * R.berry, R.parent, R.parent * R.berry],
+      boost,
+      tiers: [R.base, R.base * R.berry, R.parent, R.parent * R.berry].map((m) => m * boost),
+      twin: (k, species) => !eggArr(eggPension().ONE_ONLY).includes(species) && twin > 0 && NS.Game.fixedRoll('two', k) * 100 < twin,
       // A species counts by its national number, as the game's own check does
       isOpen: (id) => { const b = eggBase(id), n = NS.Game.DEX?.[b]?.num ?? b; return ranges.some(([a, z]) => n >= a && n <= z); },
     };
@@ -226,18 +242,29 @@
     if (k !== null && spiky && sp === spiky.egg && eggArr(spiky.parents).includes(pid) && st.roll(k, 2) < spiky.rate) sp = spiky.form;
     return sp;
   }
-  function eggWillBeShiny(st, k) {
-    const p = eggParentAt(st, k), R = st.rates;
+  // The next n eggs in the order they are numbered: { k, p (who lays it), species, twin }. One that holds a twin gives it
+  // the next number, and the next Belue charge: the same species from the same parent, out as the first one hatches
+  function eggLine(st, n) {
+    const out = [];
+    for (let k = st.next; out.length < n; k++) {
+      const p = eggParentAt(st, k), species = eggSpeciesOf(st, p.id, k);
+      out.push({ k, p, species });
+      if (st.twin(k, species)) out.push({ k: ++k, p, species, twin: true });
+    }
+    return out.slice(0, n);
+  }
+  function eggWillBeShiny(st, k, p = eggParentAt(st, k)) {
+    const R = st.rates;
     if (!p) return false;
-    return st.roll(k) < (p.shiny ? Math.max(R.parent, R.base) : R.base) * (k - st.next < st.charges ? R.berry : 1);
+    return st.roll(k) < (p.shiny ? Math.max(R.parent, R.base) : R.base) * (k - st.next < st.charges ? R.berry : 1) * st.boost;
   }
   // What egg k takes to be shiny from its own roll, whoever lays it (Egg Stargazing's tiers, st.tiers): 0 nothing, 1 a
   // Belue Berry, 2 a shiny parent, 3 both; -1 more than these
   const eggTier = (st, k) => { const r = st.roll(k); return st.tiers.findIndex((m) => r < m); };
-  const eggRateOf = (sp, bx, R = eggRates()) => Math.max(sp ? (+sp === 2 ? R.parent : R.old) : 0, R.base) * (bx ? R.berry : 1);
+  const eggRateOf = (sp, bx, R = eggRates(), sd = 1) => Math.max(sp ? (+sp === 2 ? R.parent : R.old) : 0, R.base) * (bx ? R.berry : 1) * (sd || 1);
   // The local formula for an egg already laid (the game's own fallback when it does not ask the server).
   // An egg without a number (laid before numbered eggs) rolls on a hash the game does not expose: unknown.
-  const eggFormulaShiny = (st, e) => (Number.isInteger(e.k) ? st.roll(e.k) < eggRateOf(e.sp, e.bx, st.rates) : null);
+  const eggFormulaShiny = (st, e) => (Number.isInteger(e.k) ? st.roll(e.k) < eggRateOf(e.sp, e.bx, st.rates, e.sd) : null);
   // Settled result: the server's answer (so), a fixed result, or the formula when the game rolls locally.
   // null while the server has yet to settle it (serverRolls). Since v0.6.34 an egg of a species in SHINY_LOCK (Manaphy)
   // is shiny only when that is fixed, as for the one a quest gives.
@@ -249,10 +276,18 @@
     if (st.server && Number.isInteger(e.k)) return null;
     return eggFormulaShiny(st, e);
   }
+  // The twin an egg holds (two), as the game puts it in the incubator once the egg hatches: the egg's own data under its
+  // own number and Belue charge; null without one
+  function eggTwin(e) {
+    if (!e.two || typeof e.two !== 'object') return null;
+    const { so, bx, two, ...rest } = e;
+    return { ...rest, ...two, id: e.id };
+  }
 
   // Plain data for the Eggs tab; null without a save. Shiny fields: true/false, or null when unknown (an egg the server
-  // has yet to settle). later: the EGG_LATER eggs after the next one, who lays each and what; rolled here, with what each
-  // takes to be shiny (tier: eggTier) and whether it is with the parents and Belue charges in place (shiny). A game whose
+  // has yet to settle). twinOf: the number of the egg one is the twin of. later: the EGG_LATER eggs after the next one,
+  // who lays each and what; rolled here, with what each takes to be shiny (tier: eggTier) and whether it is with the
+  // parents, supports and Belue charges in place (shiny). A game whose
   // eggs the server settles (server) gets who lays what only: no shiny forecast, no tiers. tiers: the next egg of each
   // tier, null when none within EGG_SEARCH.
   function eggView() {
@@ -262,24 +297,24 @@
     const view = {
       server: st.server, next: st.next, gifts: st.gifts, charges: eggCount(st.charges) ?? 0,
       hatched: eggCount(+st.save.stats?.hatched), noParent: !st.parents.length,
-      incubator: st.eggs.map((e) => {
-        const hatchAt = +e.hatchAt || 0, span = hatchAt - (+e.laidAt || 0), left = Math.max(0, hatchAt - now);
-        return {
-          k: Number.isInteger(e.k) ? e.k : null, id: e.id, left, ready: left <= 0,
+      incubator: st.eggs.flatMap((e) => {
+        const hatchAt = +e.hatchAt || 0, span = hatchAt - (+e.laidAt || 0), left = Math.max(0, hatchAt - now), no = (x) => (Number.isInteger(x.k) ? x.k : null), twin = eggTwin(e);
+        const egg = {
+          k: no(e), id: e.id, left, ready: left <= 0,
           pct: span > 0 ? Math.max(0, Math.min(100, Math.round((1 - left / span) * 100))) : 100,
           shiny: eggResult(st, e),
         };
+        return twin ? [egg, { ...egg, k: no(twin), shiny: eggResult(st, twin), twinOf: egg.k }] : [egg];
       }),
       nextEgg: null, later: [], tiers: st.server ? [] : st.tiers.map(() => null),
     };
-    const p0 = eggParentAt(st, st.next);
-    if (!p0) return view;
-    view.nextEgg = { k: st.next, parent: p0.id, parentShiny: !!p0.shiny, species: eggSpeciesOf(st, p0.id, st.next), shiny: st.server ? null : eggWillBeShiny(st, st.next) };
-    // The EGG_LATER eggs after the next one, counting steps, so even a huge egg number ends
-    for (let i = 1; i <= EGG_LATER; i++) {
-      const k = st.next + i, p = eggParentAt(st, k), e = { k, parent: p.id, species: eggSpeciesOf(st, p.id, k) };
-      view.later.push(st.server ? e : { ...e, tier: eggTier(st, k), shiny: eggWillBeShiny(st, k) });
-    }
+    if (!st.parents.length) return view;
+    const [first, ...later] = eggLine(st, 1 + EGG_LATER);
+    view.nextEgg = { k: first.k, parent: first.p.id, parentShiny: !!first.p.shiny, species: first.species, shiny: st.server ? null : eggWillBeShiny(st, first.k) };
+    view.later = later.map(({ k, p, species, twin }) => {
+      const e = { k, parent: p.id, species, ...(twin ? { twinOf: k - 1 } : {}) };
+      return st.server ? e : { ...e, tier: eggTier(st, k), shiny: eggWillBeShiny(st, k, p) };
+    });
     if (st.server) return view;
     // The first of each tier, in one pass ahead; counting steps, so even a huge egg number ends
     for (let i = 0, left = view.tiers.length; left && i < EGG_SEARCH; i++) {

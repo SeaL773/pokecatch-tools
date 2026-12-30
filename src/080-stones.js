@@ -413,8 +413,11 @@
     if (!b || (b.side === 'from' && S.link?.side === 'to')) return false;
     return [[b.at ?? b.until - C.BUFF_STACK * C.BUFF_MIN * 60000, b.until], b.was].some((x) => x && x[0] < from + ms && x[1] > from);
   }
+  // Whether the berry keeps the raid up through a slot that does not bring it up, after one that does. Since v0.6.40 it
+  // stays away from the slot after such a one, even one that would bring it up
+  const raidKept = (r, node, slot) => raidBoosted(slot - 1) && !raidOnAt(r, node, slot) && raidOnAt(r, node, slot - 1) && !raidKept(r, node, slot - 2);
   // Whether the raid is up at a slot, brought up by it or kept by the berry from the one before
-  const raidIn = (r, node, slot) => raidOnAt(r, node, slot) || (raidOnAt(r, node, slot - 1) && raidBoosted(slot - 1));
+  const raidIn = (r, node, slot) => (raidOnAt(r, node, slot) ? !raidKept(r, node, slot - 1) : raidKept(r, node, slot));
   // The slot the game knows the raid up at a slot by, or null
   function raidSlot(r, node, slot) {
     if (!raidIn(r, node, slot)) return null;
