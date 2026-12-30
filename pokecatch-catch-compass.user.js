@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.18
-// @builds       6.16.18 4e68b45bee
+// @version      6.16.19
+// @builds       6.16.19 4e68b45bee
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '4e68b45bee';
-  const VERSION = '6.16.18';
+  const VERSION = '6.16.19';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -650,6 +650,7 @@
       ugTeamsNone: '为每个栏位找出要派的队伍',
       ugTeamsStale: '已经过了一天，重新计算一下。', ugPlanFail: '计算失败，请重试。',
       ugOutCandy: '在糖果工厂里：这趟跑完才能派', ugOutUsed: '今天已经派过', ugOutGone: '已不在电脑里', ugOutLent: '今天不能再借',
+      ugGodUsed: '阿尔宙斯今天已派过', ugGodAway: '阿尔宙斯还没回来',
       ugLendNone: (n) => `好友能借的 ${n} 只${n > 1 ? '都' : ''}没有更好`,
       ugLendShut: { league: '打赢神奥联盟后才能借好友的', used: '好友的今天不能再借了', region: '好友的宝可梦来自你还没打赢联盟的地区，还不能借', port: '这次用的是游戏自己的模拟，算不了好友的' },
       ugNoneLeft: '今天的次数用完了。', ugNoTeam: '可派的宝可梦不足 3 只。', ugNoBay: '还没有栏位抽到下一条通道。',
@@ -803,10 +804,10 @@
         slots: '数字是到下一次中奖还要转几次。绿色表示你的钱够转到那一次。卡片底部是钱够转几次、转完共得多少币；金框是其中币最多的倍率（悬停看转到第几次就停）。',
         pachi: '中间的洞留住弹珠时会给一件道具，第几颗给什么是定好的。金框是好奖品，「…」后面是更往后的好奖品。',
         push: '游戏用固定的随机数决定接下来的奖品和掉落位置。抽到用不上的宝石时，会尽量换成同一档里能用的。你拥有的阿尔宙斯形态变了，传说宝石的属性也可能跟着变。胡地进化石另算，每计满 3300 枚从正中间掉下。',
-        ugToday: '派遣次数每天巴黎时间午夜恢复，每只宝可梦每天只能去一次。空闲栏位里是现在的队伍派出后的结果。\n金色数字是传说和至尊晶洞所在的层数。',
+        ugToday: '每天巴黎时间午夜恢复派遣次数，每只宝可梦每天只能去一次。阿尔宙斯每队限一只，所有形态共用一次，异色另算。\n空闲栏位显示现在的队伍派出后的结果。金色数字是传说和至尊晶洞所在的层数。',
         ugAhead: '每次探险掉什么，出发时由它的编号定好，和派谁、去哪条通道都无关，队伍只决定能走多深。这里按顺序列出今天剩下每一次会出的晶洞，传说和至尊晶洞标出层数。有派遣建议的，按建议的出发层，算到那支队伍能到的层数（后面几轮按各条通道的机会平均）。其余的假定能走到你到过的最深层，取晶洞最值钱的出发层；队伍实际可能走不到那么深，带回的反而少。派遣以推荐队伍的出发层为准。',
         ugFossil: '复活的化石是不是异色，由存档里的化石计数事先定好，所以能算出往后第几只是异色。',
-        ugGeode: '晶洞开出哪颗宝石，由存档里这一档已开的数量事先定好，所以能列出接下来每一颗。宝石从你拥有的宝可梦的属性里抽，抓到新属性后可能会变。金框比晶洞高一档，蓝框还会掉超级进化石。亮着的是手上的晶洞现在开就会得到的，变淡的要等再拿到晶洞。',
+        ugGeode: '每档晶洞按已开数量决定下一颗宝石。宝石的属性取自已通关地区的图鉴，还没通关时看已开放的地区。培育屋送的晶洞也算在持有量里。金框表示升档，蓝框表示还会掉超级进化石。亮着的是现在就能开的。',
         ugLog: '每次派遣走了哪几层、几点出发、带回多少晶洞，点「+N」看队伍的名字和其他东西；日期下面是这一天的合计。至尊晶洞开出的超级石算在打开的那天。较早的记录只有晶洞。',
         ugPlan: '用照搬游戏代码的模拟（不存档）为每个栏位的下一条通道找出要派的队伍，同一只宝可梦不会派两次。灰色的现在派不出去，鼠标移上去看原因。\n每一次掉什么由编号定好，所以派哪几个栏位、按什么顺序派也一起挑好了：按编号顺序派，并用「应用」设好队伍顺序和出发层，结果才准。\n还会把今天剩下的每一次都排上：一轮派完，等所有栏位都回来再派下一轮，那时每条通道都已知道，重新计算就能挑出最合适的搭配。后面几轮的通道出发时才抽，先各按一条最可能的通道留好队伍，层数按每条通道的机会估算（晶洞按宝石的碎片标价算，不按分解所得算，传说和至尊另加），强队留给能多拿的那一次。\n每队最多带 1 只好友能借的，下面写着好友的名字：还是优先用自己的，能多带回一个晶洞以上才借。点「应用」才会借，派出后它当天不能再借。',
         battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍；队伍里有向好友借的宝可梦，也算在内。传说区域、精英、超级团体战和精英联盟，自己的赢不满时还会看好友现在能借的 1 只：明显更好才用，点「应用」才会借。团体战还会从好友能借给你的宝可梦里挑最多 4 只，空位由训练家补上；借来的一开打，当天就不能再借。「应用」像在游戏里选队一样换上它，道馆和游荡神兽换的是主队伍，点「还原原来的队伍」就换回来。有了结果后，名字旁的圆箭头是重新计算。胜率上面是赢的局数和模拟的局数，下面是赢一场的用时（按现在的游戏速度；团体战是打倒首领的回合数），胜率一样时选赢得更快的；写着「差不多」的，不比现在的队伍明显更好。「当前」是游戏现在会派上场的队伍，变灰的按规则不能上。一局都赢不了时，还会写出打得最远的一队，点「怎么练」就找练哪几只能赢。天气和昼夜会影响伤害，卡片上写着胜率按哪种算，变了会提示重新计算。传说区域的天气跟着你进去时所在的章节走；没进去时，按点「计算」那一刻所在的章节算。章节的超级团体战只列出还有超级石没拿到的。传说超级团体战在游戏预告下一场后就会列出，按开放时计算；卡片上可以点选要算的阶（捕获、精英 I 到 V、✦），打过的带 ✓。还没抓到的游荡神兽也列在「传说」里：在它现在所在的章节、它带来的天气下，队伍满血时遇到它来算，路上的对战不算在内。传说区域、章节的超级团体战和阿尔宙斯的捕获战要反复打：首领的血量不随上场的数量变，每只宝可梦都要轮流出手，弱的那只只会拖慢，所以推荐的队伍可能不满 6 只。打过的图也一样，挑又稳又快的队伍：全部打通后，「开荒」列出三张适合挂机的图，进入任意一张图后也会列出那张图。传说区域、游荡神兽、精英和超级团体战还会试禁用招式（只留能让对手中毒、灼伤或麻痹的招式），明显更好、另测 120 场仍然更好才列出，胜率按那 120 场算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。对战塔会试让等阶 II 及以下的宝可梦攻击招式只用能让对手中毒或灼伤的，同样的局数平均高 1 层以上才列出；对战塔每一局按开始时的禁用打到底，所以新的一局开始前「应用禁用」，开始后就可以「还原禁用」。追捕队列换队时不设禁用。',
@@ -1058,6 +1059,7 @@
       ugTeamsNone: 'Finds the team each bay sends',
       ugTeamsStale: 'A new day began since: work it out again.', ugPlanFail: 'Could not work it out; try again.',
       ugOutCandy: 'On a Candy Factory run: can go once it ends', ugOutUsed: 'Already went today', ugOutGone: 'No longer in your PC', ugOutLent: 'Can no longer be borrowed today',
+      ugGodUsed: 'Arceus already went today', ugGodAway: 'Arceus is still away',
       ugLendNone: (n) => `Friends’ Pokémon (${n}) would bring no more`,
       ugLendShut: { league: 'Win the Sinnoh League to borrow friends’ Pokémon here', used: 'Friends’ Pokémon can no longer be borrowed today', region: 'Friends’ Pokémon are from regions whose League you have not won', port: 'Worked out by the game’s own simulation, which cannot weigh friends’ Pokémon' },
       ugNoneLeft: 'No expeditions left today.', ugNoTeam: 'Fewer than 3 Pokémon can go.', ugNoBay: 'No bay has drawn its next tunnel yet.',
@@ -1211,10 +1213,10 @@
         slots: 'Numbers are spins until each win. Green: your money lasts that long. Each card ends with the spins your money affords and the coins they pay in all; gold marks the bet that pays the most (hover for the spin to stop at).',
         pachi: 'The middle hole sometimes keeps a ball and gives an item; what each kept ball gives is fixed. Gold marks a good prize; after the “…” come good prizes further on.',
         push: 'The game uses fixed rolls for each prize and where it falls. If a gem has no use, the game picks a usable type of the same tier when it can. Which forms of Arceus you own can change the Legendary Gems to come. Alakazite counts apart and falls from the middle every 3,300 medals.',
-        ugToday: 'Expeditions refill at midnight Paris time; each Pokémon can go once a day. A free bay shows what its current team gets if sent now.\nGold numbers are the floors of Legendary and Supreme Geodes.',
+        ugToday: 'Expeditions refill at midnight Paris time. Each Pokémon can go once a day. One Arceus per team; all forms share a daily turn, with a separate turn for shinies.\nA free bay shows what its team gets if sent now. Gold numbers mark Legendary and Supreme Geode floors.',
         ugAhead: 'What an expedition brings is fixed by its number as it leaves, whoever goes and whichever tunnel; the team only decides how deep it gets. Listed in order: the geodes of each run left today, Legendary and Supreme ones by floor. A run with a team planned starts where the plan says and counts down to the floor that team gets (in a later round: on its tunnel’s odds). Any other counts as if down to your deepest floor yet, from the start whose geodes are worth the most; a team may not get that deep from there and bring less. Send from the plan’s start floor.',
         ugFossil: 'Whether a revived fossil is shiny is fixed in advance by the fossil count in your save, so the next shiny is known.',
-        ugGeode: 'Which gem a geode gives is fixed in advance by how many of that kind you have opened, so each one to come is listed. Gems are drawn from the types of the Pokémon you own, so a new type caught can change them. Gold: a tier above its geode; blue: a Mega Stone too. Bright: what the geodes you hold give now; faded: what later ones will.',
+        ugGeode: 'Each tier’s opening count fixes its next gems. Types come from the Pokédex of regions you’ve beaten, or open regions until then. Geodes from the Daycare count too. Gold: a higher tier. Blue: a Mega Stone too. Bright: what you can open now.',
         ugLog: 'The floors each expedition went, when it left and the geodes it brought back (+N shows its team’s names and the rest), with the day’s total under the date. A Mega Stone from a Supreme Geode counts on the day you open it. Older runs only have their geodes.',
         ugPlan: 'Uses a port of the game’s own simulation (nothing saved) to find the team each bay sends to its next tunnel, no Pokémon going twice. Faded ones cannot go now: hover for why.\nWhat a run brings is fixed by its number, so it also picks which bays send and in what order: send in the numbered order, with Apply setting the team order and start floor, for these results.\nIt also plans every run left today, round by round: once a round is sent, wait till every bay is back before sending the next, so every tunnel is known by then and working it out again finds the best match. The later rounds’ tunnels are drawn as the bays leave, so until then each run’s team is set for one of the likeliest, its floors an estimate over every tunnel it may draw (each geode counts by its gem’s price in shards, not what breaking it gives, with extra for legendary and Supreme ones), a strong team waiting for the run it brings the most on.\nA team may take one your friends can lend, the friend’s name under it: your own come first, and it goes only where it brings a geode more. It is borrowed only once you press Apply, and cannot be borrowed again that day once sent.',
         battle: 'Calc simulates the fight on a copy of your save and finds the best team in your PC, with a friend’s Pokémon the team has borrowed. In a legend zone, Elite, Mega Raid or Elite League your own do not win every time, it also weighs one your friends can lend now: used only where it clearly does better, and borrowed only once you press Apply. For a raid it also picks up to 4 of those your friends can lend, trainers taking the places left; once the raid starts, the borrowed are used up for the day. Apply puts it in as the game’s team picker does; for a gym or a roaming legendary, as your main team, and Put team back undoes that. Once there is a result, the round arrow beside the name works it out again. Above each chance are the runs won and played; under it, the time a win takes (at the game speed set; for a raid, the turns to bring the boss down). Of teams winning as often the faster is picked; About the same marks one not clearly better than the team you have. Now is the team the game sends in now, those its rules leave out greyed. When no team wins a run, the one that gets furthest is shown as Closest, and Train looks for which of yours to train to win. Weather and night change some damage: a card says which its chance was worked out for, and when that has changed. A legend’s zone has the weather of the chapter you go in from; until you are in it, it is worked out for the chapter you are in as you press the button. A chapter’s Mega Raid is listed until you have both its Mega Stones. The Legendary Mega Raid is listed once the game names the next one, worked out as when it opens; its card picks the step to work out (Capture, Elite I to V, ✦), those beaten ticked. The roaming legendaries still free are under Legends too: each met by a team at full health in the chapter it is in, in the weather it brings, the fights on the way there left out. Legend zones, the chapters’ Mega Raids and Arceus’s capture fight are played again and again: the boss has the same health however many come and each Pokémon takes its turn, so a much weaker one only slows the win, and the best team may be short of six. A chapter beaten already goes the same way, the surest and fastest team picked: with everything beaten, Gyms lists three to play again and again, and any other once you enter it. For legend zones, roaming legendaries, Elite and Mega Raids it also tries banning moves (keeping only those that can poison, burn or paralyse the foe) and lists the bans when they clearly help and still do on 120 other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). For the Battle Tower it tries cutting the damaging moves of Pokémon of rank II or below to those that can poison or burn, listed when the same runs go a floor higher on average; a Tower run keeps the bans its Pokémon held as it started, to its end, so Apply bans before a run starts, and once it has you can Put back. The hunt queue puts teams in without bans.',
@@ -6105,8 +6107,11 @@
     const M = NS.Mega, S = C.MEGA_STONES, got = new Set(), out = [];
     const stones = tier === 4 && !!S && !!M?.byKey && ugMegaOpen() && !!G.regionDone?.('kalos');
     const kept = G.S.under?.stoneDry;
-    let dry = !stones ? 0 : Number.isFinite(kept) ? kept : (S.KEYS || []).some((k) => M.found(k, false) || M.found(k, true)) ? 0 : from;
-    const has = (k, shiny) => got.has(`${k}:${shiny}`) || !!M.found(k, shiny);
+    if (stones) G.sandbox({ ...G.S, mega: { ...G.S.mega } }, () => {
+      for (const k of S.KEYS) for (const shiny of [false, true]) if (M.found(k, shiny)) got.add(`${k}:${shiny}`);
+    });
+    let dry = !stones ? 0 : Number.isFinite(kept) ? kept : got.size ? 0 : from;
+    const has = (k, shiny) => got.has(`${k}:${shiny}`);
     for (let i = 0; i < n; i++) {
       const roll = (s) => G.fixedRoll('geode' + tier, from + i, s);
       let q = tier;
@@ -6156,6 +6161,13 @@
       return { bay: b, slot, prog, next: redraw ? null : key };
     });
   }
+  function ugPlateForms() {
+    const S = NS.Game.S, forms = new Set(), add = (m) => { if (m && !m.shiny && NS.Game.isArceus(m.id)) forms.add(m.id); };
+    for (const m of S.mons) add(m);
+    for (const x of S.pension?.mons || []) add(x.mon);
+    for (const s of S.under?.slots || []) for (const m of s.mons || []) if (!m.lent) add(m);
+    return forms;
+  }
   function ugLootPool() {
     const G = NS.Game, L = UGC().LOOT, S = G.S, U = S.under || {};
     const regionOk = (reg) => { try { return !!NS.STORY.regionUnlocked(reg, S.adv); } catch { return false; } };
@@ -6173,8 +6185,14 @@
     const items = L.ITEMS.map((x) => ({ ...x, of: x.kind === 'item' ? (x.of || [x.id]).filter(itemOk) : x.kind === 'fossil' ? fossils : null }))
       .filter((x) => (!x.of || x.of.length) && (x.kind !== 'plate' || arceus) && (x.tier !== 4 || mega));
     const pending = new Set((Array.isArray(U.slots) ? U.slots : []).flatMap((s) => (s?.res?.loot || []).flat()).filter((x) => x?.k === 'plate').map((x) => x.type));
-    const plates = Object.keys(L.PLATES).filter((p) => !U.plates?.[p] && !G.owns(NS.FORMS?.plateForm(p)) && !pending.has(p));
+    const forms = ugPlateForms(), plates = Object.keys(L.PLATES).filter((p) => !U.plates?.[p] && !forms.has(NS.FORMS.plateForm(p)) && !pending.has(p));
     return { items, plates };
+  }
+  function ugRollPool(items, band, guard) {
+    const weight = (x) => (guard && x.g ? x.g : x.w)[band], pool = items.filter((x) => (!guard || x.guard) && weight(x) > 0);
+    const geo = pool.filter((x) => x.kind === 'geode'), total = (list) => list.reduce((s, x) => s + weight(x), 0);
+    const all = total(pool), geoAll = total(geo), plate = pool.find((x) => x.kind === 'plate');
+    return { pool, weight, all, geo, geoAll, plate: plate ? weight(plate) / all : 0 };
   }
   function ugGeodeW() {
     const U = UGC();
@@ -6191,16 +6209,21 @@
     const U = NS.Game.S.under || {}, stamp = [Math.floor(Date.now() / 60000), ADV()?.unlocked, (U.slots || []).length, Object.keys(U.plates || {}).length, ugMegaOpen()].join('|');
     if (ugCache.stamp !== stamp) ugCache = { stamp, map: new Map() };
     if (ugCache.map.has(start)) return ugCache.map.get(start);
-    const C = UGC(), L = C.LOOT, { items, plates } = ugLootPool(), W = ugGeodeW(), passes = 1 + Math.min(1, Math.max(0, ugBonus(start) - 1));
-    const sum = [0, 0, 0, 0, 0], tiers = [], geodes = [], legend = [];
+    const C = UGC(), L = C.LOOT, { items, plates } = ugLootPool(), W = ugGeodeW(), extra = Math.min(1, Math.max(0, ugBonus(start) - 1));
+    const sum = [0, 0, 0, 0, 0], tiers = [], geodes = [], legend = [], pools = [], found = Array(plates.length + 1).fill(0);
+    found[0] = 1;
     let worth = 0, best = 0;
+    const take = (p) => {
+      const got = p * (1 - found[plates.length]);
+      for (let j = plates.length; j > 0; j--) { const next = found[j - 1] * p; found[j] += next; found[j - 1] -= next; }
+      return got;
+    };
     const roll = (band, guard, count) => {
-      const pool = items.filter((x) => x.w[band] > 0 && (!guard || x.guard)), all = pool.reduce((s, x) => s + x.w[band], 0);
-      if (!all) return;
-      const geo = pool.filter((x) => x.kind === 'geode'), geoAll = geo.reduce((s, x) => s + x.w[band], 0);
-      const plate = plates.length ? pool.filter((x) => x.kind === 'plate').reduce((s, x) => s + x.w[band], 0) / all : 0;
+      const { weight, all, geo, geoAll, plate } = pools[band * 2 + +guard] ||= ugRollPool(items, band, guard);
+      let got = 0;
+      if (plate && plates.length) for (let i = 0; i < count; i++) got += take(plate) + (extra ? take(plate * extra) : 0);
       for (const x of geo) {
-        const p = count * passes * (x.w[band] / all + (geoAll ? (plate * x.w[band]) / geoAll : 0));
+        const p = weight(x) * (count * (1 + extra) / all + got / geoAll);
         sum[x.tier] += p; worth += p * (W[x.tier] || 0); if (x.tier >= 3) best += p;
       }
     };
@@ -6252,15 +6275,25 @@
     return sum;
   }
   const ugCandy = () => new Set((Array.isArray(NS.Game.S.candy?.run?.mons) ? NS.Game.S.candy.run.mons : []).map((m) => m?.src));
+  const ugGod = (m) => !!m && NS.Game.isArceus(m.id);
+  const ugDayId = (m) => ugGod(m) ? (m.shiny ? 'arceus:shiny' : 'arceus:plain') : m.uid;
+  function ugRest(st, m) {
+    if (!ugGod(m)) return null;
+    const same = (x) => ugGod(x) && !x.shiny === !m.shiny;
+    let out = false;
+    for (const s of st.slots) for (const x of s.mons || []) if (same(x)) { if (x.uid in st.used) return 'day'; out = true; }
+    if (NS.Game.S.mons.some((x) => x.uid in st.used && same(x))) return 'day';
+    return out ? 'out' : null;
+  }
   function ugPool(st, lent) {
     const G = NS.Game, out = [], themes = st.C.THEMES.map((x) => x.key);
     for (const mon of [...(G.S.mons || []), ...lent]) {
-      if (!mon?.uid || st.used[mon.uid]) continue;
+      if (!mon?.uid || st.used[mon.uid] || ugRest(st, mon)) continue;
       try { if (G.can(mon, 'region', 'sinnoh')) continue; } catch { continue; }
       let stats = {};
       try { stats = G.statsOf(mon) || {}; } catch {}
       const power = Object.values(stats).reduce((s, v) => s + (+v || 0), 0);
-      out.push({ mon, stats, power, kind: mon.lent ? 'lent' : G.beingOf(mon), fit: Object.fromEntries(themes.map((th) => [th, ugFit(mon, th)])) });
+      out.push({ mon, stats, power, dayId: ugDayId(mon), kind: mon.lent ? 'lent' : ugGod(mon) ? 'arceus' : G.beingOf(mon), fit: Object.fromEntries(themes.map((th) => [th, ugFit(mon, th)])) });
     }
     return out;
   }
@@ -6313,7 +6346,12 @@
     }
     return game;
   }
-  const ugMonKey = (m) => { let s = ''; try { s = Object.values(NS.Game.statsOf(m, true) || {}).join('/'); } catch {} return `${m.uid}:${m.id}:${m.level}:${m.rank || 0}:${s}:${(m.ban || []).join('/')}`; };
+  const ugFormKey = (m) => { let s = ''; try { s = Object.values(NS.Game.statsOf(m, true) || {}).join('/'); } catch {} return `${m.uid}:${m.id}:${m.level}:${m.rank || 0}:${s}:${(m.ban || []).join('/')}`; };
+  function ugMonKey(m) {
+    let key = ugFormKey(m);
+    if (ugGod(m)) for (const x of NS.Game.S.mons) if (x.uid !== m.uid && !x.shiny === !m.shiny && ugGod(x)) key += `+${ugFormKey(x)}`;
+    return key;
+  }
   async function ugSim(team, themeKey, start, n, job) {
     const ids = team.map(ugMonKey);
     const key = `${(job.exact ? ids : ids.sort()).join(',')}|${themeKey}|${start}|${n}`, memo = (job.memo ||= new Map());
@@ -6339,7 +6377,15 @@
     for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) for (let c = b + 1; c < list.length; c++) out.push([list[a], list[b], list[c]]);
     return out;
   }
-  const ugCanGo = (ps) => ps.filter((p) => p.mon.lent).length < 2 && ps.every((p, i) => !NS.Game.holdsOne(ps.slice(0, i).map((q) => q.mon.uid), p.mon));
+  function ugCanGo(ps) {
+    let lent = 0, gods = 0;
+    const uids = [];
+    for (const { mon } of ps) {
+      if ((mon.lent && ++lent > 1) || (ugGod(mon) && ++gods > 1) || NS.Game.holdsOne(uids, mon)) return false;
+      uids.push(mon.uid);
+    }
+    return true;
+  }
   const ugLead = (ps) => [...ps].sort((a, b) => b.power - a.power || (a.mon.uid < b.mon.uid ? -1 : 1)).map((p) => p.mon);
   async function ugTunnel(th, pool, starts, nums, job, find = true, later = 0) {
     const exact = !!job.exact, power = (p) => p.power, score = (p) => p.power * p.fit[th];
@@ -6361,7 +6407,7 @@
     };
     const look = nums.slice(0, UG_NUMS);
     const pick = async (taken, ns = look) => {
-      const left = pool.filter((p) => !taken.has(p.mon.uid)), free = left.filter((p) => !p.mon.lent);
+      const left = pool.filter((p) => !taken.has(p.dayId)), free = left.filter((p) => !p.mon.lent);
       const top = (list, f) => {
         const held = new Map(), out = [];
         for (const p of [...list].sort((a, b) => f(b) - f(a) || !!b.mon.shiny - !!a.mon.shiny)) {
@@ -6374,7 +6420,7 @@
       };
       const floor = UG_FLOOR * Math.max(0, ...free.map(power)), sum = (f) => (ps) => ps.reduce((s, p) => s + f(p), 0);
       const cands = ugField([...new Set([...top(free, power), ...top(free.filter((p) => p.power >= floor), score), ...top(left.filter((p) => p.mon.lent), score)])]);
-      const seeds = [...new Set([...found, ...played.values()])].filter((x) => x.ps.every((p) => !taken.has(p.mon.uid)) && (found.includes(x) || x.by.has(ns[0])));
+      const seeds = [...new Set([...found, ...played.values()])].filter((x) => x.ps.every((p) => !taken.has(p.dayId)) && (found.includes(x) || x.by.has(ns[0])));
       const seen = new Set(seeds), all = ugThrees(cands).filter(ugCanGo);
       const byScore = [...all].sort((a, b) => sum(score)(b) - sum(score)(a)), byPower = [...all].sort((a, b) => sum(power)(b) - sum(power)(a));
       for (let i = 0, fresh = 0, most = exact ? UG_XSEEDS[later] : UG_SEEDS; fresh < most && i < all.length; i++) {
@@ -6395,7 +6441,7 @@
         if (!won || mean(won, ns) <= mean(cur, ns) * (exact ? 1 : 1 + UG_STEP)) break;
         cur = won;
       }
-      const close = [...played.values()].filter((x) => x.ps.every((p) => !taken.has(p.mon.uid)) && ns.every((n) => x.by.has(n)))
+      const close = [...played.values()].filter((x) => x.ps.every((p) => !taken.has(p.dayId)) && ns.every((n) => x.by.has(n)))
         .sort((a, b) => mean(b, ns) - mean(a, ns)).slice(0, UG_FINAL);
       const more = nums.slice(0, 2 * UG_NUMS), most = nums.slice(0, 3 * UG_NUMS);
       for (const x of close) for (const n of more) await on(x, n);
@@ -6404,7 +6450,7 @@
       if (last.length) cur = last.sort((a, b) => mean(b, most) - mean(a, most) || mean(b, more) - mean(a, more))[0];
       if (cur && !found.includes(cur)) found.push(cur);
       const out = (x) => ({ ps: [...x.ps].sort((a, b) => b.power - a.power), at: nums.filter((n) => x.by.has(n)).map((n) => x.by.get(n)) });
-      const alts = exact && cur ? [...played.values()].filter((x) => x !== cur && x.by.has(nums[0]) && x.ps.every((p) => !taken.has(p.mon.uid))).sort((a, b) => b.by.get(nums[0]) - a.by.get(nums[0])).slice(0, UG_ALTS[later]) : [];
+      const alts = exact && cur ? [...played.values()].filter((x) => x !== cur && x.by.has(nums[0]) && x.ps.every((p) => !taken.has(p.dayId))).sort((a, b) => b.by.get(nums[0]) - a.by.get(nums[0])).slice(0, UG_ALTS[later]) : [];
       return cur && { ...out(cur), alts: alts.map(out) };
     };
     const team = async (x) => {
@@ -6445,7 +6491,7 @@
     };
     const settle = exact ? teamExact : team;
     if (!find) return { top: null, pick, team: settle };
-    const first = await pick(new Set()), second = first && await pick(new Set(first.ps.map((p) => p.mon.uid)));
+    const first = await pick(new Set()), second = first && await pick(new Set(first.ps.map((p) => p.dayId)));
     const tops = [];
     for (const x of [first, second].filter(Boolean)) tops.push(await settle(x));
     tops.sort((a, b) => b.value - a.value);
@@ -6496,7 +6542,7 @@
     let best = null;
     const walk = (i, sum) => {
       if (i === bays.length) { if (!best || sum > best.sum + 0.5) best = { sum, keep: [...keep] }; return; }
-      const uids = bays[i].top?.mons.map((m) => m.uid) || [];
+      const uids = bays[i].top?.mons.map(ugDayId) || [];
       if (uids.length && !uids.some((u) => used.has(u))) {
         uids.forEach((u) => used.add(u)); keep.push(i);
         walk(i + 1, sum + bays[i].top.value);
@@ -6509,7 +6555,7 @@
     const found = new Map();
     let left = ugPlanFinds(redo.length);
     const find = (i, by) => {
-      const key = bays[i].key, taken = new Set([...by].flatMap(([j, t]) => (j === i || !t ? [] : t.mons.map((m) => m.uid))));
+      const key = bays[i].key, taken = new Set([...by].flatMap(([j, t]) => (j === i || !t ? [] : t.mons.map(ugDayId))));
       const id = `${key}|${[...taken].sort().join(',')}`;
       if (!found.has(id)) {
         job.total = job.done + left-- * one;
@@ -6610,7 +6656,7 @@
       return searches.get(id);
     };
     const taken = (r) => {
-      const mons = runs.flatMap((x) => (x !== r && x.team ? x.team.mons : [])), gone = mons.filter((m) => m.lent), out = new Set(mons.map((m) => m.uid));
+      const mons = runs.flatMap((x) => (x !== r && x.team ? x.team.mons : [])), gone = mons.filter((m) => m.lent), out = new Set(mons.map(ugDayId));
       if (gone.length) {
         const free = new Set(lendable('sinnoh', gone).map((m) => m.uid));
         for (const { mon } of pool) if (mon.lent && !free.has(mon.uid)) out.add(mon.uid);
@@ -6724,12 +6770,12 @@
     return out;
   }
   const ugPlanOf = (st) => ugLive(st).by;
-  const lentOut = (m) => !!m?.lent && !!NS.FriendLend.lock(m);
+  const lentOut = (m) => !!m?.lent && !!NS.Game.sandbox({ ...NS.Game.S, fl: { ...NS.Game.S.fl } }, () => NS.FriendLend.lock(m));
   function ugStepOk(st, x, wait = false) {
     if (!x.mons) return false;
     const G = NS.Game, candy = wait ? new Set() : ugCandy(), mons = x.mons.map((m) => G.getMon(m.uid));
     const allowed = (m) => { try { return G.can(m, 'region', 'sinnoh') == null; } catch { return false; } };
-    return !mons.some((m) => !m || st.used[m.uid] || lentOut(m) || candy.has(m.uid) || !allowed(m)) && ugCanGo(mons.map((mon) => ({ mon })));
+    return !mons.some((m) => !m || st.used[m.uid] || ugRest(st, m) || lentOut(m) || candy.has(m.uid) || !allowed(m)) && ugCanGo(mons.map((mon) => ({ mon })));
   }
   const ugGoNow = (st, bays, live) => {
     const now = (x) => { const b = bays.find((y) => y.bay === x.bay); return !!b && !(b.slot && !b.prog?.done) && ugStepOk(st, x); };
@@ -6763,10 +6809,13 @@
     const G = NS.Game, st = ugState(), x = st && ugLive(st).by.get(bay);
     const b = x?.mons && ugBays(st).find((y) => y.bay === x.bay);
     if (!b || (b.slot && !b.prog?.done) || !ugStepOk(st, x)) return false;
-    const uids = x.mons.map((m) => m.uid);
+    const uids = x.mons.map((m) => m.uid), god = x.mons.find(ugGod);
     for (const y of ugBays(st)) {
       const team = y.bay === x.bay ? null : G.S.eventTeams?.[ugTeamKey(y.bay)];
-      if (Array.isArray(team)) for (let i = team.length - 1; i >= 0; i--) if (uids.includes(team[i])) team.splice(i, 1);
+      if (Array.isArray(team)) for (let i = team.length - 1; i >= 0; i--) {
+        const m = god && G.getMon(team[i]);
+        if (uids.includes(team[i]) || (ugGod(m) && !m.shiny === !god.shiny)) team.splice(i, 1);
+      }
     }
     const team = G.eventTeam(ugTeamKey(x.bay));
     team.splice(0, team.length, ...uids);
@@ -6899,8 +6948,8 @@
     return groups.length ? { n, out: out.length, groups } : null;
   }
   function ugBrought(s, floors, had) {
-    const G = NS.Game, sum = ugTally(Array.isArray(s.res?.loot) ? s.res.loot : [], floors), g = [...sum.geodes], p = {};
-    for (const x of sum.plates) if (had.plates[x.type] || G.owns(NS.FORMS?.plateForm(x.type))) g[x.t]++; else had.plates[x.type] = 1, p[x.type] = x.t;
+    const sum = ugTally(Array.isArray(s.res?.loot) ? s.res.loot : [], floors), g = [...sum.geodes], p = {};
+    for (const x of sum.plates) if (had.plates[x.type] || (had.forms ||= ugPlateForms()).has(NS.FORMS.plateForm(x.type))) g[x.t]++; else had.plates[x.type] = 1, p[x.type] = x.t;
     for (const x of UGC().MILESTONES || []) if (floors >= x.floor && !had.miles[x.floor]) { had.miles[x.floor] = 1; if (x.geode != null) g[x.geode]++; }
     if (!ugMegaOpen()) g[4] = 0;
     return { sum, g, p };
@@ -7059,6 +7108,14 @@
     const tiers = NS.CONFIG.ELITE?.TIERS || [];
     try {
       zoneRead(() => {
+        const WB = NS.WorldBoss, st = WB?.state?.();
+        if (st?.phase === 'capture' && st.second?.fallAt && !NS.Cloud?.hold) {
+          const z = LZ.get(493);
+          if (z?.wb && LZ.eliteShown(z) && LZ.wbNormal()) {
+            const tier = btTierOf(z), chroma = tier === BT_CHROMA ? 2 : 0, trio = WB.trio(st), foe = chroma ? LZ.chromaFoe(z) : LZ.eliteFoe(z);
+            if (tier) list.push({ kind: 'elite', key: `elite:${z.id}:${btTierKey(tier, chroma)}:${st.n}:${trio?.join('-') || foe}`, id: z.id, reg: z.region, foe, tier, chroma, ed: st.n, trio, team: `zone:${z.id}` });
+          }
+        }
         for (const z of [...LZ.ZONES, ...(LZ.ROAM_ZONES || [])]) {
           if (z.wb) continue;
           try {
@@ -7186,7 +7243,7 @@
   const btOnRun = (f) => f.kind === 'gym' || f.kind === 'roam';
   const btMainTeam = (reg) => { const G = NS.Game, S = G.S, L = S.link; return L && reg && G.sideOf(reg) !== L.side ? L.stash.team : S.team; };
   function btHeld(f) {
-    const G = NS.Game, S = G.S, has = (u) => !!G.getMon(u);
+    const G = NS.Game, S = G.S, has = (u) => { const m = G.getMon(u); return m && !G.godOut?.(m); };
     if (f.kind === 'raid') {
       return G.sandbox({ ...S, eventTeams: { ...S.eventTeams, [f.team]: [...(S.eventTeams?.[f.team] || [])] } },
         () => [...NS.Raids.mine(f.reg).slice(0, NS.CONFIG.RAID.MINE), ...NS.Raids.lentOf(f.reg)]);
@@ -7198,6 +7255,7 @@
   function btTeamNow(f) {
     const G = NS.Game, list = btHeld(f);
     if (btDaily(f) || f.kind === 'raid') return list;
+    if (f.id === 493) { const team = list.filter((u) => btCan(f, G.getMon(u))); return btElite(f) ? G.eliteTeam(team) : team; }
     return (btElite(f) || f.kind === 'league' ? G.eliteTeam(list) : list).filter((u) => btCan(f, G.getMon(u)));
   }
   function btStage(f, adv, ch = null) {
@@ -7261,7 +7319,10 @@
     if (f.kind === 'candy') return NS.CandyRun.poolOf(f.day.type).slice(0, 12).map((d) => ({ id: d.id, level: 100, boss: false }));
     if (f.kind === 'mch') return [{ id: f.foe, level: f.level || C.MAX_LEVEL, boss: true }];
     if (f.kind === 'roam') return [{ id: f.foe, level: NS.Roaming.level(), boss: true }];
-    if (btZone(f)) { const e = btElite(f) ? btFightTier(f) : 0; return [{ id: f.foe, level: e ? C.MAX_LEVEL : NS.LegendZones.get(f.id).level, boss: true, ...(e ? { rank: e, elite: e } : {}) }]; }
+    if (btZone(f)) {
+      const e = btElite(f) ? btFightTier(f) : 0, ids = f.trio?.map((type) => NS.FORMS.plateForm(type) ?? f.foe) || [f.foe];
+      return ids.map((id) => ({ id, level: e ? C.MAX_LEVEL : NS.LegendZones.get(f.id).level, boss: true, ...(e ? { rank: e, elite: e } : {}), ...(f.trio ? { trio: ids } : {}), ...(f.chroma ? { shiny: true, sb: C.ELITE.CHROMA.STAT * 100 } : {}) }));
+    }
     const seen = new Map();
     G.sandbox(JSON.parse(JSON.stringify(G.S)), () => {
       const adv = NS.Adventure.ensure();
@@ -7326,10 +7387,10 @@
     G.enterRegion(f.reg);
     Object.assign(S, { team, road: null, eventTeams: {}, teamAway: {}, legTries: {}, roam: btRoam(f, S.roam) });
     if (btElite(f)) {
-      const LZ = NS.LegendZones, rec = S.elite?.[f.id], tiers = NS.CONFIG.ELITE?.TIERS || [], top = Math.max(5, ...tiers);
-      (S.elite ||= {})[f.id] = f.kind === 'mraid'
+      const LZ = NS.LegendZones, id = f.id === 493 && !f.trio ? f.foe : f.id, rec = S.elite?.[id], tiers = NS.CONFIG.ELITE?.TIERS || [], top = Math.max(5, ...tiers);
+      (S.elite ||= {})[id] = f.kind === 'mraid'
         ? { ...rec, mc: { ...rec?.mc, caught: rec?.mc?.caught || 1 }, cx: null, r: { t: f.tier === BT_CHROMA ? top : btFightTier(f) - 1, ats: {} }, got: Object.fromEntries(tiers.map((x) => [x, LZ.eliteReward(x, f.id)])) }
-        : { ...rec, r: { t: top, ats: {} } };
+        : { ...rec, ...(f.trio ? { ed: f.ed } : {}), r: { t: top, ats: {} } };
     }
     return adv;
   }
@@ -7348,6 +7409,7 @@
           const span = btStage(f, adv, ch), nodes = adv.nodes, last = k === legs.length - 1;
           G.setDice(dice);
           f.sky ||= btSkyAt(nodes[span.to]);
+          if (adv.zone?.id === 493) adv.zone.won = true;
           let held = f.ahead ? adv.zone : null;
           if (held) adv.zone = btStandIn(held);
           adv.node = span.from;
@@ -7531,7 +7593,10 @@
     return Object.keys(out).length ? out : null;
   }
   const btAwayMons = () => { try { return NS.Game.underMons() || []; } catch { return []; } };
-  const btAwaySlot = (uid) => (NS.Game.S.under?.slots || []).find((s) => Array.isArray(s?.mons) && s.mons.some((m) => m?.uid === uid)) || null;
+  const btAwaySlot = (uid) => {
+    const G = NS.Game, m = G.getMon(uid);
+    return m ? G.godOut?.(m) || null : (G.S.under?.slots || []).find((s) => Array.isArray(s?.mons) && s.mons.some((x) => x?.uid === uid)) || null;
+  };
   const btMon = (uid) => NS.Game.getMon(uid) || btAwayMons().find((m) => m?.uid === uid) || null;
   const btLent = (f) => f.lend || btHeld(f).map((u) => NS.Game.getMon(u)).filter((m) => m?.lent);
   function lending(reg, gone = []) {
@@ -7555,6 +7620,7 @@
   }
   const lentBy = (m) => String(m?.lent?.name || '').split('#')[0];
   const btOwn = (base) => [...(base.mons || []), ...(base.under?.slots || []).flatMap((s) => (Array.isArray(s?.mons) ? s.mons : []))].filter((m) => m && !m.lent);
+  const btHome = (base) => base.under?.slots?.length ? { ...base.under, slots: [] } : base.under;
   const btParts = (m, foes) => {
     try { return foes.length === 1 ? NS.Adventure.counterParts(m, foes[0]) : { value: foes.reduce((s, x) => s + (+NS.Adventure.counterParts(m, x).value || 0), 0) / Math.max(1, foes.length) }; } catch { return {}; }
   };
@@ -7569,7 +7635,7 @@
       if (!m || uids.has(m.uid) || !btCan(f, m)) continue;
       uids.add(m.uid);
       const p = btParts(btAtTier(f, m), foes);
-      out.push({ mon: m, out: away.has(m.uid), value: +p.value || 0, dot: +p.dot || 0, para: +p.para || 0, legend: !!G.isLegend(m.id) });
+      out.push({ mon: m, out: away.has(m.uid) || !!G.godOut?.(m), value: +p.value || 0, dot: +p.dot || 0, para: +p.para || 0, legend: !!G.isLegend(m.id) });
       if (btDue()) await btYield();
     }
     return out.sort((a, b) => b.value - a.value || !!b.mon.shiny - !!a.mon.shiny);
@@ -7710,6 +7776,7 @@
       return best.team;
     };
     const quick = () => !!play.core?.(), foes = btFoes(f), outs = new Set(btAwayMons().map((m) => m?.uid));
+    for (const m of mons.values()) if (G.godOut?.(m)) outs.add(m.uid);
     const hunt = async () => {
       await btYield();
       const rest = [...new Set(starts.flat())].filter((u) => !inPool.has(u)).map((u) => mons.get(u));
@@ -7797,7 +7864,10 @@
   }
   function btTeamMons(base, mons, team) {
     const megas = NS.Mega?.byMega || {}, held = team.map((u) => { const m = { ...mons.get(u) }; delete m.hp; delete m.status; return m; }), uids = held.map((m) => m.uid);
-    return [...held, ...(base.mons || []).filter((m) => m && megas[m.id] && !uids.includes(m.uid))];
+    const keep = (m) => { if (m && !m.lent && (megas[m.id] || NS.Game.isArceus?.(m.id)) && !uids.includes(m.uid)) held.push(m); };
+    for (const m of base.mons || []) keep(m);
+    for (const s of base.under?.slots || []) for (const m of s?.mons || []) keep(m);
+    return held;
   }
   const BT_CORE_FIRST = 3, btCoreRuns = {}, btCoreOut = new Set();
   function btPlayer(f, job, base, mons = null, when = null, kept = {}) {
@@ -7806,7 +7876,7 @@
     const runsOf = (team) => { const key = team.join(); return runs.get(key) || runs.set(key, []).get(key); };
     const stateOf = (team) => {
       const held = btTeamMons(base, mons, team), uids = held.slice(0, team.length).map((m) => m.uid);
-      return JSON.stringify({ ...base, mons: held.filter((m) => !m.lent), fl: { ...base.fl, copies: Object.fromEntries(held.filter((m) => m.lent).map((m) => [m.uid, m])) }, team: uids, road: null, muted: true, teamAway: {},
+      return JSON.stringify({ ...base, under: btHome(base), mons: held.filter((m) => !m.lent), fl: { ...base.fl, copies: Object.fromEntries(held.filter((m) => m.lent).map((m) => [m.uid, m])) }, team: uids, road: null, muted: true, teamAway: {},
         ...(f.kind === 'candy' ? { eventTeams: { [f.team]: uids }, candy: { ...base.candy, run: null, played: null } } : { eventTeams: {} }) });
     };
     const off = (why) => { btCoreOut.add(f.kind); fault(`core ${f.kind}`, why); laid.arena = null; runs.clear(); };
@@ -8047,31 +8117,44 @@
     let trip = null;
     function yours(raw) { let f = trip.known.get(raw); if (!f) trip.known.set(raw, (f = fighter(raw, -1, null, new Array(trip.foes).fill(null)))); return f; }
     function typeEff(type, on) { let m = 1; for (const t of on) m *= CHART[type][t]; return m; }
-    const copied = ({ kinds, by }, cp, lv) => { const [k, atk, spa] = by[cp]; return { ...kinds[k], lv, atk, spa }; };
+    const copied = ({ kinds, by }, cp, lv) => { const [k, atk, spa, hp] = by[cp]; return { ...kinds[k], lv, atk, spa, hp }; };
     function pairOf(att, def, W, own) {
       const a = att.cp >= 0 && own.copy ? copied(own.copy, att.cp, att.lv) : att.as?.[def.id] || att, raw = Float64Array.from(a.moves, (m) => (m.tl ? 1 : typeEff(m.t, def.t)));
-      return { a, d: def, W, raw, eff: raw.map((x) => Math.min(EFF_MAX, Math.max(EFF_MIN, x))), gap: GAP ** (a.lv - def.lv), cases: new Array(36).fill(null), ail: att.ail.filter((x) => typeEff(x.t, def.t) !== 0 && !def.no[x.s]) };
+      return { a, d: def, W, raw, eff: raw.map((x) => Math.min(EFF_MAX, Math.max(EFF_MIN, x))), gap: GAP ** (a.lv - def.lv), cases: new Array(36).fill(null), ail: att.ail.filter((x) => typeEff(x.t, def.t) !== 0 && !def.no[x.s]), copied: a !== att, changing: null };
+    }
+    function boost(m, sa, sd, ha, hd) {
+      if (m.low) { const n = Math.floor(48 * ha); for (const row of m.low) if (n <= row[0]) return row[1] / m.base; }
+      if (m.share) return Math.max(1 / m.base, m.share === 1 ? ha : hd);
+      return (m.half && hd <= 0.5) || (m.foe & (1 << sd)) || (m.self & (1 << sa)) ? m.fullAtk ? 2 / WA[sa] : 2 : 1;
     }
     const damage = (p, c, i, pow) => {
       const m = p.a.moves[i];
+      if (m.variable) pow *= boost(m, c.sa, c.sd, c.ha, c.hd);
       return ((2 * p.a.lv / 5 + 2) * pow * (m.ph ? c.atk : c.spa) / (m.ph ? c.def : c.spd) / 50 + 2) * (m.tl ? 1 : m.st * p.W[m.t]) * p.eff[i] * p.gap;
     };
-    function caseOf(p, sa, sd) {
-      const { a, d } = p, L = 2 * a.lv / 5 + 2, worth = new Float64Array(a.n);
-      const c = { atk: a.atk * WA[sa], spa: a.spa * WS[sa], def: d.def * WD[sd], spd: d.spd * WP[sd], pick: a.none, worth, blows: new Array(a.moves.length).fill(null), best: null, back: null, mid: null, sure: null, least: null, top: -1 };
+    function caseOf(p, sa, sd, ha = 1, hd = 1) {
+      const { a, d } = p, L = 2 * a.lv / 5 + 2, full = ha === 1 && hd === 1;
+      const c = (!full && p.changing) || { sa, sd, ha, hd, atk: 0, spa: 0, def: 0, spd: 0, pick: 0, worth: new Float64Array(a.n), blows: new Array(a.moves.length).fill(null), best: null, back: null, mid: null, sure: null, least: null, top: -1 };
+      if (!full) {
+        c.sa = sa; c.sd = sd; c.ha = ha; c.hd = hd;
+        c.blows.fill(null); c.back = c.mid = null;
+        p.changing = c;
+      } else p.cases[sa * 6 + sd] = c;
+      c.atk = a.atk * WA[sa]; c.spa = a.spa * WS[sa]; c.def = d.def * WD[sd]; c.spd = d.spd * WP[sd]; c.pick = a.none;
       let top = 0;
       for (let i = 0; i < a.n; i++) {
-        const m = a.moves[i], v = worth[i] = (L * m.p * (m.ph ? c.atk : c.spa) / Math.max(1, m.ph ? c.def : c.spd) / 50 + 2) * (m.acc / 100 * m.st * p.W[m.t]) * p.eff[i];
+        const m = a.moves[i], k = m.variable && !m.cure ? boost(m, sa, sd, ha, hd) : 1;
+        const v = c.worth[i] = (L * m.p * k * (m.ph ? c.atk : c.spa) / Math.max(1, m.ph ? c.def : c.spd) / 50 + 2) * (m.acc / 100 * m.st * p.W[m.t]) * p.eff[i];
         if (v > top) { top = v; c.pick = i; }
       }
       if (a.n && !(top > 0)) c.pick = a.struggle;
       c.best = blowOf(p, c, c.pick);
-      return (p.cases[sa * 6 + sd] = c);
+      return c;
     }
     function blowOf(p, c, i) {
       if (c.blows[i]) return c.blows[i];
       const m = p.a.moves[i], does = damage(p, c, i, m.hp);
-      return (c.blows[i] = { m, kind: !(m.p > 0) ? 0 : p.eff[i] === 0 ? 1 : m.n ? 3 : 2, acc: m.acc, n: m.n, does, crit: does * CRIT_MULT, list: m.ps ? Float64Array.from(m.ps, (pow) => damage(p, c, i, pow)) : null, tl: m.tl, more: +!!(m.dr || m.fs || m.fire) });
+      return (c.blows[i] = { m, kind: !(m.p > 0) ? 0 : p.eff[i] === 0 ? 1 : m.n ? 3 : 2, acc: m.acc, n: m.n, does, crit: does * CRIT_MULT, list: m.ps ? Float64Array.from(m.ps, (pow) => damage(p, c, i, pow)) : null, tl: m.tl, more: +!!(m.dr || m.fs || m.fire || m.cure) });
     }
     function sureOf(p, c) {
       const M = p.a.moves, list = [];
@@ -8111,12 +8194,25 @@
     const ADDS = Array.from({ length: TEAM + 1 }, (_, n) => 10 * TEAM / (RAGE_TEAM ? Math.max(1, n) : TEAM)), FULL = 10 * RAGE;
     var S = null, power = 1, counter = 1, burst = 1, nA = 0, nF = 0, sentA = 0, sentF = 0, turn = 0, calm = 0, rage = 0, q = 0, qn = 0, over = 0, ties = 0, standing = -1, changed = 0, sorted = 0, tally = null;
     function isUp(from, to) { for (let i = from; i < to; i++) if (seats[i].hp > 0) return true; return false; }
-    function caseAt(p, x, y) { const c = p.cases[x.st * 6 + y.st]; return c !== null ? c : caseOf(p, x.st, y.st); }
+    function caseAt(p, x, y) {
+      if (p.a.varHp) {
+        const ha = p.a.varHp & 1 ? Math.min(1, x.hp / (p.copied ? p.a.hp : x.full)) : 1, hd = p.a.varHp & 2 ? y.hp / y.full : 1;
+        if (ha !== 1 || hd !== 1) {
+          const c = p.changing;
+          return c && c.sa === x.st && c.sd === y.st && c.ha === ha && c.hd === hd ? c : caseOf(p, x.st, y.st, ha, hd);
+        }
+      }
+      const c = p.cases[x.st * 6 + y.st];
+      return c !== null ? c : caseOf(p, x.st, y.st);
+    }
 
     function resist(n) { while (resists.length <= n) resists.push(Math.max(RESIST_FLOOR, RESIST_STEP ** resists.length)); return resists[n]; }
     function chance(y, s) { return y.f.er * (RESISTED[s] ? resist(y.landed) : 1); }
     function open(y, s) { return s === CONFUSED ? y.conf === 0 : !(y.st > 0 || ((s === SLEEP || s === FREEZE) && y.lock > 0)); }
-    function wake(x) { x.st = x.slept = x.lost = x.cap = 0; if (x.f.boss > 0) x.lock = LOCK_CD + 1; }
+    function wake(x) {
+      if (x.st === PARA) sorted = 0; else if (x.f.boss > 0) x.lock = LOCK_CD + 1;
+      x.st = x.slept = x.lost = x.cap = x.bit = 0;
+    }
     function inflict(y, s) {
       if (s === CONFUSED) y.conf = 2 + Math.floor(rnd() * 4);
       else { y.st = s; if (s === PARA) sorted = 0; y.lost = y.bit = y.cap = 0; if (s === SLEEP) y.slept = 1 + Math.floor(rnd() * 3); }
@@ -8158,6 +8254,7 @@
         if (was > 0 && x.hp > 0 && got > 0) x.hp += got;
       }
       if (!(y.hp > 0)) return;
+      if (m.cure && (m.foe & (1 << y.st))) wake(y);
       if (y.st === FREEZE && m.fire) wake(y);
       if (!m.fs) return;
       let s = m.fs;
@@ -8168,8 +8265,12 @@
     function attack(x, y, p, k) {
       const c = caseAt(p, x, y);
       let b = null;
-      if (c.top < 0) sureOf(p, c);
-      if (scaled(c.top, k) >= y.hp && c.top > 0) { let j = 0; while (scaled(c.least[j], k) < y.hp) j++; b = c.sure[j]; }
+      if (c === p.changing) {
+        for (const i of p.a.finish) if (p.eff[i] && scaled(Math.max(1, Math.floor(damage(p, c, i, p.a.moves[i].lo) * 0.85)), k) >= y.hp) { b = blowOf(p, c, i); break; }
+      } else {
+        if (c.top < 0) sureOf(p, c);
+        if (scaled(c.top, k) >= y.hp && c.top > 0) { let j = 0; while (scaled(c.least[j], k) < y.hp) j++; b = c.sure[j]; }
+      }
       if (b === null) {
         b = c.best;
         const s = p.ail.length ? ailOf(p, y) : null;
@@ -8213,7 +8314,7 @@
     }
     function strike(x, y, b, k) {
       const n = roll(b, x, y, k);
-      if (n > 0) { calm = 0; hurt(y, n); }
+      if (n > 0) { calm = 0; hurt(y, n); if (b.m.cure && y.hp > 0 && (b.m.foe & (1 << y.st))) wake(y); }
     }
     function strikeBack() {
       let x = null;
@@ -8230,7 +8331,11 @@
         return;
       }
       const own = x.f.burst, all = own < 0 ? bestOn(x, n) : -1;
-      for (let j = 0; j < n; j++) { const y = field[j], p = met(y, x).from, c = caseAt(p, x, y); strike(x, y, own < 0 ? blowOf(p, c, all) : p.raw[own] !== 0 ? blowOf(p, c, own) : c.best, burst); }
+      for (let j = 0; j < n; j++) {
+        const y = field[j], p = met(y, x).from, c = caseAt(p, x, y);
+        const i = own < 0 && j && (x.f.raw.varHp & 2 || x.f.raw.cures) ? bestOn(x, n) : all;
+        strike(x, y, own < 0 ? blowOf(p, c, i) : p.raw[own] !== 0 ? blowOf(p, c, own) : c.best, burst);
+      }
       rage = 0;
       for (let j = 0; j < n; j++) down(field[j]);
     }
@@ -8330,7 +8435,8 @@
       for (let i = 0; i < sentF; i++) {
         const z = inF[i];
         if (z === null || !(z.hp > 0)) continue;
-        const p = met(x, z).to, c = caseAt(p, x, z), m = c.best.m, v = Math.max(0, m.p) * (m.tl ? 1 : p.eff[c.pick]) / Math.max(1, z.hp) * (0.95 + rnd() * 0.1);
+        const p = met(x, z).to, c = caseAt(p, x, z), m = c.best.m, k = m.variable ? boost(m, x.st, z.st, x.hp / x.full, z.hp / z.full) : 1;
+        const v = Math.max(0, m.p) * k * (m.tl ? 1 : p.eff[c.pick]) / Math.max(1, z.hp) * (0.95 + rnd() * 0.1);
         if (y === null || v > top) { top = v; y = z; }
       }
       return y;
@@ -8506,9 +8612,12 @@
   function btFighter(m, foes = [], zone = null, dittos = null) {
     const G = NS.Game, C = NS.CONFIG, ST = NS.STATUS, MV = NS.MOVES, types = Object.keys(NS.TYPE_CHART), own = G.DEX[m.id].types, s = G.statsOf(m), lv = G.lvl(m), DITTO = 132;
     const code = (x) => { const i = BT_STATUS.indexOf(x); if (i < 1) throw new Error(`status ${x}`); return i; };
+    const mask = (list) => list ? list.reduce((n, x) => n | (1 << code(x)), 0) : 0;
     const move = (key, on, tl = false) => {
       const mv = MV[key], hits = tl ? null : C.MULTI_HIT[key], fx = tl ? null : ST.MOVES[key], p = G.movePower(key, on);
+      const hp = C.POWER_HP[key], when = C.POWER_IF[key];
       return { t: types.indexOf(mv.type), ph: mv.cat === 'phys', p, acc: G.moveAcc(key, on), st: own.includes(mv.type) ? 1.5 : 1, lo: G.minPower(key), hp: hits == null ? p : mv.power || 0, n: hits == null ? 0 : hits === '2-5' ? -1 : Array.isArray(hits) ? hits.length : hits, ps: Array.isArray(hits) ? [...hits] : null,
+        variable: !!(hp || when), low: hp?.low, base: hp ? G.movePower(key) : 0, share: !hp || hp.low ? 0 : hp.foe ? 2 : 1, half: !!when?.half, foe: mask(when?.foe), self: mask(when?.self), fullAtk: !!when?.fullAtk, cure: !!when?.cure,
         dr: C.DRAIN[key] || 0, fs: fx ? code(fx[0]) : 0, fc: fx ? Math.min(fx[1], ST.capOf(key)) : 0, fire: mv.type === 'fire', tl };
     };
     const moves = [], ail = [], known = new Set(), add = (x) => moves.push(x) - 1, extra = (key) => (key && MV[key] ? add(move(key, m)) : -1);
@@ -8518,9 +8627,13 @@
       if (!(G.movePower(key) > 0) && ST.MOVES[key]) ail.unshift({ t: types.indexOf(MV[key].type), s: code(ST.MOVES[key][0]), c: Math.min(MV[key].acc || ST.MOVES[key][1], ST.capOf(key)) });
     }
     const n = moves.length, struggle = add(move('struggle', undefined, true)), last = n ? null : G.bestMoveAgainst(m, []);
-    const none = last ? add({ ...move(last.key, m), p: last.power, acc: last.acc }) : struggle, burst = extra(zone?.burst), counter = extra(zone?.counter);
+    const typed = zone?.wb && `${zone.burst}-${own[0]}`;
+    const none = last ? add({ ...move(last.key, m), p: last.power, acc: last.acc }) : struggle, burst = extra(typed && MV[typed] ? typed : zone?.burst), counter = extra(zone?.counter);
+    const varHp = moves.reduce((v, x) => v | x.share | (x.half ? 2 : x.low ? 1 : 0), 0);
+    const finish = varHp ? Array.from({ length: n }, (_, i) => i).sort((i, j) => moves[j].acc - moves[i].acc || moves[j].p - moves[i].p) : null;
     return {
       id: m.id, lv, hp: G.maxHp(m), atk: s.atk, def: s.def, spa: s.spa, spd: s.spd, spe: s.spe, t: own.map((x) => types.indexOf(x)), moves, n, struggle, none, burst, counter, ail, no: BT_STATUS.map((x, i) => i > 0 && i < 6 && !ST.canGet({ id: m.id }, x)),
+      varHp, finish, cures: moves.some((x) => x.cure),
       self: Math.max(1, Math.floor((2 * lv / 5 + 2) * 40 * s.atk / s.def / 50 + 2)), boss: m.rageMax != null, er: m.elite ? C.ELITE.RESIST[m.elite] ?? 1 : 1, hurt: m.elite ? C.ELITE.HURT[m.elite] ?? C.BOSS_STATUS.HURT : C.BOSS_STATUS.HURT,
       as: m.id === DITTO && !dittos ? Object.fromEntries(foes.filter((id) => id !== DITTO).map((id) => [id, btFighter({ ...m, id })])) : null, cp: m.id === DITTO && dittos ? dittos.push(m) - 1 : -1,
       up: m.shiny ? 1 : Math.max(1, Math.min(m.level, C.MAX_LEVEL) / C.MAX_LEVEL * C.UNDERGROUND.RANK_STAT ** G.rankOf(m)), xp: 0, need: 0, next: null, buddy: false, more: false, naps: false,
@@ -8531,7 +8644,7 @@
     const by = dittos.map((d) => {
       const m = { ...d, id }, s = G.statsOf(m), known = learns.filter(([at]) => at <= d.level).length;
       if (!made.has(known)) made.set(known, kinds.push(btFighter(m)) - 1);
-      return [made.get(known), s.atk, s.spa];
+      return [made.get(known), s.atk, s.spa, G.maxHp(m)];
     });
     return { kinds, by };
   }
@@ -8565,7 +8678,15 @@
   function btArena(f, base, when) {
     const G = NS.Game, A = NS.Adventure, C = NS.CONFIG, LEG = C.LEGEND_ZONE, LZ = NS.LegendZones, WX = NS.WEATHER, K = BT_CORE.has(f.kind) ? btCoreK(base) : null;
     if (!K) return null;
-    const types = Object.keys(NS.TYPE_CHART), key = `cc|${f.key}|0`, state = JSON.parse(JSON.stringify({ ...base, mons: btOwn(base), team: [], road: null, muted: true, eventTeams: {}, teamAway: {} }));
+    const mons = btOwn(base);
+    if (f.trio) return null;
+    let faces = 0;
+    if (f.id !== 493) for (const m of mons) if (G.isArceus(m.id)) {
+      const colour = m.shiny ? 1 : 2;
+      if (faces & colour) return null;
+      faces |= colour;
+    }
+    const types = Object.keys(NS.TYPE_CHART), key = `cc|${f.key}|0`, state = JSON.parse(JSON.stringify({ ...base, mons, under: btHome(base), team: [], road: null, muted: true, eventTeams: {}, teamAway: {} }));
     const skies = [], skyOf = (node) => { const W = types.map((t) => WX?.damageMult(node, t) ?? 1), i = skies.findIndex((x) => x.join() === W.join()); return i < 0 ? skies.push(W) - 1 : i; };
     const lay = (lead) => G.sandbox(state, () => {
       state.team = [lead];
@@ -8578,6 +8699,7 @@
         G.setDice(dice);
         f.sky ||= btSkyAt(nodes[span.to]);
         if (held) adv.zone = btStandIn(held);
+        if (adv.zone?.id === 493) adv.zone.won = true;
         G.healTeam();
         if (adv.league) adv.league.team = [...G.activeTeam()];
         let heal = false, stops = 0, draws = 0;
@@ -8588,6 +8710,7 @@
           if (n.type === 'heal') { heal = true; stops++; draws += drawn(); if (adv.node === at + 1) continue; }
           const b = adv.battle, foes = b?.enemies, one = foes?.[0], way = !!n.way, plain = C.ENEMY_DAMAGE.static ?? 1, mult = b?.kind === 'gym' ? C.GYM_DAMAGE * (b.gym.power || 1) : C.ENEMY_DAMAGE[b?.kind] ?? 1;
           if (!one || adv.node !== at || b.horde || b.event || b.reward || b.pick || (way && (b.kind !== 'wild' || foes.length > 1))) throw new Error('fight');
+          if (one.trio) return null;
           if (held) adv.zone = held;
           const z = LZ.get(b.zone) || {}, met = foes.map((m) => btFighter(m, [], z, way ? [] : dittos)), foeSlots = b.foeSlots || Math.min(b.slots, 3), paces = met.slice(0, foeSlots).map((x) => x.spe);
           const used = drawn() - (paces.length - new Set(paces).size);
@@ -8665,9 +8788,11 @@
   }
   function btMakeEngine() {
     const G = NS.Game, C = NS.CONFIG, STORY = NS.STORY, MOVES = NS.MOVES, CHART = NS.TYPE_CHART, ST = NS.STATUS, LZ = NS.LegendZones, WX = NS.WEATHER, DITTO = 132;
-    const reads = ['random', 'statsOf', 'maxHp', 'lvl', 'learnOf', 'movePower', 'moveAcc', 'minPower', 'hitPowers', 'bestMoveAgainst', 'activeTeam', 'teamMons', 'getMon'];
+    const reads = ['random', 'statsOf', 'maxHp', 'lvl', 'learnOf', 'attacksOf', 'movePower', 'moveAcc', 'hitPowers', 'bestMoveAgainst', 'activeTeam', 'teamMons', 'getMon', 'isArceus', 'godFaces', 'turnInto', 'faceOf', 'fixedRoll'];
     if (!G?.DEX || !C || !MOVES || !CHART || !ST || !LZ || reads.some((k) => typeof G[k] !== 'function')) return null;
     const rnd = () => G.random(), pick = (list) => list[Math.floor(rnd() * list.length)];
+    const fixedDice = (what, key) => { let i = 0; return () => G.fixedRoll(what, key, i++); };
+    const bossDice = () => fixedDice('bosscatch', G.S.bossN = (+G.S.bossN || 0) + 1);
     let soulAt;
     const soulStep = () => (soulAt !== undefined ? soulAt : (soulAt = STORY.CHAPTERS.flatMap((c) => c.steps || []).find((s) => s.once === C.SOULS?.once) || null));
     const unported = (what) => Object.assign(new Error(what), { unported: true });
@@ -8723,7 +8848,7 @@
       const figs = new WeakMap();
       const fig = (m) => {
         let x = figs.get(m);
-        if (!x || x.id !== m.id || x.lv !== m.level || x.rk !== m.rank || x.sm !== m.statMult || x.hm !== m.hpMult) figs.set(m, (x = { id: m.id, lv: m.level, rk: m.rank, sm: m.statMult, hm: m.hpMult, s: G.statsOf(m), hp: G.maxHp(m), l: G.lvl(m) }));
+        if (!x || x.id !== m.id || x.lv !== m.level || x.rk !== m.rank || x.sm !== m.statMult || x.hm !== m.hpMult || x.sh !== m.shiny || x.sb !== m.sb) figs.set(m, (x = { id: m.id, lv: m.level, rk: m.rank, sm: m.statMult, hm: m.hpMult, sh: m.shiny, sb: m.sb, s: G.statsOf(m), hp: G.maxHp(m), l: G.lvl(m) }));
         return x;
       };
       const statsOf = (m) => fig(m).s, maxHp = (m) => fig(m).hp, lvl = (m) => fig(m).l;
@@ -8774,6 +8899,27 @@
         return raw ? m : Math.min(C.TYPE_EFF_MAX, Math.max(C.TYPE_EFF_MIN, m));
       }
       const statMult = (mon, stat) => { const x = C.STATUS_FX.STAT[mon.status]; return x && x[0] === stat ? x[1] : 1; };
+      const health = (m) => Math.min(1, Math.max(0, curHp(m) / Math.max(1, maxHp(m))));
+      function boost(key, a, d) {
+        const hp = C.POWER_HP[key];
+        if (hp) {
+          const power = G.movePower(key);
+          if (!hp.low) return Math.max(1 / power, health(hp.foe ? d : a));
+          const n = Math.floor(48 * health(a));
+          return hp.low.find(([end]) => n <= end)[1] / power;
+        }
+        const when = C.POWER_IF[key];
+        return !when || !(when.foe ? when.foe.includes(d.status) : when.self ? when.self.includes(a.status) : curHp(d) * 2 <= maxHp(d)) ? 1 : when.fullAtk ? 2 / statMult(a, 'atk') : 2;
+      }
+      function changes(a, d) {
+        const x = fig(a);
+        if (!x.moves) {
+          x.moves = G.attacksOf(a);
+          x.self = x.moves.some(({ key }) => C.POWER_HP[key] && !C.POWER_HP[key].foe);
+          x.foe = x.moves.some(({ key }) => C.POWER_HP[key]?.foe || C.POWER_IF[key]?.half);
+        }
+        return (x.self && curHp(a) < x.hp) || (x.foe && curHp(d) < maxHp(d));
+      }
       function struggle() {
         const m = MOVES.struggle;
         return { key: 'struggle', name: m.name, type: m.type, cat: m.cat, power: G.movePower('struggle'), acc: G.moveAcc('struggle'), typeless: true };
@@ -8786,9 +8932,8 @@
         return x.k;
       };
       const inner = (map, m) => { const k = who(m); let x = map.get(k); if (!x) map.set(k, (x = new Map())); return x; };
-      const weighs = (m) => !!C.STATUS_FX.STAT[m.status];
       function known(what, a, b, work) {
-        const x = share && !weighs(a) && !weighs(b) ? part(a) : '', y = x && part(b);
+        const x = share && !a.status && !b.status ? part(a) : '', y = x && part(b);
         if (!y) return work(a, b);
         const key = `${what}|${x}|${y}|${skyKey()}`;
         let v = share.get(key);
@@ -8796,6 +8941,7 @@
         return v;
       }
       function inFight(map, what, a, b, work) {
+        if (map !== ails && changes(a, b)) return work(a, b);
         const by = inner(map, a), k = who(b);
         let v = by.get(k);
         if (!v) by.set(k, (v = known(what, a, b, work)));
@@ -8805,7 +8951,7 @@
       function bestMove(att, targets) {
         if (Array.isArray(targets)) {
           let key = who(att);
-          for (const d of targets) key += `|${who(d)}`;
+          for (const d of targets) { if (changes(att, d)) return pickMove(att, targets); key += `|${who(d)}`; }
           let mv = picksN.get(key);
           if (!mv) picksN.set(key, (mv = pickMove(att, targets)));
           return mv;
@@ -8815,20 +8961,16 @@
       const pickOne = (att, def) => pickMove(att, [def]);
       function pickMove(att, targets) {
         const types = G.DEX[att.id].types, st = statsOf(att);
-        const defs = targets.map((d) => { const s = statsOf(d); return { types: G.DEX[d.id].types, def: s.def * statMult(d, 'def'), spd: s.spd * statMult(d, 'spd') }; });
-        let best = null, top = 0, any = false;
-        for (const [lv, key] of G.learnOf(att)) {
-          if (lv > att.level || C.MOVE_BLACKLIST.includes(key)) continue;
-          const mv = MOVES[key], power = mv ? G.movePower(key, att) : 0;
-          if (power <= 0) continue;
-          any = true;
-          const phys = mv.cat === 'phys', a = phys ? st.atk * statMult(att, 'atk') : st.spa * statMult(att, 'spa');
-          const w = G.moveAcc(key, att) / 100 * (types.includes(mv.type) ? 1.5 : 1) * weatherMult(mv.type);
+        const defs = targets.map((d) => { const s = statsOf(d); return { d, types: G.DEX[d.id].types, def: s.def * statMult(d, 'def'), spd: s.spd * statMult(d, 'spd') }; });
+        const moves = fig(att).moves, level = 2 * lvl(att) / 5 + 2;
+        let best = null, top = 0;
+        for (const { key, type, phys, pow, acc } of moves) {
+          const a = phys ? st.atk * statMult(att, 'atk') : st.spa * statMult(att, 'spa'), w = acc / 100 * (types.includes(type) ? 1.5 : 1) * weatherMult(type);
           let sum = 0;
-          for (const { types: dt, def, spd } of defs) sum += ((2 * lvl(att) / 5 + 2) * power * a / Math.max(1, phys ? def : spd) / 50 + 2) * w * typeEff(mv.type, dt);
+          for (const { d, types: dt, def, spd } of defs) sum += (level * pow * (C.POWER_IF[key]?.cure ? 1 : boost(key, att, d)) * a / Math.max(1, phys ? def : spd) / 50 + 2) * w * typeEff(type, dt);
           if (sum > top) { top = sum; best = key; }
         }
-        if (!best) return any ? struggle() : G.bestMoveAgainst(att, defs[0].types);
+        if (!best) return moves.length ? struggle() : G.bestMoveAgainst(att, defs[0].types);
         const m = MOVES[best];
         return { key: best, name: m.name, type: m.type, cat: m.cat, power: G.movePower(best, att), acc: G.moveAcc(best, att) };
       }
@@ -8868,7 +9010,7 @@
         const a = statsOf(att), d = statsOf(def), phys = mv.cat === 'phys';
         const atk = phys ? a.atk * statMult(att, 'atk') : a.spa * statMult(att, 'spa'), dfn = phys ? d.def * statMult(def, 'def') : d.spd * statMult(def, 'spd');
         const stab = mv.typeless ? 1 : (G.DEX[att.id].types.includes(mv.type) ? 1.5 : 1) * weatherMult(mv.type);
-        const base = (2 * lvl(att) / 5 + 2) * mv.power * atk / dfn / 50 + 2, gap = C.LEVEL_GAP ** (lvl(att) - lvl(def));
+        const base = (2 * lvl(att) / 5 + 2) * (mv.power * boost(mv.key, att, def)) * atk / dfn / 50 + 2, gap = C.LEVEL_GAP ** (lvl(att) - lvl(def));
         return Math.max(1, Math.floor(base * stab * eff * gap * (crit ? C.CRIT_MULT : 1) * k));
       }
       const foeDamage = (b) => (b.kind === 'gym' ? C.GYM_DAMAGE * (b.gym.power || 1) : (C.ENEMY_DAMAGE[b.kind] ?? 1) * (b.power || 1));
@@ -8879,12 +9021,9 @@
       }
       function knocks(a, def) {
         const types = G.DEX[def.id].types, list = [];
-        for (const [lv, mk] of G.learnOf(a)) {
-          if (lv > a.level || C.MOVE_BLACKLIST.includes(mk)) continue;
-          const mv = MOVES[mk], power = mv ? G.movePower(mk, a) : 0;
-          if (power <= 0) continue;
-          const m = { key: mk, name: mv.name, type: mv.type, cat: mv.cat, power, acc: G.moveAcc(mk, a) }, eff = typeEff(mv.type, types);
-          if (eff !== 0) list.push([m, damage(a, def, { ...m, power: G.minPower(mk) }, eff, false, 0.85)]);
+        for (const { key, type, pow, low, acc } of fig(a).moves) {
+          const mv = MOVES[key], m = { key, name: mv.name, type, cat: mv.cat, power: pow, acc }, eff = typeEff(type, types);
+          if (eff !== 0) list.push([m, damage(a, def, { ...m, power: low }, eff, false, 0.85)]);
         }
         let top = 0;
         return list.sort(([x], [y]) => y.acc - x.acc || y.power - x.power).filter(([, dmg]) => dmg > top && (top = dmg));
@@ -8909,7 +9048,7 @@
       const foesIn = (b) => b.foes.map((u) => b.enemies.find((m) => m.uid === u)).filter((m) => m && m.hp > 0);
       const foeSlots = (b) => b.foeSlots || Math.min(b.slots, 3);
 
-      const calm = (m) => (m.status ? { ...m, status: null } : m);
+      const calm = (m) => (m.status || m.hp != null ? { ...m, status: null, hp: null } : m);
       function hits(a, d, hp, pair) {
         const x = a.id === DITTO && d.id !== DITTO ? { ...a, id: d.id } : a, mv = bestMove(x, d);
         const eff = mv.power <= 0 ? 0 : mv.typeless ? 1 : typeEff(mv.type, G.DEX[d.id].types);
@@ -8973,10 +9112,34 @@
         }
         return ev;
       }
+      let faced = null, faces = '';
+      function plate(b, foes, mons, ev) {
+        const was = mons.find((m) => G.isArceus(m.id));
+        if (!was || !foes.length) return;
+        const key = foes.map((m) => `${m.uid}:${m.id}`).join();
+        if (faced === b && faces === key) return;
+        faced = b; faces = key;
+        let best = was, top = scoreAgainst(was, foes) + 0.05;
+        for (const m of G.godFaces(was)) {
+          if (m === was) continue;
+          const score = scoreAgainst(m, foes);
+          if (score > top) { best = m; top = score; }
+        }
+        if (best === was || !G.turnInto(was, best)) return;
+        fresh();
+        mons[mons.indexOf(was)] = best;
+        const i = b.allies.indexOf(was.uid);
+        if (i >= 0) b.allies[i] = best.uid;
+        if (b.pick === was.uid) b.pick = best.uid;
+        for (const q of b.queue) if (q.side === 'ally' && q.uid === was.uid) q.uid = best.uid;
+        ev.push({ type: 'plate', uid: best.uid, out: was.uid, from: was.id, to: best.id, ...(i < 0 ? { bench: true } : {}) });
+      }
       function sendIn(b) {
         const ev = [], foes = enemiesUp(b).slice(0, foeSlots(b));
-        ev.push(...forms(foes));
-        let mons = order(alive(), foes, b.allies);
+        if (adv.tower) ev.push(...forms(foes));
+        let mons = alive();
+        if (!adv.tower) plate(b, foes, mons, ev);
+        mons = order(mons, foes, b.allies);
         const pk = mons.find((m) => m.uid === b.pick);
         if (pk) mons = [pk, ...mons.filter((m) => m !== pk)];
         for (const x of fill(b.allies, mons.slice(0, b.slots).map((m) => m.uid), b.slots)) {
@@ -9012,14 +9175,20 @@
         let best = foes[0], top = -1;
         for (const f of foes) {
           const types = G.DEX[f.id].types, mv = bestMove(att.id === DITTO && f.id !== DITTO ? { ...att, id: f.id } : att, f);
-          const s = Math.max(0, mv.power) * (mv.typeless ? 1 : typeEff(mv.type, types)) / Math.max(1, f.hp) * (0.95 + rnd() * 0.1);
+          const s = Math.max(0, mv.power) * boost(mv.key, att, f) * (mv.typeless ? 1 : typeEff(mv.type, types)) / Math.max(1, f.hp) * (0.95 + rnd() * 0.1);
           if (s > top) { top = s; best = f; }
         }
         return best;
       }
 
+      const floorHp = (m) => m.trio && m.ph < m.trio.length - 1 ? Math.max(1, Math.round(maxHp(m) * (1 - (m.ph + 1) / m.trio.length))) : 0;
+      function morph(m, i) {
+        const from = m.id;
+        m.ph = i; m.id = m.trio[i];
+        return { type: 'morph', uid: m.uid, from, to: m.id, i, n: m.trio.length };
+      }
       function hurt(mon, n) {
-        mon.hp = Math.max(0, curHp(mon) - n);
+        mon.hp = Math.max(floorHp(mon), curHp(mon) - n);
         if (n > 0 && mon.mask) { delete mon.mask; mon.unmasked = true; }
         return mon.hp;
       }
@@ -9076,11 +9245,11 @@
           const low = C.XP_LOW, fight = b.kind === 'trainer' || b.kind === 'gym';
           const base = (low && w.level < low.BELOW ? 1 + (low.MAX - 1) * Math.min(1, (low.BELOW - w.level) / (low.BELOW - 2)) : 1) * levelXp(w.level) / C.XP_WINS_PER_LEVEL * Math.sqrt((fixed('exp', () => NS.BASE_EXP)[w.id] || C.XP_BASE_REF) / C.XP_BASE_REF) * (fight ? 1.5 : 1) * (b.league && !G.regionDone(region()) ? C.LEAGUE_TRAINERS.xp[region()] ?? 1 : 1);
           const more = buff('xp'), buddy = S.buddy?.uid;
-          for (const m of teamMons()) {
-            const capped = m.level >= capOf(m), on = b.allies.includes(m.uid);
+          for (const sent of teamMons()) {
+            const m = G.faceOf(sent), capped = m.level >= capOf(m), on = b.allies.includes(sent.uid);
             if (on && !flee) m.wins = (m.wins || 0) + 1;
             const n = base * (on ? C.XP_ACTIVE_BONUS : 1) * (m.uid === buddy ? C.BUDDY_XP_MULT : 1) * (gone ? C.OFFLINE_XP_MULT : 1) * more, got = gainXp(m, n);
-            ev.push({ type: 'xp', uid: m.uid, amount: capped ? 0 : Math.round(n), levels: got.levels, level: m.level, evolve: got.evolve, active: on });
+            ev.push({ type: 'xp', uid: sent.uid, ...(sent !== m ? { of: m.uid } : {}), amount: capped ? 0 : Math.round(n), levels: got.levels, level: m.level, evolve: got.evolve, active: on });
           }
           const fed = G.buddyKo();
           if (fed) ev.push({ type: 'buddyCandy', ...fed });
@@ -9156,8 +9325,8 @@
           return Math.min(C.CAPTURE_MAX * k, base * k);
         };
         const prob = opts?.prob ?? rate(), k = Math.pow(prob, 0.25);
-        let n = 0, i = 0;
-        const draw = w.wk != null && !opts ? () => G.fixedRoll('wildcatch', w.wk, i++) : rnd;
+        let n = 0;
+        const draw = w.wk != null && !opts ? fixedDice('wildcatch', w.wk) : force || adv.battle?.kind === 'static' ? bossDice() : rnd;
         while (n < 4 && draw() < k) n++;
         if (n === 4 && !gone) throw unported('caught');
         if (n === 4) ended = 'caught';
@@ -9260,7 +9429,12 @@
         }
         return { ev, skip: false };
       }
-      function unstatus(mon) { delete mon.status; delete mon.sleep; delete mon.lost; delete mon.stCap; if (mon.rageMax != null) mon.lockCd = C.BOSS_STATUS.LOCK_CD + 1; }
+      function unstatus(mon, status = 'sleep') { delete mon.status; delete mon.sleep; delete mon.lost; delete mon.stCap; if (mon.rageMax != null && status !== 'paralysis') mon.lockCd = C.BOSS_STATUS.LOCK_CD + 1; }
+      function cure(r, def) {
+        const when = C.POWER_IF[r.move.key];
+        if (!when?.cure || !r.damage || !when.foe.includes(def.status) || curHp(def) <= 0) return;
+        r.cured = def.status; delete def.bit; unstatus(def, r.cured);
+      }
       function after(b, mon, mine) {
         if (mon.status === 'paralysis') {
           const n = paraTurns(mon);
@@ -9306,7 +9480,7 @@
         if (r.damage) b.calm = 0;
         trimHits(r, def);
         const hp0 = curHp(def);
-        hurt(def, r.damage); drain(att, r, hp0);
+        hurt(def, r.damage); drain(att, r, hp0); cure(r, def);
         if (r.damage && curHp(def) > 0) landEffect(b, def, r);
         return [{ ...e, ...r, hp: curHp(def) }, ...reveal(def), ...ko(b, def, !mine)];
       }
@@ -9319,7 +9493,7 @@
           if (r.damage) { scale(r, k); b.calm = 0; }
           trimHits(r, def);
           const hp0 = curHp(def);
-          hurt(def, r.damage); drain(att, r, hp0);
+          hurt(def, r.damage); drain(att, r, hp0); cure(r, def);
           if (r.damage && curHp(def) > 0) landEffect(b, def, r);
           ev.push({ type: 'attack', side: 'enemy', kind: b.kind, uid: att.uid, target: def.uid, zone: true, zoneFollow: i > 0, zoneLast: i === mons.length - 1, ...r, hp: curHp(def), maxHp: maxHp(def) });
         });
@@ -9355,24 +9529,28 @@
         const LEG = C.LEGEND_ZONE, ev = [], z = LZ.get(b.zone) || {}, mons = alliesIn(b);
         boss.rage = Math.min(boss.rageMax, boss.rage + C.TEAM_SIZE / (LEG.RAGE_TEAM ? Math.max(1, Math.min(C.TEAM_SIZE, mons.length)) : C.TEAM_SIZE));
         const full = boss.rage >= boss.rageMax - 1e-9;
-        ev.push({ type: 'rage', uid: boss.uid, rage: boss.rage, full });
+        ev.push({ type: 'rage', uid: boss.uid, id: boss.id, rage: boss.rage, max: boss.rageMax, full });
         if (!mons.length) return ev;
-        const strike = (def, k, n) => {
-          const dodge = z.burst && typeEff(MOVES[z.burst]?.type, G.DEX[def.id].types, true) === 0;
-          const mv = full ? (z.burst && !dodge ? moveFor(boss, def, z.burst) : bestMove(boss, dodge ? def : mons)) : z.counter || !b.zone ? moveFor(boss, def, z.counter) : midMove(boss, def);
+        const typed = z.wb && `${z.burst}-${G.DEX[boss.id].types[0]}`, key = typed && MOVES[typed] ? typed : z.burst;
+        const immune = (def) => typeEff(MOVES[key]?.type, G.DEX[def.id].types, true) === 0;
+        const cast = full && key && MOVES[key] && mons.some((m) => !immune(m)) ? { key, name: MOVES[key].name, type: MOVES[key].type } : null;
+        const strike = (def, k, i, n) => {
+          const dodge = key && immune(def);
+          const mv = full ? (key && !dodge ? moveFor(boss, def, key) : bestMove(boss, dodge ? def : mons)) : z.counter || !b.zone ? moveFor(boss, def, z.counter) : midMove(boss, def);
           const r = roll(boss, def, mv);
           if (r.damage) { scale(r, (C.ENEMY_DAMAGE.static ?? 1) * (b.power || 1) * k); b.calm = 0; }
-          trimHits(r, def); hurt(def, r.damage);
-          return { type: 'attack', side: 'enemy', uid: boss.uid, target: def.uid, counter: !full, rage: full, ...(n > 1 ? { zone: true } : {}), ...r, hp: curHp(def) };
+          trimHits(r, def); hurt(def, r.damage); cure(r, def);
+          return { type: 'attack', side: 'enemy', kind: b.kind, uid: boss.uid, target: def.uid, counter: !full, rage: full, ...(cast ? { cast, ...(dodge ? { dodged: true } : {}) } : {}), ...(n > 1 ? { zone: true, zoneFollow: i > 0, zoneLast: i === n - 1 } : {}), ...r, hp: curHp(def), maxHp: maxHp(def) };
         };
         if (full) {
           boss.rage = 0;
-          mons.forEach((def) => ev.push(strike(def, LEG.BURST, mons.length)));
-          ev.push({ type: 'rage', uid: boss.uid, rage: 0 });
+          const hits = mons.map((def, i) => strike(def, LEG.BURST, i, mons.length)), spared = hits.filter((e) => e.dodged);
+          if (spared.length) hits[0].spared = spared.map((e) => ({ uid: e.target, move: e.move.name }));
+          ev.push(...hits, { type: 'rage', uid: boss.uid, id: boss.id, rage: 0, max: boss.rageMax });
           for (const def of mons) if (adv.battle === b) ev.push(...ko(b, def, true));
         } else {
           const def = pick(mons);
-          ev.push(strike(def, LEG.COUNTER, 1));
+          ev.push(strike(def, LEG.COUNTER, 0, 1));
           if (adv.battle === b) ev.push(...ko(b, def, true));
         }
         return ev;
@@ -9383,7 +9561,7 @@
         if (!mon || curHp(foe) <= 0 || mon.status === 'sleep' || mon.status === 'freeze') return [];
         const r = roll(mon, foe);
         if (r.damage) { scale(r, C.HORDE.RIPOSTE); b.calm = 0; }
-        trimHits(r, foe); hurt(foe, r.damage);
+        trimHits(r, foe); hurt(foe, r.damage); cure(r, foe);
         return [{ type: 'attack', side: 'ally', uid: mon.uid, target: foe.uid, counter: true, ...r, hp: curHp(foe) }, ...(adv.battle === b ? ko(b, foe, false) : [])];
       }
 
@@ -9432,6 +9610,12 @@
         startFight({ kind: 'static', enemies: [m], rate: n.rate, zone: n.zone, ...(n.elite ? { elite: n.elite } : {}), ...(n.raid ? { raid: true, boss: true, power: n.power, hpPower: n.hpPower * up }
           : { power: (k.power ?? LEG.POWER) * up ** 2, hpPower: (k.hp ?? LEG.HP) * up }) });
         Object.assign(m, { rage: 0, rageMax: LEG.RAGE });
+        const trio = n.zone === 493 && n.elite && NS.WorldBoss?.trio?.();
+        if (trio) {
+          m.trio = trio.map((t) => NS.FORMS.plateForm(t) ?? m.id);
+          for (let i = m.trio.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [m.trio[i], m.trio[j]] = [m.trio[j], m.trio[i]]; }
+          return morph(m, 0);
+        }
       }
       function wayFoe(n) {
         const FO = NS.FORMS, D = NS.DAYTIME, pool = poolOf(n), e = previewDraw(pool, rnd);
@@ -9488,7 +9672,7 @@
         const cls = STORY.classesOf(adv.chapter, w.classes, w);
         const pt = w.sprite && (cls.find((x) => x.sprite === w.sprite) || STORY.classesOf(adv.chapter, [w.sprite])[0]);
         const et = pt || STORY.classesOf(adv.chapter, [w.sprite])[0] || { name: w.trainer, sprite: w.sprite };
-        const foes = w.team.map(([id, lv, rk]) => { const m = makeFoe(id, lv); if (rk) { m.rank = rk; m.hp = maxHp(m); } return m; });
+        const foes = w.team.map(([id, lv, rk, sb]) => { const m = makeFoe(id, lv); if (sb) Object.assign(m, { shiny: true, sb }); if (rk) m.rank = rk; if (rk || sb) m.hp = maxHp(m); return m; });
         if (w.statMult > 1 || w.rank) for (const m of foes) { if (w.rank) m.rank = w.rank; if (w.statMult > 1) m.statMult = w.statMult; m.hp = maxHp(m); }
         const name = w.trainer ? STORY.trainerLabel(w.trainer) : STORY.trainerName(et);
         startFight({ kind: 'trainer', enemies: foes, trainer: name, sprite: et.sprite, edge: undefined, power: w.gymTrainer ? C.GYM_TRAINERS.damage : w.power, league: w.league, lpay: w.lpay, tower: w.tower });
@@ -9496,6 +9680,11 @@
       }
 
       function step() {
+        const b = adv.battle, ev = action(), m = b?.enemies?.[0];
+        if (m?.trio && b === adv.battle && m.hp > 0 && m.hp <= floorHp(m)) ev.push(morph(m, m.ph + 1));
+        return ev;
+      }
+      function action() {
         if (!elite && (adv.pending || (adv.event && !adv.event.raid))) throw new Error('state');
         const b = adv.battle;
         if (!b) {
@@ -9515,8 +9704,8 @@
         if (!b.allies) Object.assign(b, { slots: 1, calm: 0, allies: [], foes: [], queue: [] });
         if (b.enemies?.length && !enemiesUp(b).length) { const m = b.enemies[b.enemies.length - 1]; return elite ? eliteDown(m) : foeDown(b, m, flees(b, m)); }
         const sent = sendIn(b);
-        if (sent.some((x) => x.uid)) return sent;
-        if (sent.length) return [...sent, ...step()];
+        if (sent.some((x) => x.uid && !x.bench)) return sent;
+        if (sent.length) return [...sent, ...action()];
         if (!b.queue.length) {
           b.turn++;
           for (const m of b.enemies) if (m.lockCd > 0) m.lockCd--;
@@ -9526,7 +9715,7 @@
         const q = b.queue.shift();
         if (!q) return [];
         const mine = q.side === 'ally', mon = mine ? getMon(q.uid) : b.enemies.find((m) => m.uid === q.uid), foes = mine ? foesIn(b) : alliesIn(b);
-        if (!mon || curHp(mon) <= 0 || !(mine ? b.allies : b.foes).includes(mon.uid) || !foes.length) return step();
+        if (!mon || curHp(mon) <= 0 || !(mine ? b.allies : b.foes).includes(mon.uid) || !foes.length) return action();
         const pre = before(b, mon, mine), ev = pre.ev;
         if (!pre.skip) ev.push(...(!mine && !b.zone && !b.boss && C.BOSS_ZONE_TOTAL && b.slots >= C.TEAM_SIZE && foes.length > 1 ? aoe(b, mon, foes) : attack(b, mon, mine ? target(mon, foes) : pick(foes), mine)));
         if (adv.battle === b && curHp(mon) > 0) ev.push(...after(b, mon, mine));
@@ -9555,14 +9744,15 @@
     }
 
     function away(adv, from, every, steps, loose = 0) {
-      const z = adv.zone, v = adv.event, climb = adv.tower, elite = !!z?.elite, w = world(adv, elite, !climb, true), RD = NS.Raids, zone = z && LZ.get(z.id), hold = Math.pow(C.ELITE.CHROMA.CATCH, 0.25);
+      const z = adv.zone, v = adv.event, climb = adv.tower, elite = !!z?.elite, w = world(adv, elite, !climb, true), RD = NS.Raids, zone = z && LZ.get(z.id);
       const out = { steps: 0, won: 0, lost: 0, end: null, tied: null, foes: 0, gem: null, floor: null };
       let minute = -1, sky = null, up = true, past = false;
       const again = () => { adv.node = 0; G.healTeam(); w.fresh(); };
       const isUp = () => !z?.mch || NS.MegaChapters.active(z.mch), isPast = () => !!zone?.mega && NS.MegaRaid.closed();
       const skyAt = (at) => { G.setClock(at); return [WX?.current(adv.nodes[0]), NS.DAYTIME?.phase().key, isUp(), isPast(), ...(elite || climb ? [] : [G.buffMult('capture'), G.buffMult('xp')])].join('|'); };
-      const closed = () => (v ? RD.stale(v.date) || !!RD.stray?.() : elite && zone?.mega ? past || megaShut(z) : LZ.over(z.id) || LZ.shut(z.id));
-      const done = () => (v ? RD.done(v.reg, v.date, v.id) || v.date !== RD.dateKey() : !elite && !z.mch && (['done', 'wait'].includes(LZ.state(zone)) || (!!zone.forms && z.foe != null && LZ.foe(zone) !== z.foe)));
+      const bossOver = () => { const WB = NS.WorldBoss; return !WB.open() || !!NS.Cloud?.hold || WB.state(WB.now() + G.now() - G.time()).phase !== 'capture'; };
+      const closed = () => (v ? RD.stale(v.date) || !!RD.stray?.() : !z.won && (elite && zone?.mega ? past || megaShut(z) : zone?.wb ? bossOver() : LZ.over(z.id) || LZ.shut(z.id)));
+      const done = () => (v ? RD.done(v.reg, v.date, v.id) || v.date !== RD.dateKey() : elite ? z.won : !z.mch && (['done', 'wait'].includes(LZ.state(zone)) || (!!zone.forms && z.foe != null && LZ.foe(zone) !== z.foe)));
       function over(ev) {
         const last = ev.at(-1);
         if (!elite) {
@@ -9577,8 +9767,14 @@
         if (w.ended !== 'win') { out.lost++; return; }
         out.won++;
         if (megaShut(z)) { out.end = 'shut'; return; }
+        if (!G.hasRoom()) return;
+        const hold = Math.pow(zone?.mega ? NS.MegaRaid.odds(z.id, !!z.chroma) : C.ELITE.CHROMA.CATCH, 0.25), draw = bossDice();
         let k = 0;
-        while (k < 4 && rnd() < hold) k++;
+        while (k < 4 && draw() < hold) k++;
+        if (zone?.mega) {
+          const rec = ((G.S.elite ||= {})[z.id] ||= {}), tries = (rec[z.chroma ? 'cx' : 'mc'] ||= {});
+          tries.tries = (tries.tries || 0) + 1;
+        }
         if (k === 4) out.end = 'caught';
       }
       function step() {
@@ -9627,7 +9823,7 @@
 
     const UG = NS.Underground, UC = C.UNDERGROUND;
     const ugReads = ['awayDice', 'setDice', 'sandbox', 'freshState', 'fixedRoll', 'capFor', 'rankOf', 'xpForNext', 'levelXp', 'levelEvolution', 'buddyKo', 'buffMult', 'behindMoney', 'earn', 'tally', 'coinIn', 'rand', 'makeMon', 'healTeam', 'curHp', 'regionDone', 'famIds', 'regionOfDex', 'owns'];
-    const ugOk = !!UG && !!UC?.LOOT && typeof UG.levelOf === 'function' && typeof UG.wallMs === 'function' && typeof UG.bandOf === 'function' && typeof NS.Adventure?.ensure === 'function' && ugReads.every((k) => typeof G[k] === 'function');
+    const ugOk = !!UG && !!UC?.LOOT && typeof UG.levelOf === 'function' && typeof UG.wallMs === 'function' && typeof UG.bandOf === 'function' && typeof NS.Adventure?.ensure === 'function' && typeof G.faceNow === 'function' && typeof G.isArceus === 'function' && ugReads.every((k) => typeof G[k] === 'function');
     function ugPools(theme) {
       const regs = STORY.REGIONS, done = regs.filter((r) => r.dex && !r.follows && G.regionDone(r.key)), top = Math.max(151, ...done.map((r) => r.dex[1]));
       const pool = (lo, hi) => Object.values(G.DEX).filter((d) => d.id >= lo && d.id <= hi && !d.legendary && !d.mythical && !d.baby && !d.unique && d.types.some((t) => theme.types.includes(t)) && !(NS.EVOLUTIONS[d.id] || []).some((e) => e.to <= hi && G.DEX[e.to])).map((d) => d.id);
@@ -9677,34 +9873,19 @@
       }
       return { nodes, floorAt, foes, gfoes, camps, ranks, granks, extra };
     }
-    function ugLootTable() {
-      const L = UC.LOOT, adv = G.S.adv, open = (reg) => STORY.regionUnlocked(reg, adv), seen = (id) => G.famIds(id).some((x) => G.S.dex[x]);
-      const fossils = Object.entries(L.FOSSILS).filter(([reg]) => open(reg)).flatMap(([reg, list]) => list.filter(([id]) => !L.FOSSIL_AFTER?.includes(reg) || seen(id)).map(([id, lv]) => ({ id, lv, reg })));
-      const itemOk = (it) => {
-        if (it.endsWith('-stone') && !/^(fire|water|thunder|leaf|moon)-/.test(it)) return open(it === 'sun-stone' ? 'johto' : 'sinnoh');
-        const evos = Object.values(NS.EVOLUTIONS).flatMap((list) => list.filter((e) => e.item === it));
-        return !evos.length || evos.some((e) => open(G.regionOfDex(e.to)));
-      };
-      const platesOn = () => { const WB = NS.WorldBoss, s = G.S, st = WB?.state(); return !!WB?.open() && (!!s.wb?.live || (!!st && st.phase !== 'soon' && !(st.phase === 'calm' && !st.n)) || !!s.seen?.[493] || !!s.dex?.[493]); };
-      return L.ITEMS.map((x) => ({ ...x, of: x.kind === 'item' ? (x.of || [x.id]).filter(itemOk) : x.kind === 'fossil' ? fossils : null })).filter((x) => (!x.of || x.of.length) && (x.kind !== 'plate' || platesOn()));
-    }
-    function ugPlatesLeft() {
-      const U = G.S.under || {}, held = new Set((U.slots || []).flatMap((s) => (s.res?.loot || []).flat()).filter((x) => x?.k === 'plate').map((x) => x.type));
-      return Object.keys(UC.LOOT.PLATES).filter((t) => !U.plates?.[t] && !G.owns(NS.FORMS?.plateForm(t)) && !held.has(t));
-    }
     function ugLoot(n, theme, start, seed, job) {
-      const L = UC.LOOT, table = (job.table ||= ugLootTable()), plates = [...(job.plates ||= ugPlatesLeft())], mega = !!NS.Mega?.open?.();
-      const mult = (+UC.START_BONUS?.[start] || 1) * (+UC.LOOT_MULT || 1), out = [];
+      const L = UC.LOOT, table = job.table ||= ugLootPool(), plates = [...table.plates], bands = job.bands ||= [];
+      const mult = ugBonus(start), out = [];
       for (let f = 1; f <= n; f++) {
         if (f < start) { out.push([]); continue; }
         let k = 0;
         const r = () => G.fixedRoll('under', `${seed}:${f}`, k++), band = UG.bandOf(f);
-        const weigh = (list, w) => { let v = r() * list.reduce((s, x) => s + w(x), 0); for (const x of list) if ((v -= w(x)) < 0) return x; return list[list.length - 1]; };
+        const weigh = (list, w, total) => { let v = r() * (total ?? list.reduce((s, x) => s + w(x), 0)); for (const x of list) if ((v -= w(x)) < 0) return x; return list[list.length - 1]; };
         const count = (x) => { const v = x * mult; return Math.floor(v) + (r() < v % 1 ? 1 : 0); };
         const draw = (guard) => {
-          const can = table.filter((x) => x.w[band] > 0 && (!guard || x.guard) && (x.tier !== 4 || mega));
-          if (!can.length) return null;
-          const got = weigh(can, (x) => x.w[band]), m = guard ? L.GUARD_MULT : 1, one = (list) => list[Math.floor(r() * list.length)];
+          const { pool, weight, all, geo, geoAll } = bands[band * 2 + +guard] ||= ugRollPool(table.items, band, guard);
+          if (!pool.length) return null;
+          const got = weigh(pool, weight, all), m = guard ? L.GUARD_MULT : 1, one = (list) => list[Math.floor(r() * list.length)];
           switch (got.kind) {
             case 'money': return { k: 'money', n: L.MONEY[band] * m };
             case 'shards': return { k: 'shards', n: L.SHARDS[band] * m };
@@ -9715,7 +9896,7 @@
               if (!plates.length) return null;
               const p = weigh(plates, (t) => (theme.types.includes(t) ? L.PLATE_THEME : 1));
               plates.splice(plates.indexOf(p), 1);
-              return { k: 'plate', type: p, t: weigh(can.filter((x) => x.kind === 'geode'), (x) => x.w[band])?.tier ?? 0 };
+              return { k: 'plate', type: p, t: weigh(geo, weight, geoAll)?.tier ?? 0 };
             }
           }
           return null;
@@ -9734,10 +9915,12 @@
       if (!(job.share?.size < UG_KNOWN)) job.share = new Map();
       const dice = G.awayDice(`under|${seed}|fight`), plan = ugPlan((job.pools ||= {})[theme.key] ||= ugPools(theme), start, G.awayDice(`under|${seed}|plan`));
       const real = G.S, fresh = G.freshState();
-      fresh.mons = team.map((m) => { const c = JSON.parse(JSON.stringify(m)); delete c.hp; delete c.status; return c; });
-      const lent = team.filter((m) => m.lent).map((m) => { const c = JSON.parse(JSON.stringify(m)); delete c.hp; delete c.status; return [m.uid, c]; });
-      if (lent.length) fresh.fl = { copies: Object.fromEntries(lent) };
-      fresh.team = fresh.mons.map((m) => m.uid); fresh.link = real.link ? JSON.parse(JSON.stringify(real.link)) : fresh.link; fresh.trainer = real.trainer; fresh.muted = true;
+      const copy = (m) => { const c = JSON.parse(JSON.stringify(m)); delete c.hp; delete c.status; return c; };
+      fresh.mons = team.map(copy);
+      fresh.team = fresh.mons.map((m) => m.uid);
+      const god = team.find(ugGod);
+      if (god) for (const m of real.mons) if (ugGod(m) && !m.shiny === !god.shiny && !fresh.team.includes(m.uid)) fresh.mons.push(copy(m));
+      fresh.link = real.link ? JSON.parse(JSON.stringify(real.link)) : fresh.link; fresh.trainer = real.trainer; fresh.muted = true;
       const uids = fresh.team, from = real.adv, link = fresh.link && JSON.parse(JSON.stringify(fresh.link));
       const xp = Object.fromEntries(uids.map((u) => [u, []])), hp = Object.fromEntries(uids.map((u) => [u, []])), got = Object.fromEntries(uids.map((u) => [u, 0])), at = [];
       let steps = 0, floors = 0, guards = 0, lost = null, wall = 0;
@@ -9758,14 +9941,18 @@
               const f = at.length, up = uids.filter((u) => (hp[u][f - 1] ?? 1) > 0).length;
               wall += UC.FLOOR_EXTRA + UG.wallMs(up, start, f + 1) / UC.STEP_MS; at.push(Math.round(steps + wall));
               for (const u of uids) xp[u].push(got[u]);
-              for (const m of S.mons) hp[m.uid]?.push(Math.round(w.curHp(m) / w.maxHp(m) * 100) / 100);
+              for (const m of S.mons) {
+                if (!hp[m.uid]) continue;
+                const uid = G.faceNow(m.uid), face = uid === m.uid ? m : G.getMon(uid) || m;
+                hp[m.uid].push(Math.round(w.curHp(face) / w.maxHp(face) * 100) / 100);
+              }
             }
           };
           for (;;) {
             if (!adv.battle) for (const k of ['team', 'road']) if (Array.isArray(S[k])) S[k] = shuffle(S[k]);
             const was = adv.node, ev = w.step();
             steps++;
-            for (const x of ev) if (x.type === 'xp' && got[x.uid] != null) got[x.uid] += x.amount || 0;
+            for (const x of ev) if (x.type === 'xp' && got[x.of || x.uid] != null) got[x.of || x.uid] += x.amount || 0;
             if (ev.some((x) => x.type === 'defeat')) { lost = plan.nodes[was]?.guard ? 'guard' : 'wild'; break; }
             if (w.ended === 'end') { mark(UC.FLOORS); floors = UC.FLOORS; break; }
             if (adv.node > was && plan.nodes[was]?.guard) guards++;
@@ -10131,7 +10318,7 @@
     const loans = await btPool(f, foes, job, G.sandbox(base, () => f.lend.map((m) => ({ ...m, statMult: NS.FriendGifts.bonus(FL.total(FL.friendOf(m.lent.from))) }))));
     const strong = loans.map((p) => p.mon.uid), lentTo = (us) => Object.fromEntries(us.map((u) => [u, lend.get(u)]));
     const all = { ...base, mons: [...mons.values()], fl: { ...base.fl, copies: lentTo([...lend.keys()]) } }, fits = (t) => G.sandbox(all, () => btFits(f, [...t.mine, ...t.lent]));
-    const saveOf = (t) => ({ ...base, mons: btTeamMons(base, mons, t.mine), team: [...t.mine], road: null, muted: true, eventTeams: { [f.team]: [...t.mine, ...t.lent] }, fl: { ...base.fl, copies: lentTo(t.lent) } });
+    const saveOf = (t) => ({ ...base, under: btHome(base), mons: btTeamMons(base, mons, t.mine), team: [...t.mine], road: null, muted: true, eventTeams: { [f.team]: [...t.mine, ...t.lent] }, fl: { ...base.fl, copies: lentTo(t.lent) } });
     const keyOf = (t) => [t.mine, t.lent].map((us) => [...us].sort().join()).join('|');
     const runs = new Map();
     const play = async (t, from, n) => {
@@ -10347,7 +10534,7 @@
     if (which === 'back') return btMainBack(f);
     if (!f || !pick || btJob || btBusy(f)) return false;
     const uids = pick.uids, cuts = bans ? pick.ban?.bans : null, lent = new Set([...btLent(f), ...btOffers(f)].map((m) => m.uid));
-    if (uids.some((u) => !G.getMon(u) && btAwaySlot(u))) return false;
+    if (uids.some(btAwaySlot)) return false;
     if (!uids.every((u) => { const m = G.getMon(u); return m && btCan(f, m) && (!m.lent || lent.has(u)); }) || !btFits(f, uids)
       || (f.kind === 'wb' && uids.some((u) => f.used.includes(u))) || (cuts && !banFits(cuts))) { r.stale = true; return false; }
     const list = btOnRun(f) ? btMainTeam(f.reg) : G.eventTeam(f.team);
@@ -16347,7 +16534,8 @@ ${prizes}`;
   }
   function ugOut(st, m, candy) {
     const t = T(), mon = NS.Game.getMon(m.uid);
-    return !mon ? (m.lent ? t.ugOutLent : t.ugOutGone) : st.used[m.uid] ? t.ugOutUsed : lentOut(mon) ? t.ugOutLent : candy.has(m.uid) ? t.ugOutCandy : '';
+    const rest = ugRest(st, mon);
+    return !mon ? (m.lent ? t.ugOutLent : t.ugOutGone) : st.used[m.uid] ? t.ugOutUsed : rest === 'day' ? t.ugGodUsed : rest ? t.ugGodAway : lentOut(mon) ? t.ugOutLent : candy.has(m.uid) ? t.ugOutCandy : '';
   }
   function ugTeamHTML(mons, twins, why = null) {
     const t = T(), S = NS.Game.S, party = new Set(S.team || []), buddy = S.buddy?.uid, candy = ugCandy();
@@ -16599,7 +16787,7 @@ ${prizes}`;
   const BT_TOWER_PIC = 'assets/trainers/anabel.png';   // Anabel, a Tower Tycoon
   const btUnloaded = (f) => (btDaily(f) && !f.day) || (f.kind === 'raid' && !f.ready);
   function btAwayNote(uids) {
-    const t = T(), out = uids.filter((u) => !NS.Game.getMon(u) && btAwaySlot(u));
+    const t = T(), out = uids.filter(btAwaySlot);
     if (!out.length) return '';
     const names = out.map((u) => rawName(btMon(u).id)).join(lang === 'zh' ? '、' : ', '), now = NS.Game.time();
     let ms = -1;
@@ -16657,6 +16845,7 @@ ${prizes}`;
       sub = f.kind === 'mch' ? [esc(chapterName(f.ch)), raidAt(), f.shiny ? t.btShinyBoss : '', f.trainer ? esc(t.btMchTrainer(tr(f.trainer))) : ''].filter(Boolean).join(' · ')
         : f.kind === 'mraid' ? `${f.ahead ? t.btMegaNext(weekdayAt(f.at)) : t.btMegaWeek} · ${tier()}`
         : f.kind === 'elite' ? (f.shut ? `${when()} · ` : '') + tier() : f.state === 'open' ? t.btOpenNow : f.state === 'sealed' ? t.btSealed : when();
+      if (f.trio) sub += ` · ${f.trio.map((k) => esc(t.typeNames[k] || k)).join(' / ')}`;
     } else if (f.kind === 'roam') {
       stay = roamStay(f.at);
       icon = f.foe; name = nameOf(f.foe);
@@ -16707,7 +16896,7 @@ ${prizes}`;
       : queued ? `<button type="button" class="cc-radd" disabled>${t.btQueued}</button>`
       : again ? `<button type="button" class="cc-iconbtn" data-bt-calc="${esc(f.key)}"${dead} title="${esc(t.btRecalc)}" aria-label="${esc(t.btRecalc)}">${ico('reset')}</button>`
       : `<button type="button" class="cc-radd" data-bt-calc="${esc(f.key)}"${dead}>${t.btCalc}</button>`;
-    const cxOn = f.kind === 'elite' && f.tier === BT_CHROMA ? cxQueued(f.id) : null;
+    const cxOn = f.kind === 'elite' && f.id !== 493 && f.tier === BT_CHROMA ? cxQueued(f.id) : null;
     const qBtn = cxOn != null ? addBtn(`data-cx-add="${f.id}"`, cxOn, t.cxAdd)
       : f.kind === 'zone' || f.kind === 'roam' ? queueBtn(f.foe) : '';
     let steps = '';

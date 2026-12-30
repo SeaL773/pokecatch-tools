@@ -47,26 +47,42 @@
     // fights as its target's species does: yours as each of the foes' (as), a foe's (by its number, cp) as the one of
     // yours it meets tells (copy, of that one as sent: own)
     function typeEff(type, on) { let m = 1; for (const t of on) m *= CHART[type][t]; return m; }
-    const copied = ({ kinds, by }, cp, lv) => { const [k, atk, spa] = by[cp]; return { ...kinds[k], lv, atk, spa }; };
+    const copied = ({ kinds, by }, cp, lv) => { const [k, atk, spa, hp] = by[cp]; return { ...kinds[k], lv, atk, spa, hp }; };
     function pairOf(att, def, W, own) {
       const a = att.cp >= 0 && own.copy ? copied(own.copy, att.cp, att.lv) : att.as?.[def.id] || att, raw = Float64Array.from(a.moves, (m) => (m.tl ? 1 : typeEff(m.t, def.t)));
-      return { a, d: def, W, raw, eff: raw.map((x) => Math.min(EFF_MAX, Math.max(EFF_MIN, x))), gap: GAP ** (a.lv - def.lv), cases: new Array(36).fill(null), ail: att.ail.filter((x) => typeEff(x.t, def.t) !== 0 && !def.no[x.s]) };
+      return { a, d: def, W, raw, eff: raw.map((x) => Math.min(EFF_MAX, Math.max(EFF_MIN, x))), gap: GAP ** (a.lv - def.lv), cases: new Array(36).fill(null), ail: att.ail.filter((x) => typeEff(x.t, def.t) !== 0 && !def.no[x.s]), copied: a !== att, changing: null };
+    }
+    // Power on a pair of statuses and shares of health. A move that cures a status gets its bonus on the hit
+    // and the sure knockout, not in the sum by which the move is picked.
+    function boost(m, sa, sd, ha, hd) {
+      if (m.low) { const n = Math.floor(48 * ha); for (const row of m.low) if (n <= row[0]) return row[1] / m.base; }
+      if (m.share) return Math.max(1 / m.base, m.share === 1 ? ha : hd);
+      return (m.half && hd <= 0.5) || (m.foe & (1 << sd)) || (m.self & (1 << sa)) ? m.fullAtk ? 2 / WA[sa] : 2 : 1;
     }
     const damage = (p, c, i, pow) => {
       const m = p.a.moves[i];
+      if (m.variable) pow *= boost(m, c.sa, c.sd, c.ha, c.hd);
       return ((2 * p.a.lv / 5 + 2) * pow * (m.ph ? c.atk : c.spa) / (m.ph ? c.def : c.spd) / 50 + 2) * (m.tl ? 1 : m.st * p.W[m.t]) * p.eff[i] * p.gap;
     };
-    function caseOf(p, sa, sd) {
-      const { a, d } = p, L = 2 * a.lv / 5 + 2, worth = new Float64Array(a.n);
-      const c = { atk: a.atk * WA[sa], spa: a.spa * WS[sa], def: d.def * WD[sd], spd: d.spd * WP[sd], pick: a.none, worth, blows: new Array(a.moves.length).fill(null), best: null, back: null, mid: null, sure: null, least: null, top: -1 };
+    function caseOf(p, sa, sd, ha = 1, hd = 1) {
+      const { a, d } = p, L = 2 * a.lv / 5 + 2, full = ha === 1 && hd === 1;
+      // The full-health cases stay. For changes of health keep only the last one, reusing its space.
+      const c = (!full && p.changing) || { sa, sd, ha, hd, atk: 0, spa: 0, def: 0, spd: 0, pick: 0, worth: new Float64Array(a.n), blows: new Array(a.moves.length).fill(null), best: null, back: null, mid: null, sure: null, least: null, top: -1 };
+      if (!full) {
+        c.sa = sa; c.sd = sd; c.ha = ha; c.hd = hd;
+        c.blows.fill(null); c.back = c.mid = null;
+        p.changing = c;
+      } else p.cases[sa * 6 + sd] = c;
+      c.atk = a.atk * WA[sa]; c.spa = a.spa * WS[sa]; c.def = d.def * WD[sd]; c.spd = d.spd * WP[sd]; c.pick = a.none;
       let top = 0;
       for (let i = 0; i < a.n; i++) {
-        const m = a.moves[i], v = worth[i] = (L * m.p * (m.ph ? c.atk : c.spa) / Math.max(1, m.ph ? c.def : c.spd) / 50 + 2) * (m.acc / 100 * m.st * p.W[m.t]) * p.eff[i];
+        const m = a.moves[i], k = m.variable && !m.cure ? boost(m, sa, sd, ha, hd) : 1;
+        const v = c.worth[i] = (L * m.p * k * (m.ph ? c.atk : c.spa) / Math.max(1, m.ph ? c.def : c.spd) / 50 + 2) * (m.acc / 100 * m.st * p.W[m.t]) * p.eff[i];
         if (v > top) { top = v; c.pick = i; }
       }
       if (a.n && !(top > 0)) c.pick = a.struggle;
       c.best = blowOf(p, c, c.pick);
-      return (p.cases[sa * 6 + sd] = c);
+      return c;
     }
     // One move there: the damage it does before its roll, without a crit and with one (does, crit; of a move whose hits
     // differ each hit's, list), how many hits (n, below 0: drawn), its kind (0: does none, 1: does not work there, 2: one
@@ -74,7 +90,7 @@
     function blowOf(p, c, i) {
       if (c.blows[i]) return c.blows[i];
       const m = p.a.moves[i], does = damage(p, c, i, m.hp);
-      return (c.blows[i] = { m, kind: !(m.p > 0) ? 0 : p.eff[i] === 0 ? 1 : m.n ? 3 : 2, acc: m.acc, n: m.n, does, crit: does * CRIT_MULT, list: m.ps ? Float64Array.from(m.ps, (pow) => damage(p, c, i, pow)) : null, tl: m.tl, more: +!!(m.dr || m.fs || m.fire) });
+      return (c.blows[i] = { m, kind: !(m.p > 0) ? 0 : p.eff[i] === 0 ? 1 : m.n ? 3 : 2, acc: m.acc, n: m.n, does, crit: does * CRIT_MULT, list: m.ps ? Float64Array.from(m.ps, (pow) => damage(p, c, i, pow)) : null, tl: m.tl, more: +!!(m.dr || m.fs || m.fire || m.cure) });
     }
     // The moves with the least damage each does there (least, the last does the most: top), in the order one that surely
     // knocks the target out is taken: the most accurate first, then the strongest, less those doing no more than one
@@ -134,13 +150,26 @@
     const ADDS = Array.from({ length: TEAM + 1 }, (_, n) => 10 * TEAM / (RAGE_TEAM ? Math.max(1, n) : TEAM)), FULL = 10 * RAGE;
     var S = null, power = 1, counter = 1, burst = 1, nA = 0, nF = 0, sentA = 0, sentF = 0, turn = 0, calm = 0, rage = 0, q = 0, qn = 0, over = 0, ties = 0, standing = -1, changed = 0, sorted = 0, tally = null;
     function isUp(from, to) { for (let i = from; i < to; i++) if (seats[i].hp > 0) return true; return false; }
-    function caseAt(p, x, y) { const c = p.cases[x.st * 6 + y.st]; return c !== null ? c : caseOf(p, x.st, y.st); }
+    function caseAt(p, x, y) {
+      if (p.a.varHp) {
+        const ha = p.a.varHp & 1 ? Math.min(1, x.hp / (p.copied ? p.a.hp : x.full)) : 1, hd = p.a.varHp & 2 ? y.hp / y.full : 1;
+        if (ha !== 1 || hd !== 1) {
+          const c = p.changing;
+          return c && c.sa === x.st && c.sd === y.st && c.ha === ha && c.hd === hd ? c : caseOf(p, x.st, y.st, ha, hd);
+        }
+      }
+      const c = p.cases[x.st * 6 + y.st];
+      return c !== null ? c : caseOf(p, x.st, y.st);
+    }
 
     // Statuses: a boss's resistance growing with each landed, its sleep and freeze fading
     function resist(n) { while (resists.length <= n) resists.push(Math.max(RESIST_FLOOR, RESIST_STEP ** resists.length)); return resists[n]; }
     function chance(y, s) { return y.f.er * (RESISTED[s] ? resist(y.landed) : 1); }
     function open(y, s) { return s === CONFUSED ? y.conf === 0 : !(y.st > 0 || ((s === SLEEP || s === FREEZE) && y.lock > 0)); }
-    function wake(x) { x.st = x.slept = x.lost = x.cap = 0; if (x.f.boss > 0) x.lock = LOCK_CD + 1; }
+    function wake(x) {
+      if (x.st === PARA) sorted = 0; else if (x.f.boss > 0) x.lock = LOCK_CD + 1;
+      x.st = x.slept = x.lost = x.cap = x.bit = 0;
+    }
     function inflict(y, s) {
       if (s === CONFUSED) y.conf = 2 + Math.floor(rnd() * 4);
       else { y.st = s; if (s === PARA) sorted = 0; y.lost = y.bit = y.cap = 0; if (s === SLEEP) y.slept = 1 + Math.floor(rnd() * 3); }
@@ -188,6 +217,7 @@
         if (was > 0 && x.hp > 0 && got > 0) x.hp += got;
       }
       if (!(y.hp > 0)) return;
+      if (m.cure && (m.foe & (1 << y.st))) wake(y);
       if (y.st === FREEZE && m.fire) wake(y);
       if (!m.fs) return;
       let s = m.fs;
@@ -199,8 +229,12 @@
     function attack(x, y, p, k) {
       const c = caseAt(p, x, y);
       let b = null;
-      if (c.top < 0) sureOf(p, c);
-      if (scaled(c.top, k) >= y.hp && c.top > 0) { let j = 0; while (scaled(c.least[j], k) < y.hp) j++; b = c.sure[j]; }
+      if (c === p.changing) {
+        for (const i of p.a.finish) if (p.eff[i] && scaled(Math.max(1, Math.floor(damage(p, c, i, p.a.moves[i].lo) * 0.85)), k) >= y.hp) { b = blowOf(p, c, i); break; }
+      } else {
+        if (c.top < 0) sureOf(p, c);
+        if (scaled(c.top, k) >= y.hp && c.top > 0) { let j = 0; while (scaled(c.least[j], k) < y.hp) j++; b = c.sure[j]; }
+      }
       if (b === null) {
         b = c.best;
         const s = p.ail.length ? ailOf(p, y) : null;
@@ -249,7 +283,7 @@
     // as the fight begins (counter, burst)
     function strike(x, y, b, k) {
       const n = roll(b, x, y, k);
-      if (n > 0) { calm = 0; hurt(y, n); }
+      if (n > 0) { calm = 0; hurt(y, n); if (b.m.cure && y.hp > 0 && (b.m.foe & (1 << y.st))) wake(y); }
     }
     function strikeBack() {
       let x = null;
@@ -266,7 +300,11 @@
         return;
       }
       const own = x.f.burst, all = own < 0 ? bestOn(x, n) : -1;
-      for (let j = 0; j < n; j++) { const y = field[j], p = met(y, x).from, c = caseAt(p, x, y); strike(x, y, own < 0 ? blowOf(p, c, all) : p.raw[own] !== 0 ? blowOf(p, c, own) : c.best, burst); }
+      for (let j = 0; j < n; j++) {
+        const y = field[j], p = met(y, x).from, c = caseAt(p, x, y);
+        const i = own < 0 && j && (x.f.raw.varHp & 2 || x.f.raw.cures) ? bestOn(x, n) : all;
+        strike(x, y, own < 0 ? blowOf(p, c, i) : p.raw[own] !== 0 ? blowOf(p, c, own) : c.best, burst);
+      }
       rage = 0;
       for (let j = 0; j < n; j++) down(field[j]);
     }
@@ -378,7 +416,8 @@
       for (let i = 0; i < sentF; i++) {
         const z = inF[i];
         if (z === null || !(z.hp > 0)) continue;
-        const p = met(x, z).to, c = caseAt(p, x, z), m = c.best.m, v = Math.max(0, m.p) * (m.tl ? 1 : p.eff[c.pick]) / Math.max(1, z.hp) * (0.95 + rnd() * 0.1);
+        const p = met(x, z).to, c = caseAt(p, x, z), m = c.best.m, k = m.variable ? boost(m, x.st, z.st, x.hp / x.full, z.hp / z.full) : 1;
+        const v = Math.max(0, m.p) * k * (m.tl ? 1 : p.eff[c.pick]) / Math.max(1, z.hp) * (0.95 + rnd() * 0.1);
         if (y === null || v > top) { top = v; y = z; }
       }
       return y;
@@ -578,9 +617,12 @@
   function btFighter(m, foes = [], zone = null, dittos = null) {
     const G = NS.Game, C = NS.CONFIG, ST = NS.STATUS, MV = NS.MOVES, types = Object.keys(NS.TYPE_CHART), own = G.DEX[m.id].types, s = G.statsOf(m), lv = G.lvl(m), DITTO = 132;
     const code = (x) => { const i = BT_STATUS.indexOf(x); if (i < 1) throw new Error(`status ${x}`); return i; };
+    const mask = (list) => list ? list.reduce((n, x) => n | (1 << code(x)), 0) : 0;
     const move = (key, on, tl = false) => {
       const mv = MV[key], hits = tl ? null : C.MULTI_HIT[key], fx = tl ? null : ST.MOVES[key], p = G.movePower(key, on);
+      const hp = C.POWER_HP[key], when = C.POWER_IF[key];
       return { t: types.indexOf(mv.type), ph: mv.cat === 'phys', p, acc: G.moveAcc(key, on), st: own.includes(mv.type) ? 1.5 : 1, lo: G.minPower(key), hp: hits == null ? p : mv.power || 0, n: hits == null ? 0 : hits === '2-5' ? -1 : Array.isArray(hits) ? hits.length : hits, ps: Array.isArray(hits) ? [...hits] : null,
+        variable: !!(hp || when), low: hp?.low, base: hp ? G.movePower(key) : 0, share: !hp || hp.low ? 0 : hp.foe ? 2 : 1, half: !!when?.half, foe: mask(when?.foe), self: mask(when?.self), fullAtk: !!when?.fullAtk, cure: !!when?.cure,
         dr: C.DRAIN[key] || 0, fs: fx ? code(fx[0]) : 0, fc: fx ? Math.min(fx[1], ST.capOf(key)) : 0, fire: mv.type === 'fire', tl };
     };
     const moves = [], ail = [], known = new Set(), add = (x) => moves.push(x) - 1, extra = (key) => (key && MV[key] ? add(move(key, m)) : -1);
@@ -590,9 +632,13 @@
       if (!(G.movePower(key) > 0) && ST.MOVES[key]) ail.unshift({ t: types.indexOf(MV[key].type), s: code(ST.MOVES[key][0]), c: Math.min(MV[key].acc || ST.MOVES[key][1], ST.capOf(key)) });
     }
     const n = moves.length, struggle = add(move('struggle', undefined, true)), last = n ? null : G.bestMoveAgainst(m, []);
-    const none = last ? add({ ...move(last.key, m), p: last.power, acc: last.acc }) : struggle, burst = extra(zone?.burst), counter = extra(zone?.counter);
+    const typed = zone?.wb && `${zone.burst}-${own[0]}`;
+    const none = last ? add({ ...move(last.key, m), p: last.power, acc: last.acc }) : struggle, burst = extra(typed && MV[typed] ? typed : zone?.burst), counter = extra(zone?.counter);
+    const varHp = moves.reduce((v, x) => v | x.share | (x.half ? 2 : x.low ? 1 : 0), 0);
+    const finish = varHp ? Array.from({ length: n }, (_, i) => i).sort((i, j) => moves[j].acc - moves[i].acc || moves[j].p - moves[i].p) : null;
     return {
       id: m.id, lv, hp: G.maxHp(m), atk: s.atk, def: s.def, spa: s.spa, spd: s.spd, spe: s.spe, t: own.map((x) => types.indexOf(x)), moves, n, struggle, none, burst, counter, ail, no: BT_STATUS.map((x, i) => i > 0 && i < 6 && !ST.canGet({ id: m.id }, x)),
+      varHp, finish, cures: moves.some((x) => x.cure),
       self: Math.max(1, Math.floor((2 * lv / 5 + 2) * 40 * s.atk / s.def / 50 + 2)), boss: m.rageMax != null, er: m.elite ? C.ELITE.RESIST[m.elite] ?? 1 : 1, hurt: m.elite ? C.ELITE.HURT[m.elite] ?? C.BOSS_STATUS.HURT : C.BOSS_STATUS.HURT,
       as: m.id === DITTO && !dittos ? Object.fromEntries(foes.filter((id) => id !== DITTO).map((id) => [id, btFighter({ ...m, id })])) : null, cp: m.id === DITTO && dittos ? dittos.push(m) - 1 : -1,
       up: m.shiny ? 1 : Math.max(1, Math.min(m.level, C.MAX_LEVEL) / C.MAX_LEVEL * C.UNDERGROUND.RANK_STAT ** G.rankOf(m)), xp: 0, need: 0, next: null, buddy: false, more: false, naps: false,
@@ -605,7 +651,7 @@
     const by = dittos.map((d) => {
       const m = { ...d, id }, s = G.statsOf(m), known = learns.filter(([at]) => at <= d.level).length;
       if (!made.has(known)) made.set(known, kinds.push(btFighter(m)) - 1);
-      return [made.get(known), s.atk, s.spa];
+      return [made.get(known), s.atk, s.spa, G.maxHp(m)];
     });
     return { kinds, by };
   }
@@ -650,7 +696,16 @@
   function btArena(f, base, when) {
     const G = NS.Game, A = NS.Adventure, C = NS.CONFIG, LEG = C.LEGEND_ZONE, LZ = NS.LegendZones, WX = NS.WEATHER, K = BT_CORE.has(f.kind) ? btCoreK(base) : null;
     if (!K) return null;
-    const types = Object.keys(NS.TYPE_CHART), key = `cc|${f.key}|0`, state = JSON.parse(JSON.stringify({ ...base, mons: btOwn(base), team: [], road: null, muted: true, eventTeams: {}, teamAway: {} }));
+    // A course has fixed species. Leave a shuffled trio or a box whose Arceus can change places to the port.
+    const mons = btOwn(base);
+    if (f.trio) return null;
+    let faces = 0;
+    if (f.id !== 493) for (const m of mons) if (G.isArceus(m.id)) {
+      const colour = m.shiny ? 1 : 2;
+      if (faces & colour) return null;
+      faces |= colour;
+    }
+    const types = Object.keys(NS.TYPE_CHART), key = `cc|${f.key}|0`, state = JSON.parse(JSON.stringify({ ...base, mons, under: btHome(base), team: [], road: null, muted: true, eventTeams: {}, teamAway: {} }));
     const skies = [], skyOf = (node) => { const W = types.map((t) => WX?.damageMult(node, t) ?? 1), i = skies.findIndex((x) => x.join() === W.join()); return i < 0 ? skies.push(W) - 1 : i; };
     // One as fast as a foe would have the game draw on the tie: another is asked (null)
     const lay = (lead) => G.sandbox(state, () => {
@@ -665,6 +720,7 @@
         G.setDice(dice);
         f.sky ||= btSkyAt(nodes[span.to]);
         if (held) adv.zone = btStandIn(held);
+        if (adv.zone?.id === 493) adv.zone.won = true;
         G.healTeam();
         if (adv.league) adv.league.team = [...G.activeTeam()];
         let heal = false, stops = 0, draws = 0;
@@ -675,6 +731,7 @@
           if (n.type === 'heal') { heal = true; stops++; draws += drawn(); if (adv.node === at + 1) continue; }
           const b = adv.battle, foes = b?.enemies, one = foes?.[0], way = !!n.way, plain = C.ENEMY_DAMAGE.static ?? 1, mult = b?.kind === 'gym' ? C.GYM_DAMAGE * (b.gym.power || 1) : C.ENEMY_DAMAGE[b?.kind] ?? 1;
           if (!one || adv.node !== at || b.horde || b.event || b.reward || b.pick || (way && (b.kind !== 'wild' || foes.length > 1))) throw new Error('fight');
+          if (one.trio) return null;
           if (held) adv.zone = held;
           const z = LZ.get(b.zone) || {}, met = foes.map((m) => btFighter(m, [], z, way ? [] : dittos)), foeSlots = b.foeSlots || Math.min(b.slots, 3), paces = met.slice(0, foeSlots).map((x) => x.spe);
           // The numbers it drew, less the one on two foes sent in as fast as each other: the core draws that itself (order)

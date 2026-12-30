@@ -173,7 +173,7 @@
     // The rules are asked of the save as the search read it, with all there is to borrow
     const all = { ...base, mons: [...mons.values()], fl: { ...base.fl, copies: lentTo([...lend.keys()]) } }, fits = (t) => G.sandbox(all, () => btFits(f, [...t.mine, ...t.lent]));
     // A team's save, holding only it; the same Pokémon in another order are the same team
-    const saveOf = (t) => ({ ...base, mons: btTeamMons(base, mons, t.mine), team: [...t.mine], road: null, muted: true, eventTeams: { [f.team]: [...t.mine, ...t.lent] }, fl: { ...base.fl, copies: lentTo(t.lent) } });
+    const saveOf = (t) => ({ ...base, under: btHome(base), mons: btTeamMons(base, mons, t.mine), team: [...t.mine], road: null, muted: true, eventTeams: { [f.team]: [...t.mine, ...t.lent] }, fl: { ...base.fl, copies: lentTo(t.lent) } });
     const keyOf = (t) => [t.mine, t.lent].map((us) => [...us].sort().join()).join('|');
     const runs = new Map();
     const play = async (t, from, n) => {
@@ -463,7 +463,7 @@
     if (which === 'back') return btMainBack(f);
     if (!f || !pick || btJob || btBusy(f)) return false;
     const uids = pick.uids, cuts = bans ? pick.ban?.bans : null, lent = new Set([...btLent(f), ...btOffers(f)].map((m) => m.uid));
-    if (uids.some((u) => !G.getMon(u) && btAwaySlot(u))) return false;
+    if (uids.some(btAwaySlot)) return false;
     if (!uids.every((u) => { const m = G.getMon(u); return m && btCan(f, m) && (!m.lent || lent.has(u)); }) || !btFits(f, uids)
       || (f.kind === 'wb' && uids.some((u) => f.used.includes(u))) || (cuts && !banFits(cuts))) { r.stale = true; return false; }
     const list = btOnRun(f) ? btMainTeam(f.reg) : G.eventTeam(f.team);

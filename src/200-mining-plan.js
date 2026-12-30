@@ -119,7 +119,7 @@
     // The Pokémon the other runs take, and those of friends the game lends no more once theirs have gone: one friend
     // lends three a day (since v0.6.312), but offers three more when their list changes after some went
     const taken = (r) => {
-      const mons = runs.flatMap((x) => (x !== r && x.team ? x.team.mons : [])), gone = mons.filter((m) => m.lent), out = new Set(mons.map((m) => m.uid));
+      const mons = runs.flatMap((x) => (x !== r && x.team ? x.team.mons : [])), gone = mons.filter((m) => m.lent), out = new Set(mons.map(ugDayId));
       if (gone.length) {
         const free = new Set(lendable('sinnoh', gone).map((m) => m.uid));
         for (const { mon } of pool) if (mon.lent && !free.has(mon.uid)) out.add(mon.uid);
@@ -245,14 +245,14 @@
   const ugPlanOf = (st) => ugLive(st).by;
   // Whether a friend's Pokémon cannot be borrowed today any more, by the game's own rule: it was already, or three of
   // that friend's were (since v0.6.312). Its module, asked for the Pokémon first, starts each day's record
-  const lentOut = (m) => !!m?.lent && !!NS.FriendLend.lock(m);
+  const lentOut = (m) => !!m?.lent && !!NS.Game.sandbox({ ...NS.Game.S, fl: { ...NS.Game.S.fl } }, () => NS.FriendLend.lock(m));
   // Whether a bay's three can still go together: in the PC or still lent, not gone today or on a Candy Factory run
   // (wait: once it ends), allowed in Sinnoh, kept apart by nothing; never one the others left too few Pokémon for
   function ugStepOk(st, x, wait = false) {
     if (!x.mons) return false;
     const G = NS.Game, candy = wait ? new Set() : ugCandy(), mons = x.mons.map((m) => G.getMon(m.uid));
     const allowed = (m) => { try { return G.can(m, 'region', 'sinnoh') == null; } catch { return false; } };
-    return !mons.some((m) => !m || st.used[m.uid] || lentOut(m) || candy.has(m.uid) || !allowed(m)) && ugCanGo(mons.map((mon) => ({ mon })));
+    return !mons.some((m) => !m || st.used[m.uid] || ugRest(st, m) || lentOut(m) || candy.has(m.uid) || !allowed(m)) && ugCanGo(mons.map((mon) => ({ mon })));
   }
   // The plan's bays that send now: each free now (or back) whose three can still go, whatever the others do; on known
   // seeds, as each leaves on its number, only those first in the order to send them
@@ -301,10 +301,13 @@
     const G = NS.Game, st = ugState(), x = st && ugLive(st).by.get(bay);
     const b = x?.mons && ugBays(st).find((y) => y.bay === x.bay);
     if (!b || (b.slot && !b.prog?.done) || !ugStepOk(st, x)) return false;
-    const uids = x.mons.map((m) => m.uid);
+    const uids = x.mons.map((m) => m.uid), god = x.mons.find(ugGod);
     for (const y of ugBays(st)) {
       const team = y.bay === x.bay ? null : G.S.eventTeams?.[ugTeamKey(y.bay)];
-      if (Array.isArray(team)) for (let i = team.length - 1; i >= 0; i--) if (uids.includes(team[i])) team.splice(i, 1);
+      if (Array.isArray(team)) for (let i = team.length - 1; i >= 0; i--) {
+        const m = god && G.getMon(team[i]);
+        if (uids.includes(team[i]) || (ugGod(m) && !m.shiny === !god.shiny)) team.splice(i, 1);
+      }
     }
     const team = G.eventTeam(ugTeamKey(x.bay));
     team.splice(0, team.length, ...uids);
@@ -484,8 +487,8 @@
   // and with the ones a floor reached for the first time gives (g); Supreme ones only while Mega Evolution is open. had:
   // the plates and floors already yours, which this one adds to.
   function ugBrought(s, floors, had) {
-    const G = NS.Game, sum = ugTally(Array.isArray(s.res?.loot) ? s.res.loot : [], floors), g = [...sum.geodes], p = {};
-    for (const x of sum.plates) if (had.plates[x.type] || G.owns(NS.FORMS?.plateForm(x.type))) g[x.t]++; else had.plates[x.type] = 1, p[x.type] = x.t;
+    const sum = ugTally(Array.isArray(s.res?.loot) ? s.res.loot : [], floors), g = [...sum.geodes], p = {};
+    for (const x of sum.plates) if (had.plates[x.type] || (had.forms ||= ugPlateForms()).has(NS.FORMS.plateForm(x.type))) g[x.t]++; else had.plates[x.type] = 1, p[x.type] = x.t;
     for (const x of UGC().MILESTONES || []) if (floors >= x.floor && !had.miles[x.floor]) { had.miles[x.floor] = 1; if (x.geode != null) g[x.geode]++; }
     if (!ugMegaOpen()) g[4] = 0;
     return { sum, g, p };

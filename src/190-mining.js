@@ -18,8 +18,8 @@
   const ugMegaOpen = () => { try { return !!NS.Mega?.open?.(); } catch { return false; } };
   // The gems the next n geodes of a tier bring (game v0.6.x), as the game's Underground.openGeode draws them, read only.
   // The count of that tier opened (S.under.opened) fixes each: fixedRoll('geode'+tier, count, t) under GEODE_UP[t] takes
-  // it a tier up from t (up to legendary), then slot 9 picks among that tier's gems of the species you own
-  // (Underground.gemKinds, the tier below when it has none: a catch of a new type can change them). A Supreme one gives a
+  // it a tier up from t (up to legendary), then slot 9 picks among that tier's gems of the regions done (open ones
+  // until then; Underground.gemKinds, the tier below when it has none). A Supreme one gives a
   // Mega Stone besides while Mega Evolution is open and Kalos is done: under its chance (slot 20) one of those not
   // found both ways (slot 21; those the geodes before give count as found), the shiny one when the normal one is found,
   // else by slot 22 under Mega.SHINY_FIRST. The chance is MEGA_STONES.RATE, which since v0.6.252 goes up by PITY.STEP
@@ -34,8 +34,12 @@
     const M = NS.Mega, S = C.MEGA_STONES, got = new Set(), out = [];
     const stones = tier === 4 && !!S && !!M?.byKey && ugMegaOpen() && !!G.regionDone?.('kalos');
     const kept = G.S.under?.stoneDry;
-    let dry = !stones ? 0 : Number.isFinite(kept) ? kept : (S.KEYS || []).some((k) => M.found(k, false) || M.found(k, true)) ? 0 : from;
-    const has = (k, shiny) => got.has(`${k}:${shiny}`) || !!M.found(k, shiny);
+    // Mega.found sets up its counters as it reads them. Count the stones on a copy, including the ones opened ahead.
+    if (stones) G.sandbox({ ...G.S, mega: { ...G.S.mega } }, () => {
+      for (const k of S.KEYS) for (const shiny of [false, true]) if (M.found(k, shiny)) got.add(`${k}:${shiny}`);
+    });
+    let dry = !stones ? 0 : Number.isFinite(kept) ? kept : got.size ? 0 : from;
+    const has = (k, shiny) => got.has(`${k}:${shiny}`);
     for (let i = 0; i < n; i++) {
       const roll = (s) => G.fixedRoll('geode' + tier, from + i, s);
       let q = tier;
@@ -93,6 +97,14 @@
       return { bay: b, slot, prog, next: redraw ? null : key };
     });
   }
+  // Only a plain form uses up a plate. Like Game.ownsAs, count the PC, Daycare and expeditions, but not trades.
+  function ugPlateForms() {
+    const S = NS.Game.S, forms = new Set(), add = (m) => { if (m && !m.shiny && NS.Game.isArceus(m.id)) forms.add(m.id); };
+    for (const m of S.mons) add(m);
+    for (const x of S.pension?.mons || []) add(x.mon);
+    for (const s of S.under?.slots || []) for (const m of s.mons || []) if (!m.lent) add(m);
+    return forms;
+  }
   // What the game's loot draws from now, as Underground's own pool: items of opened regions, fossils (a region's after
   // its League only once its family is in your Pokédex), plates while Arceus is out and not had yet, the Supreme Geode
   // while Mega Evolution is open
@@ -113,8 +125,15 @@
     const items = L.ITEMS.map((x) => ({ ...x, of: x.kind === 'item' ? (x.of || [x.id]).filter(itemOk) : x.kind === 'fossil' ? fossils : null }))
       .filter((x) => (!x.of || x.of.length) && (x.kind !== 'plate' || arceus) && (x.tier !== 4 || mega));
     const pending = new Set((Array.isArray(U.slots) ? U.slots : []).flatMap((s) => (s?.res?.loot || []).flat()).filter((x) => x?.k === 'plate').map((x) => x.type));
-    const plates = Object.keys(L.PLATES).filter((p) => !U.plates?.[p] && !G.owns(NS.FORMS?.plateForm(p)) && !pending.has(p));
+    const forms = ugPlateForms(), plates = Object.keys(L.PLATES).filter((p) => !U.plates?.[p] && !forms.has(NS.FORMS.plateForm(p)) && !pending.has(p));
     return { items, plates };
+  }
+  // One band of a wall's or a guard's draws. Keep the game's order and weights for both the draw and a plate's tier.
+  function ugRollPool(items, band, guard) {
+    const weight = (x) => (guard && x.g ? x.g : x.w)[band], pool = items.filter((x) => (!guard || x.guard) && weight(x) > 0);
+    const geo = pool.filter((x) => x.kind === 'geode'), total = (list) => list.reduce((s, x) => s + weight(x), 0);
+    const all = total(pool), geoAll = total(geo), plate = pool.find((x) => x.kind === 'plate');
+    return { pool, weight, all, geo, geoAll, plate: plate ? weight(plate) / all : 0 };
   }
   // What a geode counts for: the shard price of the gem it opens into, a tier higher by chance as the game rolls it. A
   // plate the game already gave turns into its geode, so it counts as that geode. A Supreme Geode opens into a Supreme
@@ -132,24 +151,29 @@
   const ugItemPrice = (id) => { const C = NS.CONFIG; return +C.SELL?.VALUE?.[id] || +C.EXP_CANDIES?.[id]?.price || +(C.SHOP || []).find((x) => x.id === id && x.price > 0)?.price || 0; };
   // The loot each floor brings on average from a start floor, by the game's own odds, added up by floor: geodes by
   // tier, their worth (ugGeodeW) and the legendary and Mega ones. Each roll draws once, and again by the loot multiplier's
-  // chance (the game checks it before every pass: 1 + (multiplier − 1) draws on average); a plate, while one is left to
-  // find, comes with a geode of its band, so it counts as one. Cached a minute (what the game can give follows the save
+  // chance. A plate counts as its geode tier in the plan, but once all have dropped a plate draw gives nothing. Keep
+  // the chance of having found each number of plates so far. Cached a minute (what the game can give follows the save
   // slowly).
   let ugCache = { stamp: '', map: new Map() };
   function ugExpect(start) {
     const U = NS.Game.S.under || {}, stamp = [Math.floor(Date.now() / 60000), ADV()?.unlocked, (U.slots || []).length, Object.keys(U.plates || {}).length, ugMegaOpen()].join('|');
     if (ugCache.stamp !== stamp) ugCache = { stamp, map: new Map() };
     if (ugCache.map.has(start)) return ugCache.map.get(start);
-    const C = UGC(), L = C.LOOT, { items, plates } = ugLootPool(), W = ugGeodeW(), passes = 1 + Math.min(1, Math.max(0, ugBonus(start) - 1));
-    const sum = [0, 0, 0, 0, 0], tiers = [], geodes = [], legend = [];
+    const C = UGC(), L = C.LOOT, { items, plates } = ugLootPool(), W = ugGeodeW(), extra = Math.min(1, Math.max(0, ugBonus(start) - 1));
+    const sum = [0, 0, 0, 0, 0], tiers = [], geodes = [], legend = [], pools = [], found = Array(plates.length + 1).fill(0);
+    found[0] = 1;
     let worth = 0, best = 0;
+    const take = (p) => {
+      const got = p * (1 - found[plates.length]);
+      for (let j = plates.length; j > 0; j--) { const next = found[j - 1] * p; found[j] += next; found[j - 1] -= next; }
+      return got;
+    };
     const roll = (band, guard, count) => {
-      const pool = items.filter((x) => x.w[band] > 0 && (!guard || x.guard)), all = pool.reduce((s, x) => s + x.w[band], 0);
-      if (!all) return;
-      const geo = pool.filter((x) => x.kind === 'geode'), geoAll = geo.reduce((s, x) => s + x.w[band], 0);
-      const plate = plates.length ? pool.filter((x) => x.kind === 'plate').reduce((s, x) => s + x.w[band], 0) / all : 0;
+      const { weight, all, geo, geoAll, plate } = pools[band * 2 + +guard] ||= ugRollPool(items, band, guard);
+      let got = 0;
+      if (plate && plates.length) for (let i = 0; i < count; i++) got += take(plate) + (extra ? take(plate * extra) : 0);
       for (const x of geo) {
-        const p = count * passes * (x.w[band] / all + (geoAll ? (plate * x.w[band]) / geoAll : 0));
+        const p = weight(x) * (count * (1 + extra) / all + got / geoAll);
         sum[x.tier] += p; worth += p * (W[x.tier] || 0); if (x.tier >= 3) best += p;
       }
     };
@@ -200,7 +224,7 @@
     if (by === 1) return sum;
     return { ...sum, money: more(sum.money), shards: more(sum.shards), items: Object.fromEntries(Object.entries(sum.items).map(([id, n]) => [id, more(n)])) };
   }
-  // The loot of floors from..to added up as the game pays it out
+  // The loot as the game pays it out, including LOOT.PAST berries on runs sent before the table changed
   function ugTally(floors, to) {
     const sum = { money: 0, shards: 0, items: {}, geodes: [0, 0, 0, 0, 0], fossils: [], plates: [] };
     for (const list of floors.slice(0, Math.max(0, to))) {
@@ -218,6 +242,18 @@
   // Who is on a Candy Factory run now, by uid, read from the save as Underground.inCandy reads it (CandyRun.run() may
   // write it): the game keeps them from going
   const ugCandy = () => new Set((Array.isArray(NS.Game.S.candy?.run?.mons) ? NS.Game.S.candy.run.mons : []).map((m) => m?.src));
+  // Arceus goes once a day across all forms, shiny apart. An expedition out from yesterday also holds its forms back
+  // until collected. Read the two lists as Underground.godRest does, without rolling the save over to a new day.
+  const ugGod = (m) => !!m && NS.Game.isArceus(m.id);
+  const ugDayId = (m) => ugGod(m) ? (m.shiny ? 'arceus:shiny' : 'arceus:plain') : m.uid;
+  function ugRest(st, m) {
+    if (!ugGod(m)) return null;
+    const same = (x) => ugGod(x) && !x.shiny === !m.shiny;
+    let out = false;
+    for (const s of st.slots) for (const x of s.mons || []) if (same(x)) { if (x.uid in st.used) return 'day'; out = true; }
+    if (NS.Game.S.mons.some((x) => x.uid in st.used && same(x))) return 'day';
+    return out ? 'out' : null;
+  }
   // Who can go, as Underground.why has it: in your PC, party and buddy included, allowed in Sinnoh while the regions are
   // apart, and not gone yet today; those on a Candy Factory run too, which the game keeps from going till it ends, as
   // they will go then (the teams show them faded: ugOut). And those your friends can lend for it (lent), one a team. With
@@ -227,12 +263,12 @@
   function ugPool(st, lent) {
     const G = NS.Game, out = [], themes = st.C.THEMES.map((x) => x.key);
     for (const mon of [...(G.S.mons || []), ...lent]) {
-      if (!mon?.uid || st.used[mon.uid]) continue;
+      if (!mon?.uid || st.used[mon.uid] || ugRest(st, mon)) continue;
       try { if (G.can(mon, 'region', 'sinnoh')) continue; } catch { continue; }
       let stats = {};
       try { stats = G.statsOf(mon) || {}; } catch {}
       const power = Object.values(stats).reduce((s, v) => s + (+v || 0), 0);
-      out.push({ mon, stats, power, kind: mon.lent ? 'lent' : G.beingOf(mon), fit: Object.fromEntries(themes.map((th) => [th, ugFit(mon, th)])) });
+      out.push({ mon, stats, power, dayId: ugDayId(mon), kind: mon.lent ? 'lent' : ugGod(mon) ? 'arceus' : G.beingOf(mon), fit: Object.fromEntries(themes.map((th) => [th, ugFit(mon, th)])) });
     }
     return out;
   }
@@ -342,8 +378,14 @@
     return game;
   }
   // What sets how a Pokémon does on a run, for the runs kept: its species, level and rank, its stats as the game works
-  // them out (its tastes and all, whatever zone you are in: a zone caps them) and the moves set aside
-  const ugMonKey = (m) => { let s = ''; try { s = Object.values(NS.Game.statsOf(m, true) || {}).join('/'); } catch {} return `${m.uid}:${m.id}:${m.level}:${m.rank || 0}:${s}:${(m.ban || []).join('/')}`; };
+  // them out (its tastes and all, whatever zone you are in: a zone caps them), the moves set aside and, for Arceus,
+  // the other forms it can turn into on the way
+  const ugFormKey = (m) => { let s = ''; try { s = Object.values(NS.Game.statsOf(m, true) || {}).join('/'); } catch {} return `${m.uid}:${m.id}:${m.level}:${m.rank || 0}:${s}:${(m.ban || []).join('/')}`; };
+  function ugMonKey(m) {
+    let key = ugFormKey(m);
+    if (ugGod(m)) for (const x of NS.Game.S.mons) if (x.uid !== m.uid && !x.shiny === !m.shiny && ugGod(x)) key += `+${ugFormKey(x)}`;
+    return key;
+  }
   async function ugSim(team, themeKey, start, n, job) {
     const ids = team.map(ugMonKey);
     const key = `${(job.exact ? ids : ids.sort()).join(',')}|${themeKey}|${start}|${n}`, memo = (job.memo ||= new Map());
@@ -372,8 +414,16 @@
   }
   // A three the game's team picker lets go together, as Game.holdsOne has it: no two of one Pokémon (a shiny one and a
   // plain one of a kind count apart) and no pair it keeps apart (Reshiram with Kyurem or White Kyurem, Zekrom with
-  // Kyurem or Black Kyurem); and one a friend lends at most
-  const ugCanGo = (ps) => ps.filter((p) => p.mon.lent).length < 2 && ps.every((p, i) => !NS.Game.holdsOne(ps.slice(0, i).map((q) => q.mon.uid), p.mon));
+  // Kyurem or Black Kyurem); one a friend lends and one Arceus at most, even a plain one with a shiny one
+  function ugCanGo(ps) {
+    let lent = 0, gods = 0;
+    const uids = [];
+    for (const { mon } of ps) {
+      if ((mon.lent && ++lent > 1) || (ugGod(mon) && ++gods > 1) || NS.Game.holdsOne(uids, mon)) return false;
+      uids.push(mon.uid);
+    }
+    return true;
+  }
   // A three in the order it goes in on a known seed, as Apply puts it in: strongest first
   const ugLead = (ps) => [...ps].sort((a, b) => b.power - a.power || (a.mon.uid < b.mon.uid ? -1 : 1)).map((p) => p.mon);
   // find: its top searched for at once (the bays' plan), else only on request (the day's). later: 1 for a later run of
@@ -402,7 +452,7 @@
     // The three going deepest on the sample runs among the Pokémon a set of uids leaves
     const look = nums.slice(0, UG_NUMS);
     const pick = async (taken, ns = look) => {
-      const left = pool.filter((p) => !taken.has(p.mon.uid)), free = left.filter((p) => !p.mon.lent);
+      const left = pool.filter((p) => !taken.has(p.dayId)), free = left.filter((p) => !p.mon.lent);
       const top = (list, f) => {
         const held = new Map(), out = [];
         for (const p of [...list].sort((a, b) => f(b) - f(a) || !!b.mon.shiny - !!a.mon.shiny)) {
@@ -418,7 +468,7 @@
       const cands = ugField([...new Set([...top(free, power), ...top(free.filter((p) => p.power >= floor), score), ...top(left.filter((p) => p.mon.lent), score)])]);
       // It starts from the threes found before and those already played on the first sample run that these Pokémon
       // make, and the UG_SEEDS new threes of the candidates strongest by either measure (UG_XSEEDS on a known seed)
-      const seeds = [...new Set([...found, ...played.values()])].filter((x) => x.ps.every((p) => !taken.has(p.mon.uid)) && (found.includes(x) || x.by.has(ns[0])));
+      const seeds = [...new Set([...found, ...played.values()])].filter((x) => x.ps.every((p) => !taken.has(p.dayId)) && (found.includes(x) || x.by.has(ns[0])));
       const seen = new Set(seeds), all = ugThrees(cands).filter(ugCanGo);
       const byScore = [...all].sort((a, b) => sum(score)(b) - sum(score)(a)), byPower = [...all].sort((a, b) => sum(power)(b) - sum(power)(a));
       for (let i = 0, fresh = 0, most = exact ? UG_XSEEDS[later] : UG_SEEDS; fresh < most && i < all.length; i++) {
@@ -442,7 +492,7 @@
       }
       // Then the UG_FINAL deepest threes of the Pokémon free on as many sample runs again, and the deeper half of them
       // on as many more
-      const close = [...played.values()].filter((x) => x.ps.every((p) => !taken.has(p.mon.uid)) && ns.every((n) => x.by.has(n)))
+      const close = [...played.values()].filter((x) => x.ps.every((p) => !taken.has(p.dayId)) && ns.every((n) => x.by.has(n)))
         .sort((a, b) => mean(b, ns) - mean(a, ns)).slice(0, UG_FINAL);
       const more = nums.slice(0, 2 * UG_NUMS), most = nums.slice(0, 3 * UG_NUMS);
       for (const x of close) for (const n of more) await on(x, n);
@@ -453,7 +503,7 @@
       // With the runs it was played on, the first ones: its start floor plays the rest; on a known seed with the UG_ALTS
       // threes of the Pokémon free that bring the most after it
       const out = (x) => ({ ps: [...x.ps].sort((a, b) => b.power - a.power), at: nums.filter((n) => x.by.has(n)).map((n) => x.by.get(n)) });
-      const alts = exact && cur ? [...played.values()].filter((x) => x !== cur && x.by.has(nums[0]) && x.ps.every((p) => !taken.has(p.mon.uid))).sort((a, b) => b.by.get(nums[0]) - a.by.get(nums[0])).slice(0, UG_ALTS[later]) : [];
+      const alts = exact && cur ? [...played.values()].filter((x) => x !== cur && x.by.has(nums[0]) && x.ps.every((p) => !taken.has(p.dayId))).sort((a, b) => b.by.get(nums[0]) - a.by.get(nums[0])).slice(0, UG_ALTS[later]) : [];
       return cur && { ...out(cur), alts: alts.map(out) };
     };
     // A three found, from the start floor you have opened bringing the most on average on the search's runs, then
@@ -501,7 +551,7 @@
     if (!find) return { top: null, pick, team: settle };
     // Its top: of two searches, the second among the Pokémon the first leaves, the three bringing more (ugValue). The
     // first plays its threes on UG_NUMS runs at first, so it may pass over one that brings more on all the sample runs.
-    const first = await pick(new Set()), second = first && await pick(new Set(first.ps.map((p) => p.mon.uid)));
+    const first = await pick(new Set()), second = first && await pick(new Set(first.ps.map((p) => p.dayId)));
     const tops = [];
     for (const x of [first, second].filter(Boolean)) tops.push(await settle(x));
     tops.sort((a, b) => b.value - a.value);
@@ -573,7 +623,7 @@
     let best = null;
     const walk = (i, sum) => {
       if (i === bays.length) { if (!best || sum > best.sum + 0.5) best = { sum, keep: [...keep] }; return; }
-      const uids = bays[i].top?.mons.map((m) => m.uid) || [];
+      const uids = bays[i].top?.mons.map(ugDayId) || [];
       if (uids.length && !uids.some((u) => used.has(u))) {
         uids.forEach((u) => used.add(u)); keep.push(i);
         walk(i + 1, sum + bays[i].top.value);
@@ -592,7 +642,7 @@
     const found = new Map();
     let left = ugPlanFinds(redo.length);
     const find = (i, by) => {
-      const key = bays[i].key, taken = new Set([...by].flatMap(([j, t]) => (j === i || !t ? [] : t.mons.map((m) => m.uid))));
+      const key = bays[i].key, taken = new Set([...by].flatMap(([j, t]) => (j === i || !t ? [] : t.mons.map(ugDayId))));
       const id = `${key}|${[...taken].sort().join(',')}`;
       if (!found.has(id)) {
         job.total = job.done + left-- * one;

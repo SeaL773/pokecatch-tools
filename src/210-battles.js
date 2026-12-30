@@ -106,6 +106,16 @@
     // Asked on a copy (zoneRead), as an Elite tier's shown and open ask the zone's state too
     try {
       zoneRead(() => {
+        // Arceus has no ordinary zone in the list. Once the second shield falls, its Elite belongs to this
+        // edition and these types. Ask the parts of eliteOpen that do not refresh the boss from the server.
+        const WB = NS.WorldBoss, st = WB?.state?.();
+        if (st?.phase === 'capture' && st.second?.fallAt && !NS.Cloud?.hold) {
+          const z = LZ.get(493);
+          if (z?.wb && LZ.eliteShown(z) && LZ.wbNormal()) {
+            const tier = btTierOf(z), chroma = tier === BT_CHROMA ? 2 : 0, trio = WB.trio(st), foe = chroma ? LZ.chromaFoe(z) : LZ.eliteFoe(z);
+            if (tier) list.push({ kind: 'elite', key: `elite:${z.id}:${btTierKey(tier, chroma)}:${st.n}:${trio?.join('-') || foe}`, id: z.id, reg: z.region, foe, tier, chroma, ed: st.n, trio, team: `zone:${z.id}` });
+          }
+        }
         for (const z of [...LZ.ZONES, ...(LZ.ROAM_ZONES || [])]) {
           if (z.wb) continue;
           try {
@@ -288,7 +298,7 @@
   // a raid yours, then those borrowed for it, as the game's Raids module tells them, asked on a copy of the raid's team,
   // which the game takes those gone out of
   function btHeld(f) {
-    const G = NS.Game, S = G.S, has = (u) => !!G.getMon(u);
+    const G = NS.Game, S = G.S, has = (u) => { const m = G.getMon(u); return m && !G.godOut?.(m); };
     if (f.kind === 'raid') {
       return G.sandbox({ ...S, eventTeams: { ...S.eventTeams, [f.team]: [...(S.eventTeams?.[f.team] || [])] } },
         () => [...NS.Raids.mine(f.reg).slice(0, NS.CONFIG.RAID.MINE), ...NS.Raids.lentOf(f.reg)]);
@@ -302,6 +312,8 @@
   function btTeamNow(f) {
     const G = NS.Game, list = btHeld(f);
     if (btDaily(f) || f.kind === 'raid') return list;
+    // At Arceus the game removes every face of its own before it counts the one legend allowed in Elite.
+    if (f.id === 493) { const team = list.filter((u) => btCan(f, G.getMon(u))); return btElite(f) ? G.eliteTeam(team) : team; }
     return (btElite(f) || f.kind === 'league' ? G.eliteTeam(list) : list).filter((u) => btCan(f, G.getMon(u)));
   }
   // The steps of the fight as the game lays them out when it starts it, from the first one played to the last; for a
@@ -387,7 +399,10 @@
     if (f.kind === 'candy') return NS.CandyRun.poolOf(f.day.type).slice(0, 12).map((d) => ({ id: d.id, level: 100, boss: false }));
     if (f.kind === 'mch') return [{ id: f.foe, level: f.level || C.MAX_LEVEL, boss: true }];
     if (f.kind === 'roam') return [{ id: f.foe, level: NS.Roaming.level(), boss: true }];
-    if (btZone(f)) { const e = btElite(f) ? btFightTier(f) : 0; return [{ id: f.foe, level: e ? C.MAX_LEVEL : NS.LegendZones.get(f.id).level, boss: true, ...(e ? { rank: e, elite: e } : {}) }]; }
+    if (btZone(f)) {
+      const e = btElite(f) ? btFightTier(f) : 0, ids = f.trio?.map((type) => NS.FORMS.plateForm(type) ?? f.foe) || [f.foe];
+      return ids.map((id) => ({ id, level: e ? C.MAX_LEVEL : NS.LegendZones.get(f.id).level, boss: true, ...(e ? { rank: e, elite: e } : {}), ...(f.trio ? { trio: ids } : {}), ...(f.chroma ? { shiny: true, sb: C.ELITE.CHROMA.STAT * 100 } : {}) }));
+    }
     const seen = new Map();
     G.sandbox(JSON.parse(JSON.stringify(G.S)), () => {
       const adv = NS.Adventure.ensure();
@@ -491,10 +506,10 @@
     // No team of the fight's own, nor one of it away (teamAway): the game would send that one alone, were it tried
     Object.assign(S, { team, road: null, eventTeams: {}, teamAway: {}, legTries: {}, roam: btRoam(f, S.roam) });
     if (btElite(f)) {
-      const LZ = NS.LegendZones, rec = S.elite?.[f.id], tiers = NS.CONFIG.ELITE?.TIERS || [], top = Math.max(5, ...tiers);
-      (S.elite ||= {})[f.id] = f.kind === 'mraid'
+      const LZ = NS.LegendZones, id = f.id === 493 && !f.trio ? f.foe : f.id, rec = S.elite?.[id], tiers = NS.CONFIG.ELITE?.TIERS || [], top = Math.max(5, ...tiers);
+      (S.elite ||= {})[id] = f.kind === 'mraid'
         ? { ...rec, mc: { ...rec?.mc, caught: rec?.mc?.caught || 1 }, cx: null, r: { t: f.tier === BT_CHROMA ? top : btFightTier(f) - 1, ats: {} }, got: Object.fromEntries(tiers.map((x) => [x, LZ.eliteReward(x, f.id)])) }
-        : { ...rec, r: { t: top, ats: {} } };
+        : { ...rec, ...(f.trio ? { ed: f.ed } : {}), r: { t: top, ats: {} } };
     }
     return adv;
   }
@@ -545,6 +560,8 @@
           const span = btStage(f, adv, ch), nodes = adv.nodes, last = k === legs.length - 1;
           G.setDice(dice);
           f.sky ||= btSkyAt(nodes[span.to]);
+          // This edition was checked when listed. Skip the step's live WorldBoss.refresh on the trial copy.
+          if (adv.zone?.id === 493) adv.zone.won = true;
           let held = f.ahead ? adv.zone : null;
           if (held) adv.zone = btStandIn(held);
           adv.node = span.from;

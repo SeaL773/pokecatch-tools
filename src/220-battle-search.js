@@ -1,6 +1,9 @@
   // Pokémon out on an expedition are the box's too: the search may pick them, the game fields them once collected
   const btAwayMons = () => { try { return NS.Game.underMons() || []; } catch { return []; } };
-  const btAwaySlot = (uid) => (NS.Game.S.under?.slots || []).find((s) => Array.isArray(s?.mons) && s.mons.some((m) => m?.uid === uid)) || null;
+  const btAwaySlot = (uid) => {
+    const G = NS.Game, m = G.getMon(uid);
+    return m ? G.godOut?.(m) || null : (G.S.under?.slots || []).find((s) => Array.isArray(s?.mons) && s.mons.some((x) => x?.uid === uid)) || null;
+  };
   const btMon = (uid) => NS.Game.getMon(uid) || btAwayMons().find((m) => m?.uid === uid) || null;
   // A friend's Pokémon borrowed for a fight (game v0.6.30), lent on it: in that fight's own team, one at most, until it
   // has won there. The box does not hold it: the game keeps it in S.fl.copies and finds it there by its uid (Game.getMon).
@@ -37,6 +40,8 @@
   const lentBy = (m) => String(m?.lent?.name || '').split('#')[0];
   // The box on a copy of the save (base), those out on an expedition included, a friend's borrowed for one not
   const btOwn = (base) => [...(base.mons || []), ...(base.under?.slots || []).flatMap((s) => (Array.isArray(s?.mons) ? s.mons : []))].filter((m) => m && !m.lent);
+  // Those tried are back home: one Arceus left in a slot would keep every face of its colour out of the fight.
+  const btHome = (base) => base.under?.slots?.length ? { ...base.under, slots: [] } : base.under;
   // The game's matchup reckoning of a Pokémon against a fight's foes (the one its Optimiser sorts by; on average for gyms
   // and leagues)
   const btParts = (m, foes) => {
@@ -59,7 +64,7 @@
       if (!m || uids.has(m.uid) || !btCan(f, m)) continue;
       uids.add(m.uid);
       const p = btParts(btAtTier(f, m), foes);
-      out.push({ mon: m, out: away.has(m.uid), value: +p.value || 0, dot: +p.dot || 0, para: +p.para || 0, legend: !!G.isLegend(m.id) });
+      out.push({ mon: m, out: away.has(m.uid) || !!G.godOut?.(m), value: +p.value || 0, dot: +p.dot || 0, para: +p.para || 0, legend: !!G.isLegend(m.id) });
       if (btDue()) await btYield();
     }
     return out.sort((a, b) => b.value - a.value || !!b.mon.shiny - !!a.mon.shiny);
@@ -271,6 +276,7 @@
     // The box tried whole on the core: the pool, and those of the starts it leaves out (one of a kind weaker than another
     // of yours), so the team in place is weighed as it is; null once the core is off (btPlayer)
     const quick = () => !!play.core?.(), foes = btFoes(f), outs = new Set(btAwayMons().map((m) => m?.uid));
+    for (const m of mons.values()) if (G.godOut?.(m)) outs.add(m.uid);
     const hunt = async () => {
       // The fight was laid out just now (btArena), some tens of ms in one go
       await btYield();
@@ -385,13 +391,16 @@
     return { ...x, now: r.now, best, own: { wins: own.wins, n: own.n, prog: own.prog } };
   }
   // The Pokémon of a copy of the save (base) holding only a team: the team's (mons: names to Pokémon), fresh, and your
-  // Megas besides. On each save it is handed the game counts the Mega Stones used against the Megas it finds there
+  // Megas and all Arceus faces besides. The game counts the Mega Stones used against the Megas it finds there
   // (Mega.releasedBack, from Adventure.ensure), and one it finds none for goes back in the bag, with a message on screen.
   // A borrowed one (btLent) is not among them in the copy: the game keeps it in S.fl.copies alone, and gives a shiny one
   // of the box another bonus
   function btTeamMons(base, mons, team) {
     const megas = NS.Mega?.byMega || {}, held = team.map((u) => { const m = { ...mons.get(u) }; delete m.hp; delete m.status; return m; }), uids = held.map((m) => m.uid);
-    return [...held, ...(base.mons || []).filter((m) => m && megas[m.id] && !uids.includes(m.uid))];
+    const keep = (m) => { if (m && !m.lent && (megas[m.id] || NS.Game.isArceus?.(m.id)) && !uids.includes(m.uid)) held.push(m); };
+    for (const m of base.mons || []) keep(m);
+    for (const s of base.under?.slots || []) for (const m of s?.mons || []) keep(m);
+    return held;
   }
   // A fight played on runs: each team's runs at their seeds, kept (kept.runs), so a team played again on the same runs is
   // not played again. Each team plays on a copy of the save (base) holding only it (btTeamMons), its Pokémon as those
@@ -413,7 +422,7 @@
     const runsOf = (team) => { const key = team.join(); return runs.get(key) || runs.set(key, []).get(key); };
     const stateOf = (team) => {
       const held = btTeamMons(base, mons, team), uids = held.slice(0, team.length).map((m) => m.uid);
-      return JSON.stringify({ ...base, mons: held.filter((m) => !m.lent), fl: { ...base.fl, copies: Object.fromEntries(held.filter((m) => m.lent).map((m) => [m.uid, m])) }, team: uids, road: null, muted: true, teamAway: {},
+      return JSON.stringify({ ...base, under: btHome(base), mons: held.filter((m) => !m.lent), fl: { ...base.fl, copies: Object.fromEntries(held.filter((m) => m.lent).map((m) => [m.uid, m])) }, team: uids, road: null, muted: true, teamAway: {},
         ...(f.kind === 'candy' ? { eventTeams: { [f.team]: uids }, candy: { ...base.candy, run: null, played: null } } : { eventTeams: {} }) });
     };
     const off = (why) => { btCoreOut.add(f.kind); fault(`core ${f.kind}`, why); laid.arena = null; runs.clear(); };

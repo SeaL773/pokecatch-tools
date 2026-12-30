@@ -7331,7 +7331,8 @@ test("greasy fork: every @name and @description fits Greasy Fork's limits, and t
 // game, the server seeds its expeditions; seeded: the solo game (CONFIG.SOLO), which seeds them itself.
 function ugGame({ simulate, geode = 0, mons = [], ug = {}, under = {}, dex = {}, stored = {}, holdsOne = () => false, beingOf = (m) => m.uid, mega = false, dayKey = () => 'd1', seeded = false, mods = {} }) {
   const g = game({ stored: { 'pokecatch-cloud-user': 'test', ...stored }, more: () => ({ Underground: { dayKey, themeOf: (key) => ({ key }), arceusOut: () => false, progress: () => null, simulate, wallMs: (rank) => 45e3 * [1.8, 1.8, 1.2, 1][rank] }, ...(mega ? { Mega: { open: () => true } } : {}), ...mods }) });
-  Object.assign(g.ns.Game, { statsOf: (mon) => ({ hp: mon.power }), can: () => null, holdsOne, beingOf, DEX: dex, getMon: (uid) => g.state.mons.find((m) => m.uid === uid) || null });
+  Object.assign(g.ns.Game, { statsOf: (mon) => ({ hp: mon.power }), can: () => null, holdsOne, beingOf, DEX: dex, getMon: (uid) => g.state.mons.find((m) => m.uid === uid) || null,
+    isArceus: (id) => g.ns.FORMS.baseOf(id) === 493, sandbox: ugSandbox(g) });
   Object.assign(g.ns.CONFIG, { UNDERGROUND: {
     OPEN_BADGE: 'Forêt', PER_DAY: 2, PER_BOUGHT: [1, 1, 0], SLOTS: 1, SLOT_BUY: [150, 500, 1000], STEP_MS: 2800, GUARD_EVERY: 0, FLOORS: 1000, FLOOR_EXTRA: 0.83, WALL_SLOW: [1.8, 1.8, 1.2, 1],
     START_FLOORS: [], START_BONUS: {}, MILESTONES: [], GEODE_UP: [], GEM_PRICE: [100, 170, 340, 1000, 5000], THEMES: [{ key: 'volcanic', name: 'Volcaniques', types: [] }],
@@ -7531,6 +7532,68 @@ test('underground average loot: LOOT_MULT adds draws by chance, and the Mega Geo
   open.ns.CONFIG.UNDERGROUND.LOOT.ITEMS.push({ id: 'geode4', kind: 'geode', tier: 4, w: [1] });
   assert.deepEqual(at(open), [4, 0, 0, 0, 4]);
   assert.equal(Math.round(open.run('ugExpect(1).legend[9]') * 100) / 100, 4);
+});
+// Guards can pay money, fall back to the wall weight, or draw something with no wall weight at all.
+test('underground average loot: guards and walls use separate odds, with a new band from 250 and bonuses on both', () => {
+  const g = ugGame({ mega: true, ug: { GUARD_EVERY: 10, START_BONUS: { 249: 1.5 } } });
+  Object.assign(g.ns.CONFIG.UNDERGROUND.LOOT, { BANDS: [1, 200, 250], GUARD_ROLLS: 2, ITEMS: [
+    { kind: 'money', guard: true, w: [1, 3, 2], g: [1, 1, 1] }, { kind: 'geode', tier: 0, guard: true, w: [0, 1, 2] },
+    { kind: 'geode', tier: 4, guard: true, w: [0, 0, 0], g: [0, 0, 3] }, { kind: 'shards', w: [1, 0, 4] },
+  ] });
+  // Walls: common 1/4 both floors. Guard: common 2/6, Supreme 3/6. The other 1/6 is money.
+  assert.deepEqual(Array.from(g.run('ugExpect(249).tiers[249]')), [1.75, 0, 0, 0, 1.5]);
+});
+test('underground average loot: a plate uses the guard’s geode odds, only until the last missing plate drops', () => {
+  const g = ugGame({ ug: { GUARD_EVERY: 1 } });
+  g.ns.FORMS.plateForm = () => 49400;
+  g.ns.FORMS.baseOf = (id) => id === 49400 ? 493 : id;
+  g.ns.Underground.arceusOut = () => true;
+  Object.assign(g.ns.CONFIG.UNDERGROUND.LOOT, { WALL_ROLLS: 0, GUARD_ROLLS: 2, PLATES: { fire: 'Flame' }, ITEMS: [
+    { kind: 'geode', tier: 0, guard: true, w: [1], g: [0] }, { kind: 'geode', tier: 3, guard: true, w: [0], g: [1] }, { kind: 'plate', guard: true, w: [1] },
+  ] });
+  const mon = { id: 49400, uid: 'flame', shiny: true };
+  g.state.mons.push(mon);
+  // One direct geode in expectation; a plate on at least one draw 3/4 of the time. The shiny doesn't own the plate.
+  assert.deepEqual(Array.from(g.run('ugExpect(1).tiers[0]')), [0, 0, 0, 1.75, 0]);
+  mon.shiny = false;
+  assert.deepEqual(Array.from(g.run('ugLootPool().plates')), []);
+  mon.shiny = true;
+  g.state.under.slots = [{ res: { loot: [[{ k: 'plate', type: 'fire', t: 3 }]] } }];
+  assert.equal(g.run('ugExpect(1).legend[0]'), 1);
+});
+test('underground teams: Arceus shares a daily turn across forms, shiny apart, but only one goes on each team', async () => {
+  for (const seeded of [false, true]) {
+    const mons = [493, 49400, 49500, 493, 49400, 49500].map((id, i) => ({ id, uid: `god${i}`, shiny: i >= 3, power: 100 - i }));
+    mons.push(...Array.from({ length: 7 }, (_, i) => ugMon(`m${i}`, 15 - i)));
+    const simulate = async (team) => ({ floors: team.reduce((v, m) => v + m.power, 0) });
+    const g = ugTab(ugGame({ seeded, mons, simulate, ug: { THEMES: UG_TWO }, under: { extra: 1, next: { 0: 'volcanic', 1: 'flooded' } } }));
+    g.ns.FORMS.baseOf = (id) => id >= 493 ? 493 : id;
+    const plan = (await ugTeamsOf(g)).plan, teams = [...plan.steps, ...(plan.later || [])].map((x) => Array.from(x.mons));
+    const gods = teams.map((ms) => ms.filter((m) => m.id >= 493));
+    assert.deepEqual(gods.map((ms) => ms.length).sort(), seeded ? [0, 1, 1] : [1, 1]);
+    assert.deepEqual(gods.flat().map((m) => m.shiny).sort(), [false, true]);
+    assert.equal(g.run("ugStepOk(ugState(), { mons: ['god0', 'god3', 'm0'].map(NS.Game.getMon) })"), false);
+    const x = plan.steps.find((s) => s.mons.some((m) => m.id >= 493)), god = x.mons.find((m) => m.id >= 493);
+    const other = mons.find((m) => m !== god && m.shiny === god.shiny), apart = mons.find((m) => m.shiny === !god.shiny);
+    const bay = `under:${1 - x.bay}`, apply = () => g.run(`ugApply(${x.bay})`);
+    g.state.eventTeams = { [bay]: [other.uid, apart.uid] };
+    g.ns.Game.eventTeam = (key) => (g.state.eventTeams[key] ||= []);
+    g.document.querySelector = () => null;
+    assert.equal(apply(), true);
+    assert.deepEqual(g.state.eventTeams[bay], [apart.uid]);
+    other.ban = ['tackle'];
+    assert.equal(g.run('ugLive(ugState()).changed'), true);
+    g.state.under.used[other.uid] = 1;
+    const why = (m) => g.run(`ugOut(ugState(), NS.Game.getMon('${m.uid}'), ugCandy())`);
+    assert.deepEqual([apply(), why(god), why(apart)], [false, g.run('T().ugGodUsed'), '']);
+    g.state.mons.splice(g.state.mons.indexOf(other), 1);
+    g.state.under.slots = [{ bay: 1 - x.bay, mons: [other] }];
+    assert.equal(why(god), g.run('T().ugGodUsed'));
+    g.state.under.day = 'yesterday';
+    assert.deepEqual([why(god), why(apart), g.state.under.day], [g.run('T().ugGodAway'), '', 'yesterday']);
+    g.state.under.slots = [];
+    assert.equal(why(god), '');
+  }
 });
 // The plan's bays as [bay, tunnel, kept its tunnel's top (0) or chose among the Pokémon the others leave (null)]
 const ugSteps = (plan) => Array.from(plan.steps, (x) => [x.bay, x.th, x.k]);
@@ -8358,7 +8421,8 @@ test('mining record: a run keeps the geodes collecting pays out: of the floors c
     // The Flame Plate held, Arceus's Meadow form owned, the Splash Plate new
     g.state.under.plates = { flame: 1 };
     g.ns.FORMS.plateForm = (type) => `arceus-${type}`;
-    g.ns.Game.owns = (form) => form === 'arceus-meadow';
+    g.ns.FORMS.baseOf = (id) => String(id).startsWith('arceus-') ? 493 : id;
+    g.state.mons.push({ uid: 'plain', id: 'arceus-meadow' }, { uid: 'shiny', id: 'arceus-splash', shiny: true });
     // Recalled on floor 3 of a result going to 4
     g.ns.Underground.progress = () => ({ floor: 3, done: true });
     const loot = [[{ k: 'geode', t: 0 }, { k: 'money', n: 100 }, { k: 'plate', type: 'meadow', t: 1 }], [{ k: 'geode', t: 3 }, { k: 'plate', type: 'flame', t: 2 }],
@@ -8458,6 +8522,14 @@ function ugPayGame(stored = {}) {
 }
 const ugLoot1 = [[{ k: 'money', n: 100 }, { k: 'item', id: 'potion' }], [{ k: 'money', n: 110 }, { k: 'shards', n: 5 }, { k: 'geode', t: 1 }, { k: 'item', id: 'potion' }], [{ k: 'money', n: 90 }, { k: 'fossil', id: 142 }, { k: 'plate', type: 'fire', t: 2 }, { k: 'plate', type: 'fire', t: 2 }]];
 const NO_GAINS = { earned: 0, items: {}, megas: [], shiny: 0 };
+test('underground rewards: berries on an old run still pay as items, but no longer enter a new draw', () => {
+  const { g, gains, send, collect, brought } = ugPayGame();
+  g.ns.CONFIG.UNDERGROUND.LOOT.PAST = ['starf-berry'];
+  send('past', [[{ k: 'money', n: 100 }, { k: 'item', id: 'starf-berry' }]]);
+  gains(); collect('past'); gains();
+  assert.deepEqual(brought()[0].i, { 'starf-berry': 1 });
+  assert.equal(g.run("ugLootPool().items.some((x) => x.of?.includes('starf-berry'))"), false);
+});
 test('drops: an expedition collected between two readings adds nothing to the chapter, whether it came back before the last one or since, and the mining record has it whole; a wild drop of the same item with it counts', () => {
   const whole = { g: [0, 1, 1, 1, 0], m: 300, s: 5, i: { potion: 2 }, f: { '142*': 1 }, p: { fire: 2 } };
   for (const back of [true, false]) {
@@ -8687,7 +8759,7 @@ function battleGame({ mons, need, strong = (m) => m.power, rule = null, pace = n
       return [{ type: 'victory' }];
     },
   });
-  Object.assign(g.ns.CONFIG, { TEAM_SIZE: 6, MAX_LEVEL: 100, ELITE: { TIERS: [1, 2, 3, 4, 5], LEGENDS: 1 }, LEGEND_ZONE: { WILD: 4, WILD_LV: [12, 6] } });
+  Object.assign(g.ns.CONFIG, { TEAM_SIZE: 6, MAX_LEVEL: 100, ELITE: { TIERS: [1, 2, 3, 4, 5], LEGENDS: 1, CHROMA: { STAT: 0.15 } }, LEGEND_ZONE: { WILD: 4, WILD_LV: [12, 6] } });
   g.state.mons.push(...mons);
   g.state.team = [];
   g.state.eventTeams = zoneTeam ? { 'zone:145': zoneTeam } : {};
@@ -9458,6 +9530,144 @@ test('battles: Elite V already won, which since v0.6.33 can be fought again for 
   assert.deepEqual(tiers(), []);
   g.ns.LegendZones.eliteBest = () => 4;
   assert.deepEqual(tiers(), [5]);
+});
+// A turn with no type, weather or level advantage. The roll is always .925, so every point of power counts.
+function battleStep() {
+  const moves = { hex: 65, venoshock: 65, facade: 70, brine: 65, 'wake-up-slap': 70, 'smelling-salts': 70, 'water-spout': 150, 'crush-grip': 120, flail: 80, plain: 90, judgment: 100, 'judgment-ground': 100 };
+  const MOVES = Object.fromEntries(Object.entries(moves).map(([key, power]) => [key, { name: key, type: key === 'judgment-ground' ? 'ground' : 'normal', power, cat: 'phys' }]));
+  const ally = { uid: 'ally', id: 1, level: 100, hp: 1000, moves: ['plain'] }, foe = { uid: 'foe', id: 2, level: 100, hp: 1000, foe: true, moves: ['plain'] };
+  const g = battleGame({ mons: [ally], mods: () => ({ MOVES, TYPE_CHART: { ground: { flying: 0 } }, STATUS: { MOVES: {}, effectOf: () => null } }) });
+  const G = g.ns.Game, C = g.ns.CONFIG;
+  Object.assign(C, {
+    STATUS_FX: { STAT: { burn: ['atk', 0.75] } }, BOSS_STATUS: { LOCK_CD: 2 }, TYPE_EFF_MIN: 0, TYPE_EFF_MAX: 4, LEVEL_GAP: 1, CRIT_CHANCE: 0, DRAIN: {}, MOVE_BLACKLIST: [],
+    POWER_IF: { hex: { foe: ['burn', 'poison', 'paralysis', 'sleep', 'freeze'] }, venoshock: { foe: ['poison'] }, facade: { self: ['burn', 'poison', 'paralysis'], fullAtk: true }, brine: { half: true }, 'wake-up-slap': { foe: ['sleep'], cure: true }, 'smelling-salts': { foe: ['paralysis'], cure: true } },
+    POWER_HP: { 'water-spout': { user: true }, 'crush-grip': { foe: true }, flail: { low: [[1, 200], [4, 150], [9, 100], [16, 80], [32, 40], [48, 20]] } }, ENEMY_DAMAGE: { static: 1 },
+  });
+  Object.assign(G, {
+    DEX: { 1: { types: ['water'] }, 2: { types: ['ground'] }, 3: { types: ['flying'] } }, statsOf: () => ({ atk: 100, def: 100, spa: 100, spd: 100, spe: 100 }), lvl: (m) => m.level, maxHp: () => 1000,
+    movePower: (k) => moves[k], moveAcc: () => 100, hitPowers: () => null, learnOf: (m) => m.moves.map((key) => [1, key]), attacksOf: (m) => m.moves.map((key) => ({ key, type: MOVES[key].type, phys: true, pow: moves[key], low: moves[key], acc: 100 })),
+    random: () => 0.5, fixedRoll: () => 0.5, bestMoveAgainst: () => MOVES.plain, isArceus: () => false, godFaces: () => [], turnInto: () => false, faceOf: (m) => m,
+  });
+  g.ns.WEATHER.damageMult = () => 1;
+  g.state.team = [ally.uid]; g.state.autoSwitch = false;
+  const battle = g.adv.battle = { kind: 'static', slots: 6, enemies: [foe], allies: [ally.uid], foes: [foe.uid], queue: [], calm: 0 };
+  const share = new Map(), step = (...keys) => {
+    ally.moves = keys; ally.ban = keys;
+    battle.queue = [{ side: 'ally', uid: ally.uid }];
+    return g.run('btEngine()').fight(g.adv, 1, share).ev;
+  };
+  return { g, ally, foe, battle, step };
+}
+test('battles: health and status change the strongest move, including a burned Facade and Flail at a band boundary', () => {
+  const { ally, foe, step } = battleStep();
+  const hit = (...keys) => { const e = step(...keys).find((x) => x.type === 'attack'); return [e.move.key, e.damage]; };
+  assert.deepEqual(hit('water-spout', 'plain'), ['water-spout', 118]);
+  ally.hp = 500;
+  assert.deepEqual(hit('water-spout', 'plain'), ['plain', 71]);
+  foe.hp = 501;
+  assert.deepEqual(hit('brine', 'plain'), ['plain', 71]);
+  foe.hp = 500;
+  assert.deepEqual(hit('brine', 'plain'), ['brine', 102]);
+  foe.hp = 250;
+  assert.deepEqual(hit('crush-grip'), ['crush-grip', 25]);
+  foe.hp = 1000; ally.hp = 41;
+  assert.deepEqual(hit('flail'), ['flail', 157]);
+  ally.hp = 42;
+  assert.deepEqual(hit('flail'), ['flail', 118]);
+  ally.hp = 1000; ally.status = 'burn';
+  assert.deepEqual(hit('facade'), ['facade', 110]);
+  delete ally.status; foe.status = 'poison';
+  assert.deepEqual(hit('venoshock', 'plain'), ['venoshock', 102]);
+  foe.status = 'freeze';
+  assert.deepEqual(hit('venoshock', 'hex'), ['hex', 102]);
+});
+test('battles: the choice ignores a curing bonus but a sure knockout counts it; curing paralysis leaves sleep open', () => {
+  const { foe, battle, step } = battleStep();
+  Object.assign(foe, { rageMax: 8, status: 'paralysis', bit: 2, stCap: 3 });
+  assert.equal(step('smelling-salts', 'plain')[0].move.key, 'plain');
+  const hit = step('smelling-salts')[0];
+  assert.deepEqual([hit.damage, hit.cured, foe.status, foe.bit, foe.stCap, foe.lockCd], [110, 'paralysis', undefined, undefined, undefined, undefined]);
+  Object.assign(foe, { status: 'sleep', sleep: 2 });
+  assert.equal(step('wake-up-slap')[0].cured, 'sleep');
+  assert.deepEqual([foe.sleep, foe.lockCd], [undefined, 3]);
+  Object.assign(foe, { status: 'sleep', sleep: 2, hp: 95 });
+  Object.assign(battle, { zone: 145, elite: 1 });
+  const ko = step('wake-up-slap', 'plain')[0];
+  assert.deepEqual([ko.move.key, ko.cured, foe.hp], ['wake-up-slap', undefined, 0]);
+});
+test('battles: a trio holds the next HP bar through its burst, spares immune targets and changes type after the counter', () => {
+  const { g, battle, foe, step } = battleStep();
+  g.ns.LegendZones.get = () => ({ wb: true, burst: 'judgment' });
+  g.ns.CONFIG.LEGEND_ZONE.BURST = 1;
+  g.state.mons.push({ uid: 'bird', id: 3, level: 100, hp: 1000, moves: ['plain'] });
+  g.state.team.push('bird'); battle.allies.push('bird'); battle.zone = 493; battle.elite = 5;
+  Object.assign(foe, { hp: 680, rage: 7, rageMax: 8, trio: [2, 3, 1], ph: 0 });
+  const ev = step('plain'), hits = ev.filter((x) => x.rage === true);
+  assert.deepEqual([foe.hp, foe.id, foe.ph, ev.at(-1).type, ev.at(-1).from, ev.at(-1).to], [667, 3, 1, 'morph', 2, 3]);
+  assert.deepEqual([hits[0].cast.key, hits[0].cast.type, hits[0].spared[0].uid, hits[0].spared[0].move, hits[1].dodged], ['judgment-ground', 'ground', 'bird', 'plain', true]);
+});
+test('battles: a team tried with Arceus keeps its other faces in the box without sending them as teammates', async () => {
+  const g = battleGame({ mons: [{ id: 493, uid: 'god', power: 1 }, { id: 49301, uid: 'fire', power: 1 }], need: () => 10 });
+  g.ns.Game.isArceus = (id) => id === 493 || id === 49301;
+  g.ns.Game.holdsOne = (team) => !!team.length;
+  const step = g.ns.Adventure.step;
+  g.ns.Adventure.step = () => {
+    const s = g.ns.Game.S;
+    if (s.team.length === 1 && s.mons.some((m) => m.id === 493) && s.mons.some((m) => m.id === 49301)) s.mons[0].power = 20;
+    return step();
+  };
+  const r = await battleOf(g);
+  assert.equal(r.best.wins, r.best.n);
+  assert.deepEqual(g.state.mons.map((m) => m.power), [1, 1]);
+});
+test('battles: an expedition keeps all faces out until collected; only the trial has them home', async () => {
+  const g = battleGame({ mons: [{ id: 493, uid: 'god', power: 100 }], need: () => 50 });
+  g.state.under = { slots: [{ mons: [{ id: 49301, uid: 'fire', power: 1 }] }] };
+  const G = g.ns.Game, step = g.ns.Adventure.step;
+  G.isArceus = (id) => id === 493 || id === 49301;
+  G.godOut = (m) => G.isArceus(m.id) && G.S.under.slots[0];
+  G.holdsOne = (team) => !!team.length;
+  g.ns.Adventure.step = () => {
+    if (G.S.under.slots.length) G.S.team = G.S.team.filter((u) => !G.isArceus(G.getMon(u).id));
+    return step();
+  };
+  const r = await battleOf(g);
+  assert.equal(r.best.wins, r.best.n);
+  assert.equal(g.state.under.slots[0].mons[0].uid, 'fire');
+  assert.deepEqual(Array.from(r.best.uids), ['god']);
+  assert.equal(g.run('btApply("zone:145")'), false);
+  assert.deepEqual(g.state.eventTeams, {});
+  g.state.mons.push(...g.state.under.slots.pop().mons);
+  assert.equal(g.run('btApply("zone:145")'), true);
+});
+test('battles: Arceus Elite belongs to the current edition and trio after the second shield, without claiming a live reward', async () => {
+  const st = { phase: 'capture', n: 4, second: { types: ['fire', 'water', 'grass'] } };
+  const g = battleGame({ mons: fillers(), need: () => 1, mods: () => ({ WorldBoss: { state: () => st, trio: (s) => s.second.types } }) });
+  const LZ = g.ns.LegendZones, zone = { id: 493, wb: true, region: 'unova', level: 100 };
+  Object.assign(LZ, { get: (id) => id === 493 ? zone : LZ.ZONES[0], eliteShown: (z) => z.wb, wbNormal: () => true });
+  g.ns.FORMS.plateForm = (t) => 49301 + st.second.types.indexOf(t);
+  g.state.elite = { 493: { ed: 3, r: { t: 2 } } };
+  const fights = () => g.run('btFights().filter((f) => f.id === 493)');
+  assert.equal(fights().length, 0);
+  st.second.fallAt = 100;
+  const [f] = fights(), seen = [], step = g.ns.Adventure.step;
+  assert.deepEqual([f.kind, f.tier, f.ed, f.trio.join()], ['elite', 1, 4, 'fire,water,grass']);
+  assert.deepEqual(Array.from(g.run('btFoes(btFights().find((f) => f.id === 493))'), (m) => m.id), [49301, 49302, 49303]);
+  g.ns.Adventure.step = () => { const rec = g.ns.Game.S.elite[493]; seen.push([rec.ed, rec.r.t]); return step(); };
+  await battleOf(g, 'elite');
+  assert.deepEqual(seen[0], [4, 5]);
+  assert.deepEqual(g.state.elite[493], { ed: 3, r: { t: 2 } });
+  // When the shiny opens, the queue for ordinary zones cannot take it. The edition and types are part of the fight.
+  Object.assign(LZ, { eliteBest: () => 5, chromaStage: () => 2, chromaFoe: () => 493 });
+  const [shiny] = fights();
+  assert.equal(shiny.tier, 6);
+  const row = rowOf(g, '(x) => x.id === 493');
+  assert.match(row, /火 \/ 水 \/ 草/);
+  assert.doesNotMatch(row, /data-cx-add/);
+  st.n++;
+  assert.notEqual(fights()[0].key, shiny.key);
+  st.phase = 'over';
+  assert.equal(fights().length, 0);
 });
 // The battle port (btEngine) on the fake, put in place of the one the page makes: a port that plays the fake's own
 // battles agrees with the game; one ending them the other way, or failing, must not reach the odds; one meeting a

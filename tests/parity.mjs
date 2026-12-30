@@ -48,6 +48,8 @@ async function parityPage({ secs, seed, only }) {
     return m;
   };
   const box = (n, level, strong) => Array.from({ length: n }, () => mon(level + (strong ? int(5, 25) : int(-8, 12)), strong));
+  // Draw a species that learns each conditional move and set aside its other attacks so the move gets used.
+  const powers = Object.keys({ ...C.POWER_IF, ...C.POWER_HP }).map((key) => [key, ids.filter((id) => G.attacksOf({ id, level: C.MAX_LEVEL }).some((x) => x.key === key))]).filter(([, pool]) => pool.length);
   // Those with no move that does damage
   const bare = ids.filter((id) => !G.learnOf({ id, level: C.MAX_LEVEL }).some(([lv, k]) => lv <= C.MAX_LEVEL && !C.MOVE_BLACKLIST.includes(k) && G.movePower(k) > 0));
   // A new game's save with the whole story behind it, holding those Pokémon, the first six its team, and the roaming
@@ -85,7 +87,10 @@ async function parityPage({ secs, seed, only }) {
     delete G.S.link;
     if (!A) return null;
     // Those the fight's rules let in, as the game sends them; the dice go by whose save it is
-    const [sent, own] = G.sandbox(S, () => [btElite(f) || f.kind === 'league' ? G.eliteTeam(S.team) : S.team, btDice(`cc|${f.key}|${n}`)]);
+    const [sent, own] = G.sandbox(S, () => {
+      const team = f.id === 493 ? S.team.filter((u) => !G.isArceus(G.getMon(u).id)) : S.team;
+      return [btElite(f) || f.kind === 'league' ? G.eliteTeam(team) : team, btDice(`cc|${f.key}|${n}`)];
+    });
     btCore(A.K).runs(sent.map((u) => A.box[A.place(S.mons.find((m) => m.uid === u) || S.fl.copies[u])]), A.course, own, 1, out);
     return { ties: out[3], said: figures(out[0] > 0 ? { win: true, prog: 1, left: out[1], steps: out[2] } : { win: false, prog: out[1], steps: out[2] }) };
   };
@@ -134,14 +139,15 @@ async function parityPage({ secs, seed, only }) {
           if (!G.regionDone(regionOfCh(adv.chapter))) throw new Error('expected a League replay');
         }
         let seed = 0;
-        while (zone && G.awayDice(seed)() < (C.CAPTURE_MAX * G.buffMult('capture')) ** 0.25) {
+        while (zone && G.fixedRoll('bosscatch', seed + 1, 0) < (C.CAPTURE_MAX * G.buffMult('capture')) ** 0.25) {
           if (++seed === 1000) throw new Error('no first-shake miss found');
         }
+        if (zone) S.bossN = seed;
         G.setDice(G.awayDice(seed));
         try {
           const ev = port ? E.fight(adv, 1).ev : NS.Adventure.step(), gem = ev.find((x) => x.type === 'megaGem'), ball = ev.find((x) => x.type === 'capture');
           if (!port && (horde ? !gem : zone ? !ball || ball.success : !ev.some((x) => x.type === 'xp' && x.amount))) throw new Error(`no ${kind} reward to compare`);
-          return JSON.stringify([S.mons[0].level, S.mons[0].xp, gem?.key, gem?.shiny, S.mega?.n, S.mega?.nd, ball?.prob, ball?.shakes, S.legTries, G.random()]);
+          return JSON.stringify([S.mons[0].level, S.mons[0].xp, gem?.key, gem?.shiny, S.mega?.n, S.mega?.nd, ball?.prob, ball?.shakes, S.legTries, S.bossN, G.random()]);
         } finally { G.setDice(null); }
       });
     };
@@ -187,6 +193,13 @@ async function parityPage({ secs, seed, only }) {
     // Arceus's capture, its shield fallen an hour ago: the game fights it on such a save alone (held)
     wbz: () => ({ ...legend('wbz', LZ.get(493)), held: { wb: { fight: { first: NS.WorldBoss.at18(G.time(), -3), n: 1, fallAt: G.time() - 36e5 } } } }),
     elite: () => { const z = pick([...zones, ...more]); return legend('elite', z, z.chromaOf != null ? BT_CHROMA : pick([...tiers, BT_CHROMA])); },
+    // After the second shield falls: one type or a trio, the latter shuffled anew on each run.
+    arceus: () => {
+      const trio = rnd() < 0.75 ? pick([['normal', 'fighting', 'ghost'], ['electric', 'dragon', 'ground'], ['water', 'grass', 'fire']]) : null;
+      const type = pick(Object.keys(NS.TYPE_CHART)), foe = trio ? 493 : NS.FORMS.plateForm(type) ?? 493, tier = pick([...tiers, BT_CHROMA, BT_CHROMA]);
+      const fight = { first: NS.WorldBoss.at18(G.time(), -3), n: 1, fallAt: G.time() - 36e5, s2: G.time() - 6e4, type, types: trio };
+      return { ...legend('elite', LZ.get(493), tier, null, { foe, ed: 1, trio }), held: { wb: { caught: 1, fight } } };
+    },
     // One in two ahead of its day, as its card has it till then
     mraid: () => (LZ.MEGA_ZONES?.length ? legend('mraid', pick(LZ.MEGA_ZONES), pick([BT_MCAP, ...tiers, BT_CHROMA]), ...(rnd() < 0.5 ? [NS.MegaRaid.weekEnds(), { ahead: true }] : [])) : null),
     mch: () => { const r = pick(raids), id = r && NS.MegaChapters.zoneId(r.key), z = id && LZ.get(id); return z ? { ...trial({ kind: 'mch', key: `mch:${r.key}`, id, reg: z.region, foe: r.mega ?? z.id, mch: r.key }, z.level, openAt(r.key, () => NS.MegaChapters.active(r.key))), held: { mega: { g: {}, s: {}, ...base.mega, r: { [r.key]: int(0, 400) } } } } : null; },
@@ -202,15 +215,19 @@ async function parityPage({ secs, seed, only }) {
     tower: () => {
       const f = { kind: 'tower', key: 'tower', week: NS.Tower.weekKey() }, clock = G.now(), stood = (x) => ({ floor: JSON.parse(x.mark)[0], mark: x.mark });
       const ones = ids.filter((id) => G.DEX[id].unique), lead = ones.length && rnd() < 0.5 ? [1, 2].map(() => mon(C.MAX_LEVEL, true, ones)) : [];
+      const floor = rnd() < 0.4 ? pick(C.TOWER.SHINY.FLOORS) : 1;
       let ported = null, broke = null;
       return { f, level: 90, size: 18, play: async (state, n, use) => {
         if (use.E) { if (broke) throw broke; return stood(ported); }
-        if (lead.length) G.sandbox(state, () => {
-          NS.Tower.newRun().mons.unshift(...lead.map((m) => ({ uid: `t:${m.uid}`, src: m.uid, id: m.id, level: Math.min(m.level, C.TOWER.LEVEL_MAX), xp: 0, shiny: m.shiny, rank: m.rank })));
+        const fresh = !lead.length && floor === 1;
+        if (!fresh) G.sandbox(state, () => {
+          const run = NS.Tower.newRun();
+          run.floor = floor;
+          run.mons.unshift(...lead.map((m) => ({ uid: `t:${m.uid}`, src: m.uid, id: m.id, level: Math.min(m.level, C.TOWER.LEVEL_MAX), xp: 0, shiny: m.shiny, rank: m.rank })));
           btFloorRest('tower', state);
         });
-        try { ported = await btFloorRun(f, {}, JSON.parse(JSON.stringify(state)), n, !lead.length, E, clock, { held: true }); } catch (e) { broke = e; }
-        return ported && !ported.upto ? null : stood(await btFloorRun(f, {}, state, n, !lead.length, null, clock, ported ? { max: ported.upto } : {}));
+        try { ported = await btFloorRun(f, {}, JSON.parse(JSON.stringify(state)), n, fresh, E, clock, { held: true }); } catch (e) { broke = e; }
+        return ported && !ported.upto ? null : stood(await btFloorRun(f, {}, state, n, fresh, null, clock, ported ? { max: ported.upto } : {}));
       } };
     },
     // The time away (away) against the game's own (Adventure.offline): at a ✦, in a zone, at Arceus's capture, in a
@@ -231,11 +248,11 @@ async function parityPage({ secs, seed, only }) {
     // Since v0.6.342 it takes no jump of Date.now's that performance.now does not make too: both are put on (__ccTick)
     away: () => {
       const A = NS.Adventure, MC = NS.MegaChapters, RD = NS.Raids, WB = NS.WorldBoss, every = C.ACTION_MS / Math.max(A.speed(), C.ACTION_MS / C.OFFLINE_STEP_MS);
-      const what = pick(['elite', 'zone', 'zone', 'raid', 'mch', 'mraid', 'wbz', 'tower', 'candy']), r = pick(raids), reg = pick(RD.REGIONS()).key;
-      const climb = what === 'tower' || what === 'candy', steps = climb ? 1500 : 600, tier = what === 'elite' ? BT_CHROMA : what === 'mraid' ? pick([BT_MCAP, BT_CHROMA]) : 0;
-      const z = what === 'mch' ? LZ.get(MC.zoneId(r.key)) : what === 'wbz' ? LZ.get(493) : what === 'mraid' ? pick(LZ.MEGA_ZONES) : pick(G.sandbox(save([]), () => zones.filter((x) => !LZ.shut(x.id))));
+      const what = pick(['elite', 'zone', 'zone', 'raid', 'mch', 'mraid', 'wbz', 'arceus', 'tower', 'candy']), r = pick(raids), reg = pick(RD.REGIONS()).key;
+      const climb = what === 'tower' || what === 'candy', steps = climb ? 1500 : 600, tier = what === 'elite' || what === 'arceus' ? BT_CHROMA : what === 'mraid' ? pick([BT_MCAP, BT_CHROMA]) : 0;
+      const z = what === 'mch' ? LZ.get(MC.zoneId(r.key)) : what === 'wbz' || what === 'arceus' ? LZ.get(493) : what === 'mraid' ? pick(LZ.MEGA_ZONES) : pick(G.sandbox(save([]), () => zones.filter((x) => !LZ.shut(x.id))));
       const f = climb ? { kind: what, reg: 'kanto', foe: '' } : what === 'raid' ? { kind: what, reg, foe: pick(RD.pool(reg)) }
-        : { kind: what, id: z.id, reg: z.region, foe: what === 'mch' ? r.mega : (tier ? LZ.eliteFoe(z) : zoneFoe(z)) ?? z.id, ...(tier ? { tier, chroma: tier === BT_CHROMA ? 2 : 0 } : {}), mch: r.key };
+        : { kind: what === 'arceus' ? 'elite' : what, id: z.id, reg: z.region, foe: what === 'mch' ? r.mega : (tier ? LZ.eliteFoe(z) : zoneFoe(z)) ?? z.id, ...(tier ? { tier, chroma: tier === BT_CHROMA ? 2 : 0 } : {}), mch: r.key };
       f.key = `away:${what}:${f.reg}:${f.foe}`;
       // The Pokémon sent, a raid's allies with them, and what else the time away goes by; a catch joins them only in the game
       const sent = (s) => (climb ? s[what].run?.mons || [] : [...s.mons.filter((m) => team.includes(m.uid)), ...Object.values(s.fl?.copies || {}), ...(s.adv.event ? s.raids.allies : [])]).map((m) => [m.uid, m.hp ?? null, m.level, m.xp]);
@@ -286,6 +303,7 @@ async function parityPage({ secs, seed, only }) {
           // A Legendary Mega Raid at its capture, or at its ✦ with every step before it behind
           if (what === 'mraid') S.elite = { [f.id]: tier === BT_CHROMA ? { r: { t: C.ELITE.TIERS.at(-1), ats: {} }, mc: { caught: 1 } } : { r: { t: 0, ats: {} } } };
           if (tier === BT_MCAP) adv.zone.mcap = true;
+          if (what === 'mraid') S.elite[f.id][adv.zone.mcap ? 'mc' : 'cx'] = { tries: pick([0, C.MEGA_RAID.PITY.FROM, 500]) };
         } else {
           // Your two and the allies' four, the rest of the six the raid takes, some of them a friend's, made stronger for it
           const own = team.slice(0, C.RAID.MINE), date = RD.dateKey();
@@ -319,7 +337,12 @@ async function parityPage({ secs, seed, only }) {
             at += Math.max(0, open - G.time());
           }
           state.roam = { at: {}, caught: C.ROAMING.GROUPS.flatMap((g) => g.ids) };
-          if (what === 'wbz') state.wb = { fight: { first: WB.at18(G.time(), -3), n: 1, fallAt: G.time() - 36e5 } };
+          if (what === 'wbz' || what === 'arceus') state.wb = { fight: { first: WB.at18(G.time(), -3), n: 1, fallAt: G.time() - 36e5 } };
+          if (what === 'arceus') {
+            state.wb.caught = 1;
+            Object.assign(state.wb.fight, { s2: G.time() - 6e4, types: ['dragon', 'electric', 'normal'] });
+            state.elite = { 493: { ed: 1, r: { t: 5, ats: {} } } };
+          }
           G.sandbox(state, () => stage(G.S));
           left = JSON.stringify(state);
           if (rnd() < 0.4) {
@@ -381,7 +404,7 @@ async function parityPage({ secs, seed, only }) {
     return top && top.team.map((i) => pool[i]);
   }
   const out = {}, t0 = performance.now(), names = Object.keys(KINDS).filter((k) => !only || only.includes(k)), pause = () => new Promise((r) => setTimeout(r, 0));
-  for (const kind of names) out[kind] = { runs: 0, same: 0, won: 0, tied: 0, odd: 0, unported: 0, apart: 0, skipped: 0, ms: 0, core: BT_CORE.has(kind) ? { runs: 0, same: 0, tied: 0, apart: 0, left: 0 } : null, cases: [] };
+  for (const kind of names) out[kind] = { runs: 0, same: 0, won: 0, tied: 0, odd: 0, unported: 0, apart: 0, skipped: 0, ms: 0, core: BT_CORE.has(kind) || kind === 'arceus' ? { runs: 0, same: 0, tied: 0, apart: 0, left: 0 } : null, cases: [] };
   const note = (k, text) => { if (k.cases.length < 5) k.cases.push(text); };
   if (names.includes('gym')) knockout('gym');
   if (names.includes('horde')) knockout('horde');
@@ -403,6 +426,17 @@ async function parityPage({ secs, seed, only }) {
     // A Mega among them, more of them in the box at home, and one lent by a friend, which the save holds apart from the box
     const trialed = BT_CORE.has(kind), rest = x.again && rnd() < 0.5 ? Array.from({ length: pick([3, 40]) }, () => mon(int(5, 100), false, rnd() < 0.3 ? megas : ids)) : [];
     if (!strong && x.again && rnd() < 0.2) mons[int(0, mons.length - 1)] = mon(x.level, true, megas);
+    if (x.again && !strong && rnd() < 0.3) {
+      const [key, pool] = pick(powers), m = mon(C.MAX_LEVEL, true, pool);
+      delete m.ban;
+      m.ban = G.attacksOf(m).map((x) => x.key).filter((k) => k !== key);
+      mons[int(0, mons.length - 1)] = m;
+    }
+    if (x.again && !strong && x.f.id !== 493 && rnd() < 0.15) {
+      const m = mons[0] = mon(x.level, true, [493]);
+      for (const id of [49301, 49302, 49303, 49304, 49313]) rest.push({ ...mon(x.level, true, [id]), shiny: m.shiny });
+    }
+    if (kind === 'arceus' && rnd() < 0.5) for (const m of mons) m.statMult = 2;
     const pal = trialed && btZone(x.f) && !strong && rnd() < 0.2 ? pick(mons) : null;
     if (pal) Object.assign(pal, { lent: { from: 'pal', name: 'Pal', u: pal.uid }, uid: `f:pal:${pal.uid}`, ...(pal.shiny ? { sb: Math.round(C.SHINY_DEX.MAX * 100) } : {}) });
     // Those below the top level (low) on their way to the next, as often as not right before it: so close that the last

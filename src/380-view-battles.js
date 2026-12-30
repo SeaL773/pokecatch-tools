@@ -33,7 +33,7 @@
   const btUnloaded = (f) => (btDaily(f) && !f.day) || (f.kind === 'raid' && !f.ready);
   // Of a team, those out on an expedition and when they are back: the last of their expeditions to end, or back already
   function btAwayNote(uids) {
-    const t = T(), out = uids.filter((u) => !NS.Game.getMon(u) && btAwaySlot(u));
+    const t = T(), out = uids.filter(btAwaySlot);
     if (!out.length) return '';
     const names = out.map((u) => rawName(btMon(u).id)).join(lang === 'zh' ? '、' : ', '), now = NS.Game.time();
     let ms = -1;
@@ -116,6 +116,7 @@
       sub = f.kind === 'mch' ? [esc(chapterName(f.ch)), raidAt(), f.shiny ? t.btShinyBoss : '', f.trainer ? esc(t.btMchTrainer(tr(f.trainer))) : ''].filter(Boolean).join(' · ')
         : f.kind === 'mraid' ? `${f.ahead ? t.btMegaNext(weekdayAt(f.at)) : t.btMegaWeek} · ${tier()}`
         : f.kind === 'elite' ? (f.shut ? `${when()} · ` : '') + tier() : f.state === 'open' ? t.btOpenNow : f.state === 'sealed' ? t.btSealed : when();
+      if (f.trio) sub += ` · ${f.trio.map((k) => esc(t.typeNames[k] || k)).join(' / ')}`;
     } else if (f.kind === 'roam') {
       // A roaming legend: the chapter it is in, on hover how long it stays there too
       stay = roamStay(f.at);
@@ -186,7 +187,7 @@
     // A ✦ step's queue button (toggleCx): the queue puts in its best team and fights it until the catch; a legend zone's
     // or a roaming legend's, as on the Pokédex (queueBtn): the queue goes into the zone once it is open, or to the
     // chapter the legend is in, until it is caught
-    const cxOn = f.kind === 'elite' && f.tier === BT_CHROMA ? cxQueued(f.id) : null;
+    const cxOn = f.kind === 'elite' && f.id !== 493 && f.tier === BT_CHROMA ? cxQueued(f.id) : null;
     const qBtn = cxOn != null ? addBtn(`data-cx-add="${f.id}"`, cxOn, t.cxAdd)
       : f.kind === 'zone' || f.kind === 'roam' ? queueBtn(f.foe) : '';
     // A Legendary Mega Raid's steps as the game's reward track lays them out, each to be worked out, the one picked
