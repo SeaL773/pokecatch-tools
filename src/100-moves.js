@@ -301,7 +301,7 @@
       // set the game's loop on is kept instead: the game replays it until the queue has something again.
       const left = pendingQueue().length, next = left ? [soonest(plan), soonest(queuePlan(true))].filter(Boolean).sort((a, b) => a.at - b.at)[0] : null;
       const stay = loopsHere(adv), where = stay ? T().qStayLoop : T().qPushFront;
-      status = !left ? T().qAllDone(where) : next ? T().qIdleNext(qName(next), fmtAt(next.at), where) : T().qIdle(where);
+      status = !left ? T().qAllDone(where) : next ? T().qIdleNext(qName(next), dayAt(next.at), where) : T().qIdle(where);
       if (!stay && adv.chapter !== frontier && !NS.STORY.CHAPTERS[frontier]?.league && Math.abs(Date.now() - lastSwitch) > 15000) schedule('go', frontier, () =>
         frontierChapter() === frontier && !loopsHere() && !queuePlan().pick && !queuePlan(true).pick);
       return;

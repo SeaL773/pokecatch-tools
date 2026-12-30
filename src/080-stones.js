@@ -250,12 +250,13 @@
   // there now tries for it (the team holds what it lists, its condition holds on the step) or picks it up (one waits,
   // whatever the team and the condition); a run counts as one try (exp) for the SPOT_GAP battles between tries, or for
   // the battles to the step while one waits (upto). Off, for the forecast, the step's needs and the condition (need)
-  // and those not met now (when). None while the team lacks what it lists, which no clock changes.
-  function spotPlaces(gem, reg) {
+  // and those not met now (when). None while the team lacks what it lists, which no clock changes, unless asked for
+  // whatever the team (anyTeam: the queue's row says what else it waits for).
+  function spotPlaces(gem, reg, anyTeam = false) {
     const p = spotOf(gem), adv = ADV();
     if (!p || spotRegion(p) !== reg) return [];
     const waits = spotWaiting(gem) !== undefined;
-    if (!waits && !spotTeamOk(p)) return [];
+    if (!waits && !anyTeam && !spotTeamOk(p)) return [];
     const CH = NS.STORY.CHAPTERS, name = spotStep(p), when = waits ? null : p.when || null, gap = +NS.Mega?.SPOT_GAP || 0, out = [];
     for (let ch = 0; ch <= (adv.unlocked | 0) && ch < CH.length; ch++) {
       if (!CH[ch] || CH[ch].league || regionOfCh(ch) !== reg) continue;
@@ -421,28 +422,30 @@
     while (slot - ep < 12 && raidIn(r, node, ep - 1)) ep--;
     return ep;
   }
-  // The raids within the next 24 hours, the one up now first ({ at, until, now, ep: its first slot }, on the game's
-  // clock); none while it cannot come up. Kept for the slot, the time of day (stepForecast) and the berry.
+  // The raids within the next hours (24, or as many as asked), the one up now first ({ at, until, now, ep: its first
+  // slot }, on the game's clock); none while it cannot come up. Kept for the slot, the time of day (stepForecast) and
+  // the berry.
   let raidTimeCache = { stamp: '', map: new Map() };
-  function raidTimes(gem) {
+  function raidTimes(gem, hours = 24) {
     const r = raidOf(gem), M = MC(), adv = ADV();
     if (!r || !M || typeof NS.WEATHER?.chance !== 'function' || !dropsOn() || (r.shiny && gemFound(gem, true))) return [];
     const ms = Math.max(60000, +NS.CONFIG?.WEATHER?.SLOT_MS || HOUR), now = gameNow(), s0 = Math.floor(now / ms), stamp = `${s0}|${adv.unlocked | 0}|${JSON.stringify([NS.DAYTIME.phase().key, NS.Game.S.buffs?.roam, NS.Game.S.link?.side])}`;
     if (raidTimeCache.stamp !== stamp) raidTimeCache = { stamp, map: new Map() };
-    if (raidTimeCache.map.has(gem)) return raidTimeCache.map.get(gem);
+    const key = gem + '|' + hours;
+    if (raidTimeCache.map.has(key)) return raidTimeCache.map.get(key);
     const out = [];
     try {
       const ch = M.chapterOf(gem), node = M.node(gem);
       if (Number.isInteger(ch) && ch >= 0 && ch <= (adv.unlocked ?? -1) && node) {
-        const wx = r.when ? stepForecast(ch, node) : null;
-        for (let i = 0; i < 24; i++) {
+        const wx = r.when ? stepForecast(ch, node, hours) : null;
+        for (let i = 0; i < hours; i++) {
           const at = (s0 + i) * ms, ep = raidSlot(r, node, s0 + i), last = out.at(-1);
           if (ep == null || (r.when && weatherIn(wx, Math.max(now, at)) !== r.when)) continue;
           if (last?.until === at) last.until = at + ms; else out.push({ at: Math.max(now, at), until: at + ms, now: i === 0, ep });
         }
       }
     } catch {}
-    raidTimeCache.map.set(gem, out);
+    raidTimeCache.map.set(key, out);
     return out;
   }
   const raidUp = (gem) => (raidTimes(gem)[0]?.now ? raidTimes(gem)[0] : null);
@@ -451,7 +454,7 @@
   const raidSkip = new Map();   // gem -> { ep, why, p }
   const raidSkipped = (gem) => { const s = raidSkip.get(gem), up = s && raidUp(gem); return up && s.ep === up.ep ? s : null; };
   // A chapter's Mega Raid for the panel: k is off (stones do not drop yet), gone (its shiny stone, all it gives, found),
-  // locked (its chapter not reached), now (until), next (at) or none within 24 hours
+  // locked (its chapter not reached), now (until), next (at, within 24 hours), far (at, within FAR days) or none
   function raidState(gem) {
     let ch = null;
     try { ch = MC().chapterOf(gem); } catch {}
@@ -459,14 +462,14 @@
     if (!dropsOn()) return { k: 'off', ch };
     if (r?.shiny && gemFound(gem, true)) return { k: 'gone', ch };
     if (Number.isInteger(ch) && ch > (ADV()?.unlocked ?? -1)) return { k: 'locked', ch };
-    if (!first) return { k: 'none', ch };
+    if (!first) { const far = raidTimes(gem, FAR * 24)[0]; return far ? { k: 'far', ch, at: far.at } : { k: 'none', ch }; }
     return first.now ? { k: 'now', ch, until: first.until } : { k: 'next', ch, at: first.at };
   }
   // When it is up, or why the queue is not in it this time; here when the queue is in it or on its way
   function raidWhen(st, here, skip) {
     const t = T();
     if (st.k === 'now') return [here && t.raidFighting, t.raidNow(fmtAt(st.until)), !here && skip && t.raidSkipped(t.raidWhy(skip.why, skip.p, raidMin))].filter(Boolean).join(' · ');
-    return st.k === 'next' ? t.raidNext(fmtAt(st.at)) : st.k === 'locked' ? t.raidLocked(placeName(st.ch)) : st.k === 'gone' ? t.raidGone : st.k === 'off' ? t.raidOff : t.raidNone;
+    return st.k === 'next' || st.k === 'far' ? t.raidNext(dayAt(st.at)) : st.k === 'locked' ? t.raidLocked(placeName(st.ch)) : st.k === 'gone' ? t.raidGone : st.k === 'off' ? t.raidOff : t.raidNone(FAR);
   }
   // A queued stone's raid as the queue's pick: up now, giving that kind, not set aside
   function raidPick(e) {

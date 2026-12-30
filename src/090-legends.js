@@ -158,10 +158,10 @@
   };
   const zoneOver = () => { if (zoneRun && !ownZone(ADV())) setZoneRun(null); };
   const zoneWhere = (run) => zoneName(LZ().get(run.zone));
-  // When a closed zone's time or moon window opens next, within 24 hours
+  // When a closed zone's time or moon window opens next, within FAR days
   function zoneNext(z) {
     const open = (t) => (z.moon ? condAt('night', t) && LZ().moon(t) === z.moon : z.when ? condAt(z.when === 'night' ? 'night' : 'day', t) : true);
-    try { return changeTimes(gameNow()).find(open) ?? null; } catch { return null; }
+    try { return changeTimes(gameNow(), FAR * 24).find(open) ?? null; } catch { return null; }
   }
 
   // ---------- A legend zone's ✦ step, for the queue ----------
@@ -180,7 +180,7 @@
   // Its shiny legend, and whether its Elite is open now, asked on a copy as the zone's state is (zoneRead)
   function cxFoe(id) { try { const z = LZ().get(id); return (z && zoneRead(() => LZ().eliteFoe(z))) ?? id; } catch { return id; } }
   function cxOpen(id) { try { const z = LZ().get(id); return !!z && (z.chromaOf != null ? cxStage(id) === 2 : !!zoneRead(() => LZ().eliteOpen(z))); } catch { return false; } }
-  // When a step its zone's time or moon window shuts opens next, within 24 hours
+  // When a step its zone's time or moon window shuts opens next, within FAR days
   function cxNext(id) {
     if (cxStage(id) !== 2 || cxOpen(id)) return null;
     try { const z = LZ().get(id); return z && zoneRead(() => LZ().eliteShown(z)) ? zoneNext(z) : null; } catch { return null; }
@@ -205,8 +205,10 @@
 
   // ---------- When a waiting entry can be caught next ----------
   // Day phases, tides and seasons follow the clock. The game draws each chapter's weather per hour from a fixed
-  // seed and forecasts it itself (WEATHER.hours, 24 hours ahead). Where a roamer moves next is drawn when it moves.
-  const HOUR = 3600e3, AHEAD = 24 * HOUR;
+  // seed and forecasts it itself (WEATHER.hours: 24 hours on its own pages, as far as asked here). Where a roamer moves
+  // next is drawn when it moves. What does not come within 24 hours the queue looks for FAR days ahead, which hold each
+  // season (3 days each) and all but the rarest weather.
+  const HOUR = 3600e3, AHEAD = 24 * HOUR, FAR = 14;
   const CLOCK_KEYS = ['morning', 'day', 'night', 'tide-low', 'tide-high'];
   const isSeason = (k) => (NS.DAYTIME?.SEASONS || []).some((s) => s.key === k);
   // Like the game: a forced phase, or the first chapter until it is cleared (always day), holds whatever the clock says
@@ -227,59 +229,65 @@
       return weather != null && weather === key;
     } catch { return false; }
   }
-  // The game's own 24-hour weather forecast for one step, kept for the current hour while the roaming berry's times stay:
+  // The game's own weather forecast for one step, kept for the current hour while the roaming berry's times stay:
   // since v0.6.33 it has a chapter's Mega Raid, and so its weather, stay an hour longer. Worked out anew as the time of
   // day turns, which some weather hangs on: in a time zone half an hour off, that falls within an hour.
   let wxCache = { stamp: '', map: new Map() };
-  function stepForecast(ch, step) {
+  function stepForecast(ch, step, hours = 24) {
     const S = NS.Game.S, stamp = JSON.stringify([Math.floor(gameNow() / HOUR), NS.DAYTIME.phase().key, S.buffs?.roam, S.link?.side]);
     if (wxCache.stamp !== stamp) wxCache = { stamp, map: new Map() };
-    const key = ch + '|' + step.kind + '|' + step.name;   // a fixed encounter can share its route's name, not its climate
+    const key = ch + '|' + step.kind + '|' + step.name + '|' + hours;   // a fixed encounter can share its route's name, not its climate
     if (!wxCache.map.has(key)) {
       let list = null;
-      try { list = NS.WEATHER.hours({ ch, name: step.name, bg: step.bg, climate: step.climate, indoor: stepIndoor(step, ch), areas: step.areas }, 24); } catch {}
+      try { list = NS.WEATHER.hours({ ch, name: step.name, bg: step.bg, climate: step.climate, indoor: stepIndoor(step, ch), areas: step.areas }, hours); } catch {}
       wxCache.map.set(key, Array.isArray(list) ? list : null);
     }
     return wxCache.map.get(key);
   }
   const weatherIn = (list, t) => { let key = null; for (const h of list || []) { if (!(h.at <= t)) break; key = h.key; } return key; };
-  // Moments in the next 24 hours when a condition can change: weather hours (these hold midnight in Paris, where the
-  // game's day and so the Friend Safari's type turn), tides, day phases, the season
-  function changeTimes(now) {
-    const end = now + AHEAD, out = new Set();
+  // Moments in the next hours (24, or as many as asked) when a condition can change: weather hours (these hold midnight
+  // in Paris, where the game's day and so the Friend Safari's type turn), tides, day phases, the seasons
+  function changeTimes(now, hours = 24) {
+    const end = now + hours * HOUR, out = new Set();
     const add = (t) => { if (t > now && t <= end) out.add(t); };
     const slot = Math.max(60000, +NS.CONFIG?.WEATHER?.SLOT_MS || HOUR), tide = Math.max(60000, +NS.STORY?.TIDE_MS || 3 * HOUR);
     for (let t = (Math.floor(now / slot) + 1) * slot; t <= end; t += slot) add(t);
     for (let t = (Math.floor(now / tide) + 1) * tide; t <= end; t += tide) add(t);
     const d = new Date(now);
-    for (let day = 0; day <= 1; day++) for (const p of NS.DAYTIME?.PHASES || []) add(new Date(d.getFullYear(), d.getMonth(), d.getDate() + day, p.from).getTime());
-    try { add(NS.DAYTIME.seasonUntil(now)); } catch {}
+    for (let day = 0; day <= Math.ceil(hours / 24); day++) for (const p of NS.DAYTIME?.PHASES || []) add(new Date(d.getFullYear(), d.getMonth(), d.getDate() + day, p.from).getTime());
+    try { for (let t = now, next; (next = NS.DAYTIME.seasonUntil(t)) > t && next <= end; t = next) add(next); } catch {}
     return [...out].sort((a, b) => a - b);
   }
   // The first of those moments, or the end of a berry ruling it out (until), when one of the spot's steps gives the
   // species, or null
-  function spotNext(spot, times) {
+  function spotNext(spot, times, hours = 24) {
     let best = null;
     for (const o of spot.occ || []) {
       if (!o.any) continue;   // off for a reason the clock does not change
-      const wx = [...o.need, ...o.any].every((k) => CLOCK_KEYS.includes(k) || isSeason(k)) ? null : stepForecast(spot.ch, o.step);
+      const wx = [...o.need, ...o.any].every((k) => CLOCK_KEYS.includes(k) || isSeason(k)) ? null : stepForecast(spot.ch, o.step, hours);
       const holds = (t) => { const w = weatherIn(wx, t); return !(t < o.until) && o.need.every((k) => condAt(k, t, w)) && (!o.any.length || o.any.some((k) => condAt(k, t, w))); };
       const at = (o.until != null ? [...times, o.until].sort((a, b) => a - b) : times).find((t) => (best == null || t < best) && holds(t));
       if (at != null) best = at;
     }
     return best;
   }
-  // When an entry that cannot be caught now first can be, within 24 hours (cached per minute)
+  // When an entry that cannot be caught now first can be, within 24 hours, else within FAR days (cached per minute). One
+  // with no spots is not kept: a stone whose spot wants another team has none for the plan, while its row asks for when
+  // it could be tried.
   let nextCache = { stamp: '', map: new Map() };
   function entryNext(e, spots) {
+    if (!spots?.length) return null;
     const stamp = spotCache.stamp + '|' + Math.floor(Date.now() / 60000);
     if (nextCache.stamp !== stamp) nextCache = { stamp, map: new Map() };
     if (!nextCache.map.has(qKey(e))) {
-      const times = changeTimes(gameNow());
-      let best = null;
-      // Of the places back at once, the one met most
-      for (const s of spots || []) { const at = spotNext(s, times); if (at != null && (!best || at < best.at || (at === best.at && shownRate(s) > shownRate(best.spot)))) best = { at, spot: s }; }
-      nextCache.map.set(qKey(e), best);
+      const now = gameNow(), first = (hours) => {
+        const times = changeTimes(now, hours);
+        let best = null;
+        // Of the places back at once, the one met most
+        for (const s of spots) { const at = spotNext(s, times, hours); if (at != null && (!best || at < best.at || (at === best.at && shownRate(s) > shownRate(best.spot)))) best = { at, spot: s }; }
+        return best;
+      };
+      nextCache.map.set(qKey(e), first(24) || first(FAR * 24));
     }
     return nextCache.map.get(qKey(e));
   }
@@ -308,5 +316,10 @@
   const weekdayAt = (t) => {
     const d = new Date(t), loc = lang === 'zh' ? 'zh-CN' : 'en-US';
     return `${d.toLocaleDateString(loc, { weekday: 'short' })} ${d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`;
+  };
+  // A moment up to FAR days off: as fmtAt today and tomorrow, then by its day of the week, from a week on by its date
+  const dayAt = (t) => {
+    const d = new Date(t), n = new Date(gameNow()), days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5);
+    return days < 2 ? fmtAt(t) : days < 7 ? weekdayAt(t) : `${T().monthDay(d)} ${fmtAt(t, t)}`;
   };
 

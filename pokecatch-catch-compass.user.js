@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.16
-// @builds       6.16.16 94ea9c5723
+// @version      6.16.17
+// @builds       6.16.17 94ea9c5723
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '94ea9c5723';
-  const VERSION = '6.16.16';
+  const VERSION = '6.16.17';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -446,7 +446,7 @@
       qSort: '排序', qSortTip: '按地点重排整个队列：你所在的地区和章节在前',
       qSorted: '队列已按地点排好', qRemoved: (n) => `已把${n}移出队列`, qMove: (n) => `移动${n}：上下方向键`, qMoved: (n, i, k) => `${n}：第 ${i} 位，共 ${k} 位`,
       qNow: (c) => `可捕获 · ${c}`, qActive: (c) => `捕捉中 · ${c}`,
-      qNeed: (w, c) => `需 ${w} · ${c}`, qNeedAt: (w, c, at) => `需 ${w} · ${c} · 约 ${at} 起`, qNotSoon: '24 小时内条件不满足',
+      qNeed: (w, c) => `需 ${w} · ${c}`, qNeedAt: (w, c, at) => `需 ${w} · ${c} · 约 ${at} 起`, qNotFar: (n) => `${n} 天内条件不满足`, qNoneFar: (n) => `${n} 天内没有`, qMetNow: '现在', monthDay: (d) => `${d.getMonth() + 1} 月 ${d.getDate()} 日`,
       qNowhere: '已解锁地图中无法捕获', qRegionLocked: (r) => `尚未到达${r}`, tomorrow: '明天',
       qRate: (n, b) => `约 ${n} 场一遇${b ? '（含果子加成）' : ''}`, dexEvery: ['约', '场一遇'],
       qHunting: (n, c) => `正在抓${n} · ${c}`, qWaitFront: (n) => `推图中，这一轮打完再去抓${n}`,
@@ -476,7 +476,7 @@
       raidIn: (w, list) => `超级团体战 · ${w} · ${list}`, raidDrop: ['第', '场打赢就掉'], raidDropK: (k, n) => `${k}第 ${n} 场打赢就掉`,
       raidOut: (n, k) => `${n}的超级团体战连输 ${k} 场，退出，这次不打`, raidLeave: (n) => `${n}的超级团体战没有要拿的了，退出`,
       raidShort: '团体战', raidOff: '超级进化开放并打败卡洛斯联盟后出现', raidHere: (n, w) => `本章超级团体战（${n}）：${w}`, listSep: '、',
-      raidNow: (at) => `进行中 · 到 ${at}`, raidNext: (at) => `下次 ${at}`, raidNone: '24 小时内不出现', raidLocked: (c) => `到达${c}后出现`, raidGone: '已结束（异色石已获得）',
+      raidNow: (at) => `进行中 · 到 ${at}`, raidNext: (at) => `下次 ${at}`, raidNone: (n) => `${n} 天内不出现`, raidLocked: (c) => `到达${c}后出现`, raidGone: '已结束（异色石已获得）',
       raidFighting: '正在打', raidSkipped: (why) => `这次不打：${why}`, winsLeftK: (k, n, about) => `${k}还要赢${about ? '约' : ''} ${n} 场`, triesLeftK: (k, n) => `${k}还要尝试 ${n} 次`, raidAt: (w, when) => `${w}（${when}）`,
       stoneKind: { normal: '普通石', shiny: '异色石' },
       dexIn: '已加入', takeOut: (s) => `${s}，点按移除`, cardAdd: '加入队列', cardIn: '已在队列',
@@ -853,7 +853,7 @@
       qSort: 'Sort', qSortTip: 'Reorder the whole queue by place: your region and chapter first',
       qSorted: 'Queue sorted by place', qRemoved: (n) => `Removed ${n} from the queue`, qMove: (n) => `Move ${n}: up and down arrows`, qMoved: (n, i, k) => `${n}: ${i} of ${k}`,
       qNow: (c) => `Catchable now · ${c}`, qActive: (c) => `Hunting · ${c}`,
-      qNeed: (w, c) => `Needs ${w} · ${c}`, qNeedAt: (w, c, at) => `Needs ${w} · ${c} · from about ${at}`, qNotSoon: 'Not within the next 24 hours',
+      qNeed: (w, c) => `Needs ${w} · ${c}`, qNeedAt: (w, c, at) => `Needs ${w} · ${c} · from about ${at}`, qNotFar: (n) => `Not within the next ${n} days`, qNoneFar: (n) => `none in ${n} days:`, qMetNow: 'now', monthDay: (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
       qNowhere: 'Not in any unlocked chapter', qRegionLocked: (r) => `${r} is not open yet; hunted once you get there`, tomorrow: 'tomorrow',
       qRate: (n, b) => `about once every ${n} battles${b ? ', berries included' : ''}`, dexEvery: ['1 in', 'battles'],
       qHunting: (n, c) => `Hunting ${n} · ${c}`, qWaitFront: (n) => `Finishing this run first, then ${n}`,
@@ -883,7 +883,7 @@
       raidIn: (w, list) => `Mega Raid · ${w} · ${list}`, raidDrop: ['fight', 'drops if won'], raidDropK: (k, n) => `${k}: drops on fight ${n} if won`,
       raidOut: (n, k) => `${n}: lost ${k} Mega Raids in a row; out for this time`, raidLeave: (n) => `${n}: Mega Raid done, leaving`,
       raidShort: 'Raid', raidOff: 'They come up once Mega Evolution is open and the Kalos League won', raidHere: (n, w) => `This chapter’s Mega Raid (${n}): ${w}`, listSep: ', ',
-      raidNow: (at) => `Up now · until ${at}`, raidNext: (at) => (/^\d/.test(at) ? `Next ${at}` : at), raidNone: 'Not for 24 hours', raidLocked: (c) => `Comes up once you reach ${c}`, raidGone: 'Over (shiny stone found)',
+      raidNow: (at) => `Up now · until ${at}`, raidNext: (at) => (/^\d/.test(at) ? `Next ${at}` : at), raidNone: (n) => `Not for ${n} days`, raidLocked: (c) => `Comes up once you reach ${c}`, raidGone: 'Over (shiny stone found)',
       raidFighting: 'Fighting', raidSkipped: (why) => `Skipped this time: ${why}`, winsLeftK: (k, n, about) => `${k}: ${about ? 'about ' : ''}${n} more wins`, triesLeftK: (k, n) => `${k}: ${n} more tries`, raidAt: (w, when) => `${w} (${when})`,
       stoneKind: { normal: 'Normal', shiny: 'Shiny' },
       dexIn: 'Queued', takeOut: (s) => `${s}; press to remove`, cardAdd: 'Add to queue', cardIn: 'In queue',
@@ -2766,11 +2766,11 @@
     spotLeftCache.set(key, out);
     return out;
   }
-  function spotPlaces(gem, reg) {
+  function spotPlaces(gem, reg, anyTeam = false) {
     const p = spotOf(gem), adv = ADV();
     if (!p || spotRegion(p) !== reg) return [];
     const waits = spotWaiting(gem) !== undefined;
-    if (!waits && !spotTeamOk(p)) return [];
+    if (!waits && !anyTeam && !spotTeamOk(p)) return [];
     const CH = NS.STORY.CHAPTERS, name = spotStep(p), when = waits ? null : p.when || null, gap = +NS.Mega?.SPOT_GAP || 0, out = [];
     for (let ch = 0; ch <= (adv.unlocked | 0) && ch < CH.length; ch++) {
       if (!CH[ch] || CH[ch].league || regionOfCh(ch) !== reg) continue;
@@ -2889,25 +2889,26 @@
     return ep;
   }
   let raidTimeCache = { stamp: '', map: new Map() };
-  function raidTimes(gem) {
+  function raidTimes(gem, hours = 24) {
     const r = raidOf(gem), M = MC(), adv = ADV();
     if (!r || !M || typeof NS.WEATHER?.chance !== 'function' || !dropsOn() || (r.shiny && gemFound(gem, true))) return [];
     const ms = Math.max(60000, +NS.CONFIG?.WEATHER?.SLOT_MS || HOUR), now = gameNow(), s0 = Math.floor(now / ms), stamp = `${s0}|${adv.unlocked | 0}|${JSON.stringify([NS.DAYTIME.phase().key, NS.Game.S.buffs?.roam, NS.Game.S.link?.side])}`;
     if (raidTimeCache.stamp !== stamp) raidTimeCache = { stamp, map: new Map() };
-    if (raidTimeCache.map.has(gem)) return raidTimeCache.map.get(gem);
+    const key = gem + '|' + hours;
+    if (raidTimeCache.map.has(key)) return raidTimeCache.map.get(key);
     const out = [];
     try {
       const ch = M.chapterOf(gem), node = M.node(gem);
       if (Number.isInteger(ch) && ch >= 0 && ch <= (adv.unlocked ?? -1) && node) {
-        const wx = r.when ? stepForecast(ch, node) : null;
-        for (let i = 0; i < 24; i++) {
+        const wx = r.when ? stepForecast(ch, node, hours) : null;
+        for (let i = 0; i < hours; i++) {
           const at = (s0 + i) * ms, ep = raidSlot(r, node, s0 + i), last = out.at(-1);
           if (ep == null || (r.when && weatherIn(wx, Math.max(now, at)) !== r.when)) continue;
           if (last?.until === at) last.until = at + ms; else out.push({ at: Math.max(now, at), until: at + ms, now: i === 0, ep });
         }
       }
     } catch {}
-    raidTimeCache.map.set(gem, out);
+    raidTimeCache.map.set(key, out);
     return out;
   }
   const raidUp = (gem) => (raidTimes(gem)[0]?.now ? raidTimes(gem)[0] : null);
@@ -2920,13 +2921,13 @@
     if (!dropsOn()) return { k: 'off', ch };
     if (r?.shiny && gemFound(gem, true)) return { k: 'gone', ch };
     if (Number.isInteger(ch) && ch > (ADV()?.unlocked ?? -1)) return { k: 'locked', ch };
-    if (!first) return { k: 'none', ch };
+    if (!first) { const far = raidTimes(gem, FAR * 24)[0]; return far ? { k: 'far', ch, at: far.at } : { k: 'none', ch }; }
     return first.now ? { k: 'now', ch, until: first.until } : { k: 'next', ch, at: first.at };
   }
   function raidWhen(st, here, skip) {
     const t = T();
     if (st.k === 'now') return [here && t.raidFighting, t.raidNow(fmtAt(st.until)), !here && skip && t.raidSkipped(t.raidWhy(skip.why, skip.p, raidMin))].filter(Boolean).join(' · ');
-    return st.k === 'next' ? t.raidNext(fmtAt(st.at)) : st.k === 'locked' ? t.raidLocked(placeName(st.ch)) : st.k === 'gone' ? t.raidGone : st.k === 'off' ? t.raidOff : t.raidNone;
+    return st.k === 'next' || st.k === 'far' ? t.raidNext(dayAt(st.at)) : st.k === 'locked' ? t.raidLocked(placeName(st.ch)) : st.k === 'gone' ? t.raidGone : st.k === 'off' ? t.raidOff : t.raidNone(FAR);
   }
   function raidPick(e) {
     const up = e.gem && raidLeft(e.gem, !!e.shiny) != null ? raidUp(e.gem) : null;
@@ -3044,7 +3045,7 @@
   const zoneWhere = (run) => zoneName(LZ().get(run.zone));
   function zoneNext(z) {
     const open = (t) => (z.moon ? condAt('night', t) && LZ().moon(t) === z.moon : z.when ? condAt(z.when === 'night' ? 'night' : 'day', t) : true);
-    try { return changeTimes(gameNow()).find(open) ?? null; } catch { return null; }
+    try { return changeTimes(gameNow(), FAR * 24).find(open) ?? null; } catch { return null; }
   }
 
   function cxStage(id) { try { return +LZ()?.chromaStage(id) || 0; } catch { return 0; } }
@@ -3073,7 +3074,7 @@
     return true;
   }
 
-  const HOUR = 3600e3, AHEAD = 24 * HOUR;
+  const HOUR = 3600e3, AHEAD = 24 * HOUR, FAR = 14;
   const CLOCK_KEYS = ['morning', 'day', 'night', 'tide-low', 'tide-high'];
   const isSeason = (k) => (NS.DAYTIME?.SEASONS || []).some((s) => s.key === k);
   function phaseAt(t) {
@@ -3093,34 +3094,34 @@
     } catch { return false; }
   }
   let wxCache = { stamp: '', map: new Map() };
-  function stepForecast(ch, step) {
+  function stepForecast(ch, step, hours = 24) {
     const S = NS.Game.S, stamp = JSON.stringify([Math.floor(gameNow() / HOUR), NS.DAYTIME.phase().key, S.buffs?.roam, S.link?.side]);
     if (wxCache.stamp !== stamp) wxCache = { stamp, map: new Map() };
-    const key = ch + '|' + step.kind + '|' + step.name;   // a fixed encounter can share its route's name, not its climate
+    const key = ch + '|' + step.kind + '|' + step.name + '|' + hours;   // a fixed encounter can share its route's name, not its climate
     if (!wxCache.map.has(key)) {
       let list = null;
-      try { list = NS.WEATHER.hours({ ch, name: step.name, bg: step.bg, climate: step.climate, indoor: stepIndoor(step, ch), areas: step.areas }, 24); } catch {}
+      try { list = NS.WEATHER.hours({ ch, name: step.name, bg: step.bg, climate: step.climate, indoor: stepIndoor(step, ch), areas: step.areas }, hours); } catch {}
       wxCache.map.set(key, Array.isArray(list) ? list : null);
     }
     return wxCache.map.get(key);
   }
   const weatherIn = (list, t) => { let key = null; for (const h of list || []) { if (!(h.at <= t)) break; key = h.key; } return key; };
-  function changeTimes(now) {
-    const end = now + AHEAD, out = new Set();
+  function changeTimes(now, hours = 24) {
+    const end = now + hours * HOUR, out = new Set();
     const add = (t) => { if (t > now && t <= end) out.add(t); };
     const slot = Math.max(60000, +NS.CONFIG?.WEATHER?.SLOT_MS || HOUR), tide = Math.max(60000, +NS.STORY?.TIDE_MS || 3 * HOUR);
     for (let t = (Math.floor(now / slot) + 1) * slot; t <= end; t += slot) add(t);
     for (let t = (Math.floor(now / tide) + 1) * tide; t <= end; t += tide) add(t);
     const d = new Date(now);
-    for (let day = 0; day <= 1; day++) for (const p of NS.DAYTIME?.PHASES || []) add(new Date(d.getFullYear(), d.getMonth(), d.getDate() + day, p.from).getTime());
-    try { add(NS.DAYTIME.seasonUntil(now)); } catch {}
+    for (let day = 0; day <= Math.ceil(hours / 24); day++) for (const p of NS.DAYTIME?.PHASES || []) add(new Date(d.getFullYear(), d.getMonth(), d.getDate() + day, p.from).getTime());
+    try { for (let t = now, next; (next = NS.DAYTIME.seasonUntil(t)) > t && next <= end; t = next) add(next); } catch {}
     return [...out].sort((a, b) => a - b);
   }
-  function spotNext(spot, times) {
+  function spotNext(spot, times, hours = 24) {
     let best = null;
     for (const o of spot.occ || []) {
       if (!o.any) continue;   // off for a reason the clock does not change
-      const wx = [...o.need, ...o.any].every((k) => CLOCK_KEYS.includes(k) || isSeason(k)) ? null : stepForecast(spot.ch, o.step);
+      const wx = [...o.need, ...o.any].every((k) => CLOCK_KEYS.includes(k) || isSeason(k)) ? null : stepForecast(spot.ch, o.step, hours);
       const holds = (t) => { const w = weatherIn(wx, t); return !(t < o.until) && o.need.every((k) => condAt(k, t, w)) && (!o.any.length || o.any.some((k) => condAt(k, t, w))); };
       const at = (o.until != null ? [...times, o.until].sort((a, b) => a - b) : times).find((t) => (best == null || t < best) && holds(t));
       if (at != null) best = at;
@@ -3129,13 +3130,17 @@
   }
   let nextCache = { stamp: '', map: new Map() };
   function entryNext(e, spots) {
+    if (!spots?.length) return null;
     const stamp = spotCache.stamp + '|' + Math.floor(Date.now() / 60000);
     if (nextCache.stamp !== stamp) nextCache = { stamp, map: new Map() };
     if (!nextCache.map.has(qKey(e))) {
-      const times = changeTimes(gameNow());
-      let best = null;
-      for (const s of spots || []) { const at = spotNext(s, times); if (at != null && (!best || at < best.at || (at === best.at && shownRate(s) > shownRate(best.spot)))) best = { at, spot: s }; }
-      nextCache.map.set(qKey(e), best);
+      const now = gameNow(), first = (hours) => {
+        const times = changeTimes(now, hours);
+        let best = null;
+        for (const s of spots) { const at = spotNext(s, times, hours); if (at != null && (!best || at < best.at || (at === best.at && shownRate(s) > shownRate(best.spot)))) best = { at, spot: s }; }
+        return best;
+      };
+      nextCache.map.set(qKey(e), first(24) || first(FAR * 24));
     }
     return nextCache.map.get(qKey(e));
   }
@@ -3160,6 +3165,10 @@
   const weekdayAt = (t) => {
     const d = new Date(t), loc = lang === 'zh' ? 'zh-CN' : 'en-US';
     return `${d.toLocaleDateString(loc, { weekday: 'short' })} ${d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`;
+  };
+  const dayAt = (t) => {
+    const d = new Date(t), n = new Date(gameNow()), days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5);
+    return days < 2 ? fmtAt(t) : days < 7 ? weekdayAt(t) : `${T().monthDay(d)} ${fmtAt(t, t)}`;
   };
 
   let emptyRuns = 0, pausedByGuard = false, status = '', statusKind = '', queued = null, lastSwitch = 0;
@@ -3388,7 +3397,7 @@
     if (!plan.pick) {
       const left = pendingQueue().length, next = left ? [soonest(plan), soonest(queuePlan(true))].filter(Boolean).sort((a, b) => a.at - b.at)[0] : null;
       const stay = loopsHere(adv), where = stay ? T().qStayLoop : T().qPushFront;
-      status = !left ? T().qAllDone(where) : next ? T().qIdleNext(qName(next), fmtAt(next.at), where) : T().qIdle(where);
+      status = !left ? T().qAllDone(where) : next ? T().qIdleNext(qName(next), dayAt(next.at), where) : T().qIdle(where);
       if (!stay && adv.chapter !== frontier && !NS.STORY.CHAPTERS[frontier]?.league && Math.abs(Date.now() - lastSwitch) > 15000) schedule('go', frontier, () =>
         frontierChapter() === frontier && !loopsHere() && !queuePlan().pick && !queuePlan(true).pick);
       return;
@@ -11394,6 +11403,7 @@
   const shinyHeldMark = (id) => { const tip = shinyHeldTip(id); return tip ? `<span class="cc-shown" title="${esc(tip)}">${spark()}${T().shHave}</span>` : ''; };
   const condIcon = (k, name, glyph) => (PX[k] ? pxi(PX[k], 16, '', name) : `<span class="cc-glyph" title="${esc(name)}">${SVG[k] ? ico(k) : esc(glyph || '')}</span>`);
   const condIcons = (keys) => [...keys].map((k) => { const c = cond(k); return condIcon(k, c.name, c.icon); }).join('');
+  const condNamed = (keys) => [...keys].map((k) => { const c = cond(k); return `<span class="cc-cond">${condIcon(k, c.name, c.icon)}${esc(c.name)}</span>`; }).join('');
   const gripBtn = (name, face = ico('grip')) => `<button type="button" class="cc-grip" aria-label="${esc(T().qMove(name))}">${face}</button>`;
   const helpBtn = (k, text = '') => `<button class="cc-help" type="button" data-help="${k}"${text ? ` data-text="${esc(text)}"` : ''} aria-label="${esc(T().aHelp)}">${ico('help')}</button>`;
   const tog = (act, on, label, tip = '', attrs = '') => `<button class="cc-tog${on ? ' cc-on' : ''}" type="button" data-act="${act}"${attrs} aria-pressed="${on}"${tip ? ` title="${esc(tip)}"` : ''}><span>${label}</span><span class="cc-switch"><i></i></span></button>`;
@@ -13087,7 +13097,9 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
 #cc-panel .cc-qn small .cc-ico{vertical-align:-2px;margin-right:2px}
 #cc-panel .cc-qn small .cc-px{vertical-align:-3px;margin-right:2px}
 #cc-panel .cc-part{display:inline-block;max-width:100%}
-#cc-panel .cc-qn .cc-part>:is(.cc-px,.cc-phq){margin:0 0 0 4px}
+#cc-panel .cc-qn .cc-part>:is(.cc-px,.cc-phq,.cc-glyph,.cc-cond){margin:0 0 0 4px}
+#cc-panel .cc-cond{display:inline-block;max-width:calc(100% - 4px)}
+#cc-panel .cc-cond .cc-glyph{margin-right:2px}
 #cc-panel .cc-qn img.cc-phq{width:11px;height:11px;vertical-align:-1px;margin-right:3px}
 /* What a name has in brackets, and a roaming legend's region, go whole when they do not fit beside it */
 #cc-panel :is(.cc-form,.cc-roams .cc-dim){white-space:nowrap}
@@ -15506,6 +15518,8 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
     return `<div class="cc-sec"><div class="cc-label"><span>${t.secBerries}</span>${helpBtn('berries')}</div>${huntBerryHTML()}<div class="cc-sub">${t.keepBerries}</div><div class="cc-renew">${chips}</div>${least}${note ? `<div class="cc-sub">${note}</div>` : ''}</div>`;
   }
   const partsHTML = (text, icons = '', mark = '') => text.split(' · ').map((x, i, all) => `<span class="cc-part">${i ? '' : mark}${esc(x)}${i < all.length - 1 ? ' ·' : icons}</span>`).join(' ');
+  const offParts = (sp, at, note = '') => (at ? partsHTML(`${spotNear(sp)}${note} · ${at}`, phIcon(sp.ph) + condIcons(sp.when))
+    : sp.when.size ? partsHTML(`${spotNear(sp)}${note} · ${T().qNoneFar(FAR)}`, condNamed(sp.when) + phIcon(sp.ph)) : partsHTML(spotWhere(sp) + note, phIcon(sp.ph)));
   const queueLi = (qi, { name, pic, line, tip, cls = '', tally = '' }) => `<li class="cc-qi${cls}" data-qi="${qi}" title="${esc(tip)}">${gripBtn(name)}${pic}
 <span class="cc-qn"><b>${esc(name)}</b>${line}</span><span class="cc-end">${tally}<button class="cc-qx" type="button" data-qdel="${qi}" aria-label="${esc(T().aRemove)}">${ico('x')}</button></span></li>`;
   function queueRow(e, qi, plan, pick) {
@@ -15533,12 +15547,12 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
         line = `<small class="cc-wrap cc-ok">${partsHTML(where, phIcon(on[0].ph))}</small>`; tally = everyHTML(on[0]);
         tip = (on[0].ph ? t.qPhenom(t.phKinds[on[0].ph] || on[0].ph, where) : t.qNow(where)) + rateText(on[0]);
       } else if (spots.length) {
-        const next = entryNext(e, spots), sp = next?.spot || spots.find((s) => !s.req) || spots[0], where = spotWhere(sp), at = next ? fmtAt(next.at) : '';
+        const next = entryNext(e, spots), sp = next?.spot || spots.find((s) => !s.req) || spots[0], where = spotWhere(sp), at = next ? dayAt(next.at) : '';
         if (!next && sp.req) { const need = reqText(sp.req); line = `<small class="cc-wrap">${partsHTML(`${need} · ${where}`)}</small>`; tip = `${need} · ${where}`; }
         else {
           const need = offNeed(sp);
-          line = `<small class="cc-wrap">${partsHTML(at ? `${spotNear(sp)} · ${at}` : where, phIcon(sp.ph) + condIcons(sp.when))}</small>`; tally = everyHTML(sp);
-          tip = (next ? t.qNeedAt(need, where, at) : `${t.qNeed(need, where)} · ${t.qNotSoon}`) + rateText(sp);
+          line = `<small class="cc-wrap">${offParts(sp, at)}</small>`; tally = everyHTML(sp);
+          tip = (next ? t.qNeedAt(need, where, at) : `${t.qNeed(need, where)} · ${t.qNotFar(FAR)}`) + rateText(sp);
         }
       } else if (isRoamer(id) && roamInfo(id).unlocked) { line = `<small>${t.roamMoving}</small>`; tip = t.roamMoving; }
       else { line = '<small>—</small>'; tip = t.qNowhere; }
@@ -15552,7 +15566,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
     if (!regionOpen(e.reg)) { line = `<small>${esc(regionName(e.reg))}</small>`; tip = t.qRegionLocked(regionName(e.reg)); }
     else {
       const mine = here || (!!pick?.cx && pick.id === id), skip = !mine && cxSkipped(id), open = mine || cxOpen(id), next = open ? null : cxNext(id);
-      const note = skip ? t.zoneDropsAside(t.raidWhy(skip.why, skip.p, raidMin)) : open ? '' : ` · ${next != null ? t.cxOpens(fmtAt(next)) : t.qNotSoon}`;
+      const note = skip ? t.zoneDropsAside(t.raidWhy(skip.why, skip.p, raidMin)) : open ? '' : ` · ${next != null ? t.cxOpens(dayAt(next)) : t.qNotFar(FAR)}`;
       line = `<small class="cc-wrap${mine ? ' cc-hunt' : open && !skip ? ' cc-ok' : ''}">${partsHTML(`${where} · ${t.btChroma(cxPct())}${note}`, '', mine ? ico('play') : '')}</small>`;
       tip = mine && !here ? t.qZoneGo(name, where) : t.cxIn(name, where, cxPct(), thrown) + note;
       if (mine) cls = ' cc-active';
@@ -15585,8 +15599,11 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
       const rate = (sp) => (d ? rateText(sp) : '');
       if (n) tally = tallyHTML(d ? t.qDropLeft(win.about) : t.qTriesLeft, num(n));
       if (p && !spots.length && spotWaiting(gem) === undefined && !spotTeamOk(p)) {
-        const need = t.qSpotTeam(tr(spotStep(p)), p.team.map((x) => rawName(x)).join(t.listSep));
-        say(need + note); tip = need + winsTip;
+        const need = t.qSpotTeam(tr(spotStep(p)), p.team.map((x) => rawName(x)).join(t.listSep)), there = spotPlaces(gem, spotRegion(p), true);
+        const on = there.some((s) => s.on), next = on ? null : entryNext(e, there), sp = next?.spot || there[0], at = next ? dayAt(next.at) : '';
+        const wants = on ? (p.when ? [p.when] : []) : [...(sp?.when || [])];
+        say(need + (wants.length ? ` · ${on ? t.qMetNow : at || t.qNoneFar(FAR)}` : ''), { icons: condNamed(wants) });
+        tip = (!wants.length ? need : on ? `${need} · ${t.qMetNow} ${cond(p.when).name}` : next ? t.qNeedAt(offNeed(sp), need, at) : `${t.qNeed(offNeed(sp), need)} · ${t.qNotFar(FAR)}`) + note + winsTip;
       } else if ((d || p) && spots.length) {
         const on = spots.filter((r) => r.on).sort((a, b) => spotRate(b) - spotRate(a));
         if (mine && !pick.raid) {
@@ -15596,9 +15613,9 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
           const where = spotWhere(on[0]);
           say(where + note, { cls: ' cc-ok' }); tip = (d ? t.qFarmNow : t.qTryNow)(where) + rate(on[0]) + winsTip;
         } else {
-          const next = entryNext(e, spots), sp = next?.spot || spots[0], where = spotWhere(sp), at = next ? fmtAt(next.at) : '', need = offNeed(sp);
-          say((at ? `${spotNear(sp)} · ${at}` : where) + note, { icons: condIcons(sp.when) });
-          tip = (next ? t.qNeedAt(need, where, at) : `${t.qNeed(need, where)} · ${t.qNotSoon}`) + winsTip;
+          const next = entryNext(e, spots), sp = next?.spot || spots[0], where = spotWhere(sp), at = next ? dayAt(next.at) : '', need = offNeed(sp);
+          line = `<small class="cc-wrap">${offParts(sp, at, note)}</small>`;
+          tip = (next ? t.qNeedAt(need, where, at) : `${t.qNeed(need, where)} · ${t.qNotFar(FAR)}`) + winsTip;
         }
       }
     }

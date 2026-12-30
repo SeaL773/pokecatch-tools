@@ -1592,10 +1592,10 @@ test('Mega Stones: a stone not found has at its right which raid fight drops the
   assert.equal(said('gengarite')[0], ''); assert.equal(said('lucarionite')[0], '');
   g.run('stoneKind = "shiny"');
   assert.deepEqual(said('charizardite-x'), ['再赢 7 场就掉', '野生掉落还要赢 7 场']);
-  assert.deepEqual(said('lucarionite'), ['第 2 场打赢就掉', '超级团体战第 2 场打赢就掉（24 小时内不出现）']);
-  assert.equal(stoneSays(row('lucarionite'), 'lucarionite')[0], '团体战 · 24 小时内不出现');
+  assert.deepEqual(said('lucarionite'), ['第 2 场打赢就掉', '超级团体战第 2 场打赢就掉（14 天内不出现）']);
+  assert.equal(stoneSays(row('lucarionite'), 'lucarionite')[0], '团体战 · 14 天内不出现');
   g.run('stoneOpen = "lucarionite"');
-  assert.match(row('lucarionite'), /<div class="cc-dexmore"><span>超级团体战第 2 场打赢就掉（24 小时内不出现）<\/span><span><span class="cc-src">/);
+  assert.match(row('lucarionite'), /<div class="cc-dexmore"><span>超级团体战第 2 场打赢就掉（14 天内不出现）<\/span><span><span class="cc-src">/);
   assert.deepEqual(g.touched, []);
 });
 // Gengarite is found at Kanto's Pokémon Tower, a route step of chapter 1 here, with Gengar in the team: its count at
@@ -1623,7 +1623,7 @@ function stoneRowOf(g, gem) {
   if (!g.run('typeof stoneRow === "function"')) {
     panelLoad(g, {
       esc: escLine(), num: 'const num = String;', ico: 'const ico = (k) => `<i data-ico="${k}"></i>`;', spr: 'const spr = (id) => `<i data-sp="${id}"></i>`;', gripBtn: "const gripBtn = () => '';",
-      itemSrc: 'const itemSrc = (k) => k;', condIcons: "const condIcons = () => '';", offNeed: "const offNeed = (s) => [...s.when].join(' / ');",
+      itemSrc: 'const itemSrc = (k) => k;', condIcons: "const condIcons = () => '';", condNamed: 'const condNamed = (ks) => [...ks].map((k) => `[${k}]`).join("");', phIcon: "const phIcon = () => '';", offNeed: "const offNeed = (s) => [...s.when].join(' / ');",
       spotWhere: cut('  const spotWhere = ', '  // What a legend zone waits for'), tallyHTML: cut('  const tallyHTML = ', '  // The same rate as a closed row'),
     }, cut('  const partsHTML = ', '  const raidWhere = '));
   }
@@ -1667,6 +1667,60 @@ test('Mega Stone at an item spot: past a run of tries without its stone the chan
   delete g.state.mega.qd;
   g.state.mega.g = { gengarite: [1, 0] };
   assert.equal(g.run('spotLeft("gengarite", true)'), 93);
+  assert.deepEqual(g.touched, []);
+});
+test('queue Mega Stone at an item spot: with the wrong team its row says the weather or time it waits for as well, as it does with the right one, and the queue does not wait for it', () => {
+  const g = spotGame(), H = 3600e3, spot = g.run('NS.Mega.SPOTS[0]');
+  g.ns.Game.fixedRoll = () => 0.5;
+  g.ns.STORY.CHAPTERS[1].steps.at(-1).bg = 'grass';
+  spot.when = 'fog'; g.state.stats.battles = 130;
+  assert.equal(g.run('enqueueStone("gengarite")'), true);
+  const slot = (Math.floor(g.run('gameNow()') / H) + 1) * H, at = slot + 2 * H;
+  const sky = (key, hours) => { Object.assign(g.ns.WEATHER, { current: () => key, hours: () => hours }); g.run('wxCache = { stamp: "", map: new Map() }; nextCache = { stamp: "", map: new Map() }'); };
+  const row = () => { const h = stoneRowOf(g, 'gengarite'); return [words(h.match(/<small.*?<\/small>/s)[0]), h.match(/title="([^"]*)"/)[1]]; };
+  const team = (on) => { g.state.team = on ? ['gg'] : []; };
+  const soonest = () => g.run('soonest(queuePlan(true))');
+  // Fog in a while: from when, whoever is in the team; the queue's own forecast counts it only with the team it takes,
+  // whichever of the two asks first
+  sky('sun', [{ at: slot - H, key: 'sun' }, { at, key: 'fog' }]);
+  const clock = g.run(`fmtAt(${at})`);
+  team(false);
+  assert.equal(soonest(), null);
+  let [line, tip] = row();
+  assert.equal(line, `Tour Pokémon · 要带94 · ${clock}[fog]`); assert.ok(tip.startsWith(`需 fog · Tour Pokémon · 要带94 · 约 ${clock} 起`), tip);
+  assert.equal(soonest(), null);
+  team(true);
+  assert.equal(soonest().at, at);
+  assert.ok(row()[0].endsWith(`Tour Pokémon · ${clock}`), row()[0]);
+  // None of it in the next 14 days: in words on the row either way, after the battles still to go between two tries
+  sky('sun', [{ at: slot - H, key: 'sun' }]); g.state.stats.battles = 110;
+  [line, tip] = row();
+  assert.match(line, /Tour Pokémon · 再打 5 场可再试 · 14 天内没有\[fog\]$/); assert.match(tip, /14 天内条件不满足/);
+  team(false);
+  [line, tip] = row();
+  assert.equal(line, 'Tour Pokémon · 要带94 · 14 天内没有[fog]'); assert.match(tip, /14 天内条件不满足 · 再打 5 场可再试 · /);
+  // Days off: by its day of the week, from a week on by its date, past 14 days not at all
+  const inDays = (n) => { const d = new Date(g.run('gameNow()')); d.setDate(d.getDate() + n); d.setHours(12, 0, 0, 0); return new Date(Math.ceil(d / H) * H); };
+  const said = (n, l) => { g.run(`lang = ${JSON.stringify(l)}`); sky('sun', [{ at: slot - H, key: 'sun' }, { at: +inDays(n), key: 'fog' }]); return row()[0]; };
+  const hm = (n) => inDays(n).toTimeString().slice(0, 5);
+  assert.equal(said(1, 'zh'), `Tour Pokémon · 要带94 · 明天 ${hm(1)}[fog]`);
+  assert.equal(said(3, 'zh'), `Tour Pokémon · 要带94 · ${inDays(3).toLocaleDateString('zh-CN', { weekday: 'short' })} ${hm(3)}[fog]`);
+  assert.equal(said(9, 'zh'), `Tour Pokémon · 要带94 · ${inDays(9).getMonth() + 1} 月 ${inDays(9).getDate()} 日 ${hm(9)}[fog]`);
+  assert.equal(said(9, 'en'), `Tour Pokémon · bring 94 · ${inDays(9).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ${hm(9)}[fog]`);
+  assert.equal(said(16, 'zh'), 'Tour Pokémon · 要带94 · 14 天内没有[fog]');
+  // The queue's own forecast looks as far, with the team it takes
+  team(true); said(3, 'zh');
+  assert.equal(soonest().at, +inDays(3));
+  team(false);
+  // Fog now: only the team is missing
+  sky('fog', [{ at: slot - H, key: 'fog' }]); g.state.stats.battles = 130;
+  assert.equal(row()[0], 'Tour Pokémon · 要带94 · 现在[fog]');
+  assert.equal(g.run('queuePlan(true).pick'), null);
+  team(true);
+  assert.equal(g.run('queuePlan(true).pick?.gem'), 'gengarite');
+  // A spot that asks for no weather names the team alone
+  delete spot.when; team(false);
+  assert.equal(row()[0], 'Tour Pokémon · 要带94');
   assert.deepEqual(g.touched, []);
 });
 test('queue Mega Stone at an item spot: tried in its chapter while the team holds what it lists, each run played until the next one built tries; one found is picked up', () => {
@@ -10424,6 +10478,12 @@ test('Mega Raids: which fight from now drops each stone, if won, follows the gam
   g.ns.WEATHER.hours = () => [{ at: t0 - HOUR, key: 'rain' }, { at: (s0 + 1) * HOUR, key: 'sun' }, { at: (s0 + 5) * HOUR, key: 'rain' }];
   g.run('wxCache = { hour: -1, map: new Map() }; raidTimeCache = { stamp: "", map: new Map() }');
   assert.deepEqual(JSON.parse(g.run('JSON.stringify(raidTimes("slowbronite"))')), [{ at: t0, until: (s0 + 1) * HOUR, now: true, ep: s0 }, { at: (s0 + 5) * HOUR, until: (s0 + 6) * HOUR, now: false, ep: s0 + 5 }]);
+  // Not within 24 hours but 40 on: told with its day
+  g.ns.WEATHER.chance = (key, slot) => (key === 'mraid:slowbronite' && slot === s0 + 40 ? 0.01 : 0.5);
+  g.ns.WEATHER.hours = () => [{ at: t0 - HOUR, key: 'rain' }];
+  g.run('wxCache = { stamp: "", map: new Map() }; raidTimeCache = { stamp: "", map: new Map() }');
+  assert.deepEqual(JSON.parse(g.run('JSON.stringify([raidTimes("slowbronite").length, raidState("slowbronite")])')), [0, { k: 'far', ch: g.run('MC().chapterOf("slowbronite")'), at: (s0 + 40) * HOUR }]);
+  assert.equal(g.run('raidWhen(raidState("slowbronite"))'), g.run(`T().raidNext(dayAt(${(s0 + 40) * HOUR}))`));
   // Its chapter not reached, it does not come up
   g.adv.unlocked = 0;
   assert.equal(g.run('raidTimes("slowbronite").length'), 0);

@@ -292,7 +292,9 @@
 #cc-panel .cc-qn small .cc-ico{vertical-align:-2px;margin-right:2px}
 #cc-panel .cc-qn small .cc-px{vertical-align:-3px;margin-right:2px}
 #cc-panel .cc-part{display:inline-block;max-width:100%}
-#cc-panel .cc-qn .cc-part>:is(.cc-px,.cc-phq){margin:0 0 0 4px}
+#cc-panel .cc-qn .cc-part>:is(.cc-px,.cc-phq,.cc-glyph,.cc-cond){margin:0 0 0 4px}
+#cc-panel .cc-cond{display:inline-block;max-width:calc(100% - 4px)}
+#cc-panel .cc-cond .cc-glyph{margin-right:2px}
 #cc-panel .cc-qn img.cc-phq{width:11px;height:11px;vertical-align:-1px;margin-right:3px}
 /* What a name has in brackets, and a roaming legend's region, go whole when they do not fit beside it */
 #cc-panel :is(.cc-form,.cc-roams .cc-dim){white-space:nowrap}

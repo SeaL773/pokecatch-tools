@@ -108,6 +108,8 @@
   // Daytime and weather by the game's keys; a key without an icon keeps the game's own symbol, clear weather has a sun
   const condIcon = (k, name, glyph) => (PX[k] ? pxi(PX[k], 16, '', name) : `<span class="cc-glyph" title="${esc(name)}">${SVG[k] ? ico(k) : esc(glyph || '')}</span>`);
   const condIcons = (keys) => [...keys].map((k) => { const c = cond(k); return condIcon(k, c.name, c.icon); }).join('');
+  // The same with each one's name after its icon
+  const condNamed = (keys) => [...keys].map((k) => { const c = cond(k); return `<span class="cc-cond">${condIcon(k, c.name, c.icon)}${esc(c.name)}</span>`; }).join('');
   // A queue row's grip: dragged by pointer, moved by the arrow keys while focused (wireDrag)
   const gripBtn = (name, face = ico('grip')) => `<button type="button" class="cc-grip" aria-label="${esc(T().qMove(name))}">${face}</button>`;
   // A (?) button: its text is the language's help entry, or one passed in that depends on the state

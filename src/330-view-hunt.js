@@ -367,6 +367,10 @@
   // A row's line, broken between its parts where each fits on one: a mark before the first, after the last the icons of
   // what it waits for, so every line starts with its words
   const partsHTML = (text, icons = '', mark = '') => text.split(' · ').map((x, i, all) => `<span class="cc-part">${i ? '' : mark}${esc(x)}${i < all.length - 1 ? ' ·' : icons}</span>`).join(' ');
+  // Where a spot off now is and from when it is on (at), with the icons of what it waits for; when the next FAR days have
+  // none of that, so, and its name too
+  const offParts = (sp, at, note = '') => (at ? partsHTML(`${spotNear(sp)}${note} · ${at}`, phIcon(sp.ph) + condIcons(sp.when))
+    : sp.when.size ? partsHTML(`${spotNear(sp)}${note} · ${T().qNoneFar(FAR)}`, condNamed(sp.when) + phIcon(sp.ph)) : partsHTML(spotWhere(sp) + note, phIcon(sp.ph)));
   // A row of the queue: its name over one line, where and from when, and the figure at its right
   const queueLi = (qi, { name, pic, line, tip, cls = '', tally = '' }) => `<li class="cc-qi${cls}" data-qi="${qi}" title="${esc(tip)}">${gripBtn(name)}${pic}
 <span class="cc-qn"><b>${esc(name)}</b>${line}</span><span class="cc-end">${tally}<button class="cc-qx" type="button" data-qdel="${qi}" aria-label="${esc(T().aRemove)}">${ico('x')}</button></span></li>`;
@@ -396,13 +400,13 @@
         line = `<small class="cc-wrap cc-ok">${partsHTML(where, phIcon(on[0].ph))}</small>`; tally = everyHTML(on[0]);
         tip = (on[0].ph ? t.qPhenom(t.phKinds[on[0].ph] || on[0].ph, where) : t.qNow(where)) + rateText(on[0]);
       } else if (spots.length) {
-        // Not now: the spot where it comes first within 24 hours, and from when; else what a fixed encounter waits for
-        const next = entryNext(e, spots), sp = next?.spot || spots.find((s) => !s.req) || spots[0], where = spotWhere(sp), at = next ? fmtAt(next.at) : '';
+        // Not now: the spot where it comes first within FAR days, and from when; else what a fixed encounter waits for
+        const next = entryNext(e, spots), sp = next?.spot || spots.find((s) => !s.req) || spots[0], where = spotWhere(sp), at = next ? dayAt(next.at) : '';
         if (!next && sp.req) { const need = reqText(sp.req); line = `<small class="cc-wrap">${partsHTML(`${need} · ${where}`)}</small>`; tip = `${need} · ${where}`; }
         else {
           const need = offNeed(sp);
-          line = `<small class="cc-wrap">${partsHTML(at ? `${spotNear(sp)} · ${at}` : where, phIcon(sp.ph) + condIcons(sp.when))}</small>`; tally = everyHTML(sp);
-          tip = (next ? t.qNeedAt(need, where, at) : `${t.qNeed(need, where)} · ${t.qNotSoon}`) + rateText(sp);
+          line = `<small class="cc-wrap">${offParts(sp, at)}</small>`; tally = everyHTML(sp);
+          tip = (next ? t.qNeedAt(need, where, at) : `${t.qNeed(need, where)} · ${t.qNotFar(FAR)}`) + rateText(sp);
         }
       } else if (isRoamer(id) && roamInfo(id).unlocked) { line = `<small>${t.roamMoving}</small>`; tip = t.roamMoving; }
       else { line = '<small>—</small>'; tip = t.qNowhere; }
@@ -418,7 +422,7 @@
     if (!regionOpen(e.reg)) { line = `<small>${esc(regionName(e.reg))}</small>`; tip = t.qRegionLocked(regionName(e.reg)); }
     else {
       const mine = here || (!!pick?.cx && pick.id === id), skip = !mine && cxSkipped(id), open = mine || cxOpen(id), next = open ? null : cxNext(id);
-      const note = skip ? t.zoneDropsAside(t.raidWhy(skip.why, skip.p, raidMin)) : open ? '' : ` · ${next != null ? t.cxOpens(fmtAt(next)) : t.qNotSoon}`;
+      const note = skip ? t.zoneDropsAside(t.raidWhy(skip.why, skip.p, raidMin)) : open ? '' : ` · ${next != null ? t.cxOpens(dayAt(next)) : t.qNotFar(FAR)}`;
       line = `<small class="cc-wrap${mine ? ' cc-hunt' : open && !skip ? ' cc-ok' : ''}">${partsHTML(`${where} · ${t.btChroma(cxPct())}${note}`, '', mine ? ico('play') : '')}</small>`;
       tip = mine && !here ? t.qZoneGo(name, where) : t.cxIn(name, where, cxPct(), thrown) + note;
       if (mine) cls = ' cc-active';
@@ -457,9 +461,14 @@
       const rate = (sp) => (d ? rateText(sp) : '');
       if (n) tally = tallyHTML(d ? t.qDropLeft(win.about) : t.qTriesLeft, num(n));
       if (p && !spots.length && spotWaiting(gem) === undefined && !spotTeamOk(p)) {
-        // No run there tries until the team holds what the spot lists
-        const need = t.qSpotTeam(tr(spotStep(p)), p.team.map((x) => rawName(x)).join(t.listSep));
-        say(need + note); tip = need + winsTip;
+        // No run there tries until the team holds what the spot lists: that, and what else it waits for, so the team is
+        // not changed for nothing: whether it holds now, from when it does, or that the next FAR days have none of it.
+        // The battles left between two tries (note) are told on hover, so the row stays short
+        const need = t.qSpotTeam(tr(spotStep(p)), p.team.map((x) => rawName(x)).join(t.listSep)), there = spotPlaces(gem, spotRegion(p), true);
+        const on = there.some((s) => s.on), next = on ? null : entryNext(e, there), sp = next?.spot || there[0], at = next ? dayAt(next.at) : '';
+        const wants = on ? (p.when ? [p.when] : []) : [...(sp?.when || [])];
+        say(need + (wants.length ? ` · ${on ? t.qMetNow : at || t.qNoneFar(FAR)}` : ''), { icons: condNamed(wants) });
+        tip = (!wants.length ? need : on ? `${need} · ${t.qMetNow} ${cond(p.when).name}` : next ? t.qNeedAt(offNeed(sp), need, at) : `${t.qNeed(offNeed(sp), need)} · ${t.qNotFar(FAR)}`) + note + winsTip;
       } else if ((d || p) && spots.length) {
         const on = spots.filter((r) => r.on).sort((a, b) => spotRate(b) - spotRate(a));
         if (mine && !pick.raid) {
@@ -469,9 +478,9 @@
           const where = spotWhere(on[0]);
           say(where + note, { cls: ' cc-ok' }); tip = (d ? t.qFarmNow : t.qTryNow)(where) + rate(on[0]) + winsTip;
         } else {
-          const next = entryNext(e, spots), sp = next?.spot || spots[0], where = spotWhere(sp), at = next ? fmtAt(next.at) : '', need = offNeed(sp);
-          say((at ? `${spotNear(sp)} · ${at}` : where) + note, { icons: condIcons(sp.when) });
-          tip = (next ? t.qNeedAt(need, where, at) : `${t.qNeed(need, where)} · ${t.qNotSoon}`) + winsTip;
+          const next = entryNext(e, spots), sp = next?.spot || spots[0], where = spotWhere(sp), at = next ? dayAt(next.at) : '', need = offNeed(sp);
+          line = `<small class="cc-wrap">${offParts(sp, at, note)}</small>`;
+          tip = (next ? t.qNeedAt(need, where, at) : `${t.qNeed(need, where)} · ${t.qNotFar(FAR)}`) + winsTip;
         }
       }
     }
