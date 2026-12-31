@@ -67,7 +67,7 @@
       if (await btUpdateWaits()) { burnRest = Date.now() + 10 * 60000; return; }
       for (const key of keys) {
         await simWait(job);
-        const f = btFights().find((x) => x.key === key);
+        const f = btFights(true).find((x) => x.key === key);
         if (!f || job.stop) continue;
         const sig = burnSig(f), uids = btTeamNow(f);
         let rs = [];

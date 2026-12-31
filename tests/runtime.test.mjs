@@ -11516,9 +11516,9 @@ test('queue ✦: a step taken out of the queue during its fight goes back to the
 // The queue throwing its Balls elsewhere before a legend (burnFirst): legend 145 in its open zone, whose team takes 30
 // steps a win, and today's raid of kanto, whose two take 10. Ball `hit` of the one count catches it. A win throws one
 // Ball where the queue is (win), as the game's repeats do
-function burnGame({ hit = 28, on = true, lose = false, stored = {}, raid = {}, more = {} } = {}) {
+function burnGame({ hit = 28, on = true, lose = false, stored = {}, raid = {}, more = {}, pace = () => 30 } = {}) {
   const day = '2026-12-06', R = { done: false, ...raid };
-  const g = battleGame({ mons: cxBox(), need: () => 100, pace: () => 30, zoneTeam: ['mewtwo', 'f1'], mods: () => ({
+  const g = battleGame({ mons: cxBox(), need: () => 100, pace, zoneTeam: ['mewtwo', 'f1'], mods: () => ({
     Raids: {
       dateKey: () => day, ready: () => true, regions: () => [{ key: 'kanto' }], bossOn: () => 88, teamKey: (r) => `raid:${r}`, done: () => R.done, tried: () => 0, pity: () => 0,
       mine: () => g.state.eventTeams['raid:kanto'] || [], lentOf: () => [], block: () => (R.done ? 'done' : (g.ns.Game.S.eventTeams['raid:kanto'] || []).length ? null : 'team'),
@@ -11636,24 +11636,24 @@ test('queue Balls elsewhere: a page loaded again in the raid goes on there, up t
   n.win(20); n.fire(); assert.deepEqual(n.moves(), [['zone', 145]]);
 });
 // The Legendary Mega Raid beside burnGame's legend, today's raid caught: its capture step open, or its ✦ (stage 2), a
-// Ball there taking 10 steps and one at the legend 30; the map's fight call builds the step's zone as the game does
-function megaBurn(o = {}, stage = 0) {
+// Ball there taking `steps` and one at the legend `own`, by the team in each; the map's fight call builds the step's zone
+// as the game does
+function megaBurn(o = {}, stage = 0, steps = 10, own = 30) {
   const live = { day: true, stage }, week = { id: 71501, mega: true, region: 'unova', zone: 'Grotte', level: 100, dex: [1, 649] };
-  const MegaRaid = { PLACE: 'Raid Méga légendaire', on: () => true, unlocked: () => true, ready: () => true, closed: () => !live.day, next: () => null, open: (id) => id === 71501 && live.day, weekKey: () => 'w', capDone: () => live.stage > 0, nextStep: () => (live.stage ? 6 : 7) };
-  const g = burnGame({ raid: { done: true }, ...o, more: { MegaRaid } }), zone = g.ns.LegendZones.get(145);
+  const MegaRaid = { PLACE: 'Raid Méga légendaire', on: () => true, unlocked: () => true, ready: () => true, closed: () => !live.day, isBoss: (id) => id === 71501, next: () => null, open: (id) => id === 71501 && live.day, weekKey: () => 'w', capDone: () => live.stage > 0, nextStep: () => (live.stage ? 6 : 7) };
+  const g = burnGame({ raid: { done: true }, pace: (team) => (team.includes('f2') ? steps : own), ...o, more: { MegaRaid } }), zone = g.ns.LegendZones.get(145);
   g.ns.LegendZones.get = (id) => ({ 71501: week, 145: zone })[id];
-  Object.assign(g.ns.LegendZones, { MEGA_ZONES: [week], chromaStage: (id) => (id === 71501 ? live.stage : 0), cxOf: () => null });
+  Object.assign(g.ns.LegendZones, { MEGA_ZONES: [week], chromaStage: (id) => (id === 71501 ? live.stage : 0), cxOf: () => null, eliteReward: () => 'gem' });
   g.ns.CONFIG.ELITE.CHROMA = { STAT: 0.15, ON: true, CATCH: 0.01 };
-  g.state.eventTeams['zone:71501'] = ['f2', 'f3'];
+  g.state.eventTeams['zone:71501'] = ['mewtwo', 'f2'];
   const go = g.ns.Screens.adventure.goZone;
   g.ns.Screens.adventure.goZone = (id, tier) => { go(id); if (tier) { g.calls.at(-1).push(tier); Object.assign(g.adv.zone, tier === 7 ? { elite: 1, mcap: true } : { elite: 5, chroma: 2 }); } };
-  g.run('burnTime = async (keys) => { for (const f of btFights(true).filter((x) => keys.includes(x.key))) burnRes.set(f.key, { sig: burnSig(f), r: { wins: 30, n: 30, all: f.kind === "mraid" ? 10 : 30 } }); burnKept.stamp = ""; }');
   return Object.assign(g, { live });
 }
 test('queue Balls elsewhere: the Legendary Mega Raid open with a team of its own is a place to throw them at, its capture step or its ✦, whichever step its card shows; its day over, the queue goes on from there', async () => {
   for (const [stage, tier, name] of [[0, 7, '71501'], [2, 6, '异色71501']]) {
     const g = megaBurn({}, stage);
-    g.run('btMegaPick[71501] = 3; tick()'); g.run('tick()');
+    g.run('btMegaPick[71501] = 3'); await burnOut(g);
     assert.equal(g.frames.at(-1), `为145先去${name}刷 25 颗球，约省 9 分`);
     g.fire(); assert.deepEqual(g.moves(), [['zone', 71501, tier]]);
     g.run('tick()'); assert.equal(g.frames.at(-1), `在${name}刷球 · 还差 25 颗就去抓145`);
@@ -11667,14 +11667,14 @@ test('queue Balls elsewhere: the Legendary Mega Raid open with a team of its own
   }
   // Its day ends while the queue is there: the game goes back to the chapter
   const g = megaBurn();
-  g.run('tick(); tick()'); g.fire(); g.win(5);
+  await burnOut(g); g.fire(); g.win(5);
   g.live.day = false; g.adv.zone = null; g.run('lastSwitch = 0; tick()');
   assert.equal(g.run('zoneRun'), null); assert.match(g.frames.at(-1), /去传说区域抓145/);
 });
 test('queue Balls elsewhere: with the Legendary Mega Raid\'s capture queued, its Balls go to a legend\'s zone that falls faster, then to its own step; the chance is the raid\'s own', async () => {
-  const g = megaBurn();
-  g.run('burnTime = async (keys) => { for (const f of btFights(true).filter((x) => keys.includes(x.key))) burnRes.set(f.key, { sig: burnSig(f), r: { wins: 30, n: 30, all: f.kind === "mraid" ? 60 : 10 } }); burnKept.stamp = ""; }');
-  g.run('queue = [{ id: 71501, reg: "unova", cx: true, cap: true }]; cxGo = { id: 71501, cap: true, stage: 2, until: Infinity, ready: true, p: 1 }; tick(); tick()');
+  const g = megaBurn({}, 0, 60, 10);
+  g.run('queue = [{ id: 71501, reg: "unova", cx: true, cap: true }]; cxGo = { id: 71501, cap: true, stage: 2, until: Infinity, ready: true, p: 1 }; btMegaPick[71501] = 3');
+  await burnOut(g);
   assert.match(g.frames.at(-1), /^为71501先去145刷 25 颗球/);
   g.fire(); assert.deepEqual(g.moves(), [['zone', 145]]);
   g.run('tick()'); assert.equal(g.run('burnRowText(71501, true, true)'), '在145刷球 · 还差 25 颗');
@@ -11749,6 +11749,9 @@ test('queue: Arceus\'s capture is queued on its row and fought while its shield 
   st.n = 5; g.run('checkCatch()');
   assert.deepEqual(Array.from(g.run('[pendingQueue().length, cxQueued(493, true)]')), [0, false]);
   st.phase = 'shield'; assert.equal(g.run('cxOpen(493, true)'), false);
+  // Its shiny is named by the type its second shield takes; with none, plainly
+  g.ns.LegendZones.eliteFoe = () => (st.second ? 49303 : 99999);
+  assert.equal(g.run('cxFoe(493)'), 493); st.second = { type: 'water' }; assert.equal(g.run('cxFoe(493)'), 49303); delete st.second;
   st.phase = 'capture'; assert.equal(g.run('toggleCx(493, true)'), true);
   assert.deepEqual(JSON.parse(g.values.get('cc-queue')), [{ id: 493, reg: 'unova', cx: true, cap: true }]);
 });

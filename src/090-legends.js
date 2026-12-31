@@ -224,8 +224,9 @@
     return null;
   }
   const cxQueued = (id, cap = false) => queue.some((e) => e.cx && e.id === id && !!e.cap === cap && !e.got);
-  // Its shiny legend, and whether its Elite is open now, asked on a copy as the zone's state is (zoneRead)
-  function cxFoe(id) { try { const z = LZ().get(id); return (z && zoneRead(() => LZ().eliteFoe(z))) ?? id; } catch { return id; } }
+  // Its shiny legend (Arceus's by the type its second shield takes, plain without one), and whether its Elite is open
+  // now, asked on a copy as the zone's state is (zoneRead)
+  function cxFoe(id) { try { const z = LZ().get(id); return !z || (z.wb && !NS.WorldBoss.state().second) ? id : zoneRead(() => LZ().eliteFoe(z)) ?? id; } catch { return id; } }
   function cxOpen(id, cap = false) {
     try {
       const z = LZ().get(id);
