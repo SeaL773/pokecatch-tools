@@ -4425,7 +4425,7 @@ test('Shiny Pokédex: one shiny fills every stage it evolves through, those held
   assert.deepEqual(JSON.parse(g.run('JSON.stringify(shinyDexPlan({ ids: [30, 137] }).map((r) => [r.way, r.id]))')), [['egg', 30], ['other', 137]]);
   // Since v0.6.40 a shiny Ditto among the daycare's supports makes an egg's shiny more likely
   const odds = () => g.run('shinyDexPlan({ ids: [30] })[0].odds'), bare = odds();
-  Object.assign(g.ns.Game, { penSupports: () => [], pensionDitto: () => ({ id: 132, shiny: true }), support: (key) => (key === 'eggs' ? 1.25 : null) });
+  Object.assign(g.ns.Game, { penSupports: () => [], support: (key) => (key === 'eggs' ? 1.25 : null) });
   assert.equal(odds(), bare * 1.25);
 });
 test('shiny pick: a line the wild rarely gives, or a special form, is worth catching after the Rare ones and before those that Mega Evolve', () => {
@@ -5340,7 +5340,7 @@ test('drops: items bought in the shop, the Battle Tower or the event shop are no
   assert.deepEqual(items(h), [['exp-candy-s', 1], ['fire-stone', 1]]);
 });
 test("drops: since v0.6.40 what the daycare's supports and a wish bring is not the chapter's; the same money and berries won meanwhile are", () => {
-  const g = game(), S = g.state, MIN = 60000, ITEMS = { 52: 'money', 316: 'sweet', 582: 'candy', 399: 'seek', 263: 'find', 385: 'wish', 151: 'copy' };
+  const g = game(), S = g.state, MIN = 60000, ITEMS = { 52: 'money', 316: 'sweet', 582: 'candy', 399: 'seek', 263: 'find', 151: 'copy' };
   g.ns.CONFIG.PENSION = {
     OFFLINE_MS: 480 * MIN, SHINY_BERRY: 'belue-berry', BERRIES: { 'berry-oran': {}, 'berry-pecha': {}, 'berry-sitrus': {} },
     SUPPORTS: { money: { every: 15 }, candy: { size: ['m', 'xl'] }, find: { odds: [[62, 28, 10], [58, 30, 12]] } },
@@ -5350,7 +5350,8 @@ test("drops: since v0.6.40 what the daycare's supports and a wish bring is not t
   Object.assign(g.ns.Game, {
     sandbox: (s, fn) => fn(), supportKey: (id) => ITEMS[id] ?? null, supportRank: (m) => m.rank || 0, supportAim: (id) => (id === 399 ? 'berry-oran' : null), findShiny: (rank) => rank * 2,
     supportFor: () => 2000, supportCopy: (x) => S.pension.mons.find((y) => y !== x).mon, penSupports: () => S.pension.mons.filter((x) => x.sup),
-    wishGifts: () => [{ key: 'money', n: 150000, w: 50 }, { key: 'berry-sitrus', n: 20, w: 50 }], fixedRoll: (key, n) => rolls[key][n],
+    wishMon: () => S.mons.find((m) => m.id === 385) || null, wishRank: (m) => m.rank, fixedRoll: (key, n) => rolls[key][n],
+    wishGifts: (rank) => [{ key: 'money', n: 150000, w: 50 }, { key: 'berry-sitrus', n: 10 * rank, w: 50 }],
   });
   const add = (id, n = 1) => { S.stats.itemIn[id] = (S.stats.itemIn[id] || 0) + n; };
   const sup = (id, goal, of, rank = 0) => ({ mon: { uid: `s${id}`, id, rank }, sup: 1, candy: 0, of, goal: goal * MIN, got: 0 });
@@ -5377,12 +5378,15 @@ test("drops: since v0.6.40 what the daycare's supports and a wish bring is not t
   S.pension.mons = [sup(263, 10, 'find', 1), sup(151, 30, 'find')]; gains();
   pass(30); S.pension.prep.found = 3; add('berry-sitrus'); add('belue-berry'); add('berry-oran');
   assert.deepEqual(gains(), [70, { 'berry-oran': 1 }]);
-  // Two wishes granted, as a Sitrus Berry was picked up
-  S.pension.mons = [{ mon: { uid: 'j', id: 385 }, sup: 1 }]; gains();
-  S.pension.prep.wishes = 1; S.stats.earned += 150000;
+  // One wish granted at the daycare, then, since v0.6.41, one a day by Jirachi in the box, as a Sitrus Berry was picked
+  // up. The game moves the daycare's count to its own when it first looks: no wish in itself
+  S.pension.mons = []; S.mons.push({ uid: 'j', id: 385, rank: 2 }); S.pension.prep.wishes = 1; S.pension.prep.wishAt = 1; gains();
+  delete S.pension.prep.wishes; delete S.pension.prep.wishAt; S.wish = { at: 1, n: 1 };
   assert.deepEqual(gains(), [70, { 'berry-oran': 1 }]);
-  S.pension.prep.wishes = 2; add('berry-sitrus', 21);
+  S.wish.n = 2; add('berry-sitrus', 21);
   assert.deepEqual(gains(), [70, { 'berry-oran': 1, 'berry-sitrus': 1 }]);
+  rolls.wish.push(0.1); S.wish.n = 3; S.stats.earned += 150000 + 30;
+  assert.deepEqual(gains(), [100, { 'berry-oran': 1, 'berry-sitrus': 1 }]);
 });
 test('drops: Mega Stones count by key, a shiny one apart, from what the game holds and has used', () => {
   const g = game();
@@ -6436,12 +6440,14 @@ test("eggs: gift eggs waiting for room take the next numbers first, so the dayca
   assert.deepEqual({ ...v.nextEgg }, { k: 7, parent: 6, parentShiny: false, species: 4, shiny: true });
   assert.match(eggTab(g).run('eggHTML()'), /赠送蛋 2 颗排在前面 · 靛莓果加成 1 颗/);
 });
-test('eggs: since v0.6.40 the supports lay nothing, a shiny Ditto lifts the shiny chances by what they add, and an egg can hold a twin, which takes the next number and Belue charge', () => {
+test('eggs: since v0.6.40 the supports lay nothing, a shiny Ditto among them lifts the shiny chances by what it adds, beside a plain one that breeds too, and an egg can hold a twin, which takes the next number and Belue charge', () => {
   const g = eggGame([{ id: 6 }], { patch: (s) => { s.pension.mons.push({ mon: { id: 132, shiny: true }, sup: 1 }, { mon: { id: 113, rank: 1 }, sup: 1 }); s.pension.bx = 0; } }), G = g.ns.Game;
-  const twoAsked = [], sups = () => G.S.pension.mons.filter((x) => x.sup);
+  // The Ditto in the place of its own to breed (lay) is no support
+  const twoAsked = [], sups = () => G.S.pension.mons.filter((x) => x.sup && !x.lay);
+  G.S.pension.mons.push({ mon: { id: 132 }, sup: 1, lay: 1 });
   Object.assign(G, {
-    penSupports: sups, pensionDitto: () => sups().find((x) => x.mon.id === 132)?.mon || null, supportKey: (id) => (id === 113 ? 'hatch' : null),
-    support: (key) => (key === 'eggs' ? 2 : null), supportRank: (m) => m.rank, twinRate: (rank) => [10, 20][rank],
+    penSupports: sups, pensionDitto: () => (G.S.pension.mons.find((x) => x.lay) || sups().find((x) => x.mon.id === 132))?.mon || null, supportKey: (id) => (id === 113 ? 'hatch' : null),
+    support: (key) => (key === 'eggs' && sups().some((x) => x.mon.id === 132) ? 2 : null), supportRank: (m) => m.rank, twinRate: (rank) => [10, 20][rank],
     // Egg 6 holds a twin; eggs 5, 7 and 9 roll between the base rate and twice it
     fixedRoll: (key, n, slot = 0) => { if (key === 'two') { twoAsked.push(n); return n === 6 ? 0.15 : 0.5; } return slot ? 0 : [2, 5, 7, 9].includes(n) ? 1.5 / 512 : 0.9; },
   });
@@ -6451,8 +6457,8 @@ test('eggs: since v0.6.40 the supports lay nothing, a shiny Ditto lifts the shin
   assert.ok(!twoAsked.includes(7));   // a twin holds none
   assert.equal(g.run('eggView()').later.length, 16);
   assert.equal(eggSaveText(g), before);
-  // A Ditto that is not shiny adds nothing; a Belue Berry then reaches the next egg alone, and the egg and its twin one each
-  g.state.pension.mons[1].mon.shiny = false;
+  // The plain one alone adds nothing; a Belue Berry then reaches the next egg alone, and the egg and its twin one each
+  g.state.pension.mons[1].mon.id = 517;
   assert.deepEqual(seen().map((x) => x[2]), [false, false, false, false, false]);
   g.state.pension.bx = 2;
   assert.deepEqual(seen().map((x) => x[2]), [true, false, false, false, false]);
@@ -6686,13 +6692,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  // Turned off, the script touches nothing'));
-  const window = { BUILD: 'facbf5cb7b', get top() { return window; } };
+  const window = { BUILD: '8d943327fc', get top() { return window; } };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=facbf5cb7b`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=facbf5cb7b`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=8d943327fc`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=8d943327fc`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -12760,7 +12766,7 @@ test('raids: what a reroll of today\'s draw would give, as the game draws it fro
   g.state.trainer = { id: 'me' };
   g.state.dayDraw = { day: date, reg: 'sinnoh', regs, rerolled: null };
   const read = () => { g.run('btRaidMemo = null'); const d = g.run('btRaidDraw()'); return [d.reroll, d.next]; };
-  // Drawn by the game itself (build facbf5cb7b, DayFile.raidReroll) for this seed and player
+  // Drawn by the game itself (build 8d943327fc, DayFile.raidReroll) for this seed and player
   assert.deepEqual(read(), [true, 'unova']);
   // One of the regions the draw was from alone
   g.state.dayDraw.regs = ['sinnoh', 'johto'];

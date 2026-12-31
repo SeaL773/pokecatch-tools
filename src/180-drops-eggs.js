@@ -40,13 +40,15 @@
   };
   // Since v0.6.40 the daycare's supports bring money, berries and candies, counted by the game as drops are. Each works
   // toward a goal of its own (goal, got so far, of: what it brings) as the daycare's clock (tick) goes on, so its
-  // progress at two readings tells how often it got there; the berries found and the wishes granted are numbered
-  // (prep.found, prep.wishes), each number with its fixed roll. The geodes and eggs they bring are in none of the counts.
+  // progress at two readings tells how often it got there; the berries found are numbered (prep.found), each number with
+  // its fixed roll, and so are Jirachi's wishes (S.wish.n), since v0.6.41 one a day of its own, wherever it is; until the
+  // game first looks at that, a save from before still counts them at the daycare (prep.wishes). The geodes and eggs they
+  // bring are in none of the counts.
   let penSeen = null;
   function penCounts() {
-    const p = NS.Game.S.pension, prep = p?.prep || {}, at = new Map();
+    const S = NS.Game.S, p = S.pension, prep = p?.prep || {}, at = new Map();
     for (const x of eggArr(p?.mons)) if (x?.sup && x.mon && x.goal > 0) at.set(x.mon.uid, { of: x.of, at: (+x.got || 0) / x.goal });
-    return { tick: +p?.tick || 0, away: +prep.away || 0, found: +prep.found || 0, wishes: +prep.wishes || 0, at };
+    return { tick: +p?.tick || 0, away: +prep.away || 0, found: +prep.found || 0, wishes: Math.max(+S.wish?.n || 0, +prep.wishes || 0), at };
   }
   // What they brought between two readings, as { earned, items }; null for nothing
   function penBrought(was, now) {
@@ -73,9 +75,9 @@
           }
         }
       }
-      const wish = now.wishes > was.wishes && G.penSupports().find((x) => G.supportKey(x.mon.id) === 'wish');
+      const wish = now.wishes > was.wishes && G.wishMon();
       if (!wish) return;
-      const gifts = G.wishGifts(G.supportRank(wish.mon));
+      const gifts = G.wishGifts(G.wishRank(wish));
       let roll = G.fixedRoll('wish', now.wishes) * gifts.reduce((sum, g) => sum + g.w, 0);
       const gift = gifts.find((g) => (roll -= g.w) < 0) || gifts[0];
       if (gift?.key === 'money') out.earned += gift.n;
@@ -83,8 +85,8 @@
     });
     return out;
   }
-  // What did not come from the chapter since the last reading: the Underground's (ugRecord) and the daycare supports',
-  // of theirs no more than the counts rose by; null for nothing
+  // What did not come from the chapter since the last reading: the Underground's (ugRecord), and the daycare supports'
+  // and the wish's, of theirs no more than the counts rose by; null for nothing
   function dropsTook(now) {
     const who = trainerKey(), was = penSeen?.who === who ? penSeen : null, under = part('expedition log', () => ugRecord(now));
     penSeen = { who, now, ...penCounts() };
@@ -243,15 +245,15 @@
     try { return mons.length ? NS.Game.sandbox({ ...s, mega: s.mega && JSON.parse(JSON.stringify(s.mega)) }, () => mons.filter((m) => NS.Game.canLay(m))) : []; } catch { return []; }
   }
   // What the daycare's supports (v0.6.40) do to the eggs laid with them in place, asked of the game in its sandbox:
-  // boost, what a shiny breeding Ditto multiplies an egg's shiny chance by (its egg keeps it: sd); twin, the percent of
-  // eggs that hold a second one
+  // boost, what a shiny Ditto among them multiplies an egg's shiny chance by (its egg keeps it: sd), since v0.6.41 also
+  // beside a plain one in the place of its own to breed; twin, the percent of eggs that hold a second one
   function eggSupports(s) {
     const G = NS.Game;
     if (typeof G.penSupports !== 'function') return { boost: 1, twin: 0 };
     try {
       return G.sandbox({ ...s }, () => {
         const hatch = G.penSupports().find((x) => G.supportKey(x.mon.id) === 'hatch');
-        return { boost: (G.pensionDitto()?.shiny && +G.support('eggs')) || 1, twin: hatch ? +G.twinRate(G.supportRank(hatch.mon)) || 0 : 0 };
+        return { boost: +G.support('eggs') || 1, twin: hatch ? +G.twinRate(G.supportRank(hatch.mon)) || 0 : 0 };
       });
     } catch { return { boost: 1, twin: 0 }; }
   }

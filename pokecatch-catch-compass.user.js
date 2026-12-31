@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.28
-// @builds       6.16.28 facbf5cb7b
+// @version      6.16.29
+// @builds       6.16.29 8d943327fc
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -59,8 +59,8 @@
   const requestAnimationFrame = (fn) => window.requestAnimationFrame(fn), cancelAnimationFrame = (id) => window.cancelAnimationFrame(id);
 
 (function runOnVerifiedBuild(start) {
-  const BUILD = 'facbf5cb7b';
-  const VERSION = '6.16.28';
+  const BUILD = '8d943327fc';
+  const VERSION = '6.16.29';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -802,7 +802,7 @@
         try: '自己配一支队打这一场：换人、改等阶和口味，看胜率和时间变多少。全在存档副本上算，存档不会改；升阶按练回 Lv.100 算，口味按喂满算。每只下面写着它的伤害占全队多少、攻击命中多少。\n「找最值得练的」：胜率不到 80% 时，从整个 PC 里找练得最少、又能到 80% 的队伍：先把全部宝可梦当成练满（等阶、等级、推荐口味），找出最强的一队，再换上练好的、少升几阶、少喂口味，只要胜率还保得住。到了 80%，就找单独练哪一只提升最大：同样从整个 PC 里挑，练满后换进队里试，写明换下谁，只列提升明显的。需要的宝石和方块都写在下面，低一级的宝石能合成多少也写上。\n「只用手上的材料」：只找现有的宝石和方块够用的练法，能合成的宝石也算。\n不想练哪只，就点它右边的 ×：它照现在的样子算，重新找别的，每一场都这样。名字列在按钮下面，点一下就算回来。',
         route: '每格是一步，下面是步数。金框是目标，绿线是重玩点，星星是野生异色那一场，白框是当前这一步。',
         mons: '点一下设为目标，再点取消；绿点是还没抓到，变淡是已经有了。自动按目标重玩时，走过最后一个目标就重玩本章。',
-        drops: '从开始挂这一章（或清零）起拿到的，按游戏自己的计数。商店买的道具和喂糖得到的经验不算；培育屋支援位上的宝可梦带来的也不算；地下的收获不算在这里（在别的设备上领取的分不出来），看「地下」页的挖矿记录。',
+        drops: '从开始挂这一章（或清零）起拿到的，按游戏自己的计数。商店买的道具和喂糖得到的经验不算；培育屋支援位上的宝可梦和每日心愿带来的也不算；地下的收获不算在这里（在别的设备上领取的分不出来），看「地下」页的挖矿记录。',
         auto: '重玩本章：满足所选条件后重开本章，重玩前多走的步数在设置里调。\n追捕队列：按队列顺序跨章节去抓宝可梦、拿超级石。',
         queue: '从上往下追，拖把手调整顺序，「排序」按地点重排。抓到一只，那一项就完成了。对战页「传说」的每一行和「精英 ✦」那一行也能加入：传说等它的区域开放就进去抓；精英 ✦ 换上胜率最高的队伍反复打，直到抓到异色。每周的传说超级团体战和阿尔宙斯也一样，捕获战和 ✦ 都能加入，开放时才打。\n抓传说前先去别处刷球：第几颗球能抓到是定好的，所有首领合在一起数。打开后，队列先去扔得最快的地方，只剩 3 颗左右时换回来抓。能去的有两类，都要还没抓到：一类是当天的团体战、传说超级团体战、阿尔宙斯、别的已开放的传说区域和精英 ✦，要先配好队伍；另一类是章节里固定出现的宝可梦，比如卡比兽、洛托姆和愤怒之湖的红色暴鲤龙，用主队打，扔完球就重开那一章。普通野生宝可梦的球另外数，不算；算下来省不到 3 分钟就直接去抓。团体战队伍里跟好友借的宝可梦，进去一次当天就用掉了。',
         berries: '按目标稀有度吃果子：队列追捕时，吃最能让目标出现的那颗。\n抓传说时自动吃捕获果子：哪一颗球能抓到是定好的，捕获果子能让更早的一颗抓到。能提前时，追这只传说期间一直保持背包里最强的那种生效，去别处刷球时也是，球数按提前的那颗算；不能提前就不吃。要停在冒险页面才能吃。想离线时也有效，把「剩余时间至少保持」填大一些。精英 ✦ 和各种捕获战不受果子影响。\n保持生效：点亮的果子快用完时再吃一颗。\n剩余时间至少保持：填了小时数，就一直补到不低于它，离线时也照样生效。游戏最多叠到 8 小时，所以最多填 7。',
@@ -1225,7 +1225,7 @@
         try: 'Put together your own team for this fight: swap Pokémon, change ranks and tastes, and see what the chance and the time come to. All on a copy of your save, which stays as it is; a rank up counts as levelled back to 100, a taste as fed to the full. Under each Pokémon: its share of the team’s damage, and how many of its attacks hit.\nFind what to train: under 80%, it looks through your whole PC for the team that gets there with the least training. It takes every Pokémon as fully trained (rank, level, best taste), finds the strongest team, then puts in ones trained already and leaves out ranks and tastes for as long as the chance holds. From 80% on, it looks for the one Pokémon whose training helps the most: out of the whole PC too, each fully trained and put in the team, with whom it takes the place of; only those that clearly help are listed. The gems and Pokéblocks each takes are shown, with how many gems you can fuse from the tier below.\nStock only: it finds only training that the gems you hold, fused ones too, and your Pokéblocks are enough for.\nPress × on one you would rather not train: it counts as it is now, in every fight, and what to train is found again. It is listed under the button; press it there to train it again.',
         route: 'Each cell is a step, numbered below. A gold frame is a target, the green line is the replay point, the star is the wild shiny battle and the white frame is where you are.',
         mons: 'Click to target a Pokémon, again to drop it; a green dot is not caught yet, faded means you have it. Replaying on targets, the chapter replays after the last one.',
-        drops: 'What you’ve gained since this chapter started here (or since Reset), by the game’s own counters. Shop items and EXP from candies don’t count, nor what the daycare’s supports bring, nor what the Underground brings, unless collected on another device: see the Mining record (Mining tab).',
+        drops: 'What you’ve gained since this chapter started here (or since Reset), by the game’s own counters. Shop items and EXP from candies don’t count, nor what the daycare’s supports or the daily wish bring, nor what the Underground brings, unless collected on another device: see the Mining record (Mining tab).',
         auto: 'Replay chapter restarts this chapter once the chosen condition is met; set the extra steps before a replay in Settings.\nHunt queue works through the queue in order across chapters, Pokémon and Mega Stones alike.',
         queue: 'Hunted top to bottom; drag a handle to reorder, or Sort by place. Once one is caught, its entry is done. A Legends row or an Elite ✦ row on Battles can be queued too: a legend is hunted once its zone opens; at Elite ✦ the queue puts in the best team and fights until the shiny is caught. The weekly Legendary Mega Raid and Arceus work the same way, for the capture and the ✦, while they are open.\nThrow Balls elsewhere before a legend: which Ball catches is already set, counted over all bosses together. With this on, the queue throws where that goes fastest and comes back with about 3 Balls to go. It uses what you have yet to catch: today’s raid, the Legendary Mega Raid, Arceus and other open legendary zones or Elite ✦, each with a team set; and the fixed Pokémon of the chapters, such as Snorlax, Rotom or the red Gyarados at the Lake of Rage, fought with your main team, the chapter started again after each Ball. Balls at ordinary wild Pokémon are counted apart and do not help; if that saves under 3 minutes it goes straight to the legend. Pokémon friends lend to your raid team are used up for the day once you go in.',
         berries: 'Rarity berry: while the queue hunts, eats the berry that brings its target most often.\nCapture berry for a legend: which Ball catches is already set, and a capture berry can make an earlier one hold. When it does, the strongest in your bag is kept on while the queue goes for that legend, also where it throws Balls first, and those count up to that Ball; else none is eaten. It is eaten on the Adventure screen. For it to last while you are away, raise Keep at least. Elite ✦ and the capture fights do not change with berries.\nKeep on: lit berries get another before they run out.\nKeep at least: with a number of hours set, they are topped up to have that much left, which goes on while you are away. The game stacks 8 hours at most, so 7 is the most to set.',
@@ -6154,9 +6154,9 @@
   };
   let penSeen = null;
   function penCounts() {
-    const p = NS.Game.S.pension, prep = p?.prep || {}, at = new Map();
+    const S = NS.Game.S, p = S.pension, prep = p?.prep || {}, at = new Map();
     for (const x of eggArr(p?.mons)) if (x?.sup && x.mon && x.goal > 0) at.set(x.mon.uid, { of: x.of, at: (+x.got || 0) / x.goal });
-    return { tick: +p?.tick || 0, away: +prep.away || 0, found: +prep.found || 0, wishes: +prep.wishes || 0, at };
+    return { tick: +p?.tick || 0, away: +prep.away || 0, found: +prep.found || 0, wishes: Math.max(+S.wish?.n || 0, +prep.wishes || 0), at };
   }
   function penBrought(was, now) {
     const G = NS.Game, P = eggPension(), mons = eggArr(G.S.pension?.mons), span = Math.min(now.tick - was.tick, (+P.OFFLINE_MS || 0) + was.away);
@@ -6182,9 +6182,9 @@
           }
         }
       }
-      const wish = now.wishes > was.wishes && G.penSupports().find((x) => G.supportKey(x.mon.id) === 'wish');
+      const wish = now.wishes > was.wishes && G.wishMon();
       if (!wish) return;
-      const gifts = G.wishGifts(G.supportRank(wish.mon));
+      const gifts = G.wishGifts(G.wishRank(wish));
       let roll = G.fixedRoll('wish', now.wishes) * gifts.reduce((sum, g) => sum + g.w, 0);
       const gift = gifts.find((g) => (roll -= g.w) < 0) || gifts[0];
       if (gift?.key === 'money') out.earned += gift.n;
@@ -6323,7 +6323,7 @@
     try {
       return G.sandbox({ ...s }, () => {
         const hatch = G.penSupports().find((x) => G.supportKey(x.mon.id) === 'hatch');
-        return { boost: (G.pensionDitto()?.shiny && +G.support('eggs')) || 1, twin: hatch ? +G.twinRate(G.supportRank(hatch.mon)) || 0 : 0 };
+        return { boost: +G.support('eggs') || 1, twin: hatch ? +G.twinRate(G.supportRank(hatch.mon)) || 0 : 0 };
       });
     } catch { return { boost: 1, twin: 0 }; }
   }
