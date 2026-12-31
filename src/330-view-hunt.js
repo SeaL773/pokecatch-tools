@@ -318,8 +318,8 @@
   // for raids and legend zones while the queue has one, and the roaming legendaries to add to it. The run is on 本章.
   function huntHTML() {
     normQueue();
-    const fights = queue.some((e) => !isDone(e) && (e.gem || e.cx || zoneFor(e.id)));
-    return `${autoCardHTML()}${queueCard()}${berryCard()}${fights ? `<div class="cc-sec">${raidMinHTML()}</div>` : ''}${roamCard()}`;
+    const left = queue.filter((e) => !isDone(e)), boss = left.some((e) => e.cx || (!e.gem && zoneFor(e.id))), fights = boss || left.some((e) => e.gem);
+    return `${autoCardHTML()}${queueCard()}${berryCard()}${fights ? `<div class="cc-sec">${raidMinHTML()}${boss ? burnHTML() : ''}</div>` : ''}${roamCard()}`;
   }
   // The queue, top first, reordered by drag: a Pokémon where it can be caught, a Mega Stone where it drops and when its
   // chapter's Mega Raid comes up; the one being hunted marked
@@ -380,10 +380,10 @@
     if (!regionOpen(e.reg)) { line = `<small>${esc(regionName(e.reg))}</small>`; tip = t.qRegionLocked(regionName(e.reg)); }
     else if (zoneFor(id)) {
       // A legend zone: where it is and what the game says it waits for
-      const z = zoneInfo(id), where = zoneName(z.zone);
+      const z = zoneInfo(id), where = zoneName(z.zone), burn = mine ? burnRowText(id, false) : null;
       if (mine) {
-        line = `<small class="cc-hunt">${ico('play')}${esc(where)}</small>`; cls = ' cc-active';
-        tip = ownZone(ADV()) ? t.qZoneIn(rawName(id), where) : t.qZoneGo(rawName(id), where);
+        line = `<small class="cc-hunt">${ico('play')}${esc(burn || where)}</small>`; cls = ' cc-active';
+        tip = burn ? `${t.dexZone(where)} · ${burn}` : ownZone(ADV()) ? t.qZoneIn(rawName(id), where) : t.qZoneGo(rawName(id), where);
       } else {
         const state = zoneStateText(z, id);
         line = `<small${z.open ? ' class="cc-ok"' : ''}>${esc(where)} · ${esc(state)}</small>`; tip = `${t.dexZone(where)} · ${state}`;
@@ -423,8 +423,9 @@
     else {
       const mine = here || (!!pick?.cx && pick.id === id), skip = !mine && cxSkipped(id), open = mine || cxOpen(id), next = open ? null : cxNext(id);
       const note = skip ? t.zoneDropsAside(t.raidWhy(skip.why, skip.p, raidMin)) : open ? '' : ` · ${next != null ? t.cxOpens(dayAt(next)) : t.qNotFar(FAR)}`;
-      line = `<small class="cc-wrap${mine ? ' cc-hunt' : open && !skip ? ' cc-ok' : ''}">${partsHTML(`${where} · ${t.btChroma(cxPct(id))}${note}`, '', mine ? ico('play') : '')}</small>`;
-      tip = mine && !here ? t.qZoneGo(name, where) : t.cxIn(name, where, cxPct(id), thrown) + note;
+      const burn = mine ? burnRowText(id, true) : null;
+      line = `<small class="cc-wrap${mine ? ' cc-hunt' : open && !skip ? ' cc-ok' : ''}">${partsHTML(burn || `${where} · ${t.btChroma(cxPct(id))}${note}`, '', mine ? ico('play') : '')}</small>`;
+      tip = burn ? `${where} · ${burn}` : mine && !here ? t.qZoneGo(name, where) : t.cxIn(name, where, cxPct(id), thrown) + note;
       if (mine) cls = ' cc-active';
       tally = tallyHTML(t.cxTries, thrown);
     }

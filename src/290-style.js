@@ -418,7 +418,7 @@
 #cc-panel .cc-tog>span:first-child{flex:1;min-width:0}
 #cc-panel .cc-tog:hover{--e:var(--line2)}
 #cc-panel .cc-tog.cc-on{--e:var(--gold5);background:rgba(246,196,69,.08)}
-#cc-panel .cc-tog+.cc-tog,#cc-panel .cc-sub+.cc-tog{margin-top:8px}
+#cc-panel .cc-tog+.cc-tog,#cc-panel .cc-sub+.cc-tog,#cc-panel .cc-sec>.cc-poprow+.cc-tog{margin-top:8px}
 #cc-panel .cc-ptogs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 #cc-panel .cc-ptog{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 12px;color:var(--soft);white-space:nowrap;cursor:pointer}
 #cc-panel .cc-ptog:disabled{opacity:.45;cursor:not-allowed}

@@ -180,6 +180,7 @@
     if (cxStage(id) === 3) { cancelQueued(); return; }
     zoneCount(run);
     if (run.lost < run.most) {
+      if (burnFromAim(run)) return;
       cancelQueued();
       status = t.cxIn(name, zoneWhere(run), cxPct(id), num(cxTries(id)));
       return;

@@ -137,7 +137,9 @@
   }
   function onHide() {
     cancelQueued();
-    if (!rulesAccepted || !NS || !ADV() || !ownsGameLock() || store.get(LOOP_KEY, null)) return;
+    if (!rulesAccepted || !NS || !ADV() || !ownsGameLock()) return;
+    // Balls thrown elsewhere for the queue's legend: the time away is left to its own zone, with nothing to loop there
+    if (burnHide() || store.get(LOOP_KEY, null)) return;
     // A held shiny: the game's catch-up, which nothing can steer, plays only the League, where no battle passes; a place
     // steering holds in otherwise keeps its loop
     if (holding) { try { idleLoops(holding.league); } catch {} return; }

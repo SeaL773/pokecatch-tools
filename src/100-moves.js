@@ -91,31 +91,32 @@
   function moveTo(kind, ch) {
     if (kind === 'zone') return enterZone(ch);
     if (kind === 'cx') return enterCx(ch);
+    if (kind === 'burn') return enterBurn(ch);
     if (!onAdventure()) return NS.Adventure.setChapter(ch) === true;
     if (kind === 'go') NS.Screens.adventure.goChapter(ch);
     else NS.Screens.adventure.restartChapter(ch);
     return true;
   }
   // The map's fight call for a legend zone or a chapter's Mega Raid, only while the game calls the zone open: the same
-  // call would also open a wall inscription, which is yours to read
-  function enterZone(id) {
+  // call would also open a wall inscription, which is yours to read. more: what the queue goes in for (enterBurn)
+  function enterZone(id, more = {}) {
     const L = LZ(), z = L?.get(id);
     if (!z || zoneRead(() => L.state(z)) !== 'open') return false;
     if (onAdventure()) NS.Screens.adventure.goZone(id); else NS.Adventure.startZone(id);
     const zone = ADV().zone;
     if (zone?.id !== id || zone.riddle || zone.elite) return false;
     const mch = zone.mch || z.mch;
-    zoneIn(zone, mch && { raid: mch, most: raidMost(raidGo?.gem === mch ? raidGo.p : null) });
+    zoneIn(zone, { ...(mch && { raid: mch, most: raidMost(raidGo?.gem === mch ? raidGo.p : null) }), ...more });
     return true;
   }
   // The map's fight call for a zone's ✦ step (its tier, BT_CHROMA), only while the game holds the step open
-  function enterCx(id) {
+  function enterCx(id, more = {}) {
     const z = LZ()?.get(id);
     if (!z || cxStage(id) !== 2 || !cxOpen(id)) return false;
     if (onAdventure()) NS.Screens.adventure.goZone(id, BT_CHROMA); else NS.Adventure.startZone(id, BT_CHROMA);
     const zone = ADV().zone;
     if (zone?.id !== id || !zone.chroma) return false;
-    zoneIn(zone, { cx: true, most: raidMost(cxGo?.id === id ? cxGo.p : null) });
+    zoneIn(zone, { cx: true, most: raidMost(cxGo?.id === id ? cxGo.p : null), ...more });
     return true;
   }
   function schedule(kind, ch, stillValid) {
@@ -320,14 +321,17 @@
         status = T().qWaitFront(name);
         return;
       }
-      status = zone != null ? T().qZoneGo(name, zoneName(plan.pick.cx ? LZ().get(id) : zoneFor(id))) : hunting(ch);
+      // At a boss, its Balls may be thrown at a faster one first
+      const burn = zone != null ? burnFor(plan.pick) : null;
+      if (burn?.wait) { cancelQueued(); status = burn.wait; return; }
+      status = burn ? burnGoes(burn, plan.pick) : zone != null ? T().qZoneGo(name, zoneName(plan.pick.cx ? LZ().get(id) : zoneFor(id))) : hunting(ch);
       // The computer's clock put back since leaves the last switch ahead of it: that holds up no more than one just made
       if (Math.abs(Date.now() - lastSwitch) < 15000) return;
       const cx = !!plan.pick.cx;
-      schedule(cx ? 'cx' : zone != null ? 'zone' : 'go', zone ?? ch, () => {
+      schedule(burn ? 'burn' : cx ? 'cx' : zone != null ? 'zone' : 'go', burn || (zone ?? ch), () => {
         const a = ADV(), next = queuePlan(stones).pick;
         const played = a.chapter === frontierChapter() && midRun(a) && frontGoes(a);
-        return next?.id === id && next.reg === reg && next.ch === ch && next.zone === zone && !!next.cx === cx && !played;
+        return next?.id === id && next.reg === reg && next.ch === ch && next.zone === zone && !!next.cx === cx && !played && burnFor(next)?.f?.key === burn?.f.key;
       });
       return;
     }
@@ -357,6 +361,7 @@
   // Pokémon until queue hunting is switched off and on again.
   function zoneTick() {
     const run = zoneRun;
+    if (run.burn) { burnTick(run); return; }
     if (run.raid) { raidRunTick(run); return; }
     if (run.cx) { cxRunTick(run); return; }
     const name = rawName(run.foe);
@@ -366,7 +371,7 @@
       return;
     }
     zoneCount(run);
-    if (run.lost < ZONE_LOSSES) { cancelQueued(); status = T().qZoneIn(name, zoneWhere(run)); return; }
+    if (run.lost < ZONE_LOSSES) { if (!burnFromAim(run)) { cancelQueued(); status = T().qZoneIn(name, zoneWhere(run)); } return; }
     status = T().qZoneOut(name);
     schedule('go', run.back, () => {
       if (zoneRun !== run || !ownZone(ADV())) return false;

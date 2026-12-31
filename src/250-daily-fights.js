@@ -151,27 +151,11 @@
     });
     return r && { ...r, steps };
   }
-  // Today's raid: two of yours, one legendary among them at most, and up to four Pokémon your friends lend, the trainers
-  // the game has drawn for it taking the places left, in their order (since v0.6.31). Yours come from the box's strongest
-  // by the game's matchup reckoning against the boss, expeditions included, the borrowed from all your friends can lend
-  // now, each with the stats your friendship adds, as the game gives them; all under the raid's team rules. The team in
-  // place, and the strongest by matchup, with those borrowed already, with the strongest to borrow and with the trainers
-  // alone, are played as the best team's search plays them (btTop); then each place of yours takes each candidate
-  // (btCands), and each borrowed place too, or is left to the trainers, and the best of those takes over when it does
-  // better: more runs won, then the boss down in fewer turns (each loop of a raid throws one ball, so a faster team
-  // throws more), then fewer out on an expedition, then more friends (a catch brings a point of friendship with each),
-  // then fewer borrowed, as the raid uses them up for the day. Last, the team in place and the best are played on 60 runs
-  // not used to pick; the best is offered when it wins more of them, or as many in fewer turns. All are played at the
-  // moment the search starts, as a best team's are.
-  async function btRaidSearch(f, job) {
-    const G = NS.Game, C = NS.CONFIG.RAID, FL = NS.FriendLend, base = JSON.parse(JSON.stringify(G.S)), clock = G.now(), foes = btFoes(f), took = btHeld(f);
-    const mons = new Map(btOwn(base).map((m) => [m.uid, m])), lend = new Map(f.lend.map((m) => [m.uid, m]));
-    const pool = await btPool(f, foes, job, [...mons.values()]);
-    if (!pool.length) return { none: true, at: Date.now() };
-    const loans = await btPool(f, foes, job, G.sandbox(base, () => f.lend.map((m) => ({ ...m, statMult: NS.FriendGifts.bonus(FL.total(FL.friendOf(m.lent.from))) }))));
-    const strong = loans.map((p) => p.mon.uid), lentTo = (us) => Object.fromEntries(us.map((u) => [u, lend.get(u)]));
-    // The rules are asked of the save as the search read it, with all there is to borrow
-    const all = { ...base, mons: [...mons.values()], fl: { ...base.fl, copies: lentTo([...lend.keys()]) } }, fits = (t) => G.sandbox(all, () => btFits(f, [...t.mine, ...t.lent]));
+  // What plays a raid's teams ({ mine, lent }: uids), on the save and at the moment it is made: n runs from one on, each
+  // kept, so a team played again on the same runs is not played again
+  function btRaidPlayer(f, job) {
+    const base = JSON.parse(JSON.stringify(NS.Game.S)), clock = NS.Game.now(), mons = new Map(btOwn(base).map((m) => [m.uid, m])), lend = new Map(f.lend.map((m) => [m.uid, m]));
+    const lentTo = (us) => Object.fromEntries(us.map((u) => [u, lend.get(u)]));
     // A team's save, holding only it; the same Pokémon in another order are the same team
     const saveOf = (t) => ({ ...base, under: btHome(base), mons: btTeamMons(base, mons, t.mine), team: [...t.mine], road: null, muted: true, eventTeams: { [f.team]: [...t.mine, ...t.lent] }, fl: { ...base.fl, copies: lentTo(t.lent) } });
     const keyOf = (t) => [t.mine, t.lent].map((us) => [...us].sort().join()).join('|');
@@ -190,6 +174,28 @@
       }
       return rs.slice(from, from + n);
     };
+    return { base, mons, lend, lentTo, saveOf, keyOf, play };
+  }
+  // Today's raid: two of yours, one legendary among them at most, and up to four Pokémon your friends lend, the trainers
+  // the game has drawn for it taking the places left, in their order (since v0.6.31). Yours come from the box's strongest
+  // by the game's matchup reckoning against the boss, expeditions included, the borrowed from all your friends can lend
+  // now, each with the stats your friendship adds, as the game gives them; all under the raid's team rules. The team in
+  // place, and the strongest by matchup, with those borrowed already, with the strongest to borrow and with the trainers
+  // alone, are played as the best team's search plays them (btTop); then each place of yours takes each candidate
+  // (btCands), and each borrowed place too, or is left to the trainers, and the best of those takes over when it does
+  // better: more runs won, then the boss down in fewer turns (each loop of a raid throws one ball, so a faster team
+  // throws more), then fewer out on an expedition, then more friends (a catch brings a point of friendship with each),
+  // then fewer borrowed, as the raid uses them up for the day. Last, the team in place and the best are played on 60 runs
+  // not used to pick; the best is offered when it wins more of them, or as many in fewer turns. All are played at the
+  // moment the search starts, as a best team's are.
+  async function btRaidSearch(f, job) {
+    const G = NS.Game, C = NS.CONFIG.RAID, FL = NS.FriendLend, foes = btFoes(f), took = btHeld(f), { base, mons, lend, lentTo, saveOf, keyOf, play } = btRaidPlayer(f, job);
+    const pool = await btPool(f, foes, job, [...mons.values()]);
+    if (!pool.length) return { none: true, at: Date.now() };
+    const loans = await btPool(f, foes, job, G.sandbox(base, () => f.lend.map((m) => ({ ...m, statMult: NS.FriendGifts.bonus(FL.total(FL.friendOf(m.lent.from))) }))));
+    const strong = loans.map((p) => p.mon.uid);
+    // The rules are asked of the save as the search read it, with all there is to borrow
+    const all = { ...base, mons: [...mons.values()], fl: { ...base.fl, copies: lentTo([...lend.keys()]) } }, fits = (t) => G.sandbox(all, () => btFits(f, [...t.mine, ...t.lent]));
     const away = new Set(pool.filter((p) => p.out).map((p) => p.mon.uid)), outN = (t) => t.mine.filter((u) => away.has(u)).length, friends = (t) => new Set(t.lent.map((u) => lend.get(u).lent.from)).size;
     const score = async (t, from, n) => {
       const rs = await play(t, from, n), won = rs.filter((r) => r.win);

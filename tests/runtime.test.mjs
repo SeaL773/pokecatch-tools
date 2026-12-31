@@ -11513,6 +11513,128 @@ test('queue ✦: a step taken out of the queue during its fight goes back to the
   g.run('tick()'); assert.match(g.frames.at(-1), /异色145已移出队列，退出传说区域/);
   g.fire(); assert.deepEqual(g.calls.at(-1), ['go', 2]);
 });
+// The queue throwing its Balls elsewhere before a legend (burnFirst): legend 145 in its open zone, whose team takes 30
+// steps a win, and today's raid of kanto, whose two take 10. Ball `hit` of the one count catches it. A win throws one
+// Ball where the queue is (win), as the game's repeats do
+function burnGame({ hit = 28, on = true, lose = false, stored = {}, raid = {} } = {}) {
+  const day = '2026-12-06', R = { done: false, ...raid };
+  const g = battleGame({ mons: cxBox(), need: () => 100, pace: () => 30, zoneTeam: ['mewtwo', 'f1'], mods: () => ({
+    Raids: {
+      dateKey: () => day, ready: () => true, regions: () => [{ key: 'kanto' }], bossOn: () => 88, teamKey: (r) => `raid:${r}`, done: () => R.done, tried: () => 0, pity: () => 0,
+      mine: () => g.state.eventTeams['raid:kanto'] || [], lentOf: () => [], block: () => (R.done ? 'done' : (g.ns.Game.S.eventTeams['raid:kanto'] || []).length ? null : 'team'),
+    }, FriendLend: { offers: () => [], lock: () => null },
+  }) });
+  Object.assign(g.ns.LegendZones, { zoneOf: (id) => (id === 145 ? g.ns.LegendZones.get(145) : null), progress: () => null });
+  Object.assign(g.ns.CONFIG, { ACTION_MS: 1000, SPEEDS: [1], CAPTURE_MAX: 0.6, LEGENDARY_CAPTURE_RATE: 3, LEGEND_PITY: { FROM: 250, STEP: 0.001 }, RAID: { UNLOCK: 'Maître Unys', MINE: 2, ALLIES: 2, LENT: 4, LEGENDS: 1, BOTS: 0, PITY: 150, CATCH: 0.01 } });
+  Object.assign(g.ns.Game, { hasRoom: () => R.room !== false, fixedRoll: (_, n) => (n === hit ? 0 : 1) });
+  Object.assign(g.state, { stats: { wins: 0 }, bossN: 0, legTries: {}, raids: { botsV: 3, botsBoss: { kanto: 88 }, bots: { kanto: [] }, pick: {} } });
+  g.state.eventTeams['raid:kanto'] = ['f2', 'f3'];
+  const back = () => g.adv.zone?.back ?? g.adv.event?.back ?? g.adv.chapter, enter = (kind, set) => { g.calls.push(kind); Object.assign(g.adv, { zone: null, event: null }, set); g.adv.nodes = [{ type: 'static' }]; g.adv.node = 0; };
+  Object.assign(g.ns.Screens.adventure, {
+    goZone: (id) => { const b = back(); enter(['zone', id], { zone: { id, foe: id, level: 100, back: b } }); return true; },
+    goRaid: (reg) => { const b = back(); enter(['raid', reg], { event: { raid: true, reg, date: day, id: 88, back: b } }); },
+    goChapter: (ch) => enter(['go', ch], { chapter: ch }),
+  });
+  g.adv.chapter = 2;
+  const boot = () => {
+    // The raid's own runs, as the game's engine plays them
+    g.run(`btRaidPlayer = () => ({ play: async (t, from, n) => Array.from({ length: n }, () => ({ win: ${!lose}, steps: 10 })) })`);
+    g.run(`${source.match(/^ {2}function castBall\(f\) \{\n[\s\S]*?\n {2}\}\n/m)[0]} globalThis.ugHM = (ms) => Math.ceil(ms / 60000) + ' 分'; auto = false; qauto = true; burnFirst = ${on}; queue = [{ id: 145, reg: 'unova' }]; lastSwitch = 0`);
+  };
+  boot();
+  // A won fight where the queue is: a Ball thrown there; or a lost one. Both start the run again
+  const fight = (won) => { if (won) { g.state.stats.wins++; g.state.bossN++; if (g.adv.zone) g.state.legTries[g.adv.zone.id] = (g.state.legTries[g.adv.zone.id] || 0) + 1; } g.adv.nodes = [...g.adv.nodes]; g.run('tick()'); };
+  return Object.assign(g, { R, win: (n = 1) => { for (let i = 0; i < n; i++) fight(true); }, lost: (n = 1) => { for (let i = 0; i < n; i++) fight(false); }, moves: () => g.calls.filter((c) => c[0] !== 'save'), day });
+}
+// Lets the queue work out what a Ball takes at each place, up to where it says where it goes
+async function burnTimed(g) {
+  const on = () => g.run('!!btJob');
+  for (let i = 0; i < 2000 && on(); i++) {
+    await new Promise((resolve) => setImmediate(resolve));
+    if (on()) for (const [id, t] of [...g.timers]) { g.timers.delete(id); t.fn(); }
+  }
+  assert.equal(on(), false);
+}
+async function burnOut(g) {
+  g.run('tick()'); assert.match(g.frames.at(-1), /正在算去哪里扔球最快/); assert.deepEqual(g.moves(), []);
+  await burnTimed(g);
+}
+test('queue Balls elsewhere: with the legend\'s Ball far off the queue goes to today\'s raid, and with 3 Balls left up to that one on to the legend\'s zone, back out to neither', async () => {
+  const g = burnGame();
+  await burnOut(g);
+  // 28 Balls of 31 steps at the legend, or 25 of 10 at the raid and 3 there: 868 s against 343
+  assert.equal(g.frames.at(-1), '为145先去88团体战刷 25 颗球，约省 9 分');
+  g.fire(); assert.deepEqual(g.moves(), [['raid', 'kanto']]);
+  g.run('tick()'); assert.equal(g.frames.at(-1), '在88团体战刷球 · 还差 25 颗就去抓145');
+  assert.equal(g.run('burnRowText(145, false)'), '在88团体战刷球 · 还差 25 颗');
+  g.win(24); assert.equal(g.timers.size, 0); assert.match(g.frames.at(-1), /还差 1 颗/);
+  g.win(); assert.equal(g.frames.at(-1), '球刷够了，第 3 颗抓到145，换过去');
+  g.fire(); assert.deepEqual(g.moves().at(-1), ['zone', 145]); assert.equal(g.adv.zone.back, 2);
+  // In its zone it stays, however long ago it came
+  g.run('lastSwitch = 0'); g.win(2);
+  assert.equal(g.timers.size, 0); assert.match(g.frames.at(-1), /游戏会一直重打到抓到145/);
+  assert.equal(g.state.bossN, 27);
+});
+test('queue Balls elsewhere: it goes straight in with the switch off, with 3 Balls or fewer to go, with under 3 minutes to save, with the box full, or with the raid caught or its team never winning', async () => {
+  for (const [name, o, waits] of [['off', { on: false }], ['near', { hit: 3 }], ['small', { hit: 10 }, true], ['full', { raid: { room: false } }], ['caught', { raid: { done: true } }], ['weak', { lose: true }, true]]) {
+    const g = burnGame(o);
+    g.run('tick()');
+    if (waits) { assert.match(g.frames.at(-1), /正在算/, name); await burnTimed(g); }
+    assert.match(g.frames.at(-1), /去传说区域抓145/, name);
+    g.fire(); assert.deepEqual(g.moves(), [['zone', 145]], name);
+  }
+});
+test('queue Balls elsewhere: from the legend\'s own zone it goes out too, once that saves enough', async () => {
+  const g = burnGame({ on: false });
+  g.run('tick()'); g.fire(); assert.deepEqual(g.moves(), [['zone', 145]]);
+  g.run('burnFirst = true; lastSwitch = 0; tick()');
+  await burnTimed(g);
+  assert.match(g.frames.at(-1), /^为145先去88团体战刷/);
+  g.fire(); assert.deepEqual(g.moves().at(-1), ['raid', 'kanto']); assert.equal(g.adv.event.back, 2);
+});
+test('queue Balls elsewhere: as many lost fights in a row as the team should lose once in a hundred times leave the raid, and the hour is spent at the legend', async () => {
+  const g = burnGame();
+  await burnOut(g); g.fire(); g.run('tick()');
+  const most = g.run('zoneRun.most');
+  g.lost(most - 1); g.win(); g.lost(most - 1); assert.equal(g.timers.size, 0);
+  g.lost(); assert.match(g.frames.at(-1), new RegExp(`在88团体战连输 ${most} 场，退出`));
+  g.fire(); assert.deepEqual(g.moves().at(-1), ['go', 2]);
+  g.run('lastSwitch = 0; tick()'); assert.match(g.frames.at(-1), /去传说区域抓145/);
+});
+test('queue Balls elsewhere: the legend out of the queue, or the switch put off, leaves the raid for the chapter; the raid caught or over on the way, the queue goes on from there', async () => {
+  for (const off of ['queue = [{ id: 529, reg: "unova" }]', 'burnFirst = false']) {
+    const g = burnGame();
+    await burnOut(g); g.fire(); g.run(`tick(); ${off}; tick()`);
+    assert.match(g.frames.at(-1), /不再为145刷球/);
+    g.fire(); assert.deepEqual(g.moves().at(-1), ['go', 2]);
+  }
+  const g = burnGame();
+  await burnOut(g); g.fire(); g.win(5);
+  g.R.done = true; g.adv.event = null; g.run('btRaidMemo = null; lastSwitch = 0; tick()');
+  assert.equal(g.run('zoneRun'), null); assert.match(g.frames.at(-1), /去传说区域抓145/);
+});
+test('queue Balls elsewhere: as the tab hides the queue goes in at the legend at once, for the time away to throw there, and out again when it is back; with the queue paused the raid is left as it is', async () => {
+  const g = burnGame();
+  await burnOut(g); g.fire(); g.win(5);
+  g.document.hidden = true; g.run('onHide()');
+  assert.deepEqual(g.moves().at(-1), ['zone', 145]); assert.equal(g.adv.event, null);
+  assert.equal(g.values.get('cc-loopRestore'), undefined);
+  g.document.hidden = false; g.run('lastSwitch = 0; tick()');
+  assert.match(g.frames.at(-1), /^为145先去88团体战刷 20 颗球/);
+  const p = burnGame();
+  await burnOut(p); p.fire(); p.run('tick(); qauto = false'); p.document.hidden = true; p.run('onHide()');
+  assert.deepEqual(p.moves(), [['raid', 'kanto']]);
+});
+test('queue Balls elsewhere: a page loaded again in the raid goes on there, up to the same Ball', async () => {
+  const g = burnGame();
+  await burnOut(g); g.fire(); g.win(5);
+  const n = burnGame({ stored: {} });
+  n.values.set('cc-zoneRun', g.values.get('cc-zoneRun'));
+  Object.assign(n.adv, { event: { ...g.adv.event } }); n.state.bossN = g.state.bossN;
+  n.run('zoneRun = JSON.parse(localStorage.getItem("cc-zoneRun")); tick()');
+  assert.equal(n.frames.at(-1), '在88团体战刷球 · 还差 20 颗就去抓145');
+  n.win(20); n.fire(); assert.deepEqual(n.moves(), [['zone', 145]]);
+});
 test('battles: a chapter Mega Raid not up now is listed with its next hour and worked out as at that hour; with no hour within 24 hours it is not listed', async () => {
   const mons = [{ uid: 'megaA', id: 70031, power: 100 }, ...fillers()];
   const { g, live, t0, s0 } = chapterRaidGame({ mons, on: [3] });

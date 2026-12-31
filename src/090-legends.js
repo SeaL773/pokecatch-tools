@@ -71,7 +71,8 @@
     return left.includes(z.forms[0]) ? z.forms[0] : left.length === 1 ? left[0] : null;
   }
   const ZONE_LOSSES = 5;
-  // The zone the queue went into: { zone, foe, back, who }, for a chapter's Mega Raid its stone (raid), at a ✦ step cx;
+  // The zone the queue went into: { zone, foe, back, who }, for a chapter's Mega Raid its stone (raid), at a ✦ step cx,
+  // at one it only throws Balls at what for (burn), today's raid among those by its region and day (raidDay);
   // and how it goes there (zoneCount): the runs lost in a row, the most it takes in a raid or at a ✦ step, the run under
   // way (nodes) and what counts as a run not lost (n, zoneGain: in a raid or at a ✦ step the save's wins, as a raid's own
   // count goes up on a loss too since v0.6.30). Kept in the browser but for its run, so a page loaded again goes on in
@@ -82,7 +83,7 @@
     zoneRun = run;
     if (run) store.set('zoneRun', { ...run, nodes: undefined }); else store.del('zoneRun');
   }
-  const zoneGain = (run) => (run.raid || run.cx ? wonCount() : legTries(run.foe));
+  const zoneGain = (run) => (run.raid || run.cx || run.raidDay ? wonCount() : legTries(run.foe));
   const zoneBack = (zone) => (Number.isInteger(zone.back) ? zone.back : ADV().chapter);
   // The zone just gone into, as the queue's; more: what its kind adds
   function zoneIn(zone, more = {}) {
@@ -153,7 +154,8 @@
   // Still in the zone the queue went into, by what the save's zone says: the game keeps it as it is while it repeats the
   // zone, and over a reload. Its own Elite tiers, capture step and wall inscription are never the queue's.
   const ownZone = (adv) => {
-    const z = adv.zone, r = zoneRun;
+    const z = adv.zone, r = zoneRun, e = adv.event;
+    if (r?.raidDay) return !!e?.raid && !e.fete && e.reg === r.raidDay.reg && e.date === r.raidDay.date && zoneBack(e) === r.back && r.who === trainerKey();
     return !!z && !!r && z.id === r.zone && z.foe === r.foe && zoneBack(z) === r.back && !z.riddle && !z.mcap && !!z.elite === !!r.cx && r.who === trainerKey();
   };
   const zoneOver = () => { if (zoneRun && !ownZone(ADV())) setZoneRun(null); };
