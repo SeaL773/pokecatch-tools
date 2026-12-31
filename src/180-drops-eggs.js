@@ -322,11 +322,14 @@
     }
     return out.slice(0, n);
   }
-  function eggWillBeShiny(st, k, p = eggParentAt(st, k)) {
+  // bx: with a Belue charge of its own, or by those kept
+  function eggWillBeShiny(st, k, p = eggParentAt(st, k), bx = k - st.next < st.charges) {
     const R = st.rates;
     if (!p) return false;
-    return st.roll(k) < (p.shiny ? Math.max(R.parent, R.base) : R.base) * (k - st.next < st.charges ? R.berry : 1) * st.boost;
+    return st.roll(k) < (p.shiny ? Math.max(R.parent, R.base) : R.base) * (bx ? R.berry : 1) * st.boost;
   }
+  // Whether a Belue Berry is all egg k lacks to be shiny, with the parents and supports in place
+  const eggNeedsBerry = (st, k, p) => !eggWillBeShiny(st, k, p) && eggWillBeShiny(st, k, p, true);
   // What egg k takes to be shiny from its own roll, whoever lays it (Egg Stargazing's tiers, st.tiers): 0 nothing, 1 a
   // Belue Berry, 2 a shiny parent, 3 both; -1 more than these
   const eggTier = (st, k) => { const r = st.roll(k); return st.tiers.findIndex((m) => r < m); };
@@ -356,9 +359,9 @@
   // Plain data for the Eggs tab; null without a save. Shiny fields: true/false, or null when unknown (an egg the server
   // has yet to settle). twinOf: the number of the egg one is the twin of. later: the EGG_LATER eggs after the next one,
   // who lays each and what; rolled here, with what each takes to be shiny (tier: eggTier) and whether it is with the
-  // parents, supports and Belue charges in place (shiny). A game whose
-  // eggs the server settles (server) gets who lays what only: no shiny forecast, no tiers. tiers: the next egg of each
-  // tier, null when none within EGG_SEARCH.
+  // parents, supports and Belue charges in place (shiny), or one Belue Berry short of it (berry; the next egg too). A
+  // game whose eggs the server settles (server) gets who lays what only: no shiny forecast, no tiers. tiers: the next egg
+  // of each tier, null when none within EGG_SEARCH.
   function eggView() {
     const st = eggRead();
     if (!st) return null;
@@ -379,10 +382,10 @@
     };
     if (!st.parents.length) return view;
     const [first, ...later] = eggLine(st, 1 + EGG_LATER);
-    view.nextEgg = { k: first.k, parent: first.p.id, parentShiny: !!first.p.shiny, species: first.species, shiny: st.server ? null : eggWillBeShiny(st, first.k) };
+    view.nextEgg = { k: first.k, parent: first.p.id, parentShiny: !!first.p.shiny, species: first.species, shiny: st.server ? null : eggWillBeShiny(st, first.k), ...(!st.server && eggNeedsBerry(st, first.k, first.p) && { berry: true }) };
     view.later = later.map(({ k, p, species, twin }) => {
       const e = { k, parent: p.id, species, ...(twin ? { twinOf: k - 1 } : {}) };
-      return st.server ? e : { ...e, tier: eggTier(st, k), shiny: eggWillBeShiny(st, k, p) };
+      return st.server ? e : { ...e, tier: eggTier(st, k), shiny: eggWillBeShiny(st, k, p), ...(eggNeedsBerry(st, k, p) && { berry: true }) };
     });
     if (st.server) return view;
     // The first of each tier, in one pass ahead; counting steps, so even a huge egg number ends
@@ -392,6 +395,41 @@
     }
     return view;
   }
+
+  // ---- Feeding the daycare ----
+  // With its switch on (eggFeed), a Belue Berry goes to the daycare as soon as the next egg is one berry short of being
+  // shiny, two when it is that egg's twin. Each new egg uses up a charge, so none is fed for an egg further on. It is fed
+  // at once, not after the wait other berries get, as daycare berries fed by hand can lay an egg within a second: every
+  // tick, and on the daycare's screen as soon as an egg is laid (eggFeedLaid). By the berry's button on that screen when
+  // it is there, else as that button does it (Game.feedDittoBerry, with its own checks). Two tries an egg.
+  const eggBerryKey = () => eggPension().SHINY_BERRY;
+  // The next egg and how many berries it is short of (n), its twin's counted; one: a single berry makes the egg itself
+  // shiny. null when no berry helps, or with no Ditto there to breed, as the game takes no berry then.
+  function eggFeedDue() {
+    const st = eggRead();
+    if (!st || st.server || !st.parents.length || !NS.Game.pensionHasDitto()) return null;
+    const [egg, then] = eggLine(st, 2), one = eggNeedsBerry(st, egg.k, egg.p), twin = then.twin && eggNeedsBerry(st, then.k, then.p);
+    const n = (twin ? 2 : one ? 1 : 0) - st.charges;
+    return n > 0 ? { k: egg.k, n, one } : null;
+  }
+  function eggFeedTick() {
+    const G = NS.Game;
+    eggFeedState = null; eggFeedLaid = G.S.pension?.laid;
+    const due = eggFeed && !resting ? eggFeedDue() : null;
+    if (!due) return;
+    const have = heldCount(eggBerryKey()), n = have >= due.n ? due.n : +(due.one && have > 0);
+    if (!n) { eggFeedState = { k: 'none', egg: due.k }; return; }
+    if (eggFeedRun.k !== due.k) eggFeedRun = { k: due.k, tries: 0 };
+    if (eggFeedRun.tries >= BERRY_TRIES) { eggFeedState = { k: 'failed', egg: due.k }; return; }
+    eggFeedRun.tries++;
+    for (let i = 0; i < n; i++) {
+      const button = NS.App?.current === 'pension' && document.querySelector(`#pen-berries [data-berry="${eggBerryKey()}"]:not(:disabled)`);
+      if (button) button.click(); else if (G.feedDittoBerry()) G.save();
+    }
+  }
+  // On the daycare's screen, an egg laid since the last look
+  const eggFeedNow = () => eggFeed && rulesAccepted && !restoring && NS?.App?.current === 'pension' && NS.Game.S.pension?.laid !== eggFeedLaid && !document.hidden && ownsGameLock() && !catchUpOwed();
+  function setEggFeed(on) { eggFeed = on; eggFeedRun = { k: null, tries: 0 }; store.set('eggFeed', eggFeed); berriesSet(on); tick(true); }
 
   // ---- Battle Tower eggs ----
   // A Battle Tower egg (S.tower.eggs: { w: its week, f: its floor }) hatches a shiny the game picks as it is opened, the

@@ -144,6 +144,8 @@
   const clampKeep = (v) => { const n = Math.floor(+v); return Number.isFinite(n) ? Math.max(0, Math.min(1e9, n)) : 0; };
   let pushAuto = store.get('pushAuto', false) === true, pushKeep = clampKeep(store.get('pushKeep', 0)), pushRound = store.get('pushQty', 10);
   let pushGoals = [...new Set([].concat(store.get('pushGoal', null) ?? []).filter((k) => typeof k === 'string' && k))];
+  // Feeding the daycare a Belue Berry when the next egg needs one to be shiny, off until you turn it on
+  let eggFeed = store.get('eggFeed', false) === true, eggFeedState = null, eggFeedRun = { k: null, tries: 0 }, eggFeedLaid = null;
   let shinyView = savedTab === 'eggs' ? 'eggs' : oneOf(store.get('shinyView', 'wild'), ['wild', 'eggs'], 'wild');
   // Up to v2.5.2 a roaming legendary had its own lock; normQueue turns a saved one into a queue entry
   let legacyRoamLock = store.get('roamLock', null);

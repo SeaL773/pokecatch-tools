@@ -6321,7 +6321,7 @@ function eggHash01(str) {
 const EGG_PENSION = {
   LAYS: { 490: 489, 489: 489 }, NO_EGG: [137, 442, 479, 47901, 47902, 47903, 47904, 47905, 556, 707],
   QUEST_EGG: [442, 479, 47901, 47902, 47903, 47904, 47905], SPIKY_PICHU: { egg: 172, form: 17201, parents: [25, 26], rate: 0.01 }, NO_EGG_FORMS: [17201],
-  SHINY_RATE: 1 / 512, SHINY_PARENT_RATE: 1 / 16, SHINY_PARENT_RATE_OLD: 0.1, SHINY_BERRY_MULT: 2,
+  SHINY_RATE: 1 / 512, SHINY_PARENT_RATE: 1 / 16, SHINY_PARENT_RATE_OLD: 0.1, SHINY_BERRY: 'belue-berry', SHINY_BERRY_MULT: 2,
 };
 const EGG_PREVO = { 5: { from: 4 }, 6: { from: 5 }, 25: { from: 172 }, 26: { from: 25 }, 233: { from: 137, family: true }, 474: { from: 233, family: true },
   413: { from: 412 }, 41301: { from: 41201 }, 41302: { from: 41202 }, 586: { from: 585 }, 58601: { from: 58501 }, 58602: { from: 58502 }, 58603: { from: 58503 },
@@ -6358,9 +6358,70 @@ function eggTab(g) {
     spr: "const spr = (id, w, h, shiny) => `<i data-sp=\"${id}\"${shiny ? ' data-shiny' : ''}></i>`;",
     spark: "const spark = () => '<i data-spark></i>';",
     helpBtn: 'const helpBtn = (k, text = \'\') => `<button data-help="${k}" data-text="${esc(text)}"></button>`;',
+    tog: 'const tog = (act, on) => `<button data-act="${act}" aria-pressed="${on}"></button>`;', itemSrc: 'const itemSrc = (k) => k;',
   }, source.slice(source.indexOf('  function eggHTML()'), source.indexOf('  // The page drawn anew goes into the panel')));
   return g;
 }
+// A daycare whose eggs roll as `rolls` gives them by number, 0.9 otherwise, with egg 5 the next; `twins` hold a second
+// one. Feeding does what the game's does: one Belue Berry of the bag becomes a charge, four at most
+function feedGame({ rolls = {}, twins = [], shiny = false, bx = 0, have = 5, linked = false, ditto = true, on = true } = {}) {
+  const g = eggGame([{ id: 132 }, { id: 6, shiny }], { linked, stored: { 'cc-eggFeed': String(on) }, patch: (s) => { s.pension.bx = bx; } });
+  const G = g.ns.Game, bag = { have }, fed = [];
+  G.fixedRoll = (key, n, slot = 0) => (key === 'two' ? (twins.includes(n) ? 0 : 0.9) : slot ? 0 : rolls[n] ?? 0.9);
+  g.run('eggSupports = () => ({ boost: 1, twin: 50 })');
+  G.itemCount = (key) => (key === 'belue-berry' ? bag.have : 0);
+  const feed = (how) => { if (bag.have <= 0 || g.state.pension.bx >= 4) return false; bag.have--; g.state.pension.bx++; fed.push([g.state.pension.laid, how]); return true; };
+  G.feedDittoBerry = () => feed('game'); G.pensionHasDitto = () => ditto;
+  const lay = () => { g.state.pension.laid++; g.state.pension.bx = Math.max(0, g.state.pension.bx - 1); };
+  return { ...g, bag, fed, feed, lay };
+}
+const BERRY_ROLL = 1.5 / 512, BOTH_ROLL = 0.1;   // shiny from a plain parent with a berry; from a shiny one with a berry
+test('eggs: one a Belue Berry is all it lacks to be shiny is marked so, by the parents and charges in place, not one that needs a shiny parent it has not', () => {
+  const rolls = { 5: BERRY_ROLL, 6: BOTH_ROLL, 7: BERRY_ROLL, 8: BOTH_ROLL }, marks = (opts) => { const v = feedGame({ rolls, ...opts }).run('eggView()'); return [v.nextEgg, ...v.later].slice(0, 5).map((e) => (e.shiny ? 'shiny' : e.berry ? 'berry' : '')); };
+  assert.deepEqual(marks({}), ['berry', '', 'berry', '', '']);
+  assert.deepEqual(marks({ bx: 1 }), ['shiny', '', 'berry', '', '']);
+  assert.deepEqual(marks({ shiny: true }), ['shiny', 'berry', 'shiny', 'berry', '']);
+  // Drawn: the berry on its square, what to feed on hover, more for a twin; the next egg says it beside its name
+  const html = eggTab(feedGame({ rolls, twins: [6] })).run('eggHTML()'), tip = (k) => html.match(new RegExp(`cc-eggcell([^"]*)" title="(#${k} [^"]*)">.*?</span>`));
+  assert.deepEqual(tip(7).slice(1), [' cc-eggfeed', '#7 · 4 · 亲代 6 · #6 的双胞胎 · 轮到 #6 时喂 2 颗靛莓果，这颗就是异色']);
+  assert.match(tip(7)[0], /<img class="cc-eggfruit" src="belue-berry"/);
+  assert.ok(!tip(6)[0].includes('cc-eggfruit'));
+  assert.match(html, /<span class="cc-pill" title="喂了靛莓果就是异色">喂果<\/span>/);
+});
+test('eggs: with the switch on, the next egg gets the one Belue Berry it lacks as soon as it is next, none for one further on, and nothing for one that is shiny or not whatever is fed', () => {
+  const rolls = { 6: BERRY_ROLL, 7: BOTH_ROLL, 8: 0 }, g = feedGame({ rolls }), tick = (x) => x.run('tick()');
+  tick(g); assert.deepEqual(g.fed, []);
+  g.lay(); tick(g); tick(g); assert.deepEqual(g.fed, [[6, 'game']]);
+  assert.equal(g.run('eggView()').nextEgg.shiny, true);
+  for (let i = 0; i < 3; i++) { g.lay(); tick(g); }
+  assert.equal(g.fed.length, 1);
+  for (const opts of [{ on: false }, { bx: 1 }, { linked: true }, { ditto: false }]) { const x = feedGame({ rolls: { 5: BERRY_ROLL }, ...opts }); tick(x); assert.deepEqual(x.fed, [], JSON.stringify(opts)); }
+  // Paused with the other berries, and back with them
+  const held = feedGame({ rolls: { 5: BERRY_ROLL } });
+  assert.equal(held.run('berriesOn()'), true);
+  held.run('setResting(true)'); tick(held); assert.deepEqual(held.fed, []);
+  assert.match(eggTab(held).run('eggHTML()'), /<div class="cc-sub"><img class="cc-hb" src="belue-berry" alt="">已暂停/);
+  held.run('setResting(false)'); tick(held); assert.equal(held.fed.length, 1);
+});
+test("eggs: a twin a Belue Berry makes shiny has two fed, the first being the egg's own; with one berry left, only when the egg itself takes it", () => {
+  const run = (opts) => { const g = feedGame({ twins: [5], ...opts }); g.run('tick()'); g.run('tick()'); return [g.fed.length, g.run('eggFeedState')?.k ?? null]; };
+  assert.deepEqual(run({ rolls: { 6: BERRY_ROLL } }), [2, null]);
+  assert.deepEqual(run({ rolls: { 6: BERRY_ROLL }, bx: 1 }), [1, null]);
+  assert.deepEqual(run({ rolls: { 6: BERRY_ROLL }, have: 1 }), [0, 'none']);
+  assert.deepEqual(run({ rolls: { 5: BERRY_ROLL, 6: BERRY_ROLL }, have: 1 }), [1, 'none']);
+  assert.deepEqual(run({ rolls: { 5: BERRY_ROLL }, have: 0 }), [0, 'none']);
+});
+test("eggs: on the daycare's screen the berry goes in by its button there, right after an egg is laid; a feeding that does nothing is tried twice an egg", () => {
+  const g = feedGame({ rolls: { 6: BERRY_ROLL } }), look = () => g.run('if (eggFeedNow()) eggFeedTick()');
+  g.ns.App.current = 'pension';
+  g.document.querySelector = (sel) => (sel === '#pen-berries [data-berry="belue-berry"]:not(:disabled)' ? { click: () => g.feed('button') } : null);
+  g.run('tick()'); look(); assert.deepEqual(g.fed, []);
+  g.lay(); look(); look(); assert.deepEqual(g.fed, [[6, 'button']]);
+  const dead = feedGame({ rolls: { 5: BERRY_ROLL } });
+  dead.ns.Game.feedDittoBerry = () => { dead.fed.push('dead'); return false; };
+  for (let i = 0; i < 4; i++) dead.run('tick()');
+  assert.deepEqual([dead.fed.length, dead.run('eggFeedState').k], [2, 'failed']);
+});
 test('eggs: rolls come from fixedRoll("egg", k, slot) on the live save', () => {
   const g = eggGame([{ id: 132 }, { id: 6 }]);
   g.run('var eggSt = eggRead()');

@@ -18,9 +18,11 @@
 
     if (!v.nextEgg) h += card(t.eggNext, inc ? '' : hatched, `<div class="cc-empty">${t.eggNoParent}</div>`, inc ? '' : help);
     else {
+      const said = !eggFeed ? '' : resting ? t.renewRest : eggFeedState ? t.eggFeedSay[eggFeedState.k](eggFeedState.egg) : '';
       const e = v.nextEgg, meta = [v.gifts ? t.eggGifts(v.gifts) : '', v.charges ? t.eggBerry(v.charges) : ''].filter(Boolean).join(' · ');
       h += card(t.eggNext, meta, `<div class="cc-eggno"><b class="cc-big">#${e.k}</b></div><ol class="cc-q">${
-        row(spr(e.species, 44, 42, !!e.shiny), nameOf(e.species), t.eggFrom(nameOf(e.parent)), e.shiny ? shinyPill : '')}</ol>`, inc ? '' : help);
+        row(spr(e.species, 44, 42, !!e.shiny), nameOf(e.species), t.eggFrom(nameOf(e.parent)), e.shiny ? shinyPill : e.berry ? `<span class="cc-pill" title="${esc(t.eggTierTips[1])}">${t.eggBerryPill}</span>` : '')}</ol>${
+        v.server ? '' : tog('eggfeed', eggFeed, t.eggFeed, t.eggFeedTip) + (said ? `<div class="cc-sub"><img class="cc-hb" src="${esc(itemSrc(eggBerryKey()))}" alt="">${said}</div>` : '')}`, inc ? '' : help);
       // The next shiny egg of each tier, in its tier's colour, with what it takes in its tooltip
       if (!v.server) {
         const key = v.tiers.map((k, i) => `<div title="${esc(t.eggTierTips[i])}"><span><i class="cc-et${i}"></i>${t.eggTiers[i]}</span><b>${k == null ? '—' : `#${k}`}</b></div>`).join('');
@@ -28,11 +30,13 @@
       }
     }
     // The eggs after the next one, who lays what, as the pachinko's grid draws its balls; rolled here, each with the
-    // colour of what it takes to be shiny, and shiny when the parents and Belue charges in place make it so
+    // colour of what it takes to be shiny, shiny when the parents and Belue charges in place make it so, and with the
+    // berry on it when that is all it lacks
     if (v.later.length) {
       const cells = v.later.map((e) => {
-        const tip = `#${e.k} · ${rawName(e.species)} · ${t.eggFrom(rawName(e.parent))}${e.twinOf == null ? '' : ` · ${t.eggTwin(e.twinOf)}`}${e.tier >= 0 ? ` · ${t.eggTierTips[e.tier]}` : ''}`;
-        return `<span class="cc-cell cc-eggcell${e.shiny ? ' cc-eggshiny' : ''}" title="${esc(tip)}">${spr(e.species, 40, 36, !!e.shiny)}${
+        const tip = `#${e.k} · ${rawName(e.species)} · ${t.eggFrom(rawName(e.parent))}${e.twinOf == null ? '' : ` · ${t.eggTwin(e.twinOf)}`}${e.berry ? ` · ${e.twinOf == null ? t.eggBerryTip : t.eggBerryTwin(e.twinOf)}` : e.tier >= 0 ? ` · ${t.eggTierTips[e.tier]}` : ''}`;
+        return `<span class="cc-cell cc-eggcell${e.shiny ? ' cc-eggshiny' : e.berry ? ' cc-eggfeed' : ''}" title="${esc(tip)}">${spr(e.species, 40, 36, !!e.shiny)}${
+          e.berry ? `<img class="cc-eggfruit" src="${esc(itemSrc(eggBerryKey()))}" alt="">` : ''}${
           e.tier >= 0 ? `<i class="cc-eggmark cc-et${e.tier}"></i>` : ''}<small>#${e.k}</small></span>`;
       }).join('');
       h += card(t.eggLater(v.later.length), inc ? '' : hatched, `<div class="cc-grid cc-egggrid">${cells}</div>`);

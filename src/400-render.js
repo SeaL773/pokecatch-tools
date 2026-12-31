@@ -183,6 +183,7 @@
       if (document.hidden) { render(force === true); return; }   // the game is paused; onHide hands over to its own loop
       // The game plays the time away first, on the loops as they are while it runs: nothing is steered, switched or eaten meanwhile
       if (catchUpOwed()) { render(force === true); return; }
+      part('egg berry', eggFeedTick);
       // On an error in steering or in the mode nothing is moved, and the status bar says so
       let broke = false;
       const moves = (where, run) => { if (!broke) try { run(); } catch (err) { fault(where, err); cancelQueued(); broke = true; } };
@@ -231,6 +232,7 @@
       mountUI(root);
       setInterval(tick, 2000);
       setInterval(() => { if (NS) checkCatch(); }, 700);
+      setInterval(() => part('egg berry', () => { if (eggFeedNow()) eggFeedTick(); }), 40);
       tick(true);
       return true;
     };

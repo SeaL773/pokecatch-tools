@@ -431,6 +431,7 @@
         else if (act.dataset.act === 'legberry') setLegBerry(!legBerry);
         else if (act.dataset.act === 'burn') setBurnFirst(!burnFirst);
         else if (act.dataset.act === 'pushauto') { setPushAuto(!pushAuto); render(true); }
+        else if (act.dataset.act === 'eggfeed') setEggFeed(!eggFeed);
         return;
       }
       const del = e.target.closest('[data-qdel]');

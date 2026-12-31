@@ -502,6 +502,8 @@
 #cc-panel .cc-eggkey b{display:block;font:var(--title);line-height:20px;margin-top:2px}
 #cc-panel .cc-eggmark{position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:1px}
 #cc-panel .cc-cell.cc-eggshiny{--e:var(--shiny);background:rgba(255,182,72,.1)}
+#cc-panel .cc-cell.cc-eggfeed{--e:rgba(255,182,72,.38)}
+#cc-panel .cc-cell .cc-eggfruit{position:absolute;top:0;left:0;width:16px;height:16px;object-fit:contain}
 #cc-panel .cc-ugs{display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:2px;background:var(--card2)}
 #cc-panel .cc-ugs+.cc-ugs,#cc-panel .cc-kv+.cc-ugs,#cc-panel .cc-ugs+.cc-kv{margin-top:8px}
 #cc-panel .cc-ugs.cc-ugbay{gap:6px}

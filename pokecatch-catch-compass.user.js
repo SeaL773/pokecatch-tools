@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.32
-// @builds       6.16.32 8d943327fc
+// @version      6.16.33
+// @builds       6.16.33 8d943327fc
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '8d943327fc';
-  const VERSION = '6.16.32';
+  const VERSION = '6.16.33';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -652,6 +652,9 @@
       eggByTier: '各档下一颗异色蛋', eggLater: (n) => `接下来 ${n} 颗`,
       eggTiers: ['必中', '喂果', '异色亲代', '亲代+果'],
       eggTierTips: ['谁生都是异色', '喂了靛莓果就是异色', '亲代是异色才是异色', '异色亲代加靛莓果才是异色'],
+      eggBerryPill: '喂果', eggBerryTip: '轮到它时喂 1 颗靛莓果就是异色', eggBerryTwin: (k) => `轮到 #${k} 时喂 2 颗靛莓果，这颗就是异色`,
+      eggFeed: '自动喂靛莓果', eggFeedTip: '下一颗蛋只差靛莓果就是异色时，马上喂 1 颗；它的双胞胎也差的话，喂 2 颗。游戏没开着时下的蛋喂不到。',
+      eggFeedSay: { none: (k) => `靛莓果不够，#${k} 喂不了`, failed: (k) => `#${k} 没喂成，不再尝试` },
       eggShiny: '异色', eggPending: '待定',
       eggHatched: (n) => `累计孵化 ${n}`,
       twEggs: '对战塔的蛋', twEggWaiting: '待打开', twEggAt: (f) => `本周打到第 ${f} 层`,
@@ -814,7 +817,7 @@
         shList: '没有果子图标的，到那一场就是异色；有图标的，要那种果子生效才是，旁边写着什么时候用。变暗的在能安排到的地方都抓不到。右边是这一场选定的宝可梦。',
         shTargets: '下一只异色快到时，排在前面的目标优先，拖动编号可以调整先后。下面还可以给某一场单独选一只。添加时打开搜索框右边的「形态」，也能搜到其他形态（比如洛托姆的各种形态）。',
         shOpts: '选定一只，这一场异色就只为它安排，之后再按目标来。\n推荐的在前：异色目标、攻略推荐（奖牌上是攻略名次）、游戏标「稀有」的、野外很难遇到的（「难遇」：哪里都只占不到 5% 的遭遇，悬停看最多占多少）、特殊形态，和能超级进化的宝可梦（Mega 标志：悬停看能变成哪只超级宝可梦，要先进化的也写明）。已有异色的（标着「已有」，同一进化链的也算）排在没有的后面。\n其他：这一场还能是的，都在「其他」下面。\n地区：只看计入这个地区异色图鉴的，不计入的只在「全部」里。只筛选这里的列表，异色定位照常。\n没写条件的现在就能落到；带时段、天气或潮汐图标的，要等到那个时候。选定这样一只再打开「等条件再抓」，会先去联盟挂机，不用掉场次，到时再回来抓。\n「出现」后的百分比：这一场异色是这个形态的机会（每次重开重新抽）。列出的都抓得住。\n第二行开头的地区：这只异色计入哪个地区的异色图鉴（地区形态算它原本的物种）。金色是那里还没有它，抓到能多收一只；灰色是已经有了，或者不计入（传说、幻之宝可梦和交换任务的宝可梦）。悬停看那个地区收集了多少。\n果子图标：要先吃这种果子，灰色表示不会替你吃。樱子果、墨莓果、蕉香果、谜芝果改变出现哪只，不改变是不是异色；包里有的，才会列出吃了它才遇到的宝可梦。',
-        eggs: '根据存档推算孵化器里的蛋、下一颗蛋和之后的蛋。之后的蛋用档位的颜色标出怎样才是异色，按现在的亲代和靛莓果就是异色的会显示成异色。每颗新蛋用掉一次靛莓果加成，所以「喂果」的蛋等它成为下一颗时喂 1 颗就够。支援位的加成已经算进去；双胞胎和前一颗蛋同种，占下一个编号，也用掉一次靛莓果加成。',
+        eggs: '根据存档推算孵化器里的蛋、下一颗蛋和之后的蛋。之后的蛋用档位的颜色标出怎样才是异色，按现在的亲代和靛莓果就是异色的会显示成异色。格子上有靛莓果的，只差喂果就是异色。每颗新蛋用掉一次靛莓果加成，所以等它成为下一颗时喂 1 颗就够，也可以打开「自动喂靛莓果」。支援位的加成已经算进去；双胞胎和前一颗蛋同种，占下一个编号，也用掉一次靛莓果加成。',
         twEggs: '每颗蛋孵出哪只异色已经定好，按打开顺序列出。得到新的异色后可能会变。',
         wish: '每次许愿给什么已经定好，哪天许都一样；有一天没许，后面的就往后推。基拉祈升阶后结果会变，有好几只时游戏用阶级最高的那只。许到「全部可孵化」之前先把孵化器放满，许到「升级」之前先寄养想练的宝可梦。送的异色是哪只，得到新的异色后可能会变。',
         slots: '数字是到下一次中奖还要转几次。绿色表示你的钱够转到那一次。卡片底部是钱够转几次、转完共得多少币；金框是其中币最多的倍率（悬停看转到第几次就停）。',
@@ -1077,6 +1080,9 @@
       eggByTier: 'Next shiny egg by tier', eggLater: (n) => `Next ${n} eggs`,
       eggTiers: ['Sure', 'Berry', 'Shiny parent', 'Both'],
       eggTierTips: ['Shiny whoever lays it', 'Shiny with a Belue Berry fed', 'Shiny only from a shiny parent', 'Shiny with a shiny parent and a Belue Berry'],
+      eggBerryPill: 'Berry', eggBerryTip: 'Shiny with one Belue Berry fed once it is the next egg', eggBerryTwin: (k) => `Shiny with two Belue Berries fed once #${k} is the next egg`,
+      eggFeed: 'Feed Belue Berries', eggFeedTip: 'When a Belue Berry is all the next egg lacks to be shiny, feeds one right away, or two when its twin needs one. Eggs laid while the game is closed get none.',
+      eggFeedSay: { none: (k) => `not enough Belue Berries for #${k}`, failed: (k) => `feeding for #${k} did not work; not trying again` },
       eggShiny: 'Shiny', eggPending: 'Pending',
       eggHatched: (n) => `${n} hatched`,
       twEggs: 'Battle Tower eggs', twEggWaiting: 'Unopened', twEggAt: (f) => `At floor ${f} this week`,
@@ -1239,7 +1245,7 @@
         shList: 'No berry icon: shiny as it is. With one: shiny only while that berry works, and the row says when to eat it. Dimmed: nothing in reach would be caught. On the right: the Pokémon picked for that battle.',
         shTargets: 'When a shiny is near, earlier targets go first; drag a number to move its target. Below, you can also pick one for a single battle. To add another form (Rotom’s, say), turn on Forms beside the search.',
         shOpts: 'Pick one, and that shiny is steered for it alone; then your targets take over again.\nWorth catching first: your shiny targets, guide picks (the medal is the guide rank), Pokémon the game ranks Rare, those the wild rarely gives (Scarce: under 5% of encounters wherever met; hover it for the most), special forms, and those that Mega Evolve, as they are or once evolved (the Mega symbol: hover it for which Mega). Shinies you already own (marked owned, family included) come after those you don’t.\nOthers: everything else this battle can be.\nRegions: only the shinies that count in that region’s Shiny Pokédex; those that count in none show under All. This filters the list alone; steering goes on as before.\nA row with no condition can be landed now; one with a time, weather or tide icon needs that condition first. Pick one of those and turn on Wait for its time, and steering idles in a League meanwhile, using up no battles, then comes back for it.\nThe chance after the name: how likely the shiny shows as that form (redrawn on each restart). Every row listed is caught.\nThe region starting the second line: the Shiny Pokédex this shiny counts in (a regional form counts as its species). Gold while that Shiny Pokédex lacks it, so catching it adds one; grey once it has it, or when it counts in none (legendaries, mythicals and trade-quest Pokémon). Hover it for that region’s count.\nA berry icon means eat that berry first; greyed, it won’t be eaten for you. Cheri, Bluk, Nanab and Enigma Berries change which Pokémon appears, not whether it’s shiny; a Pokémon only one of them brings is listed while that berry is in your bag.',
-        eggs: 'The eggs in the incubator, the next egg and those after it, worked out from your save. Those after it carry the colour of the tier that makes them shiny, and show shiny when the parents and Belue charges in place already do. Each new egg uses up one Belue charge, so for a Berry egg one berry fed once it is the next egg is enough. What your supports add is counted in; a twin is the same species as the egg before it, takes the next number and uses up a Belue charge of its own.',
+        eggs: 'The eggs in the incubator, the next egg and those after it, worked out from your save. Those after it carry the colour of the tier that makes them shiny, and show shiny when the parents and Belue charges in place already do. One with a Belue Berry on it lacks only that to be shiny. Each new egg uses up one Belue charge, so one berry fed once it is the next egg is enough; Feed Belue Berries does it for you. What your supports add is counted in; a twin is the same species as the egg before it, takes the next number and uses up a Belue charge of its own.',
         twEggs: 'Each egg’s shiny is already decided; listed in the order you open them. A new shiny can change them.',
         wish: 'What each wish gives is already decided, whichever day you make it; skip a day and the rest move back. Ranking Jirachi up changes them; with several, the game uses the one of the highest rank. Fill the incubator before the wish that readies all eggs, and board the Pokémon you want to train before the one that gives levels. A new shiny can change which shiny a wish gives.',
         slots: 'Numbers are spins until each win. Green: your money lasts that long. Each card ends with the spins your money affords and the coins they pay in all; gold marks the bet that pays the most (hover for the spin to stop at).',
@@ -1357,6 +1363,7 @@
   const clampKeep = (v) => { const n = Math.floor(+v); return Number.isFinite(n) ? Math.max(0, Math.min(1e9, n)) : 0; };
   let pushAuto = store.get('pushAuto', false) === true, pushKeep = clampKeep(store.get('pushKeep', 0)), pushRound = store.get('pushQty', 10);
   let pushGoals = [...new Set([].concat(store.get('pushGoal', null) ?? []).filter((k) => typeof k === 'string' && k))];
+  let eggFeed = store.get('eggFeed', false) === true, eggFeedState = null, eggFeedRun = { k: null, tries: 0 }, eggFeedLaid = null;
   let shinyView = savedTab === 'eggs' ? 'eggs' : oneOf(store.get('shinyView', 'wild'), ['wild', 'eggs'], 'wild');
   let legacyRoamLock = store.get('roamLock', null);
   const T = () => TEXT[lang];
@@ -4567,7 +4574,7 @@
     berryAuto = on; clearTimeout(berryQueued); berryQueued = null; berryRun = { n: -1, tries: 0 };
     store.set('berryAuto', berryAuto); berriesSet(on); tick(true);
   }
-  const berriesOn = () => berryAuto || renewKeys.size > 0;
+  const berriesOn = () => berryAuto || renewKeys.size > 0 || eggFeed;
   const berriesSet = (on) => { if (on || !berriesOn()) setResting(false); };
   const onLandSide = (o) => { const L = NS.Game.S?.link; if (!L || o?.ch == null) return true; try { return NS.Game.groupOf(regionOfCh(o.ch)) === L.side; } catch { return true; } };
   function catchDue(plan, o) {
@@ -6387,11 +6394,12 @@
     }
     return out.slice(0, n);
   }
-  function eggWillBeShiny(st, k, p = eggParentAt(st, k)) {
+  function eggWillBeShiny(st, k, p = eggParentAt(st, k), bx = k - st.next < st.charges) {
     const R = st.rates;
     if (!p) return false;
-    return st.roll(k) < (p.shiny ? Math.max(R.parent, R.base) : R.base) * (k - st.next < st.charges ? R.berry : 1) * st.boost;
+    return st.roll(k) < (p.shiny ? Math.max(R.parent, R.base) : R.base) * (bx ? R.berry : 1) * st.boost;
   }
+  const eggNeedsBerry = (st, k, p) => !eggWillBeShiny(st, k, p) && eggWillBeShiny(st, k, p, true);
   const eggTier = (st, k) => { const r = st.roll(k); return st.tiers.findIndex((m) => r < m); };
   const eggRateOf = (sp, bx, R = eggRates(), sd = 1) => Math.max(sp ? (+sp === 2 ? R.parent : R.old) : 0, R.base) * (bx ? R.berry : 1) * (sd || 1);
   const eggFormulaShiny = (st, e) => (Number.isInteger(e.k) ? st.roll(e.k) < eggRateOf(e.sp, e.bx, st.rates, e.sd) : null);
@@ -6429,10 +6437,10 @@
     };
     if (!st.parents.length) return view;
     const [first, ...later] = eggLine(st, 1 + EGG_LATER);
-    view.nextEgg = { k: first.k, parent: first.p.id, parentShiny: !!first.p.shiny, species: first.species, shiny: st.server ? null : eggWillBeShiny(st, first.k) };
+    view.nextEgg = { k: first.k, parent: first.p.id, parentShiny: !!first.p.shiny, species: first.species, shiny: st.server ? null : eggWillBeShiny(st, first.k), ...(!st.server && eggNeedsBerry(st, first.k, first.p) && { berry: true }) };
     view.later = later.map(({ k, p, species, twin }) => {
       const e = { k, parent: p.id, species, ...(twin ? { twinOf: k - 1 } : {}) };
-      return st.server ? e : { ...e, tier: eggTier(st, k), shiny: eggWillBeShiny(st, k, p) };
+      return st.server ? e : { ...e, tier: eggTier(st, k), shiny: eggWillBeShiny(st, k, p), ...(eggNeedsBerry(st, k, p) && { berry: true }) };
     });
     if (st.server) return view;
     for (let i = 0, left = view.tiers.length; left && i < EGG_SEARCH; i++) {
@@ -6441,6 +6449,32 @@
     }
     return view;
   }
+
+  const eggBerryKey = () => eggPension().SHINY_BERRY;
+  function eggFeedDue() {
+    const st = eggRead();
+    if (!st || st.server || !st.parents.length || !NS.Game.pensionHasDitto()) return null;
+    const [egg, then] = eggLine(st, 2), one = eggNeedsBerry(st, egg.k, egg.p), twin = then.twin && eggNeedsBerry(st, then.k, then.p);
+    const n = (twin ? 2 : one ? 1 : 0) - st.charges;
+    return n > 0 ? { k: egg.k, n, one } : null;
+  }
+  function eggFeedTick() {
+    const G = NS.Game;
+    eggFeedState = null; eggFeedLaid = G.S.pension?.laid;
+    const due = eggFeed && !resting ? eggFeedDue() : null;
+    if (!due) return;
+    const have = heldCount(eggBerryKey()), n = have >= due.n ? due.n : +(due.one && have > 0);
+    if (!n) { eggFeedState = { k: 'none', egg: due.k }; return; }
+    if (eggFeedRun.k !== due.k) eggFeedRun = { k: due.k, tries: 0 };
+    if (eggFeedRun.tries >= BERRY_TRIES) { eggFeedState = { k: 'failed', egg: due.k }; return; }
+    eggFeedRun.tries++;
+    for (let i = 0; i < n; i++) {
+      const button = NS.App?.current === 'pension' && document.querySelector(`#pen-berries [data-berry="${eggBerryKey()}"]:not(:disabled)`);
+      if (button) button.click(); else if (G.feedDittoBerry()) G.save();
+    }
+  }
+  const eggFeedNow = () => eggFeed && rulesAccepted && !restoring && NS?.App?.current === 'pension' && NS.Game.S.pension?.laid !== eggFeedLaid && !document.hidden && ownsGameLock() && !catchUpOwed();
+  function setEggFeed(on) { eggFeed = on; eggFeedRun = { k: null, tries: 0 }; store.set('eggFeed', eggFeed); berriesSet(on); tick(true); }
 
   function towerEggPool(got = new Map()) {
     const G = NS.Game, C = NS.CONFIG, evolved = new Set(Object.values(NS.EVOLUTIONS || {}).flat().map((e) => e?.to));
@@ -11677,7 +11711,7 @@
       `PokeCatch Tools ${[VERSION, gfURL && 'Greasy Fork', via].filter(Boolean).join(' · ')}`,
       `Game build ${window.BUILD}${window.BUILD === BUILD ? '' : ` (made for ${BUILD})`} · panel ${lang}, tab ${tab} · window ${innerWidth}x${innerHeight}`,
       navigator.userAgent,
-      `On: ${list([autoMode(), shinyAuto && 'steering', shinyFed() && 'shiny berries', huntBerry && 'target berry', legBerry && 'legend berry', renewKeys.size && `kept berries ${renewKeys.size}`, pushAuto && 'coin drops'])}`,
+      `On: ${list([autoMode(), shinyAuto && 'steering', shinyFed() && 'shiny berries', huntBerry && 'target berry', legBerry && 'legend berry', renewKeys.size && `kept berries ${renewKeys.size}`, pushAuto && 'coin drops', eggFeed && 'egg berries'])}`,
       `Port off: ${list([...Object.keys(btTrialEng).filter((k) => !btTrialEng[k].on), !ugEngOn && 'expedition'])}`,
       `Errors: ${faults.length || 'none'}`,
       ...faults.map((x) => `${at(x.at)} x${x.n} ${x.where}: ${x.what}`),
@@ -13974,6 +14008,8 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
 #cc-panel .cc-eggkey b{display:block;font:var(--title);line-height:20px;margin-top:2px}
 #cc-panel .cc-eggmark{position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:1px}
 #cc-panel .cc-cell.cc-eggshiny{--e:var(--shiny);background:rgba(255,182,72,.1)}
+#cc-panel .cc-cell.cc-eggfeed{--e:rgba(255,182,72,.38)}
+#cc-panel .cc-cell .cc-eggfruit{position:absolute;top:0;left:0;width:16px;height:16px;object-fit:contain}
 #cc-panel .cc-ugs{display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:2px;background:var(--card2)}
 #cc-panel .cc-ugs+.cc-ugs,#cc-panel .cc-kv+.cc-ugs,#cc-panel .cc-ugs+.cc-kv{margin-top:8px}
 #cc-panel .cc-ugs.cc-ugbay{gap:6px}
@@ -14890,6 +14926,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
         else if (act.dataset.act === 'legberry') setLegBerry(!legBerry);
         else if (act.dataset.act === 'burn') setBurnFirst(!burnFirst);
         else if (act.dataset.act === 'pushauto') { setPushAuto(!pushAuto); render(true); }
+        else if (act.dataset.act === 'eggfeed') setEggFeed(!eggFeed);
         return;
       }
       const del = e.target.closest('[data-qdel]');
@@ -17706,9 +17743,11 @@ ${prizes}`;
 
     if (!v.nextEgg) h += card(t.eggNext, inc ? '' : hatched, `<div class="cc-empty">${t.eggNoParent}</div>`, inc ? '' : help);
     else {
+      const said = !eggFeed ? '' : resting ? t.renewRest : eggFeedState ? t.eggFeedSay[eggFeedState.k](eggFeedState.egg) : '';
       const e = v.nextEgg, meta = [v.gifts ? t.eggGifts(v.gifts) : '', v.charges ? t.eggBerry(v.charges) : ''].filter(Boolean).join(' · ');
       h += card(t.eggNext, meta, `<div class="cc-eggno"><b class="cc-big">#${e.k}</b></div><ol class="cc-q">${
-        row(spr(e.species, 44, 42, !!e.shiny), nameOf(e.species), t.eggFrom(nameOf(e.parent)), e.shiny ? shinyPill : '')}</ol>`, inc ? '' : help);
+        row(spr(e.species, 44, 42, !!e.shiny), nameOf(e.species), t.eggFrom(nameOf(e.parent)), e.shiny ? shinyPill : e.berry ? `<span class="cc-pill" title="${esc(t.eggTierTips[1])}">${t.eggBerryPill}</span>` : '')}</ol>${
+        v.server ? '' : tog('eggfeed', eggFeed, t.eggFeed, t.eggFeedTip) + (said ? `<div class="cc-sub"><img class="cc-hb" src="${esc(itemSrc(eggBerryKey()))}" alt="">${said}</div>` : '')}`, inc ? '' : help);
       if (!v.server) {
         const key = v.tiers.map((k, i) => `<div title="${esc(t.eggTierTips[i])}"><span><i class="cc-et${i}"></i>${t.eggTiers[i]}</span><b>${k == null ? '—' : `#${k}`}</b></div>`).join('');
         h += card(t.eggByTier, '', `<div class="cc-eggkey">${key}</div>`);
@@ -17716,8 +17755,9 @@ ${prizes}`;
     }
     if (v.later.length) {
       const cells = v.later.map((e) => {
-        const tip = `#${e.k} · ${rawName(e.species)} · ${t.eggFrom(rawName(e.parent))}${e.twinOf == null ? '' : ` · ${t.eggTwin(e.twinOf)}`}${e.tier >= 0 ? ` · ${t.eggTierTips[e.tier]}` : ''}`;
-        return `<span class="cc-cell cc-eggcell${e.shiny ? ' cc-eggshiny' : ''}" title="${esc(tip)}">${spr(e.species, 40, 36, !!e.shiny)}${
+        const tip = `#${e.k} · ${rawName(e.species)} · ${t.eggFrom(rawName(e.parent))}${e.twinOf == null ? '' : ` · ${t.eggTwin(e.twinOf)}`}${e.berry ? ` · ${e.twinOf == null ? t.eggBerryTip : t.eggBerryTwin(e.twinOf)}` : e.tier >= 0 ? ` · ${t.eggTierTips[e.tier]}` : ''}`;
+        return `<span class="cc-cell cc-eggcell${e.shiny ? ' cc-eggshiny' : e.berry ? ' cc-eggfeed' : ''}" title="${esc(tip)}">${spr(e.species, 40, 36, !!e.shiny)}${
+          e.berry ? `<img class="cc-eggfruit" src="${esc(itemSrc(eggBerryKey()))}" alt="">` : ''}${
           e.tier >= 0 ? `<i class="cc-eggmark cc-et${e.tier}"></i>` : ''}<small>#${e.k}</small></span>`;
       }).join('');
       h += card(t.eggLater(v.later.length), inc ? '' : hatched, `<div class="cc-grid cc-egggrid">${cells}</div>`);
@@ -17903,6 +17943,7 @@ ${prizes}`;
       if (!rulesAccepted || restoring) { render(force === true); return; }
       if (document.hidden) { render(force === true); return; }   // the game is paused; onHide hands over to its own loop
       if (catchUpOwed()) { render(force === true); return; }
+      part('egg berry', eggFeedTick);
       let broke = false;
       const moves = (where, run) => { if (!broke) try { run(); } catch (err) { fault(where, err); cancelQueued(); broke = true; } };
       if (shinyAuto) moves('steering', () => { try { landTick(); } catch (err) { landing = null; throw err; } });
@@ -17943,6 +17984,7 @@ ${prizes}`;
       mountUI(root);
       setInterval(tick, 2000);
       setInterval(() => { if (NS) checkCatch(); }, 700);
+      setInterval(() => part('egg berry', () => { if (eggFeedNow()) eggFeedTick(); }), 40);
       tick(true);
       return true;
     };

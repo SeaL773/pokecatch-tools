@@ -54,9 +54,9 @@
     berryAuto = on; clearTimeout(berryQueued); berryQueued = null; berryRun = { n: -1, tries: 0 };
     store.set('berryAuto', berryAuto); berriesSet(on); tick(true);
   }
-  // The berry switches working without a hunt mode or steering: the shinies' and the berries kept going. One
+  // The berry switches working without a hunt mode or steering: the shinies', the berries kept going and the eggs'. One
   // switched on ends their rest (resting), as does the last one switched off.
-  const berriesOn = () => berryAuto || renewKeys.size > 0;
+  const berriesOn = () => berryAuto || renewKeys.size > 0 || eggFeed;
   const berriesSet = (on) => { if (on || !berriesOn()) setResting(false); };
   // ---------- Capture berry for steering ----------
   // When the shiny steering goes for needs a capture berry for its one ball, the berry switch eats one the shiny
