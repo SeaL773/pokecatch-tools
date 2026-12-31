@@ -29,10 +29,10 @@
   }
   const lendable = (reg, gone) => lending(reg, gone).list;
   // Those a fight can take now, not in its team yet: the game lends one to a legend's zone, an Elite tier and its ✦, a
-  // Mega Raid and an Elite League
+  // Mega Raid and an Elite League. None to Arceus's: its page's team pickers borrow none, and take out one they find
   const BT_LENDS = new Set(['zone', 'elite', 'mraid', 'mch', 'league']);
   function btOffers(f) {
-    if (!BT_LENDS.has(f.kind)) return [];
+    if (!BT_LENDS.has(f.kind) || f.id === 493) return [];
     const held = btHeld(f);
     return lendable(f.reg).filter((m) => !held.includes(m.uid) && btCan(f, m));
   }

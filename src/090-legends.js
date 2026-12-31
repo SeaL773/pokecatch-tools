@@ -175,7 +175,26 @@
   function cxStage(id) { try { return +LZ()?.chromaStage(id) || 0; } catch { return 0; } }
   const cxTries = (id) => { try { return +zoneRead(() => LZ().cxOf(id))?.tries || 0; } catch { return 0; } };
   const wonCount = () => { try { return +NS.Game.S.stats?.wins || 0; } catch { return 0; } };
-  const cxPct = () => +(100 * (NS.CONFIG.ELITE?.CHROMA?.CATCH || 0)).toFixed(2);
+  // The chance of a Ball there, by how many more miss before it (0: the next one). Flat at a legend zone; at a Legendary
+  // Mega Raid, where the capture step (not shiny) has Balls of its own, it goes up since v0.6.40, by MEGA_RAID.PITY.STEP
+  // for each Ball once FROM have missed (MegaRaid.odds)
+  function cxRate(id, shiny = true) {
+    const C = NS.CONFIG, rate = C.ELITE?.CHROMA?.CATCH || 0, up = C.MEGA_RAID?.PITY;
+    let mega = false;
+    try { mega = !!LZ()?.get(id)?.mega; } catch {}
+    if (!mega || !up) return () => rate;
+    const rec = NS.Game.S.elite?.[id], tries = +(shiny ? rec?.cx : rec?.mc)?.tries || 0;
+    return (more = 0) => pityChance(rate, tries + more, up.FROM + 1, up.STEP);
+  }
+  const cxPct = (id, shiny = true) => +(100 * cxRate(id, shiny)()).toFixed(2);
+  // The Balls it takes on average
+  function cxBalls(id, shiny = true) {
+    const rate = cxRate(id, shiny);
+    if (rate(Infinity) === rate()) return 1 / rate();
+    let n = 0;
+    for (let k = 0, miss = 1; miss > 1e-6; k++) { n += miss; miss *= 1 - rate(k); }
+    return n;
+  }
   const cxQueued = (id) => queue.some((e) => e.cx && e.id === id);
   // Its shiny legend, and whether its Elite is open now, asked on a copy as the zone's state is (zoneRead)
   function cxFoe(id) { try { const z = LZ().get(id); return (z && zoneRead(() => LZ().eliteFoe(z))) ?? id; } catch { return id; } }

@@ -234,12 +234,14 @@
     return (z.foe ?? z.id) === f.foe && (btElite(f) ? !!z[f.tier === BT_CHROMA ? 'chroma' : 'mcap'] : !z.elite && !z.mch);
   }
   // A time away of span with a team as worked out (x): each win throws a Ball, a step goes to the next fight, and a raid's
-  // Ball is sure once PITY have been thrown. At a legend's zone each Ball has its own chance, by those thrown before it
+  // Ball is sure once PITY have been thrown. At a legend's zone and a Legendary Mega Raid each Ball has its own chance,
+  // by those thrown before it
   function castOdds(f, x, span) {
     const C = NS.CONFIG, wins = span / castEvery() / (x.all + 1) * x.wins / x.n;
+    const n = f.kind === 'zone' ? legTries(f.foe) : 0;
+    const ball = f.kind === 'zone' ? (k) => legendBall(n + k) : f.kind === 'raid' ? () => C.RAID.CATCH : f.kind === 'wbz' ? () => C.WORLDBOSS.CATCH : cxRate(f.id, f.tier === BT_CHROMA);
     let miss = 1;
-    if (f.kind === 'zone') for (let k = 0, n = legTries(f.foe); k < wins; k++) miss *= (1 - legendBall(n + k)) ** Math.min(1, wins - k);
-    else miss = (1 - (f.kind === 'raid' ? C.RAID.CATCH : f.kind === 'wbz' ? C.WORLDBOSS.CATCH : C.ELITE.CHROMA.CATCH)) ** wins;
+    for (let k = 0; k < wins; k++) miss *= (1 - ball(k)) ** Math.min(1, wins - k);
     const p = f.kind === 'raid' && wins >= C.RAID.PITY - f.pity ? 100 : 100 * (1 - miss);
     return `<i>${p > 0 && p < 0.5 ? '&lt;1' : Math.min(99, Math.round(p))}%</i>`;
   }

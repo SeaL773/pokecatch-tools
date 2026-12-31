@@ -228,12 +228,13 @@
   }
   // The ways to train each of yours the fight lets in, those out on an expedition too, by uid: as places of the editor,
   // the least first, from nothing done up to the level and the rank as far as the fight counts them (tryTops), each
-  // without and with the taste the guide gives it. Only as they are: those left so (trySkip), and one a friend lends the
-  // team. With tryHave, those what you hold is enough for
+  // without and with the taste the guide gives it. Only as they are: those left so (trySkip), one a friend lends the
+  // team, and a shiny Arceus whose type is still to be chosen (wbt, since v0.6.40): the game ranks it up only after that,
+  // with gems of that type. With tryHave, those what you hold is enough for
   function tryWays(f, x) {
     const { top, ranks } = tryTops(f), own = btOwn(x.base), grown = btTrain(own, NS.CONFIG.MAX_LEVEL, [], JSON.parse(JSON.stringify(x.base))), ways = new Map();
     own.forEach((m, i) => {
-      const { mon } = trySlot(m), skip = trySkip.has(mon.id), eds = [{}];
+      const { mon } = trySlot(m), skip = trySkip.has(mon.id) || !!mon.wbt, eds = [{}];
       if (!skip && mon.level < top) eds.push({ full: true });
       for (let r = (mon.rank || 0) + 1; !skip && r <= ranks; r++) eds.push({ rank: r });
       const rec = !skip && tryTastes() && tasteRecOf((eds.length > 1 ? grown[i] : mon).id), taste = rec && { up: [rec.up], dn: rec.dn }, feed = taste && !tryFed(mon, taste), fed = feed && tryCosts({ mon, ed: { taste } }).taste;

@@ -250,12 +250,13 @@
   // someone has caught Arceus (WorldBoss.second, a state as the first's with two: true): of a type, or of one for each
   // of its bars, known as the bar comes up, so each type is another fight here; attacked with the same team kept, its
   // attacks and who made them on a record of their own (S.wb.s2). One who has yet to catch Arceus cannot attack it
-  // (barred), which the capture fight's card tells (locks).
+  // (barred), which the capture fight's card tells (locks). One with every form of it can (wbFull): once the second
+  // shield is there, the game goes on to that shield and to its Elite tiers, and has no capture fight for them.
   function btWorldBoss() {
     const WB = NS.WorldBoss, C = NS.CONFIG.WORLDBOSS, S = NS.Game.S, list = [];
     if (!WB?.state || !C || !WB.open()) return list;
     const st = WB.state(), s2 = WB.second(), two = s2?.phase === 'shield' ? s2 : null, barred = !!two && !!WB.barred(two);
-    if (st.phase === 'capture' && WB.catchable(st)) {
+    if (st.phase === 'capture' && WB.catchable(st) && !(st.second && NS.LegendZones.wbFull?.())) {
       const z = NS.LegendZones.get(493);
       if (z?.wb) list.push({ kind: 'wbz', key: `wbz:${st.n}`, id: z.id, reg: z.region, foe: zoneFoe(z) ?? z.id, team: `zone:${z.id}`, st, locks: barred });
     }

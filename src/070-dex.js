@@ -183,18 +183,21 @@
     return { ...h, done: done || gone, gone, blocked, locked: !!locked };
   }
   // The first chapter you have not reached where a species is wild or a fixed encounter, rebuilt once an hour like the
-  // game's own Pokédex list. A fixed encounter that cannot be caught (a chapter's Mega boss, nocatch) is not one.
+  // game's own Pokédex list. A fixed encounter that cannot be caught (a chapter's Mega boss, nocatch) is not one. One no
+  // chapter ahead has on its routes has the first whose phenomena give it (Drilbur).
   let laterCache = { stamp: '', map: null };
   function laterIndex() {
     const from = (ADV().unlocked | 0) + 1, stamp = from + '|' + Math.floor(gameNow() / HOUR);
     if (laterCache.stamp === stamp) return laterCache.map;
-    const map = new Map(), CH = NS.STORY.CHAPTERS, add = (id, ch, s) => { if (!map.has(id)) map.set(id, { k: 'later', ch, s }); };
+    const map = new Map(), CH = NS.STORY.CHAPTERS, add = (id, ch, s) => { if (!map.has(id)) map.set(id, { k: 'later', ch, s }); }, shaken = [];
     for (let ch = from; ch < CH.length; ch++) {
       if (!CH[ch] || CH[ch].league) continue;
       const steps = (CH[ch].steps || []).filter((s) => s.kind === 'route');
       steps.forEach((s, i) => { if (s.wild !== 0) for (const e of stepPool(ch, steps, i)) add(e.id, ch, s); });
       for (const s of CH[ch].steps || []) if (s.kind === 'static' && !s.spirit && !s.shiny && !s.nocatch && Number.isInteger(s.id) && s.id > 0) add(s.id, ch, s);
+      for (const s of steps) { const kind = phenomKind(s, ch); if (kind) for (const id of phenomSpecies(kind).keys()) shaken.push([id, ch, s]); }
     }
+    for (const x of shaken) add(...x);
     laterCache = { stamp, map };
     return map;
   }
@@ -216,11 +219,12 @@
     // One of each colour only (PENSION.ONE_ONLY: the Spiky-eared Pichu, since v0.6.21) still comes from the Daycare
     if ((NS.POKEDEX || []).find((m) => m.id === id)?.unique && !(C.PENSION?.ONE_ONLY || []).includes(id)) list.push({ k: 'unique' });
     // Evolving gives a Vivillon the pattern of your part of the world, not the one the evolution table names: its own line says so
-    const link = vivOf(id) ? null : evoLink(id);
+    // A female form the evolution table does not name (Pyroar's) is what its species evolves into half of the time
+    const own = vivOf(id) ? null : evoLink(id), link = own || (form?.female ? evoLink(base) : null);
     if (link) {
       // The game never evolves a flip evolution (Inkay) by itself; a time or weather evolution waits for its phase or sky
       const time = C.TIME_EVOLUTIONS?.[id], skies = (link.weather || []).map((k) => cond(k).name).join(' / ');
-      const detail = [time && cond(time).name, skies, C.FLIP_EVOLUTIONS?.[id] && T().howFlip].filter(Boolean).join(' · ');
+      const detail = [time && cond(time).name, skies, C.FLIP_EVOLUTIONS?.[id] && T().howFlip, !own && T().howFemale].filter(Boolean).join(' · ');
       list.push({ k: 'evolve', from: link.from, ...(detail ? { detail } : {}) });
     }
     list.push(...kalosHow(id, base));
@@ -240,9 +244,10 @@
     try {
       if (isMegaId(id)) {
         // Legendary Megas come from the Tuesday raid's capture step (since v0.6.245 its first, before Elites I to V: each
-        // win throws one Ball at ELITE.CHROMA.CATCH, and the step is fought again until it catches the Mega
-        // itself); the others from Mega Evolving the Pokémon, ranked or not, with the stone. Every stone source is read
-        // from the game's tables (story gifts and rewards, Mega.DROPS/SPOTS/RANK_GEMS/TOWER_GEM/NURSE, the Underground,
+        // win throws one Ball at ELITE.CHROMA.CATCH, since v0.6.40 more once enough of them missed (MegaRaid.odds, which
+        // only reads the save), and the step is fought again until it catches the Mega itself); the others from Mega
+        // Evolving the Pokémon, ranked or not, with the stone. Every stone source is read from the game's tables (story
+        // gifts and rewards, Mega.DROPS/SPOTS/RANK_GEMS/TOWER_GEM/NURSE, the Underground,
         // the chapters' Mega Raids) and the save as it is: Mega's own getters (found, ready, waitingAt, check) and
         // MegaRaid.unlocked create or move save records, so none of them is called. A chapter's Mega Raid boss is never caught.
         const MR = NS.MegaRaid, M = NS.Mega || {}, S = G.S || {}, rec = S.mega || {};
@@ -251,7 +256,7 @@
           // MegaRaid.unlocked as the game reckons it, without the save record its getter creates
           let open = false;
           try { open = !!MR.on?.() && (M.open ? !!M.open() : true) && (kalosDone() || !!S.megaRaid?.ignoreLock || !!NS.STORY?.KALOS_PREVIEW); } catch {}
-          out.push({ k: 'megaLegend', base, week: (MR.bosses?.() || [MR.boss?.()]).includes(id), locked: !open });
+          out.push({ k: 'megaLegend', id, base, week: (MR.bosses?.() || [MR.boss?.()]).includes(id), locked: !open });
           // Its shiny is the catch at the end of the raid, once its last tier is won
           const stage = LZm?.chromaOn ? +LZm.chromaStage(id) || 0 : 0;
           if (MR.on?.()) out.push({ k: 'chromaMega', done: stage >= 3, locked: stage < 2 });
@@ -331,6 +336,11 @@
         const stage = +LZm.chromaStage(id) || 0;
         out.push({ k: 'chroma', done: stage >= 3, locked: stage < 2, ...(z.chromaOf != null ? { of: z.chromaOf } : {}) });
       }
+      // Arceus's shiny (v0.6.40), of a type of the edition's second shield: the world boss's ✦ tier, once per edition
+      if (base === 493 && LZm?.get?.(493)?.wb && LZm.chromaFoe && LZm.chromaOn?.()) {
+        const stage = +LZm.chromaStage(493) || 0;
+        out.push({ k: 'chromaWb', got: stage >= 3, locked: stage < 2 });
+      }
       // Zygarde: its zone's condition asks for Cells, which wild battles in Kalos drop once you own Xerneas and Yveltal.
       // As the game counts them: Cells held now (Game.keyHeld, a separated expedition's stash too) and owners held now
       const cells = C.CELLS, conds = z?.cond ? [z.cond, ...(z.cond.list || [])] : [];
@@ -378,9 +388,10 @@
         const where = [h.ch != null ? placeName(h.ch) : '', tr(h.place || '')].filter(Boolean).join(' · ');
         return h.trainer ? t.howMegaTrainer(where, sky(h.when), tr(h.trainer), name(h.mega), stone(), h.shiny, h.sure) : t.howMegaRaid(where, sky(h.when), stone());
       }
-      case 'megaLegend': return t.howMegaLegend(name(h.base), cxPct()) + (h.week ? ` · ${t.howWeek}` : '');
+      case 'megaLegend': return t.howMegaLegend(name(h.base), cxPct(h.id, false), NS.CONFIG.MEGA_RAID?.PITY) + (h.week ? ` · ${t.howWeek}` : '');
       case 'chroma': return h.of != null ? t.howChromaOf(name(h.of)) : t.howChroma;
       case 'chromaMega': return t.howChromaMega;
+      case 'chromaWb': return t.howChromaWb(cxPct(), h.got);
       case 'cells': return t.howCells(h.owns.map(name).join(lang === 'zh' ? '和' : ' and '), h.have, h.need);
       case 'viv': return t.howVivHere(name(665), pctText(h.share), t.vivTiers[h.tier] || '');
       case 'vivAway': return t.howVivAway;

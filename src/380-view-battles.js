@@ -97,7 +97,7 @@
     const t = T(), LZ = NS.LegendZones, ST = NS.STORY, r = btRes[f.key], job = btJob?.key === f.key ? btJob : null;
     // An Elite tier; the ✦ step, the shiny to catch with one Ball on each win at the game's rate; the Legendary Mega
     // Raid's capture step, caught that way too
-    const tierText = (x) => (x === BT_CHROMA ? t.btChroma(cxPct()) : x === BT_MCAP ? t.btMcap(cxPct()) : t.btTier(BT_ROMAN[x - 1] || x));
+    const tierText = (x) => (x === BT_CHROMA ? t.btChroma(cxPct(f.id)) : x === BT_MCAP ? t.btMcap(cxPct(f.id, false)) : t.btTier(BT_ROMAN[x - 1] || x));
     const tier = () => tierText(f.tier);
     // A type as the game's own badge, named on hover; the word when the game gives no badge. Without its data-type, on
     // whose hover the game opens its type chart, there under the panel
@@ -386,19 +386,20 @@
   }
   // Arceus with no fight to work out, as the game's Event page still shows it: caught this edition, the capture over
   // or the shield held, each with when the next edition starts, or the first edition to come once the game shows it;
-  // the capture time left should its capture fight be missing. Caught, with its second shield down, how long its Elite
-  // tiers stay open. Nothing while the game knows of no edition.
+  // the capture time left should its capture fight be missing. Caught (or with every form of it, which counts as much
+  // once the second shield is there), with its second shield down, how long its Elite tiers stay open, until its shiny
+  // is caught too. Nothing while the game knows of no edition.
   function btWbIdleHTML() {
-    const t = T(), WB = NS.WorldBoss, S = NS.Game.S;
+    const t = T(), WB = NS.WorldBoss, LZ = NS.LegendZones, S = NS.Game.S;
     let st, caught = false;
-    try { if (!WB?.open?.()) return ''; st = WB.state(); caught = !!WB.caught(st); } catch { return ''; }
+    try { if (!WB?.open?.()) return ''; st = WB.state(); caught = !!WB.caught(st) || !!(st.phase === 'capture' && st.second && LZ.wbFull?.()); } catch { return ''; }
     if (!st || st.phase === 'soon' || st.phase === 'shield') return '';
     let sub;
     if (st.phase === 'calm') {
       if (!st.next || !(S.wb?.live || S.seen?.[493] || S.dex?.[493])) return '';
       sub = t.btWbSoon(weekdayAt(st.next));
     } else if (st.phase === 'capture' && !caught) sub = t.btWbCap(ugHM(st.captureEnd - gameNow()));
-    else if (st.phase === 'capture' && st.second?.fallAt) sub = t.btWbElite(ugHM(st.captureEnd - gameNow()));
+    else if (st.phase === 'capture' && st.second?.fallAt && LZ.chromaStage?.(493) !== 3) sub = t.btWbElite(ugHM(st.captureEnd - gameNow()));
     else if (!st.next) return '';
     else sub = (caught ? t.btWbCaught : st.phase === 'gone' ? t.btWbGone : t.btWbOver)(weekdayAt(st.next));
     return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${spr(493, 44, 42)}</span><span class="cc-btname"><b>${nameOf(493)}</b><small>${esc(sub)}</small></span></div></div>`;

@@ -51,7 +51,7 @@ ${jack(L7, f.seven, afford)}${jack(LBAR, f.bar, afford)}${jack(f.small ? three(f
     const table = `<table class="cc-btab"><thead><tr><th></th><th>${L7}</th><th>${LBAR}</th><th>${LSM}</th><th>${t.slAffordH}</th><th>${t.slPaysH}</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
     return `<div class="cc-sec"><div class="cc-label"><span class="cc-wallet">${t.slWallet(big(money), big(coins))}</span><span class="cc-meta cc-btab-cost">${t.slTabCost(num(bet))}</span>${helpBtn('slots')}</div><div class="cc-bets">${cards.join('')}</div>${table}</div>`;
   }
-  // The prizes the pachinko gave, by the game's own count (only its prizes add to casino.n.items), the best tier
+  // The prizes the pachinko gave, by the game's own count less the gems the Coin Pusher adds to it, the best tier
   // first; then one grid: the next kept balls, and after a gap the good prizes further on
   function pachiHTML() {
     const t = T(), f = pachiForecast();
@@ -61,7 +61,7 @@ ${jack(L7, f.seven, afford)}${jack(LBAR, f.bar, afford)}${jack(f.small ? three(f
     try { won = NS.Game.S.casino?.n?.items || {}; } catch {}
     const tierOf = new Map(PACHI_BOX.flatMap((tier, i) => tier.map(([k]) => [k, i])));
     const tier = (id) => tierOf.get(id) ?? (/-stone$/.test(id) ? tierOf.get('stone') : /^exp-candy-/.test(id) ? 1 : -1);
-    const haul = Object.entries(won).filter(([id, n]) => id && +n > 0).sort(([a, x], [b, y]) => tier(b) - tier(a) || y - x)
+    const haul = Object.entries(won).filter(([id, n]) => +n > 0 && tier(id) >= 0).sort(([a, x], [b, y]) => tier(b) - tier(a) || y - x)
       .map(([id, n]) => `<span class="cc-ugi" title="${esc(itemName(id))}">${evi(itemSrc(id))}<small>×${num(n)}</small></span>`).join('');
     const cell = (b) => `<span class="cc-cell${b.top ? ' cc-top' : b.stone ? ' cc-stone' : ''}" title="${esc(`${t.pcAt(b.at)} · ${name(b)}`)}">${icon(b)}<small>${b.at}</small></span>`;
     const later = f.top.filter((b) => b.at > f.next.length);

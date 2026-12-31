@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.20
-// @builds       6.16.20 4e68b45bee
+// @version      6.16.21
+// @builds       6.16.21 4e68b45bee
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '4e68b45bee';
-  const VERSION = '6.16.20';
+  const VERSION = '6.16.21';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -534,7 +534,7 @@
       howDrop: (p, c, shiny) => `路线拾获的${shiny ? '异色' : ''}蛋 · ${p}${c ? ` · ${c}` : ''}`, howAfter: (b) => `获得${b}后`, howEggs: (n) => `培育屋孵化 ${n} 个蛋`, howTeam: (n) => `队伍中带着${n}`,
       howTrade: (p, n) => `交换 · ${p} · 以${n}交换`, howCasino: (c, n) => `${c} · ${n} 代币`,
       howLays: (n) => `培育屋：${n}产的蛋`, howFamily: (n) => `培育屋：${n}一族产的蛋`, howHatch: (n, w) => `培育屋孵化${n}的蛋 · 点孵化时培育屋公园${w}`,
-      howHoney: '甜甜蜜树 · 每日更换地点', howDaily: '每日在不同地点出现', howPlate: (p) => `在阿尔宙斯详情页交予${p}`,
+      howHoney: '甜甜蜜树 · 每日更换地点', howDaily: '每日在不同地点出现', howPlate: (p) => `在阿尔宙斯详情页交予${p}（异色的不行）`, howFemale: '有一半是雌性的样子',
       howHoneyIn: (w) => `甜甜蜜树 · 每日更换地点 · ${w}时`,
       howBoss: '世界 Boss · 每周五', howUnique: '特殊个体，仅限活动或赠送', howLater: (p) => `${p} · 章节未解锁`,
       howOnce: '仅一次', howChoice: (n) => `${n} 选 1，仅一次`, howRandom: (n) => `随机 ${n} 种之一，仅一次`, howDone: '已领取或使用，无法再次获得',
@@ -547,12 +547,13 @@
       howMegaSpot: (s, p, team, w) => `${s} · ${p}的物品点 · 队伍中有${team}${w ? `，${w}时` : ''}有时会发现（卡洛斯联盟后）`, howMegaWaiting: (p) => `已发现，在${p}的物品点等你拾取`,
       howMegaRank: (s, n, r) => `${s} · 地下大洞穴：把一只${n}提升到 ${r} 阶（异色的得异色石，卡洛斯联盟后）`,
       howMegaTower: (s, a, b, n) => `${s} · 对战塔：最高纪录到第 ${a} 层，第 ${b} 层得异色石${n ? ` · 目前第 ${n} 层` : ''}（卡洛斯联盟后）`,
-      howMegaNurse: (s, n, k, a, b) => `${s} · 培育屋：${n}留在培育屋时孵化 ${k} 个蛋；拿到前，培育屋里有百变怪以外的亲代时，它不下自己的蛋（异色${n}另计）· ${a}/${k} · 异色 ${b}/${k}（卡洛斯联盟后）`,
+      howMegaNurse: (s, n, k, a, b) => `${s} · 培育屋：${n}留在培育屋时孵化 ${k} 个蛋；拿到前，只要培育屋里还住着别的宝可梦（支援位不算），它就不下自己的蛋（异色${n}另计）· ${a}/${k} · 异色 ${b}/${k}（卡洛斯联盟后）`,
       howMegaHatch: (s, n) => `${s} · 培育屋：孵化一只${n}的蛋（异色的得异色石，卡洛斯联盟后）`,
       howMegaPush: (s, n, k) => `${s} · 游戏城推币机：每投 ${k} 枚，顶上中间掉下一块，推进得分格就拿到（先给还没有的，都没有时 10% 是异色）· 已投 ${n}/${k}（卡洛斯联盟后）`,
-      howMegaLegend: (n, p) => `传说超级团体战 · 卡洛斯联盟后每周二 · 拥有${n}时先打捕获阶：每打赢一次有 ${p}% 的几率抓到，没抓到要再打；抓到后才开放精英 I 到 V`, howWeek: '本周就是它',
+      howMegaLegend: (n, p, up) => `传说超级团体战 · 卡洛斯联盟后每周二 · 拥有${n}时先打捕获阶：每打赢一次有 ${p}% 的几率抓到，没抓到要再打；抓到后才开放精英 I 到 V${up ? ` · ${up.FROM} 次没抓到之后，每次再加 ${+(100 * up.STEP).toFixed(2)}%` : ''}`, howWeek: '本周登场',
       howChroma: '异色：精英 V 之后的 ✦ 阶，每赢一次扔 1 球捕获（每球 1%，仅一次）', howChromaMega: '异色：打完传说超级团体战的最后一阶后捕获（仅一次）',
       howChromaOf: (n) => `异色：抓到异色${n}和这个形态后，在它的团体战中捕获（每球 1%，仅一次）`,
+      howChromaWb: (p, got) => `异色：抓到这一期的阿尔宙斯、第二层护盾也被打破后，打完精英 V，在 ✦ 阶每赢一次扔 1 球捕获（每球 ${p}%，每期一次），属性是这一期第二层护盾的属性${got ? ' · 这一期已抓到' : ''}`,
       howCells: (a, n, k) => `收集基格尔德细胞：拥有${a}后，在卡洛斯打倒野生宝可梦有时掉落 · ${n}/${k}`,
       howVivHere: (n, p, tier) => `你所在地区的花纹 · 野生遇到或由${n}进化时，${p} 抽到这种（${tier}）`, howVivAway: '其他地区的花纹 · 只能交换获得', vivTiers: ['常见', '少见', '稀有'],
       howVivLocal: (n, list) => `你所在地区的花纹，野生遇到或由${n}进化时：${list}`, vivShare: (l, p) => `${l.join('、')} ${l.length > 1 ? '各 ' : ''}${p}`, vivBase: '花园花纹',
@@ -788,7 +789,7 @@
         try: '自己配一支队打这一场：换人、改等阶和口味，看胜率和时间变多少。全在存档副本上算，存档不会改；升阶按练回 Lv.100 算，口味按喂满算。每只下面写着它的伤害占全队多少、攻击命中多少。\n「找最值得练的」：胜率不到 80% 时，从整个 PC 里找练得最少、又能到 80% 的队伍：先把全部宝可梦当成练满（等阶、等级、推荐口味），找出最强的一队，再换上练好的、少升几阶、少喂口味，只要胜率还保得住。到了 80%，就找单独练哪一只提升最大：同样从整个 PC 里挑，练满后换进队里试，写明换下谁，只列提升明显的。需要的宝石和方块都写在下面，低一级的宝石能合成多少也写上。\n「只用手上的材料」：只找现有的宝石和方块够用的练法，能合成的宝石也算。\n不想练哪只，就点它右边的 ×：它照现在的样子算，重新找别的，每一场都这样。名字列在按钮下面，点一下就算回来。',
         route: '每格是一步，下面是步数。金框是目标，绿线是重玩点，星星是野生异色那一场，白框是当前这一步。',
         mons: '点一下设为目标，再点取消；绿点是还没抓到，变淡是已经有了。自动按目标重玩时，走过最后一个目标就重玩本章。',
-        drops: '从开始挂这一章（或清零）起拿到的，按游戏自己的计数。商店买的道具和喂糖得到的经验不算；地下的收获不算在这里（在别的设备上领取的分不出来），看「地下」页的挖矿记录。',
+        drops: '从开始挂这一章（或清零）起拿到的，按游戏自己的计数。商店买的道具和喂糖得到的经验不算；培育屋支援位上的宝可梦带来的也不算；地下的收获不算在这里（在别的设备上领取的分不出来），看「地下」页的挖矿记录。',
         auto: '重玩本章：满足所选条件后重开本章，重玩前多走的步数在设置里调。\n追捕队列：按队列顺序跨章节去抓宝可梦、拿超级石。',
         queue: '从上往下追，拖把手调整顺序，「排序」按地点重排。抓到一只，那一项就完成了。对战页「传说」的每一行和「精英 ✦」那一行也能加入：传说等它的区域开放就进去抓；精英 ✦ 换上胜率最高的队伍反复打，直到抓到异色。',
         berries: '按目标稀有度吃果子：队列追捕时，吃最能让目标出现的那颗。\n保持生效：点亮的果子快用完时再吃一颗。\n剩余时间至少保持：填了小时数，就一直补到不低于它，离线时也照样生效。游戏最多叠到 8 小时，所以最多填 7。',
@@ -943,7 +944,7 @@
       howDrop: (p, c, shiny) => `${shiny ? 'Shiny egg' : 'Egg'} found on a route · ${p}${c ? ` · ${c}` : ''}`, howAfter: (b) => `after ${b}`, howEggs: (n) => `hatch ${n} eggs at the daycare`, howTeam: (n) => `with ${n} in your team`,
       howTrade: (p, n) => `Trade · ${p} · for your ${n}`, howCasino: (c, n) => `${c} · ${n} coins`,
       howLays: (n) => `Daycare: an egg laid by ${n}`, howFamily: (n) => `Daycare: ${n} family egg`, howHatch: (n, w) => `Hatch a ${n} egg at the daycare · ${w} at the Day-Care Park when you tap to hatch`,
-      howHoney: 'Honey trees · a different place each day', howDaily: 'Appears in a different place each day', howPlate: (p) => `Give an Arceus the ${p} · from its page`,
+      howHoney: 'Honey trees · a different place each day', howDaily: 'Appears in a different place each day', howPlate: (p) => `Give an Arceus the ${p} · from its page, not a shiny one`, howFemale: 'half of them are female',
       howHoneyIn: (w) => `Honey trees · a different place each day · in ${w}`,
       howBoss: 'World boss · every Friday', howUnique: 'Unique Pokémon from events or gifts only', howLater: (p) => `${p} · chapter not unlocked yet`,
       howOnce: 'Once only', howChoice: (n) => `Choose one of ${n}, once only`, howRandom: (n) => `One of ${n} at random, once only`, howDone: 'Already claimed or used; no repeat from this source',
@@ -956,12 +957,13 @@
       howMegaSpot: (s, p, team, w) => `${s} · item spot of ${p} · sometimes found with ${team} in your team${w ? `, ${w} only` : ''} (after the Kalos League)`, howMegaWaiting: (p) => `found; waiting at the item spot of ${p}`,
       howMegaRank: (s, n, r) => `${s} · Underground: raise a ${n} to rank ${r} (a shiny one gives the shiny stone; after the Kalos League)`,
       howMegaTower: (s, a, b, n) => `${s} · Battle Tower: reach floor ${a}, floor ${b} for the shiny one${n ? ` · best so far: floor ${n}` : ''} (after the Kalos League)`,
-      howMegaNurse: (s, n, k, a, b) => `${s} · Daycare: hatch ${k} eggs while a ${n} stays there; until then it lays none of its own while a parent other than a Ditto is there (a shiny one counts apart) · ${a}/${k} · shiny ${b}/${k} (after the Kalos League)`,
+      howMegaNurse: (s, n, k, a, b) => `${s} · Daycare: hatch ${k} eggs while a ${n} stays there; until then it lays none of its own while any other Pokémon lives there, supports aside (a shiny one counts apart) · ${a}/${k} · shiny ${b}/${k} (after the Kalos League)`,
       howMegaHatch: (s, n) => `${s} · Daycare: hatch a ${n} egg (a shiny one gives the shiny stone; after the Kalos League)`,
       howMegaPush: (s, n, k) => `${s} · Coin Pusher: every ${k} medals, one falls from the top middle slot; push it into a scoring bin (the one you lack first; with neither, 10% shiny) · ${n}/${k} dropped (after the Kalos League)`,
-      howMegaLegend: (n, p) => `Legendary Mega Raid · Tuesdays after the Kalos League · while owning ${n}, its first step is the capture: each win has a ${p}% chance to catch it, and it is fought again on a miss; Elites I to V open once it is caught`, howWeek: 'this week’s boss',
+      howMegaLegend: (n, p, up) => `Legendary Mega Raid · Tuesdays after the Kalos League · while owning ${n}, its first step is the capture: each win has a ${p}% chance to catch it, and it is fought again on a miss; Elites I to V open once it is caught${up ? ` · after ${up.FROM} misses, each further try adds ${+(100 * up.STEP).toFixed(2)}%` : ''}`, howWeek: 'up this week',
       howChroma: 'Shiny: the ✦ tier after Elite V, a Ball thrown on each win (1% per Ball, once)', howChromaMega: 'Shiny: caught at the end of its Legendary Mega Raid, after the last tier (once)',
       howChromaOf: (n) => `Shiny: once the shiny ${n} and this form are caught, catch it in its raid (1% per Ball, once)`,
+      howChromaWb: (p, got) => `Shiny: once you have caught this edition’s Arceus and its second shield has fallen too, the ✦ tier after Elite V, a Ball thrown on each win (${p}% per Ball, once per edition), of a type of that second shield${got ? ' · caught in this edition' : ''}`,
       howCells: (a, n, k) => `Zygarde Cells: once you own ${a}, a wild Pokémon beaten in Kalos sometimes leaves one · ${n}/${k}`,
       howVivHere: (n, p, tier) => `Pattern of your part of the world · drawn for ${p} of those met wild or evolved from ${n} (${tier})`, howVivAway: 'Pattern of another part of the world · by trade only', vivTiers: ['Common', 'Uncommon', 'Rare'],
       howVivLocal: (n, list) => `Patterns of your part of the world, met wild or evolved from ${n}: ${list}`, vivShare: (l, p) => `${l.join(', ')} ${p}${l.length > 1 ? ' each' : ''}`, vivBase: 'Meadow Pattern',
@@ -1197,7 +1199,7 @@
         try: 'Put together your own team for this fight: swap Pokémon, change ranks and tastes, and see what the chance and the time come to. All on a copy of your save, which stays as it is; a rank up counts as levelled back to 100, a taste as fed to the full. Under each Pokémon: its share of the team’s damage, and how many of its attacks hit.\nFind what to train: under 80%, it looks through your whole PC for the team that gets there with the least training. It takes every Pokémon as fully trained (rank, level, best taste), finds the strongest team, then puts in ones trained already and leaves out ranks and tastes for as long as the chance holds. From 80% on, it looks for the one Pokémon whose training helps the most: out of the whole PC too, each fully trained and put in the team, with whom it takes the place of; only those that clearly help are listed. The gems and Pokéblocks each takes are shown, with how many gems you can fuse from the tier below.\nStock only: it finds only training that the gems you hold, fused ones too, and your Pokéblocks are enough for.\nPress × on one you would rather not train: it counts as it is now, in every fight, and what to train is found again. It is listed under the button; press it there to train it again.',
         route: 'Each cell is a step, numbered below. A gold frame is a target, the green line is the replay point, the star is the wild shiny battle and the white frame is where you are.',
         mons: 'Click to target a Pokémon, again to drop it; a green dot is not caught yet, faded means you have it. Replaying on targets, the chapter replays after the last one.',
-        drops: 'What you’ve gained since this chapter started here (or since Reset), by the game’s own counters. Shop items and EXP from candies don’t count, nor what the Underground brings, unless collected on another device: see the Mining record (Mining tab).',
+        drops: 'What you’ve gained since this chapter started here (or since Reset), by the game’s own counters. Shop items and EXP from candies don’t count, nor what the daycare’s supports bring, nor what the Underground brings, unless collected on another device: see the Mining record (Mining tab).',
         auto: 'Replay chapter restarts this chapter once the chosen condition is met; set the extra steps before a replay in Settings.\nHunt queue works through the queue in order across chapters, Pokémon and Mega Stones alike.',
         queue: 'Hunted top to bottom; drag a handle to reorder, or Sort by place. Once one is caught, its entry is done. A Legends row or an Elite ✦ row on Battles can be queued too: a legend is hunted once its zone opens; at Elite ✦ the queue puts in the best team and fights until the shiny is caught.',
         berries: 'Rarity berry: while the queue hunts, eats the berry that brings its target most often.\nKeep on: lit berries get another before they run out.\nKeep at least: with a number of hours set, they are topped up to have that much left, which goes on while you are away. The game stacks 8 hours at most, so 7 is the most to set.',
@@ -2305,13 +2307,15 @@
   function laterIndex() {
     const from = (ADV().unlocked | 0) + 1, stamp = from + '|' + Math.floor(gameNow() / HOUR);
     if (laterCache.stamp === stamp) return laterCache.map;
-    const map = new Map(), CH = NS.STORY.CHAPTERS, add = (id, ch, s) => { if (!map.has(id)) map.set(id, { k: 'later', ch, s }); };
+    const map = new Map(), CH = NS.STORY.CHAPTERS, add = (id, ch, s) => { if (!map.has(id)) map.set(id, { k: 'later', ch, s }); }, shaken = [];
     for (let ch = from; ch < CH.length; ch++) {
       if (!CH[ch] || CH[ch].league) continue;
       const steps = (CH[ch].steps || []).filter((s) => s.kind === 'route');
       steps.forEach((s, i) => { if (s.wild !== 0) for (const e of stepPool(ch, steps, i)) add(e.id, ch, s); });
       for (const s of CH[ch].steps || []) if (s.kind === 'static' && !s.spirit && !s.shiny && !s.nocatch && Number.isInteger(s.id) && s.id > 0) add(s.id, ch, s);
+      for (const s of steps) { const kind = phenomKind(s, ch); if (kind) for (const id of phenomSpecies(kind).keys()) shaken.push([id, ch, s]); }
     }
+    for (const x of shaken) add(...x);
     laterCache = { stamp, map };
     return map;
   }
@@ -2329,10 +2333,10 @@
     const family = NS.Game.DEX?.[id]?.baby ? NS.EVOLUTIONS?.[id]?.[0]?.to : null;
     if (family) list.push({ k: 'family', from: family });
     if ((NS.POKEDEX || []).find((m) => m.id === id)?.unique && !(C.PENSION?.ONE_ONLY || []).includes(id)) list.push({ k: 'unique' });
-    const link = vivOf(id) ? null : evoLink(id);
+    const own = vivOf(id) ? null : evoLink(id), link = own || (form?.female ? evoLink(base) : null);
     if (link) {
       const time = C.TIME_EVOLUTIONS?.[id], skies = (link.weather || []).map((k) => cond(k).name).join(' / ');
-      const detail = [time && cond(time).name, skies, C.FLIP_EVOLUTIONS?.[id] && T().howFlip].filter(Boolean).join(' · ');
+      const detail = [time && cond(time).name, skies, C.FLIP_EVOLUTIONS?.[id] && T().howFlip, !own && T().howFemale].filter(Boolean).join(' · ');
       list.push({ k: 'evolve', from: link.from, ...(detail ? { detail } : {}) });
     }
     list.push(...kalosHow(id, base));
@@ -2353,7 +2357,7 @@
         if (MR?.BOSSES?.includes(id)) {
           let open = false;
           try { open = !!MR.on?.() && (M.open ? !!M.open() : true) && (kalosDone() || !!S.megaRaid?.ignoreLock || !!NS.STORY?.KALOS_PREVIEW); } catch {}
-          out.push({ k: 'megaLegend', base, week: (MR.bosses?.() || [MR.boss?.()]).includes(id), locked: !open });
+          out.push({ k: 'megaLegend', id, base, week: (MR.bosses?.() || [MR.boss?.()]).includes(id), locked: !open });
           const stage = LZm?.chromaOn ? +LZm.chromaStage(id) || 0 : 0;
           if (MR.on?.()) out.push({ k: 'chromaMega', done: stage >= 3, locked: stage < 2 });
         }
@@ -2418,6 +2422,10 @@
         const stage = +LZm.chromaStage(id) || 0;
         out.push({ k: 'chroma', done: stage >= 3, locked: stage < 2, ...(z.chromaOf != null ? { of: z.chromaOf } : {}) });
       }
+      if (base === 493 && LZm?.get?.(493)?.wb && LZm.chromaFoe && LZm.chromaOn?.()) {
+        const stage = +LZm.chromaStage(493) || 0;
+        out.push({ k: 'chromaWb', got: stage >= 3, locked: stage < 2 });
+      }
       const cells = C.CELLS, conds = z?.cond ? [z.cond, ...(z.cond.list || [])] : [];
       if (cells && conds.some((q) => q.item === cells.item)) {
         const have = Math.min(cells.need, +G.keyHeld?.(cells.item) || 0), owns = cells.owns || [];
@@ -2460,9 +2468,10 @@
         const where = [h.ch != null ? placeName(h.ch) : '', tr(h.place || '')].filter(Boolean).join(' · ');
         return h.trainer ? t.howMegaTrainer(where, sky(h.when), tr(h.trainer), name(h.mega), stone(), h.shiny, h.sure) : t.howMegaRaid(where, sky(h.when), stone());
       }
-      case 'megaLegend': return t.howMegaLegend(name(h.base), cxPct()) + (h.week ? ` · ${t.howWeek}` : '');
+      case 'megaLegend': return t.howMegaLegend(name(h.base), cxPct(h.id, false), NS.CONFIG.MEGA_RAID?.PITY) + (h.week ? ` · ${t.howWeek}` : '');
       case 'chroma': return h.of != null ? t.howChromaOf(name(h.of)) : t.howChroma;
       case 'chromaMega': return t.howChromaMega;
+      case 'chromaWb': return t.howChromaWb(cxPct(), h.got);
       case 'cells': return t.howCells(h.owns.map(name).join(lang === 'zh' ? '和' : ' and '), h.have, h.need);
       case 'viv': return t.howVivHere(name(665), pctText(h.share), t.vivTiers[h.tier] || '');
       case 'vivAway': return t.howVivAway;
@@ -3056,7 +3065,22 @@
   function cxStage(id) { try { return +LZ()?.chromaStage(id) || 0; } catch { return 0; } }
   const cxTries = (id) => { try { return +zoneRead(() => LZ().cxOf(id))?.tries || 0; } catch { return 0; } };
   const wonCount = () => { try { return +NS.Game.S.stats?.wins || 0; } catch { return 0; } };
-  const cxPct = () => +(100 * (NS.CONFIG.ELITE?.CHROMA?.CATCH || 0)).toFixed(2);
+  function cxRate(id, shiny = true) {
+    const C = NS.CONFIG, rate = C.ELITE?.CHROMA?.CATCH || 0, up = C.MEGA_RAID?.PITY;
+    let mega = false;
+    try { mega = !!LZ()?.get(id)?.mega; } catch {}
+    if (!mega || !up) return () => rate;
+    const rec = NS.Game.S.elite?.[id], tries = +(shiny ? rec?.cx : rec?.mc)?.tries || 0;
+    return (more = 0) => pityChance(rate, tries + more, up.FROM + 1, up.STEP);
+  }
+  const cxPct = (id, shiny = true) => +(100 * cxRate(id, shiny)()).toFixed(2);
+  function cxBalls(id, shiny = true) {
+    const rate = cxRate(id, shiny);
+    if (rate(Infinity) === rate()) return 1 / rate();
+    let n = 0;
+    for (let k = 0, miss = 1; miss > 1e-6; k++) { n += miss; miss *= 1 - rate(k); }
+    return n;
+  }
   const cxQueued = (id) => queue.some((e) => e.cx && e.id === id);
   function cxFoe(id) { try { const z = LZ().get(id); return (z && zoneRead(() => LZ().eliteFoe(z))) ?? id; } catch { return id; } }
   function cxOpen(id) { try { const z = LZ().get(id); return !!z && (z.chromaOf != null ? cxStage(id) === 2 : !!zoneRead(() => LZ().eliteOpen(z))); } catch { return false; } }
@@ -3612,7 +3636,7 @@
     zoneCount(run);
     if (run.lost < run.most) {
       cancelQueued();
-      status = t.cxIn(name, zoneWhere(run), cxPct(), num(cxTries(id)));
+      status = t.cxIn(name, zoneWhere(run), cxPct(id), num(cxTries(id)));
       return;
     }
     status = t.cxOut(name, run.lost);
@@ -4920,7 +4944,7 @@
     if (left.size && G.pensionUnlocked?.()) {
       const st = eggRead(), lay = new Map(), rates = eggRates();
       for (const m of new Map(eggLayers(G.S, held).map((x) => [`${x.id}|${!!x.shiny}`, x])).values()) { const egg = eggSpeciesOf(st, m.id); if (!lay.has(egg) || (m.shiny && !lay.get(egg).shiny)) lay.set(egg, m); }
-      for (const [egg, m] of lay) for (let p; (p = path(egg, true)).length;) take('egg', egg, p, { from: m.id, shiny: !!m.shiny, odds: m.shiny ? Math.max(rates.parent, rates.base) : rates.base });
+      for (const [egg, m] of lay) for (let p; (p = path(egg, true)).length;) take('egg', egg, p, { from: m.id, shiny: !!m.shiny, odds: (m.shiny ? Math.max(rates.parent, rates.base) : rates.base) * (st?.boost ?? 1) });
     }
     for (const id of [...left].sort((a, b) => lineDepth(a) - lineDepth(b) || a - b)) if (left.has(id)) take('other', id, path(id, true));
     return [...rows.values()].sort((a, b) => SDEX_WAYS.indexOf(a.way) - SDEX_WAYS.indexOf(b.way) || b.gain - a.gain || b.odds - a.odds || a.id - b.id);
@@ -5822,13 +5846,66 @@
       [(S) => -(+S.events?.shards || 0), each((C.EVENT_SHOP || []).filter((e) => e.cost === 'shards'), (e) => +e.price || 0)],
     ];
   };
-  const dropCandies = () => Object.fromEntries([...Object.keys(NS.CONFIG?.EXP_CANDIES || {}), 'rare-candy'].map((k) => [k, heldCount(k)]));
+  const dropCandies = () => Object.fromEntries([...Object.keys(NS.CONFIG?.EXP_CANDIES || {}), 'rare-candy'].map((k) => [k, heldAny(k)]));
   const dropFed = (seen, now, held) => !!seen?.held && Object.entries(held).some(([k, n]) => (seen.held[k] || 0) + (now.items[k] || 0) - (seen.items[k] || 0) > n);
   let dropSeen = null, dropsWas = null;   // dropsWas: the record a reset put aside, for its undo
   const dropsLess = (base, took) => {
     base.earned += took.earned;
     for (const k of ['items', 'megas']) for (const [id, n] of Object.entries(took[k])) base[k][id] = (base[k][id] || 0) + n;
   };
+  let penSeen = null;
+  function penCounts() {
+    const p = NS.Game.S.pension, prep = p?.prep || {}, at = new Map();
+    for (const x of eggArr(p?.mons)) if (x?.sup && x.mon && x.goal > 0) at.set(x.mon.uid, { of: x.of, at: (+x.got || 0) / x.goal });
+    return { tick: +p?.tick || 0, away: +prep.away || 0, found: +prep.found || 0, wishes: +prep.wishes || 0, at };
+  }
+  function penBrought(was, now) {
+    const G = NS.Game, P = eggPension(), mons = eggArr(G.S.pension?.mons), span = Math.min(now.tick - was.tick, (+P.OFFLINE_MS || 0) + was.away);
+    const times = new Map(mons.flatMap((x) => {
+      const a = x?.sup && was.at.get(x.mon?.uid), b = a && now.at.get(x.mon.uid), n = b && a.of === b.of ? Math.round(a.at + span / x.goal - b.at) : 0;
+      return n > 0 ? [[x, n]] : [];
+    }));
+    if (!times.size && now.wishes <= was.wishes) return null;
+    const out = { earned: 0, items: {} }, add = (id, n) => { out.items[id] = (out.items[id] || 0) + n; };
+    G.sandbox({ ...G.S }, () => {
+      let found = was.found;
+      for (const [x, k] of times) {
+        const mon = G.supportKey(x.mon.id) === 'copy' ? G.supportCopy(x) : x.mon, key = mon && G.supportKey(mon.id), rank = mon && G.supportRank(mon);
+        if (key === 'money') out.earned += k * G.supportFor(mon.id, rank) * P.SUPPORTS.money.every / 60;
+        else if (key === 'sweet') add('rare-candy', k);
+        else if (key === 'candy') add(`exp-candy-${P.SUPPORTS.candy.size[rank]}`, k);
+        else if (key === 'seek') add(G.supportAim(mon.id), k);
+        else if (key === 'find') {
+          const ids = Object.keys(P.BERRIES), odds = P.SUPPORTS.find.odds[rank], shiny = G.findShiny(rank);
+          for (let i = 0; i < k && found < now.found; i++) {
+            let roll = G.fixedRoll('find', ++found) * 100;
+            add(roll < shiny ? P.SHINY_BERRY : ids.find((_, j) => (roll -= odds[j]) < 0) || ids[0], 1);
+          }
+        }
+      }
+      const wish = now.wishes > was.wishes && G.penSupports().find((x) => G.supportKey(x.mon.id) === 'wish');
+      if (!wish) return;
+      const gifts = G.wishGifts(G.supportRank(wish.mon));
+      let roll = G.fixedRoll('wish', now.wishes) * gifts.reduce((sum, g) => sum + g.w, 0);
+      const gift = gifts.find((g) => (roll -= g.w) < 0) || gifts[0];
+      if (gift?.key === 'money') out.earned += gift.n;
+      else if (gift && gift.t == null && !['hatch', 'levels', 'egg'].includes(gift.key)) add(gift.key, gift.n);
+    });
+    return out;
+  }
+  function dropsTook(now) {
+    const who = trainerKey(), was = penSeen?.who === who ? penSeen : null, under = part('expedition log', () => ugRecord(now));
+    penSeen = { who, now, ...penCounts() };
+    const pen = was && part('daycare log', () => penBrought(was, penSeen));
+    if (!pen) return under;
+    const took = { earned: under?.earned || 0, items: { ...under?.items }, megas: under?.megas || {} };
+    took.earned += Math.min(Math.round(pen.earned), Math.max(0, now.earned - was.now.earned - took.earned));
+    for (const [id, n] of Object.entries(pen.items)) {
+      const k = Math.min(n, (now.items[id] || 0) - (was.now.items[id] || 0) - (took.items[id] || 0));
+      if (k > 0) took.items[id] = (took.items[id] || 0) + k;
+    }
+    return took;
+  }
   function dropCounts() {
     const S = NS.Game.S, st = S.stats || {}, out = { items: {}, megas: {} };
     for (const k of DROP_COUNTS) out[k] = Math.max(0, Math.floor(+st[k] || 0));
@@ -5850,7 +5927,7 @@
   }
   function trackDrops() {
     const adv = ADV(), S = NS.Game.S, who = trainerKey(), before = JSON.stringify(drops), now = dropCounts();
-    const took = part('expedition log', () => ugRecord(now)), fresh = !drops || drops.who !== who || (!special(adv) && drops.ch !== dropCh(adv.chapter));
+    const took = dropsTook(now), fresh = !drops || drops.who !== who || (!special(adv) && drops.ch !== dropCh(adv.chapter));
     if (took && dropsWas) dropsLess(dropsWas.base, took);
     if (fresh) {
       dropSeen = null;
@@ -7623,7 +7700,7 @@
   const lendable = (reg, gone) => lending(reg, gone).list;
   const BT_LENDS = new Set(['zone', 'elite', 'mraid', 'mch', 'league']);
   function btOffers(f) {
-    if (!BT_LENDS.has(f.kind)) return [];
+    if (!BT_LENDS.has(f.kind) || f.id === 493) return [];
     const held = btHeld(f);
     return lendable(f.reg).filter((m) => !held.includes(m.uid) && btCan(f, m));
   }
@@ -10393,7 +10470,7 @@
     const WB = NS.WorldBoss, C = NS.CONFIG.WORLDBOSS, S = NS.Game.S, list = [];
     if (!WB?.state || !C || !WB.open()) return list;
     const st = WB.state(), s2 = WB.second(), two = s2?.phase === 'shield' ? s2 : null, barred = !!two && !!WB.barred(two);
-    if (st.phase === 'capture' && WB.catchable(st)) {
+    if (st.phase === 'capture' && WB.catchable(st) && !(st.second && NS.LegendZones.wbFull?.())) {
       const z = NS.LegendZones.get(493);
       if (z?.wb) list.push({ kind: 'wbz', key: `wbz:${st.n}`, id: z.id, reg: z.region, foe: zoneFoe(z) ?? z.id, team: `zone:${z.id}`, st, locks: barred });
     }
@@ -10786,7 +10863,7 @@
   function tryWays(f, x) {
     const { top, ranks } = tryTops(f), own = btOwn(x.base), grown = btTrain(own, NS.CONFIG.MAX_LEVEL, [], JSON.parse(JSON.stringify(x.base))), ways = new Map();
     own.forEach((m, i) => {
-      const { mon } = trySlot(m), skip = trySkip.has(mon.id), eds = [{}];
+      const { mon } = trySlot(m), skip = trySkip.has(mon.id) || !!mon.wbt, eds = [{}];
       if (!skip && mon.level < top) eds.push({ full: true });
       for (let r = (mon.rank || 0) + 1; !skip && r <= ranks; r++) eds.push({ rank: r });
       const rec = !skip && tryTastes() && tasteRecOf((eds.length > 1 ? grown[i] : mon).id), taste = rec && { up: [rec.up], dn: rec.dn }, feed = taste && !tryFed(mon, taste), fed = feed && tryCosts({ mon, ed: { taste } }).taste;
@@ -14923,7 +15000,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
       return id < 1e4 && id !== mon.id && base(id) === id && G.tierIndex(id) === tier && open.has(G.regionOfDex(id))
         && !(d.legendary || d.mythical || d.unique || d.mega) && G.questTrade(id, true);
     });
-    const have = new Set([...S.mons, ...(S.pension?.mons || []).map((x) => x.mon), ...G.underMons(), mon].filter((m) => m?.shiny).flatMap((m) => [m.id, base(m.id)]));
+    const have = new Set([...S.mons, ...(S.pension?.mons || []).map((x) => x.mon), ...G.underMons(), ...G.tradingMons(), mon].filter((m) => m?.shiny).flatMap((m) => [m.id, base(m.id)]));
     for (const id of [...have]) {
       for (let p = G.PREVO[id]?.from; p != null; p = G.PREVO[p]?.from) have.add(p);
       for (let kids = G.familyKids(id); kids.length === 1; kids = G.familyKids(kids[0])) have.add(kids[0]);
@@ -15381,9 +15458,10 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
   }
   function castOdds(f, x, span) {
     const C = NS.CONFIG, wins = span / castEvery() / (x.all + 1) * x.wins / x.n;
+    const n = f.kind === 'zone' ? legTries(f.foe) : 0;
+    const ball = f.kind === 'zone' ? (k) => legendBall(n + k) : f.kind === 'raid' ? () => C.RAID.CATCH : f.kind === 'wbz' ? () => C.WORLDBOSS.CATCH : cxRate(f.id, f.tier === BT_CHROMA);
     let miss = 1;
-    if (f.kind === 'zone') for (let k = 0, n = legTries(f.foe); k < wins; k++) miss *= (1 - legendBall(n + k)) ** Math.min(1, wins - k);
-    else miss = (1 - (f.kind === 'raid' ? C.RAID.CATCH : f.kind === 'wbz' ? C.WORLDBOSS.CATCH : C.ELITE.CHROMA.CATCH)) ** wins;
+    for (let k = 0; k < wins; k++) miss *= (1 - ball(k)) ** Math.min(1, wins - k);
     const p = f.kind === 'raid' && wins >= C.RAID.PITY - f.pity ? 100 : 100 * (1 - miss);
     return `<i>${p > 0 && p < 0.5 ? '&lt;1' : Math.min(99, Math.round(p))}%</i>`;
   }
@@ -15572,7 +15650,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
         odds = !z.won && !z.riddle;
       }
       where = dotted(zoneName(zone));
-      how = odds ? t.placeBall(pctText(legendBall(legTries(id))), num(legTries(id))) : star ? t.btChroma(cxPct()) : z.mcap ? t.btMcap(cxPct()) : tier ? tierName(tier) : '';
+      how = odds ? t.placeBall(pctText(legendBall(legTries(id))), num(legTries(id))) : star ? t.btChroma(cxPct(z.id)) : z.mcap ? t.btMcap(cxPct(z.id, false)) : tier ? tierName(tier) : '';
     } else if (l) {
       const last = NS.STORY.chaptersOf(l.reg).filter((ch) => NS.STORY.CHAPTERS[ch]?.league).pop();
       pic = spr(NS.STORY.CHAPTERS[last]?.steps?.find((s) => s.kind === 'gym')?.team?.at(-1)?.[0], 48, 46);
@@ -15802,8 +15880,8 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
     else {
       const mine = here || (!!pick?.cx && pick.id === id), skip = !mine && cxSkipped(id), open = mine || cxOpen(id), next = open ? null : cxNext(id);
       const note = skip ? t.zoneDropsAside(t.raidWhy(skip.why, skip.p, raidMin)) : open ? '' : ` · ${next != null ? t.cxOpens(dayAt(next)) : t.qNotFar(FAR)}`;
-      line = `<small class="cc-wrap${mine ? ' cc-hunt' : open && !skip ? ' cc-ok' : ''}">${partsHTML(`${where} · ${t.btChroma(cxPct())}${note}`, '', mine ? ico('play') : '')}</small>`;
-      tip = mine && !here ? t.qZoneGo(name, where) : t.cxIn(name, where, cxPct(), thrown) + note;
+      line = `<small class="cc-wrap${mine ? ' cc-hunt' : open && !skip ? ' cc-ok' : ''}">${partsHTML(`${where} · ${t.btChroma(cxPct(id))}${note}`, '', mine ? ico('play') : '')}</small>`;
+      tip = mine && !here ? t.qZoneGo(name, where) : t.cxIn(name, where, cxPct(id), thrown) + note;
       if (mine) cls = ' cc-active';
       tally = tallyHTML(t.cxTries, thrown);
     }
@@ -16393,7 +16471,7 @@ ${jack(L7, f.seven, afford)}${jack(LBAR, f.bar, afford)}${jack(f.small ? three(f
     try { won = NS.Game.S.casino?.n?.items || {}; } catch {}
     const tierOf = new Map(PACHI_BOX.flatMap((tier, i) => tier.map(([k]) => [k, i])));
     const tier = (id) => tierOf.get(id) ?? (/-stone$/.test(id) ? tierOf.get('stone') : /^exp-candy-/.test(id) ? 1 : -1);
-    const haul = Object.entries(won).filter(([id, n]) => id && +n > 0).sort(([a, x], [b, y]) => tier(b) - tier(a) || y - x)
+    const haul = Object.entries(won).filter(([id, n]) => +n > 0 && tier(id) >= 0).sort(([a, x], [b, y]) => tier(b) - tier(a) || y - x)
       .map(([id, n]) => `<span class="cc-ugi" title="${esc(itemName(id))}">${evi(itemSrc(id))}<small>×${num(n)}</small></span>`).join('');
     const cell = (b) => `<span class="cc-cell${b.top ? ' cc-top' : b.stone ? ' cc-stone' : ''}" title="${esc(`${t.pcAt(b.at)} · ${name(b)}`)}">${icon(b)}<small>${b.at}</small></span>`;
     const later = f.top.filter((b) => b.at > f.next.length);
@@ -16841,7 +16919,7 @@ ${prizes}`;
   const btBackRow = (team, btn) => btLineHTML(T().btMainWas, '', btTeamHTML(team), btn, true);
   function btRowHTML(f, fights) {
     const t = T(), LZ = NS.LegendZones, ST = NS.STORY, r = btRes[f.key], job = btJob?.key === f.key ? btJob : null;
-    const tierText = (x) => (x === BT_CHROMA ? t.btChroma(cxPct()) : x === BT_MCAP ? t.btMcap(cxPct()) : t.btTier(BT_ROMAN[x - 1] || x));
+    const tierText = (x) => (x === BT_CHROMA ? t.btChroma(cxPct(f.id)) : x === BT_MCAP ? t.btMcap(cxPct(f.id, false)) : t.btTier(BT_ROMAN[x - 1] || x));
     const tier = () => tierText(f.tier);
     const typeOf = (k) => { const n = esc(t.typeNames[k] || k); let b = ''; try { b = (NS.UI.typeBadge(k, true) || '').replace(/ data-type="[^"]*"/, ''); } catch {} return b ? `<span class="cc-bttype" title="${n}">${b}</span>` : n; };
     let icon = null, name = '', sub = '', stay = '', img = '', imgTip = '', badge = '', shiny = false;
@@ -17048,16 +17126,16 @@ ${prizes}`;
     return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp"><img src="assets/ui/shiny-charm.png" alt=""></span><span class="cc-btname"><b>${t.btRaidsIdle(n)}</b><small>${t.btRaidsLoad}</small></span></div></div>`;
   }
   function btWbIdleHTML() {
-    const t = T(), WB = NS.WorldBoss, S = NS.Game.S;
+    const t = T(), WB = NS.WorldBoss, LZ = NS.LegendZones, S = NS.Game.S;
     let st, caught = false;
-    try { if (!WB?.open?.()) return ''; st = WB.state(); caught = !!WB.caught(st); } catch { return ''; }
+    try { if (!WB?.open?.()) return ''; st = WB.state(); caught = !!WB.caught(st) || !!(st.phase === 'capture' && st.second && LZ.wbFull?.()); } catch { return ''; }
     if (!st || st.phase === 'soon' || st.phase === 'shield') return '';
     let sub;
     if (st.phase === 'calm') {
       if (!st.next || !(S.wb?.live || S.seen?.[493] || S.dex?.[493])) return '';
       sub = t.btWbSoon(weekdayAt(st.next));
     } else if (st.phase === 'capture' && !caught) sub = t.btWbCap(ugHM(st.captureEnd - gameNow()));
-    else if (st.phase === 'capture' && st.second?.fallAt) sub = t.btWbElite(ugHM(st.captureEnd - gameNow()));
+    else if (st.phase === 'capture' && st.second?.fallAt && LZ.chromaStage?.(493) !== 3) sub = t.btWbElite(ugHM(st.captureEnd - gameNow()));
     else if (!st.next) return '';
     else sub = (caught ? t.btWbCaught : st.phase === 'gone' ? t.btWbGone : t.btWbOver)(weekdayAt(st.next));
     return `<div class="cc-bt"><div class="cc-bth"><span class="cc-sp">${spr(493, 44, 42)}</span><span class="cc-btname"><b>${nameOf(493)}</b><small>${esc(sub)}</small></span></div></div>`;
@@ -17103,7 +17181,7 @@ ${prizes}`;
   }
 
   const tryNum = (text) => esc(text).replace(/\d(?:[\d.,]*\d)?%?/g, (n) => `<i>${n}</i>`);
-  const tryCatchMs = (r) => (btRunSecs(tryPer(r)) * 1000) / (cxPct() / 100);
+  const tryCatchMs = (f, r) => btRunSecs(tryPer(r)) * 1000 * cxBalls(f.id, f.tier === BT_CHROMA);
   const tryHourly = (r) => Math.round((36000 / btRunSecs(tryPer(r)))) / 10;
   const tryFarPct = (r) => (r.far < 0.9 ? Math.round(100 * r.far) : Math.round(1000 * r.far) / 10);
   const tryCatches = (f) => f.tier === BT_CHROMA || f.tier === BT_MCAP;
@@ -17123,7 +17201,7 @@ ${prizes}`;
     const figs = a && !a.wins && !b?.wins ? [win, [t.tryFar, (r) => `${tryFarPct(r)}%`, (r) => r.far, t.tryFarTip]] : [
       win,
       [t.tryTime, secs, (r) => -(r.wins ? r.steps : Infinity)],
-      ...(tryCatches(f) ? [[t.tryCatch, (r) => (r.wins ? ugHM(tryCatchMs(r)) : '—'), (r) => -tryPer(r), t.tryCatchTip(cxPct())]]
+      ...(tryCatches(f) ? [[t.tryCatch, (r) => (r.wins ? ugHM(tryCatchMs(f, r)) : '—'), (r) => -tryPer(r), t.tryCatchTip(cxPct(f.id, f.tier === BT_CHROMA))]]
         : tryAgain(f) ? [[t.tryHour, (r) => t.tryWins(r.wins ? tryHourly(r) : 0), (r) => -tryPer(r)]] : []),
     ];
     const note = both && a.n === x.nf && !side ? `<em title="${esc(t.btNear)}">${t.tryNear}</em>` : same && a ? `${a.wins}/${a.n}` : '';
@@ -17192,8 +17270,8 @@ ${prizes}`;
     const sig = trySig(x.slots), chance = (r) => Math.round((100 * r.wins) / r.n), hour = (r) => (r.wins ? tryHourly(r) : 0), secs = (r) => Math.round(btRunSecs(r.steps));
     const far = (r, b) => [`+${+(tryFarPct(r) - tryFarPct(b)).toFixed(1)}%`, t.tryFarTo(tryFarPct(r))], less = (r, b) => tryPer(r) < tryPer(b);
     const gain = (r, b) => (!r.wins ? far(r, b)
-      : tryAgain(f) && !b.wins ? [`${t.tryWin} ${chance(r)}%`, tryCatches(f) ? ugHM(tryCatchMs(r)) : t.tryPerHour(hour(r))]
-      : tryCatches(f) && less(r, b) ? [`−${ugHM(tryCatchMs(b) - tryCatchMs(r))}`, ugHM(tryCatchMs(r))]
+      : tryAgain(f) && !b.wins ? [`${t.tryWin} ${chance(r)}%`, tryCatches(f) ? ugHM(tryCatchMs(f, r)) : t.tryPerHour(hour(r))]
+      : tryCatches(f) && less(r, b) ? [`−${ugHM(tryCatchMs(f, b) - tryCatchMs(f, r))}`, ugHM(tryCatchMs(f, r))]
       : tryAgain(f) && less(r, b) ? [`+${t.tryWins(+(hour(r) - hour(b)).toFixed(1))}`, t.tryPerHour(hour(r))]
       : chance(r) > chance(b) ? [`+${chance(r) - chance(b)}%`, `${t.tryWin} ${chance(r)}%`]
       : r.wins < r.n ? far(r, b) : [`−${t.trySecs(secs(b) - secs(r))}`, t.trySecs(secs(r))]);
@@ -17212,7 +17290,7 @@ ${prizes}`;
     if (never) return `<div class="cc-btc">${t.tryPlanNever(pct(far), but, have)}</div>`;
     const on = trySig(x.slots) === trySig(slots), train = slots.filter((s) => Object.keys(s.ed).length), short = tryBill(train);
     const costs = train.map((s) => tryCosts(s)), sum = (of) => costs.reduce((n, c) => n + of(c), 0), gems = sum((c) => c.rank?.need || 0), blocks = sum((c) => (c.taste ? (c.taste.rainbow || 0) + c.taste.fed : 0));
-    const when = tryCatches(f) ? `${t.tryCatch} ${ugHM(tryCatchMs(r))}` : tryAgain(f) ? t.tryPerHour(tryHourly(r)) : '';
+    const when = tryCatches(f) ? `${t.tryCatch} ${ugHM(tryCatchMs(f, r))}` : tryAgain(f) ? t.tryPerHour(tryHourly(r)) : '';
     const row = (s) => {
       const grows = tryGrows(s), cost = tryCostHTML(s);
       return `<li>${trySp(tryMon(s))}<span class="cc-btname"><b>${tryName(s)}</b></span>`

@@ -156,7 +156,7 @@
         odds = !z.won && !z.riddle;
       }
       where = dotted(zoneName(zone));
-      how = odds ? t.placeBall(pctText(legendBall(legTries(id))), num(legTries(id))) : star ? t.btChroma(cxPct()) : z.mcap ? t.btMcap(cxPct()) : tier ? tierName(tier) : '';
+      how = odds ? t.placeBall(pctText(legendBall(legTries(id))), num(legTries(id))) : star ? t.btChroma(cxPct(z.id)) : z.mcap ? t.btMcap(cxPct(z.id, false)) : tier ? tierName(tier) : '';
     } else if (l) {
       const last = NS.STORY.chaptersOf(l.reg).filter((ch) => NS.STORY.CHAPTERS[ch]?.league).pop();
       pic = spr(NS.STORY.CHAPTERS[last]?.steps?.find((s) => s.kind === 'gym')?.team?.at(-1)?.[0], 48, 46);
@@ -423,8 +423,8 @@
     else {
       const mine = here || (!!pick?.cx && pick.id === id), skip = !mine && cxSkipped(id), open = mine || cxOpen(id), next = open ? null : cxNext(id);
       const note = skip ? t.zoneDropsAside(t.raidWhy(skip.why, skip.p, raidMin)) : open ? '' : ` · ${next != null ? t.cxOpens(dayAt(next)) : t.qNotFar(FAR)}`;
-      line = `<small class="cc-wrap${mine ? ' cc-hunt' : open && !skip ? ' cc-ok' : ''}">${partsHTML(`${where} · ${t.btChroma(cxPct())}${note}`, '', mine ? ico('play') : '')}</small>`;
-      tip = mine && !here ? t.qZoneGo(name, where) : t.cxIn(name, where, cxPct(), thrown) + note;
+      line = `<small class="cc-wrap${mine ? ' cc-hunt' : open && !skip ? ' cc-ok' : ''}">${partsHTML(`${where} · ${t.btChroma(cxPct(id))}${note}`, '', mine ? ico('play') : '')}</small>`;
+      tip = mine && !here ? t.qZoneGo(name, where) : t.cxIn(name, where, cxPct(id), thrown) + note;
       if (mine) cls = ' cc-active';
       tally = tallyHTML(t.cxTries, thrown);
     }

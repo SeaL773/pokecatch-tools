@@ -181,7 +181,7 @@
     zoneCount(run);
     if (run.lost < run.most) {
       cancelQueued();
-      status = t.cxIn(name, zoneWhere(run), cxPct(), num(cxTries(id)));
+      status = t.cxIn(name, zoneWhere(run), cxPct(id), num(cxTries(id)));
       return;
     }
     status = t.cxOut(name, run.lost);

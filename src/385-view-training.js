@@ -1,8 +1,8 @@
   // ---- Training tried out, on a fight's card ----
   // A figure with its unit small beside it: the digits in the game's font, the words in the panel's
   const tryNum = (text) => esc(text).replace(/\d(?:[\d.,]*\d)?%?/g, (n) => `<i>${n}</i>`);
-  // The minutes a catch takes on average, at the game's rate of one Ball a win; the wins an hour
-  const tryCatchMs = (r) => (btRunSecs(tryPer(r)) * 1000) / (cxPct() / 100);
+  // The time a catch takes on average, one Ball a win, each at the game's chance for it; the wins an hour
+  const tryCatchMs = (f, r) => btRunSecs(tryPer(r)) * 1000 * cxBalls(f.id, f.tier === BT_CHROMA);
   const tryHourly = (r) => Math.round((36000 / btRunSecs(tryPer(r)))) / 10;
   // How far the runs got, to a tenth of a percent near the end, where little is left to tell by
   const tryFarPct = (r) => (r.far < 0.9 ? Math.round(100 * r.far) : Math.round(1000 * r.far) / 10);
@@ -31,7 +31,7 @@
     const figs = a && !a.wins && !b?.wins ? [win, [t.tryFar, (r) => `${tryFarPct(r)}%`, (r) => r.far, t.tryFarTip]] : [
       win,
       [t.tryTime, secs, (r) => -(r.wins ? r.steps : Infinity)],
-      ...(tryCatches(f) ? [[t.tryCatch, (r) => (r.wins ? ugHM(tryCatchMs(r)) : '—'), (r) => -tryPer(r), t.tryCatchTip(cxPct())]]
+      ...(tryCatches(f) ? [[t.tryCatch, (r) => (r.wins ? ugHM(tryCatchMs(f, r)) : '—'), (r) => -tryPer(r), t.tryCatchTip(cxPct(f.id, f.tier === BT_CHROMA))]]
         : tryAgain(f) ? [[t.tryHour, (r) => t.tryWins(r.wins ? tryHourly(r) : 0), (r) => -tryPer(r)]] : []),
     ];
     // Of the team as it started, the runs won in place of what it had before
@@ -119,8 +119,8 @@
     // What it brings, then what that makes; a team that never won before has no time to save
     const far = (r, b) => [`+${+(tryFarPct(r) - tryFarPct(b)).toFixed(1)}%`, t.tryFarTo(tryFarPct(r))], less = (r, b) => tryPer(r) < tryPer(b);
     const gain = (r, b) => (!r.wins ? far(r, b)
-      : tryAgain(f) && !b.wins ? [`${t.tryWin} ${chance(r)}%`, tryCatches(f) ? ugHM(tryCatchMs(r)) : t.tryPerHour(hour(r))]
-      : tryCatches(f) && less(r, b) ? [`−${ugHM(tryCatchMs(b) - tryCatchMs(r))}`, ugHM(tryCatchMs(r))]
+      : tryAgain(f) && !b.wins ? [`${t.tryWin} ${chance(r)}%`, tryCatches(f) ? ugHM(tryCatchMs(f, r)) : t.tryPerHour(hour(r))]
+      : tryCatches(f) && less(r, b) ? [`−${ugHM(tryCatchMs(f, b) - tryCatchMs(f, r))}`, ugHM(tryCatchMs(f, r))]
       : tryAgain(f) && less(r, b) ? [`+${t.tryWins(+(hour(r) - hour(b)).toFixed(1))}`, t.tryPerHour(hour(r))]
       : chance(r) > chance(b) ? [`+${chance(r) - chance(b)}%`, `${t.tryWin} ${chance(r)}%`]
       : r.wins < r.n ? far(r, b) : [`−${t.trySecs(secs(b) - secs(r))}`, t.trySecs(secs(r))]);
@@ -142,7 +142,7 @@
     if (never) return `<div class="cc-btc">${t.tryPlanNever(pct(far), but, have)}</div>`;
     const on = trySig(x.slots) === trySig(slots), train = slots.filter((s) => Object.keys(s.ed).length), short = tryBill(train);
     const costs = train.map((s) => tryCosts(s)), sum = (of) => costs.reduce((n, c) => n + of(c), 0), gems = sum((c) => c.rank?.need || 0), blocks = sum((c) => (c.taste ? (c.taste.rainbow || 0) + c.taste.fed : 0));
-    const when = tryCatches(f) ? `${t.tryCatch} ${ugHM(tryCatchMs(r))}` : tryAgain(f) ? t.tryPerHour(tryHourly(r)) : '';
+    const when = tryCatches(f) ? `${t.tryCatch} ${ugHM(tryCatchMs(f, r))}` : tryAgain(f) ? t.tryPerHour(tryHourly(r)) : '';
     const row = (s) => {
       const grows = tryGrows(s), cost = tryCostHTML(s);
       return `<li>${trySp(tryMon(s))}<span class="cc-btname"><b>${tryName(s)}</b></span>`

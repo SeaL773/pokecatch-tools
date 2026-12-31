@@ -1207,6 +1207,8 @@ test('Pokédex: every Mega Stone source comes from the game tables and the save 
   g.ns.CONFIG.UNDERGROUND = { MEGA_STONES: { KEYS: ['metagrossite'] } };
   assert.equal(g.of(73761, 'megaUnder')[0].done, false);
   assert.match(g.of(75311, 'megaNurse')[0].text, /531留在培育屋时孵化 100 个蛋.*37\/100 · 异色 4\/100/);
+  // Since v0.6.40 a breeding Ditto beside it keeps it from laying its own eggs too
+  assert.doesNotMatch(g.of(75311, 'megaNurse')[0].text, /百变怪/);
   assert.match(g.of(71151, 'megaHatch')[0].text, /孵化一只115的蛋/);
   // The Coin Pusher's own prize, with the medals dropped toward the next one
   const push = g.of(70651, 'megaPush')[0];
@@ -1224,7 +1226,68 @@ test('Pokédex: every Mega Stone source comes from the game tables and the save 
   // with the rate the game has
   g.ns.CONFIG.ELITE = { ...g.ns.CONFIG.ELITE, CHROMA: { CATCH: 0.01 } };
   assert.match(g.of(71501, 'megaLegend')[0].text, /^传说超级团体战 · 卡洛斯联盟后每周二 · 拥有150时先打捕获阶：每打赢一次有 1% 的几率抓到，没抓到要再打；抓到后才开放精英 I 到 V/);
+  // Since v0.6.40 that rate goes up a Ball once enough have missed, by the capture step's own misses, and a week can
+  // bring several of them, each up that week
+  g.ns.CONFIG.MEGA_RAID = { PITY: { FROM: 250, STEP: 0.001 } };
+  g.run('(x) => { Object.assign(NS, x); Object.assign(NS.MegaRaid, { BOSSES: [71501, 71151], bosses: () => [71501, 71151] }); }')({ LegendZones: { get: (id) => ({ id, mega: id >= 70000 }) } });
+  g.state.elite = { 71501: { cx: { tries: 900 }, mc: { tries: 259 } } };
+  assert.match(g.of(71501, 'megaLegend')[0].text, /每打赢一次有 2% 的几率抓到，.* · 250 次没抓到之后，每次再加 0\.1% · 本周登场$/);
+  assert.match(g.of(71151, 'megaLegend')[0].text, /每打赢一次有 1% 的几率抓到，.* · 本周登场$/);
   assert.deepEqual([...g.touched, ...off.touched], []);
+});
+test("Pokédex: a Legendary Mega Raid's capture is told at the chance the game gives its next Ball, which since v0.6.40 grows with those that missed; Audino's stone waits on any other guest", () => {
+  const g = megaDexGame();
+  g.ns.CONFIG.ELITE = { CHROMA: { CATCH: 0.01 } };
+  // As MegaRaid.odds: a tenth of a percent more for each Ball past the 249th that missed
+  g.ns.CONFIG.MEGA_RAID = { PITY: { FROM: 250, STEP: 0.001 } };
+  g.run('(x) => { Object.assign(NS, x); }')({ LegendZones: { get: (id) => ({ id, mega: true }) } });
+  const said = () => g.of(71501, 'megaLegend')[0].text;
+  assert.match(said(), /每打赢一次有 1% 的几率抓到/);
+  g.state.elite = { 71501: { mc: { tries: 274 } } };
+  assert.match(said(), /每打赢一次有 3\.5% 的几率抓到/);
+  assert.match(g.of(75311, 'megaNurse')[0].text, /只要培育屋里还住着别的宝可梦（支援位不算），它就不下自己的蛋/);
+  g.run('lang = "en"');
+  assert.match(said(), /each win has a 3\.5% chance/);
+  assert.match(g.of(75311, 'megaNurse')[0].text, /while any other Pokémon lives there, supports aside/);
+  assert.deepEqual(g.touched, []);
+});
+test("Pokédex: since v0.6.40 Arceus and its forms have a shiny too, at the world boss's ✦ tier once per edition, and no plate changes a shiny one", () => {
+  const g = dexGame(), LZ = { get: (id) => (id === 493 ? { id, wb: true } : null), chromaOn: () => true, chromaStage: () => LZ.stage, stage: 0 };
+  Object.assign(g.ns.Game.DEX, { 493: {}, 49301: {} });
+  Object.assign(g.ns.FORMS, { baseOf: (id) => (id === 49301 ? 493 : id), LIST: [{ id: 49301, base: 493, plate: 'fire' }] });
+  Object.assign(g.ns.CONFIG, { WORLDBOSS: {}, ELITE: { CHROMA: { CATCH: 0.01 } }, UNDERGROUND: { LOOT: { PLATES: { fire: 'Plaque Flam' } } } });
+  g.run('(lz) => { NS = { ...NS, LegendZones: lz }; }')(LZ);
+  const ways = (id) => JSON.parse(g.run(`JSON.stringify(howOf(${id}).map((h) => [h.k, h.locked, h.done, howText([h])]))`));
+  // A game before it has no such tier
+  assert.deepEqual(ways(493).map(([k]) => k), ['boss']);
+  LZ.chromaFoe = () => 493;
+  assert.deepEqual(ways(493).map((h) => h.slice(0, 3)), [['boss', false, false], ['chromaWb', true, false]]);
+  assert.deepEqual(ways(49301).map(([k]) => k).sort(), ['chromaWb', 'plate']);
+  assert.match(ways(49301).find(([k]) => k === 'plate')[3], /Plaque Flam（异色的不行）$/);
+  LZ.stage = 2;
+  assert.deepEqual(ways(493)[1].slice(0, 3), ['chromaWb', false, false]);
+  assert.match(ways(493)[1][3], /^异色：.*每球 1%，每期一次/); assert.doesNotMatch(ways(493)[1][3], /已抓到|尚未解锁/);
+  // Caught in this edition: the next one gives another, so it is never told as gone for good
+  LZ.stage = 3;
+  assert.equal(ways(493)[1][2], false); assert.match(ways(493)[1][3], / · 这一期已抓到$/);
+  g.run('lang = "en"');
+  assert.match(ways(49301).find(([k]) => k === 'plate')[3], /not a shiny one$/);
+  assert.match(ways(493)[1][3], /^Shiny: .*1% per Ball, once per edition.*caught in this edition$/);
+});
+test('Pokédex: a species only phenomena give has the first chapter ahead with one as its source, and a female form its species is evolved into has that evolution', () => {
+  const g = dexGame(); g.adv.unlocked = 1;
+  Object.assign(g.ns.Game.DEX, { 529: {}, 667: {}, 668: {}, 66801: {} });
+  g.ns.Game.PREVO = { 668: { from: 667, level: 35 } };
+  Object.assign(g.ns.FORMS, { baseOf: (id) => (id === 66801 ? 668 : id), LIST: [{ id: 66801, base: 668, female: true }] });
+  g.ns.STORY.CHAPTERS[2].steps.push({ kind: 'route', name: 'Mine', bg: 'cave', wild: 2, species: [333] });
+  g.ns.CONFIG.PHENOMENA.REGIONS = [g.run('regionOfCh(2)')];
+  const ways = (id) => JSON.parse(g.run(`JSON.stringify(howOf(${id}).map((h) => [h.k, h.ch ?? null, h.s?.name ?? h.from]))`));
+  assert.deepEqual(ways(529), [['later', 2, 'Mine']]);
+  // The one its routes have keeps its route
+  assert.deepEqual(ways(333)[0].slice(0, 2), ['later', 2]);
+  assert.deepEqual(ways(66801), [['evolve', null, 667]]);
+  assert.match(g.run('howText(howOf(66801))'), /有一半是雌性的样子$/);
+  assert.doesNotMatch(g.run('howText(howOf(668))'), /雌性/);
 });
 test('Pokédex: a trainer Mega challenge without weather names the trainer, the shiny boss and its sure shiny stone', () => {
   const g = megaDexGame();
@@ -4354,6 +4417,10 @@ test('Shiny Pokédex: one shiny fills every stage it evolves through, those held
   g.state.mons.push({ uid: 'p', id: 137 }, { uid: 'q', id: 30 });
   Object.assign(g.ns.Game, { pensionUnlocked: () => true, canLay: (m) => m.id !== 137, sandbox: (state, fn) => fn() });
   assert.deepEqual(JSON.parse(g.run('JSON.stringify(shinyDexPlan({ ids: [30, 137] }).map((r) => [r.way, r.id]))')), [['egg', 30], ['other', 137]]);
+  // Since v0.6.40 a shiny Ditto among the daycare's supports makes an egg's shiny more likely
+  const odds = () => g.run('shinyDexPlan({ ids: [30] })[0].odds'), bare = odds();
+  Object.assign(g.ns.Game, { penSupports: () => [], pensionDitto: () => ({ id: 132, shiny: true }), support: (key) => (key === 'eggs' ? 1.25 : null) });
+  assert.equal(odds(), bare * 1.25);
 });
 test('shiny pick: a line the wild rarely gives, or a special form, is worth catching after the Rare ones and before those that Mega Evolve', () => {
   const g = shinyGame({ stored: { 'cc-shinyPicks': '[]' } });
@@ -5266,6 +5333,51 @@ test('drops: items bought in the shop, the Battle Tower or the event shop are no
   h.state.stats = g.state.stats;
   assert.deepEqual(items(h), [['exp-candy-s', 1], ['fire-stone', 1]]);
 });
+test("drops: since v0.6.40 what the daycare's supports and a wish bring is not the chapter's; the same money and berries won meanwhile are", () => {
+  const g = game(), S = g.state, MIN = 60000, ITEMS = { 52: 'money', 316: 'sweet', 582: 'candy', 399: 'seek', 263: 'find', 385: 'wish', 151: 'copy' };
+  g.ns.CONFIG.PENSION = {
+    OFFLINE_MS: 480 * MIN, SHINY_BERRY: 'belue-berry', BERRIES: { 'berry-oran': {}, 'berry-pecha': {}, 'berry-sitrus': {} },
+    SUPPORTS: { money: { every: 15 }, candy: { size: ['m', 'xl'] }, find: { odds: [[62, 28, 10], [58, 30, 12]] } },
+  };
+  // The berries found: 1 a Sitrus, 2 a Belue, 3 an Oran. Wish 1 gives money, wish 2 Sitrus Berries
+  const rolls = { find: [0, 0.95, 0.01, 0.4], wish: [0, 0.1, 0.9] };
+  Object.assign(g.ns.Game, {
+    sandbox: (s, fn) => fn(), supportKey: (id) => ITEMS[id] ?? null, supportRank: (m) => m.rank || 0, supportAim: (id) => (id === 399 ? 'berry-oran' : null), findShiny: (rank) => rank * 2,
+    supportFor: () => 2000, supportCopy: (x) => S.pension.mons.find((y) => y !== x).mon, penSupports: () => S.pension.mons.filter((x) => x.sup),
+    wishGifts: () => [{ key: 'money', n: 150000, w: 50 }, { key: 'berry-sitrus', n: 20, w: 50 }], fixedRoll: (key, n) => rolls[key][n],
+  });
+  const add = (id, n = 1) => { S.stats.itemIn[id] = (S.stats.itemIn[id] || 0) + n; };
+  const sup = (id, goal, of, rank = 0) => ({ mon: { uid: `s${id}`, id, rank }, sup: 1, candy: 0, of, goal: goal * MIN, got: 0 });
+  // Time goes by in the daycare as the game counts it: what each support has got, less a goal each time it gets there
+  const pass = (min, capped = min) => { S.pension.tick += min * MIN; for (const x of S.pension.mons) if (x.goal) x.got = (x.got + capped * MIN) % x.goal; };
+  const gains = () => { g.run('trackDrops()'); const x = g.run('dropGains()'); return [x.earned, Object.fromEntries(Array.from(x.items, (e) => Array.from(e)))]; };
+  S.stats = { battles: 0, earned: 1000, itemIn: { 'berry-oran': 2 } };
+  S.pension = { eggs: [], tick: Date.now(), prep: {}, mons: [{ mon: { uid: 'p', id: 6 }, candy: 0 }, sup(52, 15, 'money'), sup(399, 30, 'berry-oran')] };
+  assert.deepEqual(gains(), [0, {}]);
+  // 40 minutes: 500 ₽ twice and an Oran Berry, as a battle won 70 ₽ and an Oran Berry was picked up
+  pass(40); S.stats.earned += 2 * 500 + 70; add('berry-oran', 2);
+  assert.deepEqual(gains(), [70, { 'berry-oran': 1 }]);
+  // Seven more bring the next ₽ only; nothing is taken out twice
+  pass(7); S.stats.earned += 500;
+  assert.deepEqual(gains(), [70, { 'berry-oran': 1 }]);
+  assert.deepEqual(gains(), [70, { 'berry-oran': 1 }]);
+  // Away for a day: they worked the eight hours the daycare counts
+  pass(1440, 480); S.stats.earned += 32 * 500; add('berry-oran', 16);
+  assert.deepEqual(gains(), [70, { 'berry-oran': 1 }]);
+  // Others in their place: Rare and EXP Candies, the berries found by their rolls, and one that does as its neighbour
+  S.pension.mons = [sup(316, 60, 'sweet'), sup(582, 30, 'candy', 1)]; assert.deepEqual(gains(), [70, { 'berry-oran': 1 }]);
+  pass(60); add('rare-candy'); add('exp-candy-xl', 2);
+  assert.deepEqual(gains(), [70, { 'berry-oran': 1 }]);
+  S.pension.mons = [sup(263, 10, 'find', 1), sup(151, 30, 'find')]; gains();
+  pass(30); S.pension.prep.found = 3; add('berry-sitrus'); add('belue-berry'); add('berry-oran');
+  assert.deepEqual(gains(), [70, { 'berry-oran': 1 }]);
+  // Two wishes granted, as a Sitrus Berry was picked up
+  S.pension.mons = [{ mon: { uid: 'j', id: 385 }, sup: 1 }]; gains();
+  S.pension.prep.wishes = 1; S.stats.earned += 150000;
+  assert.deepEqual(gains(), [70, { 'berry-oran': 1 }]);
+  S.pension.prep.wishes = 2; add('berry-sitrus', 21);
+  assert.deepEqual(gains(), [70, { 'berry-oran': 1, 'berry-sitrus': 1 }]);
+});
 test('drops: Mega Stones count by key, a shiny one apart, from what the game holds and has used', () => {
   const g = game();
   g.state.stats = { battles: 1 };
@@ -5309,6 +5421,26 @@ test('drops: a League counts as one chapter through its rooms and back to the fi
   g.adv.chapter = 3;
   g.run('trackDrops()');
   assert.equal(g.run('dropGains().battles'), 0);
+});
+test('drops: an EXP candy a Daycare support puts in the bag of the side left behind on an expedition is no candy fed: the EXP of that reading counts', () => {
+  const g = game();
+  g.ns.CONFIG.EXP_CANDIES = { 'exp-candy-s': {} };
+  const bags = { kanto: { 'exp-candy-s': 2 }, johto: { 'exp-candy-s': 1 } };
+  let side = 'johto';
+  g.ns.Game.withWallet = (reg, fn) => { const was = side; side = reg; try { return fn(); } finally { side = was; } };
+  g.ns.Game.itemCount = (k) => bags[side][k] || 0;
+  g.ns.Game.xpForNext = () => 100;
+  Object.assign(g.state, { link: { from: 'kanto', to: 'johto', side: 'to' }, stats: { battles: 0, earned: 0, itemIn: {} }, team: ['a'], mons: [{ uid: 'a', id: 4, level: 50, xp: 0 }] });
+  g.run('trackDrops()');
+  bags.kanto['exp-candy-s'] = 3; g.state.stats.itemIn['exp-candy-s'] = 1; g.state.mons[0].xp = 30;
+  g.run('trackDrops()');
+  assert.equal(g.run('dropGains().xp'), 30);
+  // One fed from either bag still stops it
+  bags.kanto['exp-candy-s'] = 2; g.state.mons[0].xp = 80;
+  g.run('trackDrops()');
+  bags.johto['exp-candy-s'] = 0; g.state.mons[0].xp = 95;
+  g.run('trackDrops()');
+  assert.equal(g.run('dropGains().xp'), 30);
 });
 test("drops: EXP counts for the team fighting: a League challenge's team on the road, not the main team", () => {
   const g = game();
@@ -11134,6 +11266,11 @@ test('battles: where yours lose, the best team takes one of those friends can le
   await computeOf(g4, 'zone:145', { home: true });
   assert.deepEqual(lentIn(g4.run('btRes["zone:145"]')), []);
 });
+test('battles: Arceus\'s Elite takes none of those friends can lend, as its page\'s team picker borrows none; the other Elite areas do', () => {
+  const g = lendGame(() => 140, [lentOne(1, 100)]), offered = (f) => Array.from(g.run(`btOffers(${JSON.stringify(f)})`), (m) => m.uid);
+  const elite = (id) => ({ kind: 'elite', id, reg: 'kanto', foe: id, tier: 1, team: `zone:${id}` });
+  assert.deepEqual([offered(elite(145)), offered(elite(493))], [['f:u1:m1'], []]);
+});
 test('battles: a friend\'s Pokémon stays out where yours win every run, or lose no more than luck tells apart', async () => {
   const offers = [lentOne(1, 100)], make = (need) => lendGame(need, offers);
   for (const need of [() => 50, (seed) => (seed === 1003 ? 140 : 50)]) {
@@ -11449,6 +11586,17 @@ test('battles: the week\'s Legendary Mega Raid sits at its capture step until th
   const f = g.run('btFights().find((x) => x.kind === "mraid")');
   assert.deepEqual([f.key, f.tier, f.chroma], ['mraid:71501:2026-12-01:7', 7, 0]);
   assert.match(rowOf(g, '(x) => x.kind === "mraid"'), /本周传说超级团体战 · 捕获 · 每胜 1% 抓到/);
+  // Balls missed there raise the later ones' chance, the ✦ step's own only that step's; a legend zone's ✦ stays as it is
+  Object.assign(g.ns.CONFIG.MEGA_RAID ||= {}, { PITY: { FROM: 250, STEP: 0.001 } });
+  g.state.elite = { 71501: { mc: { tries: 264 }, cx: { tries: 349 } }, 145: { cx: { tries: 900 } } };
+  assert.match(rowOf(g, '(x) => x.kind === "mraid"'), /本周传说超级团体战 · 捕获 · 每胜 2\.5% 抓到/);
+  assert.deepEqual(Array.from(g.run('[cxPct(71501), cxPct(71501, false), cxPct(145), cxBalls(145)]')), [11, 2.5, 1, 100]);
+  // The Balls a catch takes on average from there, each further miss a step more
+  const balls = (tries) => { let n = 0, miss = 1; for (let k = tries; miss > 1e-9; k++) { n += miss; miss *= 1 - Math.min(1, 0.01 + Math.max(0, k - 249) * 0.001); } return n; };
+  assert.ok(Math.abs(g.run('cxBalls(71501, false)') - balls(264)) < 1e-3);
+  g.state.elite = { 71501: { mc: { tries: 0 } } };
+  assert.ok(Math.abs(g.run('cxBalls(71501, false)') - balls(0)) < 1e-3 && balls(0) < 100);
+  delete g.state.elite;
   const res = await battleOf(g, 'mraid');
   assert.deepEqual(Array.from(res.best.uids), ['mewtwo', 'megaA', 'f1', 'f2', 'f3', 'f4']);
   assert.equal(res.best.wins, 60);
@@ -12315,6 +12463,23 @@ test('Arceus: its second shield is its own fight for each type it takes, with it
   second = { ...s2, phase: 'capture', fallAt: Date.now() }; caught = true;
   assert.deepEqual(fights(), []);
 });
+test('Arceus: with every form of it in the box, its second shield takes the place of its capture fight, as on the game\'s page; until that shield is there it can be caught', () => {
+  const g = wbGame({ mons: [] }), H = 3600e3;
+  const st = { phase: 'capture', n: 4, captureEnd: Date.now() + 5 * H, next: Date.now() + 90 * H };
+  const s2 = { two: true, phase: 'shield', n: 4, day: 3, boost: 1, type: 'dragon', bars: 4, barsLeft: 4, shieldEnd: Date.now() + 5 * H };
+  let full = true;
+  Object.assign(g.ns.LegendZones, { get: (id) => (id === 493 ? { id: 493, wb: true, region: 'sinnoh', level: 100 } : undefined), wbFull: () => full });
+  Object.assign(g.ns.WorldBoss, { state: () => st, catchable: () => true, caught: () => false, second: () => (st.second ? s2 : null) });
+  const kinds = () => Array.from(g.run('btFights().filter((x) => x.kind === "wb" || x.kind === "wbz").map((x) => x.kind)'));
+  assert.deepEqual(kinds(), ['wbz']);
+  st.second = { at: Date.now() - H };
+  assert.deepEqual(kinds(), ['wb']);
+  full = false;
+  assert.deepEqual(kinds(), ['wbz', 'wb']);
+  full = true;
+  st.second.fallAt = Date.now() - 1; s2.phase = 'capture';
+  assert.deepEqual(kinds(), []);
+});
 test('Arceus: once its shield is down its capture fight is worked out as the game\'s legend zone of it, with that zone\'s team; the copy plays Arceus as a spirit, so no Ball is thrown; caught, its fight is gone', () => {
   const g = wbGame({ mons: [] });
   const zone = { id: 493, wb: true, region: 'sinnoh', level: 100, zone: 'Salle Originelle', bg: 'mountain', dex: [387, 493] };
@@ -12347,6 +12512,15 @@ test('Arceus: with no fight to work out, the Events page still shows it as the g
   // Its second shield down as well: how long its Elite tiers stay open
   st = { phase: 'capture', n: 4, captureEnd: Date.now() + 3600e3, next, second: { fallAt: Date.now() - 1 } };
   assert.equal(sub(), '两面护盾都已倒下 · 精英还开放 1:00');
+  // The same with every form of it in the box, this edition's not caught; its shiny caught as well, nothing is left
+  caught = false; g.ns.LegendZones.wbFull = () => true;
+  assert.equal(sub(), '两面护盾都已倒下 · 精英还开放 1:00');
+  g.ns.LegendZones.chromaStage = () => 3;
+  assert.match(sub(), new RegExp(`^这一期已抓到 · 下一期 ${when}$`));
+  // Over, it was not caught this edition whatever the box holds
+  st = { phase: 'over', n: 4, captureEnd: Date.now() - 3600e3, next, second: { fallAt: Date.now() - 1 } };
+  assert.match(sub(), new RegExp(`^捕获已结束 · 下一期 ${when}$`));
+  delete g.ns.LegendZones.wbFull; delete g.ns.LegendZones.chromaStage;
   st = { phase: 'over', n: 4, captureEnd: Date.now() - 3600e3, next };
   caught = false;
   assert.match(sub(), new RegExp(`^捕获已结束 · 下一期 ${when}$`));
@@ -12684,7 +12858,7 @@ test('trades: a mystery shiny is one of the rarity of yours, from the open regio
   Object.assign(G, {
     DEX: { ...Object.fromEntries([101, 102, 103, 104, 105, 106, 107, 110, 111, 112, 120, 121, 201, 10201].map((id) => [id, {}])), 113: { legendary: true }, 114: { mythical: true }, 115: { unique: true }, 116: { mega: true } },
     PREVO: { 104: { from: 103 }, 106: { from: 105 }, 111: { from: 110 }, 112: { from: 110 } }, familyKids: (id) => kids[id] || [],
-    tierIndex: tradeTier, questTrade: (id, shiny) => !(id === 121 && shiny), underMons: () => [{ id: 105, shiny: true }], regionOfDex: (id) => (id >= 120 && id < 121 ? 'later' : 'kanto'),
+    tierIndex: tradeTier, questTrade: (id, shiny) => !(id === 121 && shiny), underMons: () => [{ id: 105, shiny: true }], tradingMons: () => [], regionOfDex: (id) => (id >= 120 && id < 121 ? 'later' : 'kanto'),
   });
   g.ns.FORMS.baseOf = (id) => (id >= 10000 ? Math.floor(id / 100) : id);
   g.ns.STORY.REGIONS = [{ key: 'kanto', dex: [1, 119], open: true }, { key: 'later', dex: [120, 120] }];
@@ -12693,6 +12867,10 @@ test('trades: a mystery shiny is one of the rarity of yours, from the open regio
   // Shiny 104 at the daycare takes 103 out, 105 in the Underground 106; a plain 107 takes nothing out
   g.state.mons = [{ id: 107 }];
   assert.deepEqual(pool(), [102, 107, 110, 111, 112]);
+  // Nor does one in a trade or on the market leave its species lacked (v0.6.40)
+  G.tradingMons = () => [{ id: 102, shiny: true }, { id: 107 }];
+  assert.deepEqual(pool(), [107, 110, 111, 112]);
+  G.tradingMons = () => [];
   // One that evolves into either of two takes neither out; a form's shiny counts for its species
   g.state.mons = [{ id: 110, shiny: true }, { id: 10201, shiny: true }];
   assert.deepEqual(pool(), [107, 111, 112]);
@@ -12995,6 +13173,20 @@ test('battles: one of yours goes in before one a friend lends that does no bette
   const res = await battleOf(g, 'zone');
   assert.deepEqual([res.now.wins, res.best.wins], [60, 60]);
   assert.deepEqual([res.best.uids.includes('own'), res.best.uids.includes(lent.uid)], [true, false]);
+});
+test('training: a shiny Arceus whose type is still to be chosen is left as it is, as the game ranks it up only once it has one', async () => {
+  const strong = (m) => m.power * (1 + (m.rank || 0) / 5);
+  const ranks = async (type) => {
+    const mons = [1, 2, 3, 4, 5].map((id) => ({ uid: `ready${id}`, id, power: 130, rank: 5, level: 100 })).concat({ uid: 'mine', id: 6, power: 110, rank: 3, level: 100 }, { uid: 'arc', id: 493, shiny: true, power: 125, level: 100, ...type });
+    const g = battleGame({ mons, need: () => 1530, strong, globals: { setInterval: () => 0, clearInterval: () => {} }, mods: () => ({ Underground: { unlocked: () => true, rankKeys: () => ['normal:4'] } }) });
+    g.ns.CONFIG.UNDERGROUND = { RANK_STAT: 1.15, RANK_MAX: 5, GEM_PRICE: [100, 170, 340, 1000, 5000] };
+    g.ns.Game.beingOf = (m) => m.id;
+    await computeOf(g, 'zone:145');
+    g.run("tryToggle('zone:145')");
+    await searched(g);
+    return JSON.parse(g.run("JSON.stringify((tryWays(tryFight('zone:145'), btTry).get('arc') || []).map((s) => s.ed.rank || 0))"));
+  };
+  assert.deepEqual([await ranks({ wbt: ['fire', 'water'] }), await ranks({})], [[0], [0, 1, 2, 3, 4, 5]]);
 });
 test('training: one caught since the editor was opened is found too, with what was changed on the team kept', async () => {
   // Six at rank V win nothing, with the one caught later in for one of them every run
@@ -13428,6 +13620,14 @@ test("battles: a ✦'s card says how likely 8 hours away bring the catch with ea
   g.ns.MegaRaid.weekEnds = () => shut * MIN;
   assert.deepEqual(row(sure, cap), [see, `离线到 ${shut} 关门抓到的机会：53%`, how]);
   assert.deepEqual(row(sure, { ...cap, id: 10080, ahead: true }), [null, odds]);
+  // Each Ball there at its own chance, up once enough have missed: 75.6 from the 251st, and from the 1st as before
+  g.ns.CONFIG.MEGA_RAID = { PITY: { FROM: 250, STEP: 0.001 } };
+  g.ns.LegendZones.get = (id) => ({ id, mega: id === 10079 });
+  let miss = 1;
+  for (let k = 0; k < 75.6; k++) miss *= (1 - (0.011 + k * 0.001)) ** Math.min(1, 75.6 - k);
+  const caps = (tries) => { g.state.elite = { 10079: { mc: { tries }, cx: { tries: 999 } } }; return row(sure, cap)[1].match(/(\d+)%/)[1]; };
+  assert.deepEqual([caps(0), caps(250)], ['53', String(Math.round(100 * (1 - miss)))]);
+  delete g.state.elite;
   g.ns.MegaRaid.capDone = () => true;
   assert.equal(row(sure, cap), '');
   g.adv.zone = { id: 145, foe: 145, elite: 5 };
@@ -13679,6 +13879,13 @@ test('chapter tab: in a zone, a raid, a league or the Tower it names who is foug
   g.run("btRes['elite:144:2'] = { now: { wins: 110, n: 500 } }");
   const elite = at({ zone: { id: 144, foe: 144, elite: 2 } });
   assert.ok(elite.includes(t("btTier('II')")) && elite.includes(t('placeWins(22)')) && elite.includes('data-gofight="elite unova elite:144:2"'));
+  // A Legendary Mega Raid's Ball, by those missed at that step
+  Object.assign(g.ns.CONFIG, { ELITE: { CHROMA: { CATCH: 0.01 } }, MEGA_RAID: { PITY: { FROM: 250, STEP: 0.001 } } });
+  g.ns.LegendZones.get = (id) => ({ id, zone: 'Cave', region: 'unova', mega: id === 71501 });
+  g.state.elite = { 71501: { mc: { tries: 254 }, cx: { tries: 269 } }, 144: { cx: { tries: 900 } } };
+  assert.ok(at({ zone: { id: 71501, foe: 71501, elite: 1, mcap: true } }).includes(t('btMcap(1.5)')));
+  assert.ok(at({ zone: { id: 71501, foe: 71501, elite: 5, chroma: 2 } }).includes(t('btChroma(3)')));
+  assert.ok(at({ zone: { id: 144, foe: 144, elite: 5, chroma: 2 } }).includes(t('btChroma(1)')));
   const star = at({ zone: { id: 144, foe: 144, elite: 5, chroma: 2 } });
   assert.ok(star.includes('data-spr="144s"') && star.includes('data-gofight="elite unova elite:144:c2"'));
   assert.match(at({ zone: { id: 9, foe: 445, mch: 'garchompite' } }), /data-gofight="mega unova "/);

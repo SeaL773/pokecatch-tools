@@ -180,7 +180,7 @@
   }
   // The species a mystery shiny traded for this one can be (Screens.trade's Xe), in its order: those of its rarity in the
   // open regions that trade as a shiny, but its own; of them the ones no shiny of yours is, comes from or can only evolve
-  // into, if any
+  // into, if any: since v0.6.40 one in a trade or on the market still counts as yours
   function mystPool(mon) {
     const G = NS.Game, S = G.S, base = (id) => NS.FORMS?.baseOf?.(id) ?? id, tier = G.tierIndex(mon.id);
     const open = new Set(NS.STORY.REGIONS.filter((r) => r.open && r.dex).map((r) => G.regionOfDex(r.dex[0])));
@@ -189,7 +189,7 @@
       return id < 1e4 && id !== mon.id && base(id) === id && G.tierIndex(id) === tier && open.has(G.regionOfDex(id))
         && !(d.legendary || d.mythical || d.unique || d.mega) && G.questTrade(id, true);
     });
-    const have = new Set([...S.mons, ...(S.pension?.mons || []).map((x) => x.mon), ...G.underMons(), mon].filter((m) => m?.shiny).flatMap((m) => [m.id, base(m.id)]));
+    const have = new Set([...S.mons, ...(S.pension?.mons || []).map((x) => x.mon), ...G.underMons(), ...G.tradingMons(), mon].filter((m) => m?.shiny).flatMap((m) => [m.id, base(m.id)]));
     for (const id of [...have]) {
       for (let p = G.PREVO[id]?.from; p != null; p = G.PREVO[p]?.from) have.add(p);
       for (let kids = G.familyKids(id); kids.length === 1; kids = G.familyKids(kids[0])) have.add(kids[0]);

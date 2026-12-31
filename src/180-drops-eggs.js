@@ -7,7 +7,7 @@
   // between, so EXP lost at the level cap does not count, nor EXP over a reading candies were fed in (dropFed). Kept in
   // cc-drops: a reload carries on for the same trainer and chapter. What the Underground brought is no drop of the
   // chapter's: ugRecord tells it at each reading, and the start of each count moves up by as much, so the record needs
-  // nothing more; the mining record shows it.
+  // nothing more; the mining record shows it. Nor is what the daycare's supports brought (penBrought).
   const DROP_COUNTS = ['battles', 'caught', 'hatched', 'earned', 'coinIn'];
   const dropsState = (v) => (v && typeof v === 'object' && typeof v.who === 'string' && Number.isFinite(v.at) && Number.isFinite(v.xp)
     && v.base && typeof v.base === 'object' && v.team && typeof v.team === 'object' ? v : null);
@@ -31,13 +31,73 @@
   // EXP Candies and Rare Candies fed from the bag go to any Pokémon, and the game counts them nowhere: so a reading over
   // which the bag lost one (those come in counted) adds no EXP, and a battle won within the same tick goes uncounted
   // rather than the candies counting. One sold does the same.
-  const dropCandies = () => Object.fromEntries([...Object.keys(NS.CONFIG?.EXP_CANDIES || {}), 'rare-candy'].map((k) => [k, heldCount(k)]));
+  const dropCandies = () => Object.fromEntries([...Object.keys(NS.CONFIG?.EXP_CANDIES || {}), 'rare-candy'].map((k) => [k, heldAny(k)]));
   const dropFed = (seen, now, held) => !!seen?.held && Object.entries(held).some(([k, n]) => (seen.held[k] || 0) + (now.items[k] || 0) - (seen.items[k] || 0) > n);
   let dropSeen = null, dropsWas = null;   // dropsWas: the record a reset put aside, for its undo
   const dropsLess = (base, took) => {
     base.earned += took.earned;
     for (const k of ['items', 'megas']) for (const [id, n] of Object.entries(took[k])) base[k][id] = (base[k][id] || 0) + n;
   };
+  // Since v0.6.40 the daycare's supports bring money, berries and candies, counted by the game as drops are. Each works
+  // toward a goal of its own (goal, got so far, of: what it brings) as the daycare's clock (tick) goes on, so its
+  // progress at two readings tells how often it got there; the berries found and the wishes granted are numbered
+  // (prep.found, prep.wishes), each number with its fixed roll. The geodes and eggs they bring are in none of the counts.
+  let penSeen = null;
+  function penCounts() {
+    const p = NS.Game.S.pension, prep = p?.prep || {}, at = new Map();
+    for (const x of eggArr(p?.mons)) if (x?.sup && x.mon && x.goal > 0) at.set(x.mon.uid, { of: x.of, at: (+x.got || 0) / x.goal });
+    return { tick: +p?.tick || 0, away: +prep.away || 0, found: +prep.found || 0, wishes: +prep.wishes || 0, at };
+  }
+  // What they brought between two readings, as { earned, items }; null for nothing
+  function penBrought(was, now) {
+    const G = NS.Game, P = eggPension(), mons = eggArr(G.S.pension?.mons), span = Math.min(now.tick - was.tick, (+P.OFFLINE_MS || 0) + was.away);
+    const times = new Map(mons.flatMap((x) => {
+      const a = x?.sup && was.at.get(x.mon?.uid), b = a && now.at.get(x.mon.uid), n = b && a.of === b.of ? Math.round(a.at + span / x.goal - b.at) : 0;
+      return n > 0 ? [[x, n]] : [];
+    }));
+    if (!times.size && now.wishes <= was.wishes) return null;
+    const out = { earned: 0, items: {} }, add = (id, n) => { out.items[id] = (out.items[id] || 0) + n; };
+    G.sandbox({ ...G.S }, () => {
+      let found = was.found;
+      for (const [x, k] of times) {
+        const mon = G.supportKey(x.mon.id) === 'copy' ? G.supportCopy(x) : x.mon, key = mon && G.supportKey(mon.id), rank = mon && G.supportRank(mon);
+        if (key === 'money') out.earned += k * G.supportFor(mon.id, rank) * P.SUPPORTS.money.every / 60;
+        else if (key === 'sweet') add('rare-candy', k);
+        else if (key === 'candy') add(`exp-candy-${P.SUPPORTS.candy.size[rank]}`, k);
+        else if (key === 'seek') add(G.supportAim(mon.id), k);
+        else if (key === 'find') {
+          const ids = Object.keys(P.BERRIES), odds = P.SUPPORTS.find.odds[rank], shiny = G.findShiny(rank);
+          for (let i = 0; i < k && found < now.found; i++) {
+            let roll = G.fixedRoll('find', ++found) * 100;
+            add(roll < shiny ? P.SHINY_BERRY : ids.find((_, j) => (roll -= odds[j]) < 0) || ids[0], 1);
+          }
+        }
+      }
+      const wish = now.wishes > was.wishes && G.penSupports().find((x) => G.supportKey(x.mon.id) === 'wish');
+      if (!wish) return;
+      const gifts = G.wishGifts(G.supportRank(wish.mon));
+      let roll = G.fixedRoll('wish', now.wishes) * gifts.reduce((sum, g) => sum + g.w, 0);
+      const gift = gifts.find((g) => (roll -= g.w) < 0) || gifts[0];
+      if (gift?.key === 'money') out.earned += gift.n;
+      else if (gift && gift.t == null && !['hatch', 'levels', 'egg'].includes(gift.key)) add(gift.key, gift.n);
+    });
+    return out;
+  }
+  // What did not come from the chapter since the last reading: the Underground's (ugRecord) and the daycare supports',
+  // of theirs no more than the counts rose by; null for nothing
+  function dropsTook(now) {
+    const who = trainerKey(), was = penSeen?.who === who ? penSeen : null, under = part('expedition log', () => ugRecord(now));
+    penSeen = { who, now, ...penCounts() };
+    const pen = was && part('daycare log', () => penBrought(was, penSeen));
+    if (!pen) return under;
+    const took = { earned: under?.earned || 0, items: { ...under?.items }, megas: under?.megas || {} };
+    took.earned += Math.min(Math.round(pen.earned), Math.max(0, now.earned - was.now.earned - took.earned));
+    for (const [id, n] of Object.entries(pen.items)) {
+      const k = Math.min(n, (now.items[id] || 0) - (was.now.items[id] || 0) - (took.items[id] || 0));
+      if (k > 0) took.items[id] = (took.items[id] || 0) + k;
+    }
+    return took;
+  }
   function dropCounts() {
     const S = NS.Game.S, st = S.stats || {}, out = { items: {}, megas: {} };
     for (const k of DROP_COUNTS) out[k] = Math.max(0, Math.floor(+st[k] || 0));
@@ -61,7 +121,7 @@
   }
   function trackDrops() {
     const adv = ADV(), S = NS.Game.S, who = trainerKey(), before = JSON.stringify(drops), now = dropCounts();
-    const took = part('expedition log', () => ugRecord(now)), fresh = !drops || drops.who !== who || (!special(adv) && drops.ch !== dropCh(adv.chapter));
+    const took = dropsTook(now), fresh = !drops || drops.who !== who || (!special(adv) && drops.ch !== dropCh(adv.chapter));
     if (took && dropsWas) dropsLess(dropsWas.base, took);
     if (fresh) {
       dropSeen = null;
@@ -125,7 +185,8 @@
   }
   // Starts the record over. Returns its undo: the former record, read up to the reset, goes on with the EXP and purchases
   // since added; its other counts come from the game's own counters, which never stopped, less what the Underground
-  // brought meanwhile (dropsWas). Nothing once another chapter or trainer has begun a record of its own.
+  // and the daycare's supports brought meanwhile (dropsWas). Nothing once another chapter or trainer has begun a record
+  // of its own.
   function resetDrops() {
     trackDrops();
     const was = dropsWas = drops;
