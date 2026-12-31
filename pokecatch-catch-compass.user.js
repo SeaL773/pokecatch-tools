@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.33
-// @builds       6.16.33 8d943327fc
+// @version      6.16.34
+// @builds       6.16.34 8d943327fc
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '8d943327fc';
-  const VERSION = '6.16.33';
+  const VERSION = '6.16.34';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -708,7 +708,8 @@
       btLoan: (who, mon, own) => `要借 ${who || '好友'} 的${mon}；只用自己的：${own}`,
       btNoMons: '没有能在这里出战的宝可梦', btFail: '计算失败，再试一次', btNone: '现在没有可以计算的对战',
       btUpdWait: '刷新游戏后才能计算',
-      btBanHead: '禁用招式', btBanWith: '禁用后', btBanKeep: (m) => `只用 ${m}`, btBanKeepSt: (m) => `变化招式只用 ${m}`,
+      btBanHead: '禁用招式', btBanWith: '改后', btBanKeep: (m) => `只用 ${m}`, btBanKeepSt: (m) => `变化招式只用 ${m}`,
+      btBanOff: (m) => `不用 ${m}`, btBanNoSt: '不用变化招式', btBanFree: '解禁攻击招式', btBanFreeSt: '解禁变化招式',
       btBanSet: '应用禁用', btBanUndo: '还原禁用', btBanMine: '已禁用',
       btOpenNow: '开放中', btSealed: '封印未解', btTier: (r) => `精英 ${r}`, btMcap: (p) => `捕获 · 每胜 ${p}% 抓到`, btLeagueName: (r) => `${r}联盟`,
       btChroma: (p) => `精英 ✦ · 每胜 ${p}% 抓到`,
@@ -829,7 +830,7 @@
         ugGeode: '每档晶洞按已开数量决定下一颗宝石。宝石的属性取自已通关地区的图鉴，还没通关时看已开放的地区。培育屋送的晶洞也算在持有量里。金框表示升档，蓝框表示还会掉超级进化石。亮着的是现在就能开的。',
         ugLog: '每次派遣走了哪几层、几点出发、带回多少晶洞，点「+N」看队伍的名字和其他东西；日期下面是这一天的合计。至尊晶洞开出的超级石算在打开的那天。较早的记录只有晶洞。',
         ugPlan: '用照搬游戏代码的模拟（不存档）为每个栏位的下一条通道找出要派的队伍，同一只宝可梦不会派两次。灰色的现在派不出去，鼠标移上去看原因。\n每一次掉什么由编号定好，所以派哪几个栏位、按什么顺序派也一起挑好了：按编号顺序派，并用「应用」设好队伍顺序和出发层，结果才准。\n还会把今天剩下的每一次都排上：一轮派完，等所有栏位都回来再派下一轮，那时每条通道都已知道，重新计算就能挑出最合适的搭配。后面几轮的通道出发时才抽，先各按一条最可能的通道留好队伍，层数按每条通道的机会估算（晶洞按宝石的碎片标价算，不按分解所得算，传说和至尊另加），强队留给能多拿的那一次。\n每队最多带 1 只好友能借的，下面写着好友的名字：还是优先用自己的，能多带回一个晶洞以上才借。点「应用」才会借，派出后它当天不能再借。',
-        battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍；队伍里有向好友借的宝可梦，也算在内。传说区域、精英、超级团体战和精英联盟，自己的赢不满时还会看好友现在能借的 1 只：明显更好才用，点「应用」才会借。团体战还会从好友能借给你的宝可梦里挑最多 4 只，空位由训练家补上；借来的一开打，当天就不能再借。「应用」像在游戏里选队一样换上它，道馆和游荡神兽换的是主队伍，点「还原原来的队伍」就换回来。有了结果后，名字旁的圆箭头是重新计算。胜率上面是赢的局数和模拟的局数，下面是赢一场的用时（按现在的游戏速度；团体战是打倒首领的回合数），胜率一样时选赢得更快的；写着「差不多」的，不比现在的队伍明显更好。「当前」是游戏现在会派上场的队伍，变灰的按规则不能上。一局都赢不了时，还会写出打得最远的一队，点「怎么练」就找练哪几只能赢。天气和昼夜会影响伤害，卡片上写着胜率按哪种算，变了会提示重新计算。传说区域的天气跟着你进去时所在的章节走；没进去时，按点「计算」那一刻所在的章节算。章节的超级团体战只列出还有超级石没拿到的。传说超级团体战在游戏预告下一场后就会列出，按开放时计算；卡片上可以点选要算的阶（捕获、精英 I 到 V、✦），打过的带 ✓。还没抓到的游荡神兽也列在「传说」里：在它现在所在的章节、它带来的天气下，队伍满血时遇到它来算，路上的对战不算在内。传说区域、章节的超级团体战和阿尔宙斯的捕获战要反复打：首领的血量不随上场的数量变，每只宝可梦都要轮流出手，弱的那只只会拖慢，所以推荐的队伍可能不满 6 只。打过的图也一样，挑又稳又快的队伍：全部打通后，「开荒」列出三张适合挂机的图，进入任意一张图后也会列出那张图。传说区域、游荡神兽、精英和超级团体战还会试禁用招式（只留能让对手中毒、灼伤或麻痹的招式），明显更好、另测 120 场仍然更好才列出，胜率按那 120 场算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。对战塔会试让等阶 II 及以下的宝可梦攻击招式只用能让对手中毒或灼伤的，同样的局数平均高 1 层以上才列出；对战塔每一局按开始时的禁用打到底，所以新的一局开始前「应用禁用」，开始后就可以「还原禁用」。追捕队列换队时不设禁用。',
+        battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍；队伍里有向好友借的宝可梦，也算在内。传说区域、精英、超级团体战和精英联盟，自己的赢不满时还会看好友现在能借的 1 只：明显更好才用，点「应用」才会借。团体战还会从好友能借给你的宝可梦里挑最多 4 只，空位由训练家补上；借来的一开打，当天就不能再借。「应用」像在游戏里选队一样换上它，道馆和游荡神兽换的是主队伍，点「还原原来的队伍」就换回来。有了结果后，名字旁的圆箭头是重新计算。胜率上面是赢的局数和模拟的局数，下面是赢一场的用时（按现在的游戏速度；团体战是打倒首领的回合数），胜率一样时选赢得更快的；写着「差不多」的，不比现在的队伍明显更好。「当前」是游戏现在会派上场的队伍，变灰的按规则不能上。一局都赢不了时，还会写出打得最远的一队，点「怎么练」就找练哪几只能赢。天气和昼夜会影响伤害，卡片上写着胜率按哪种算，变了会提示重新计算。传说区域的天气跟着你进去时所在的章节走；没进去时，按点「计算」那一刻所在的章节算。章节的超级团体战只列出还有超级石没拿到的。传说超级团体战在游戏预告下一场后就会列出，按开放时计算；卡片上可以点选要算的阶（捕获、精英 I 到 V、✦），打过的带 ✓。还没抓到的游荡神兽也列在「传说」里：在它现在所在的章节、它带来的天气下，队伍满血时遇到它来算，路上的对战不算在内。传说区域、章节的超级团体战和阿尔宙斯的捕获战要反复打：首领的血量不随上场的数量变，每只宝可梦都要轮流出手，弱的那只只会拖慢，所以推荐的队伍可能不满 6 只。打过的图也一样，挑又稳又快的队伍：全部打通后，「开荒」列出三张适合挂机的图，进入任意一张图后也会列出那张图。传说区域、游荡神兽、精英和超级团体战还会给队里每只试不同的招式：只留能让对手中毒、灼伤、睡着等的，只留最强的一招，不用变化招式，或解开你以前设的禁用；明显更好、另测几百场仍然更好才列出，胜率按另测的算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。对战塔会试让等阶 II 及以下的宝可梦攻击招式只用能让对手中毒或灼伤的，同样的局数平均高 1 层以上才列出；对战塔每一局按开始时的禁用打到底，所以新的一局开始前「应用禁用」，开始后就可以「还原禁用」。追捕队列换队时不设禁用。',
       },
     },
     en: {
@@ -1137,6 +1138,7 @@
       btNoMons: 'No Pokémon can fight here', btFail: 'Could not work it out; try again', btNone: 'No fight to work out right now',
       btUpdWait: 'Reload the game to work it out',
       btBanHead: 'Move bans', btBanWith: 'With', btBanKeep: (m) => `only ${m}`, btBanKeepSt: (m) => `status moves: only ${m}`,
+      btBanOff: (m) => `not ${m}`, btBanNoSt: 'no status moves', btBanFree: 'damaging moves unbanned', btBanFreeSt: 'status moves unbanned',
       btBanSet: 'Apply bans', btBanUndo: 'Put back', btBanMine: 'Banned',
       btOpenNow: 'Open now', btSealed: 'Still sealed', btTier: (r) => `Elite ${r}`, btMcap: (p) => `Capture · ${p}% catch per win`, btLeagueName: (r) => `${r} League`,
       btChroma: (p) => `Elite ✦ · ${p}% catch per win`,
@@ -1257,7 +1259,7 @@
         ugGeode: 'Each tier’s opening count fixes its next gems. Types come from the Pokédex of regions you’ve beaten, or open regions until then. Geodes from the Daycare count too. Gold: a higher tier. Blue: a Mega Stone too. Bright: what you can open now.',
         ugLog: 'The floors each expedition went, when it left and the geodes it brought back (+N shows its team’s names and the rest), with the day’s total under the date. A Mega Stone from a Supreme Geode counts on the day you open it. Older runs only have their geodes.',
         ugPlan: 'Uses a port of the game’s own simulation (nothing saved) to find the team each bay sends to its next tunnel, no Pokémon going twice. Faded ones cannot go now: hover for why.\nWhat a run brings is fixed by its number, so it also picks which bays send and in what order: send in the numbered order, with Apply setting the team order and start floor, for these results.\nIt also plans every run left today, round by round: once a round is sent, wait till every bay is back before sending the next, so every tunnel is known by then and working it out again finds the best match. The later rounds’ tunnels are drawn as the bays leave, so until then each run’s team is set for one of the likeliest, its floors an estimate over every tunnel it may draw (each geode counts by its gem’s price in shards, not what breaking it gives, with extra for legendary and Supreme ones), a strong team waiting for the run it brings the most on.\nA team may take one your friends can lend, the friend’s name under it: your own come first, and it goes only where it brings a geode more. It is borrowed only once you press Apply, and cannot be borrowed again that day once sent.',
-        battle: 'Calc simulates the fight on a copy of your save and finds the best team in your PC, with a friend’s Pokémon the team has borrowed. In a legend zone, Elite, Mega Raid or Elite League your own do not win every time, it also weighs one your friends can lend now: used only where it clearly does better, and borrowed only once you press Apply. For a raid it also picks up to 4 of those your friends can lend, trainers taking the places left; once the raid starts, the borrowed are used up for the day. Apply puts it in as the game’s team picker does; for a gym or a roaming legendary, as your main team, and Put team back undoes that. Once there is a result, the round arrow beside the name works it out again. Above each chance are the runs won and played; under it, the time a win takes (at the game speed set; for a raid, the turns to bring the boss down). Of teams winning as often the faster is picked; About the same marks one not clearly better than the team you have. Now is the team the game sends in now, those its rules leave out greyed. When no team wins a run, the one that gets furthest is shown as Closest, and Train looks for which of yours to train to win. Weather and night change some damage: a card says which its chance was worked out for, and when that has changed. A legend’s zone has the weather of the chapter you go in from; until you are in it, it is worked out for the chapter you are in as you press the button. A chapter’s Mega Raid is listed until you have both its Mega Stones. The Legendary Mega Raid is listed once the game names the next one, worked out as when it opens; its card picks the step to work out (Capture, Elite I to V, ✦), those beaten ticked. The roaming legendaries still free are under Legends too: each met by a team at full health in the chapter it is in, in the weather it brings, the fights on the way there left out. Legend zones, the chapters’ Mega Raids and Arceus’s capture fight are played again and again: the boss has the same health however many come and each Pokémon takes its turn, so a much weaker one only slows the win, and the best team may be short of six. A chapter beaten already goes the same way, the surest and fastest team picked: with everything beaten, Gyms lists three to play again and again, and any other once you enter it. For legend zones, roaming legendaries, Elite and Mega Raids it also tries banning moves (keeping only those that can poison, burn or paralyse the foe) and lists the bans when they clearly help and still do on 120 other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). For the Battle Tower it tries cutting the damaging moves of Pokémon of rank II or below to those that can poison or burn, listed when the same runs go a floor higher on average; a Tower run keeps the bans its Pokémon held as it started, to its end, so Apply bans before a run starts, and once it has you can Put back. The hunt queue puts teams in without bans.',
+        battle: 'Calc simulates the fight on a copy of your save and finds the best team in your PC, with a friend’s Pokémon the team has borrowed. In a legend zone, Elite, Mega Raid or Elite League your own do not win every time, it also weighs one your friends can lend now: used only where it clearly does better, and borrowed only once you press Apply. For a raid it also picks up to 4 of those your friends can lend, trainers taking the places left; once the raid starts, the borrowed are used up for the day. Apply puts it in as the game’s team picker does; for a gym or a roaming legendary, as your main team, and Put team back undoes that. Once there is a result, the round arrow beside the name works it out again. Above each chance are the runs won and played; under it, the time a win takes (at the game speed set; for a raid, the turns to bring the boss down). Of teams winning as often the faster is picked; About the same marks one not clearly better than the team you have. Now is the team the game sends in now, those its rules leave out greyed. When no team wins a run, the one that gets furthest is shown as Closest, and Train looks for which of yours to train to win. Weather and night change some damage: a card says which its chance was worked out for, and when that has changed. A legend’s zone has the weather of the chapter you go in from; until you are in it, it is worked out for the chapter you are in as you press the button. A chapter’s Mega Raid is listed until you have both its Mega Stones. The Legendary Mega Raid is listed once the game names the next one, worked out as when it opens; its card picks the step to work out (Capture, Elite I to V, ✦), those beaten ticked. The roaming legendaries still free are under Legends too: each met by a team at full health in the chapter it is in, in the weather it brings, the fights on the way there left out. Legend zones, the chapters’ Mega Raids and Arceus’s capture fight are played again and again: the boss has the same health however many come and each Pokémon takes its turn, so a much weaker one only slows the win, and the best team may be short of six. A chapter beaten already goes the same way, the surest and fastest team picked: with everything beaten, Gyms lists three to play again and again, and any other once you enter it. For legend zones, roaming legendaries, Elite and Mega Raids it also tries other moves on each Pokémon of the team (only those that can poison, burn, put to sleep and so on, only its strongest one, no status moves, or the bans it has lifted) and lists them when they clearly help and still do on hundreds of other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). For the Battle Tower it tries cutting the damaging moves of Pokémon of rank II or below to those that can poison or burn, listed when the same runs go a floor higher on average; a Tower run keeps the bans its Pokémon held as it started, to its end, so Apply bans before a run starts, and once it has you can Put back. The hunt queue puts teams in without bans.',
       },
     },
   };
@@ -8053,11 +8055,9 @@
     for (const u of srcs) {
       const m = box.get(u);
       if (!m || G.rankOf(m) > BT_TOWER_WEAK) continue;
-      const own = strList(m.ban);
-      let dmg;
-      try { dmg = [...new Set((G.learnAllOf(m) || []).filter((x) => x[0] <= (+m.level || 1)).map((x) => x[1]))].filter((k) => !own.includes(k) && G.movePower(k, m) > 0); } catch { continue; }
+      const own = strList(m.ban), dmg = (btKnows(m)?.d || []).filter((k) => !own.includes(k));
       const keep = dmg.filter((k) => BT_BAN_DOT.includes(fx(k)?.[0]) && Math.min(+fx(k)[1] || 0, cap(k)) >= BT_TOWER_DOT_MIN);
-      if (keep.length && keep.length < dmg.length) { const cut = dmg.filter((k) => !keep.includes(k)); out[u] = { ban: [...own, ...cut], cut, k: 'd', keep }; }
+      if (keep.length && keep.length < dmg.length) out[u] = { ban: [...own, ...dmg.filter((k) => !keep.includes(k))], was: own };
     }
     return Object.keys(out).length ? out : null;
   }
@@ -8305,8 +8305,12 @@
       const teams = mine.map((p) => top.uids.map((x, j) => (j === i ? p.mon.uid : x))).filter((team) => btFits(f, team, box)).slice(0, BT_KEEP);
       for (const team of teams) { const alt = await extra(team); if (level(alt, top)) { top = alt; break; } }
     }
-    if (base && !box && !cost && !use.home && !use.after && btBanFight(f) && top.wins <= nf - BT_BAN_GAIN * nf) {
-      const x = await btBanTry(f, job, base, mons, top.uids, nf, clock, top.wins, kept.laid);
+    if (base && !box && !cost && !use.home && !use.after && btBanFight(f) && top.wins <= nf - BT_BAN_LEAST * nf) {
+      const bound = quick() ? pool.map((p) => p.mon).filter((m) => !m.lent && strList(m.ban).length) : [], free = new Map(mons);
+      for (const m of bound) free.set(m.uid, { ...m, ban: [] });
+      const open = bound.length ? (await btSearch(f, job, { box: [...free.values()], play: btPlayer(f, job, base, free, clock, { laid: kept.laid }), starts: [top.uids], cap: use.cap })).best : null;
+      const from = open?.wins > top.wins ? { ...open, bans: new Map(open.uids.filter((u) => bound.some((m) => m.uid === u)).map((u) => [u, []])) } : top;
+      const x = await btBanTry(f, job, base, mons, from, top, nf, clock, kept.laid);
       if (x) {
         if (cur) {
           const same = cur.uids.join() === top.uids.join();
@@ -10449,64 +10453,87 @@
     if (btEng === undefined) { try { btEng = btMakeEngine(); } catch { btEng = null; } }
     return btEng;
   }
-  const BT_BAN_GAIN = 0.05, BT_BAN_LEAST = 0.04, BT_BAN_MS = 20000, BT_BAN_FRESH = 2000, BT_BAN_DOT = ['burn', 'poison'];
+  const BT_BAN_GAIN = 0.025, BT_BAN_LEAST = 0.04, BT_BAN_MS = 20000, BT_BAN_ROUNDS = 3, BT_BAN_FRESH = 2000, BT_BAN_TOP = 5, BT_BAN_DOT = ['burn', 'poison'];
   const btBanFight = (f) => (f.kind === 'zone' || f.kind === 'roam' || f.kind === 'elite' || f.kind === 'mraid' || f.kind === 'mch') && f.foe != null;
   const strList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
-  function btBanWays(f, m, own = []) {
-    const G = NS.Game, ST = NS.STATUS, foe = { id: f.foe };
-    if (!ST?.MOVES || typeof ST.canGet !== 'function' || typeof G.learnAllOf !== 'function' || typeof G.movePower !== 'function') return [];
-    const fx = (k) => ST.MOVES[k] || null, gets = (s) => { try { return !!ST.canGet(foe, s); } catch { return false; } };
-    const hits = (k) => { try { return G.movePower(k, m) > 0; } catch { return false; } };
-    let known;
-    try { known = [...new Set((G.learnAllOf(m) || []).filter((x) => x[0] <= (+m.level || 1)).map((x) => x[1]))].filter((k) => !own.includes(k)); } catch { return []; }
-    const dmg = known.filter(hits), st = known.filter((k) => !hits(k) && fx(k)), out = [];
-    for (const [k, list, want] of [['d', dmg, BT_BAN_DOT], ['s', st, BT_BAN_DOT], ['s', st, ['paralysis']]]) {
-      const keep = list.filter((x) => want.includes(fx(x)?.[0]) && gets(fx(x)[0]));
-      if (keep.length && keep.length < list.length) out.push({ k, ban: list.filter((x) => !keep.includes(x)), keep });
+  function btKnows(m) {
+    const G = NS.Game, ST = NS.STATUS, out = NS.CONFIG.MOVE_BLACKLIST || [];
+    if (!ST?.MOVES || typeof G.learnAllOf !== 'function' || typeof G.movePower !== 'function') return null;
+    try {
+      const known = [...new Set((G.learnAllOf(m) || []).filter((x) => x[0] <= (+m.level || 1)).map((x) => x[1]))].filter((k) => !out.includes(k));
+      const hits = new Set(known.filter((k) => G.movePower(k, m) > 0));
+      return { d: known.filter((k) => hits.has(k)), s: known.filter((k) => !hits.has(k) && ST.MOVES[k]) };
+    } catch { return null; }
+  }
+  function btBanWays(f, m, ban) {
+    const G = NS.Game, ST = NS.STATUS, know = btKnows(m), foe = { id: f.foe };
+    if (!know || typeof ST.canGet !== 'function') return [];
+    const ail = (k) => ST.MOVES[k]?.[0], ails = [...new Set([...know.d, ...know.s].map(ail))].filter((a) => { try { return !!a && !!ST.canGet(foe, a); } catch { return false; } });
+    const mine = G.DEX?.[m.id], its = G.DEX?.[f.foe];
+    const force = (k) => {
+      const v = NS.MOVES?.[k] || {}, p = v.cat === 'phys';
+      return G.movePower(k, m) * (mine?.types?.includes(v.type) ? 1.5 : 1) * (its?.types || []).reduce((x, t) => x * (NS.TYPE_CHART?.[v.type]?.[t] ?? 1), 1)
+        * ((p ? mine?.stats?.atk : mine?.stats?.spa) || 1) / ((p ? its?.stats?.def : its?.stats?.spd) || 1);
+    };
+    const top = know.d.map((k) => [k, force(k)]).sort((a, b) => b[1] - a[1]).slice(0, BT_BAN_TOP).map(([k]) => [k]);
+    const some = (list) => [list, ...[BT_BAN_DOT.filter((a) => ails.includes(a)), ...ails.map((a) => [a])].map((want) => list.filter((k) => want.includes(ail(k)))).filter((x) => x.length)];
+    const key = (list) => [...list].sort().join(), seen = new Set([key(ban)]), out = [];
+    for (const [list, keeps] of [[know.d, know.d.length ? [...some(know.d), ...top] : []], [know.s, know.s.length ? [...some(know.s), []] : []]]) {
+      for (const keep of keeps) {
+        const next = [...ban.filter((k) => !list.includes(k)), ...list.filter((k) => !keep.includes(k))];
+        if (!seen.has(key(next))) { seen.add(key(next)); out.push(next); }
+      }
     }
     return out;
   }
-  async function btBanTry(f, job, base, mons, team, nf, when, was, laid) {
-    const t0 = btClock(), own = (u) => strList(mons.get(u)?.ban);
-    const ways = team.map((u) => { const m = mons.get(u); return [u, m && !m.lent ? btBanWays(f, m, own(u)) : []]; });
-    const tries = ways.reduce((s, [, w]) => s + w.length, 0);
-    if (!tries) return null;
-    job.total = job.runs + tries * nf;
-    const final = (cut, from, n = nf) => {
+  async function btBanTry(f, job, base, mons, from, top, nf, when, laid) {
+    const t0 = btClock(), own = (u) => strList(mons.get(u)?.ban), late = () => btClock() - t0 > BT_BAN_MS;
+    const team = from.uids, mine = team.filter((u) => mons.get(u) && !mons.get(u).lent);
+    const final = (bans, at = 1000, n = nf, uids = team) => {
       const held = new Map(mons);
-      for (const [u, w] of Object.entries(cut)) held.set(u, { ...mons.get(u), ban: [...own(u), ...w.ban] });
-      return btPlayer(f, job, base, held, when, { laid }).play.final(team, n, from);
+      for (const [u, ban] of bans) held.set(u, { ...mons.get(u), ban });
+      return btPlayer(f, job, base, held, when, { laid }).play.final(uids, n, at);
     };
-    let cut = {}, now = was;
-    for (const [u, list] of ways) {
+    let bans = from.bans || new Map(), now = from.wins;
+    for (let i = 0, still = 0; still < mine.length && i < BT_BAN_ROUNDS * mine.length && !late(); i++) {
+      const u = mine[i % mine.length], ways = btBanWays(f, mons.get(u), bans.get(u) || own(u));
+      job.total = job.runs + ways.length * nf * (mine.length - still);
       let pick = null;
-      for (const w of list) {
-        if (btClock() - t0 > BT_BAN_MS) break;
-        const c = { ...cut, [u]: w }, n = (await final(c, 1000)).wins;
-        if (!pick || n > pick.n) pick = { c, n };
+      for (const ban of ways) {
+        if (late()) break;
+        const to = new Map(bans).set(u, ban), n = (await final(to)).wins;
+        if (!pick || n > pick.n) pick = { to, n };
       }
-      if (pick && pick.n >= now + BT_BAN_GAIN * nf) { cut = pick.c; now = pick.n; }
+      if (pick && pick.n >= now + BT_BAN_GAIN * nf) { bans = pick.to; now = pick.n; still = 0; } else still++;
     }
-    const n = 2 * nf, some = Object.keys(cut).length > 0;
-    job.total = job.runs + (some ? 2 * n : 0);
-    if (!some) return null;
-    const fresh = await final(cut, BT_BAN_FRESH, n), plain = await final({}, BT_BAN_FRESH, n);
+    for (const u of [...bans.keys()]) {
+      const less = new Map(bans);
+      less.delete(u);
+      job.total = job.runs + nf * bans.size;
+      const n = banSame(bans.get(u), own(u)) ? now : (await final(less)).wins;
+      if (n >= now) { bans = less; now = n; }
+    }
+    const n = 2 * nf, asIs = (uids) => final(new Map(), BT_BAN_FRESH, n, uids);
+    job.total = job.runs + (bans.size ? 2 * n : 0);
+    if (!bans.size) return null;
+    const fresh = await final(bans, BT_BAN_FRESH, n), plain = await asIs(top.uids);
     if (fresh.wins < plain.wins + BT_BAN_LEAST * n || !btClear(fresh, plain)) return null;
-    const bans = Object.fromEntries(Object.entries(cut).map(([u, w]) => [u, { ban: [...new Set([...own(u), ...w.ban])], cut: w.ban, k: w.k, keep: w.keep }]));
-    return { ban: { bans, wins: fresh.wins, n }, plain };
+    const ban = { uids: team, bans: Object.fromEntries([...bans].map(([u, list]) => [u, { ban: list, was: own(u) }])), wins: fresh.wins, n };
+    if (team.join() !== top.uids.join()) { job.total += n; ban.now = await asIs(team); }
+    return { ban, plain };
   }
   const banSame = (a, b) => { const x = strList(a), y = strList(b); return x.length === y.length && x.every((k) => y.includes(k)); };
   function banSetOf(v) {
     const out = {};
     for (const [u, o] of Object.entries(v && typeof v === 'object' ? v : {})) {
-      if (o && typeof o === 'object') out[u] = { was: strList(o.was), set: strList(o.set), k: o.k === 's' ? 's' : 'd', keep: strList(o.keep), ...(o.tw ? { tw: true } : {}) };
+      if (o && typeof o === 'object') out[u] = { was: strList(o.was), set: strList(o.set), ...(o.tw ? { tw: true } : {}) };
     }
     return out;
   }
   let banSet = banSetOf(store.get('banSet', {}));
   const banFits = (bans) => Object.entries(bans).every(([u, w]) => {
     const b = strList(NS.Game.getMon(u)?.ban);
-    return banSame(b, w.ban) || banSame(b, w.ban.filter((k) => !w.cut.includes(k)));
+    return banSame(b, w.ban) || banSame(b, w.was);
   });
   const banPut = (m, list) => { m.ban = list.length ? [...list] : undefined; };
   const banTold = (uids) => { for (const u of uids) try { window.dispatchEvent(new CustomEvent('mon-moves', { detail: u })); } catch {} };
@@ -10516,7 +10543,7 @@
     for (const [u, w] of Object.entries(bans)) {
       const m = G.getMon(u);
       if (!m || banSame(m.ban, w.ban)) continue;
-      banSet[u] = { was: banSet[u]?.was || strList(m.ban), set: [...w.ban], k: w.k, keep: w.keep, ...(tw ? { tw: true } : {}) };
+      banSet[u] = { was: banSet[u]?.was || strList(m.ban), set: [...w.ban], ...(tw ? { tw: true } : {}) };
       banPut(m, w.ban); done.push(u);
     }
     store.set('banSet', banSet);
@@ -11006,7 +11033,7 @@
     const G = NS.Game, f = btFights().find((x) => x.key === key), r = btRes[key], pick = which === 'trained' ? r?.trainedNow : r?.best;
     if (which === 'back') return btMainBack(f);
     if (!f || !pick || btJob || btBusy(f)) return false;
-    const uids = pick.uids, cuts = bans ? pick.ban?.bans : null, lent = new Set([...btLent(f), ...btOffers(f)].map((m) => m.uid));
+    const ban = bans ? pick.ban : null, uids = (ban || pick).uids, cuts = ban?.bans, lent = new Set([...btLent(f), ...btOffers(f)].map((m) => m.uid));
     if (uids.some(btAwaySlot)) return false;
     if (!uids.every((u) => { const m = G.getMon(u); return m && btCan(f, m) && (!m.lent || lent.has(u)); }) || !btFits(f, uids)
       || (f.kind === 'wb' && uids.some((u) => f.used.includes(u))) || (cuts && !banFits(cuts))) { r.stale = true; return false; }
@@ -11021,7 +11048,7 @@
     try { NS.App.refresh(); } catch {}
     if (f.kind === 'raid') try { NS.Raids.emit(); } catch {}
     if (!('was' in r)) r.was = r.now;
-    r.now = { ...pick };
+    r.now = { ...(ban?.now || pick) };
     r.applied = which;
     return true;
   }
@@ -11075,7 +11102,7 @@
       const lend = update || use.home ? [] : btOffers(f);
       const keys = update || f.kind === 'tower' ? null : new Map([...NS.Game.allMons(), ...btAwayMons(), ...btLent(f), ...lend].map((m) => [m.uid, btMonKey(m)]));
       const r = update ? { update: true } : await btSearchOf(f)(f, job, { ...use, lend });
-      if (keys && r.best) { const uids = new Set([r.now, r.best, r.trained].flatMap((x) => x?.uids || [])); r.keys = new Map([...keys].filter(([u]) => uids.has(u))); }
+      if (keys && r.best) { const uids = new Set([r.now, r.best, r.best.ban, r.trained].flatMap((x) => x?.uids || [])); r.keys = new Map([...keys].filter(([u]) => uids.has(u))); }
       btRes[key] = r;
     } catch (e) { if (!job.stop) { fault(`fight ${key}`, e); btRes[key] = { failed: true }; } }
     finally { clearInterval(beat); btJob = null; render(true); }
@@ -17431,14 +17458,14 @@ ${prizes}`;
       let moved = false;
       const told = (uids) => (raid && busy ? yours(uids) : uids).join();
       try { moved = !!r.now && told(btTeamNow(f)) !== told(r.now.uids); } catch {}
-      const base = 'was' in r ? r.was : r.now, split = !same(r.best, base), put = !moved && same(r.now, r.best);
+      const base = 'was' in r ? r.was : r.now, split = !same(r.best, base) || same(r.now, r.best.ban?.now), put = !moved && same(r.now, r.best);
       const trains = TRY_KINDS.includes(f.kind) && !off, none = quiet(t.btNoWin), goes = trains ? `<button type="button" class="cc-radd" data-try-train="${esc(f.key)}">${t.btTrainGo}</button>` : none;
       const near = split && !put && !lost ? btNearHTML(r.best, r.now) : '';
       if (r.trained) rows += btHeadHTML(t.btLvNow);
       if (r.now) rows += line(t.btNow, r.now, lost ? (split ? none : goes) : split ? '' : put ? back || (r.applied ? doneHTML(t.btApplied) : quiet(t.btSame)) : '');
       if (split || !r.now) rows += line(lost ? t.btClose : t.btBest, r.best, lost ? goes : put ? back || doneHTML(t.btApplied) : btApplyHTML(f, r.best.uids), near);
       if (r.trained) rows += btTrainedRowHTML(f, r, split, back);
-      const warn = r.stale ? t.btStale : moved ? t.btMoved : btChanged(r, [r.now, (split || !r.now) && r.best, r.trained]) ? t.btChanged : '';
+      const warn = r.stale ? t.btStale : moved ? t.btMoved : btChanged(r, [r.now, (split || !r.now) && r.best, r.best.ban, r.trained]) ? t.btChanged : '';
       const loan = r.own && r.best.uids.map(btMon).find((m) => m?.lent), alone = r.own && (r.own.wins ? `${Math.round((100 * r.own.wins) / r.own.n)}%` : t.tryFarTo(Math.round(100 * r.own.prog)));
       const notes = (loan ? `<div class="cc-btc">${esc(t.btLoan(lentBy(loan), rawName(loan.id), alone))}</div>` : '')
         + (cut.size ? `<div class="cc-btc">${esc(t.btCutLine([...new Set(cut.values())].join(t.btCutSep)))}</div>` : '')
@@ -17460,19 +17487,28 @@ ${prizes}`;
     return `<button type="button" class="cc-radd" data-bt-apply="${esc(f.key)}"${which === 'best' ? '' : ` data-bt-which="${which}"`}${bans ? ' data-bt-bans="1"' : ''}${busy || away || btJob ? ' disabled' : ''}${why ? ` title="${esc(why)}"` : ''}>${label}</button>`;
   }
   const moveName = (k) => panelMoves()?.[k] || tr(NS.MOVES?.[k]?.name || k);
-  const btBanTeams = (f) => { const r = btRes[f.key]; return r?.best ? [...new Set([...(r.now?.held || r.now?.uids || []), ...r.best.uids])] : btHeld(f); };
-  const btKeepsHTML = (list) => `<span class="cc-btkeeps">${list.map(([u, w]) => {
-    const m = btMon(u), text = (w.k === 's' ? T().btBanKeepSt : T().btBanKeep)(w.keep.map(moveName).join(lang === 'zh' ? '、' : ', '));
-    return `<span class="cc-btkeep">${m ? sprRank(m) : ''}${esc(text)}</span>`;
+  const btBanTeams = (f) => { const r = btRes[f.key]; return r?.best ? [...new Set([...(r.now?.held || r.now?.uids || []), ...r.best.uids, ...(r.best.ban?.uids || [])])] : btHeld(f); };
+  function btBanSay(m, ban, was) {
+    const t = T(), know = (m && btKnows(m)) || { d: [], s: [] }, names = (list) => list.map(moveName).join(lang === 'zh' ? '、' : ', ');
+    return [[know.d, t.btBanFree, t.btBanKeep], [know.s, t.btBanFreeSt, t.btBanKeepSt]].map(([list, free, only]) => {
+      const off = list.filter((k) => ban.includes(k)), keep = list.filter((k) => !off.includes(k));
+      if (banSame(off, list.filter((k) => was.includes(k)))) return '';
+      return !off.length ? free : !keep.length ? t.btBanNoSt : keep.length <= off.length ? only(names(keep)) : t.btBanOff(names(off));
+    }).filter(Boolean).join(lang === 'zh' ? '；' : '; ');
+  }
+  const btKeepsHTML = (list) => `<span class="cc-btkeeps">${list.map(([u, ban, was]) => {
+    const m = btMon(u);
+    return `<span class="cc-btkeep">${m ? sprRank(m) : ''}${esc(btBanSay(m, ban, was))}</span>`;
   }).join('')}</span>`;
   const btUnbanHTML = (uids) => (uids.length ? `<button type="button" class="cc-radd" data-bt-unban="${esc(uids.join(' '))}">${T().btBanUndo}</button>` : '');
-  const btBanMineHTML = (uids) => (uids.length ? btLineHTML(T().btBanMine, '', btKeepsHTML(uids.map((u) => [u, banSet[u]])), btUnbanHTML(uids), true) : '');
+  const btBanMineHTML = (uids) => (uids.length ? btLineHTML(T().btBanMine, '', btKeepsHTML(uids.map((u) => [u, banSet[u].set, banSet[u].was])), btUnbanHTML(uids), true) : '');
   function btBanHTML(f, r = null) {
     const t = T(), b = r?.best.ban, mine = banMine(btBanTeams(f));
     if (!b) return btBanMineHTML(mine);
+    const shown = [...(b.now ? b.uids.filter((u) => !b.bans[u]).map((u) => [u, [], []]) : []), ...Object.entries(b.bans).map(([u, w]) => [u, w.ban, w.was])];
     const on = Object.entries(b.bans).every(([u, w]) => banSame(NS.Game.getMon(u)?.ban, w.ban));
     return btHeadHTML(t.btBanHead)
-      + btLineHTML(t.btBanWith, btScoreHTML(f, { wins: b.wins, n: b.n }), btKeepsHTML(Object.entries(b.bans)), on ? btUnbanHTML(mine) || doneHTML(t.btApplied) : btApplyHTML(f, r.best.uids, 'best', t.btBanSet, true), true);
+      + btLineHTML(t.btBanWith, btScoreHTML(f, { wins: b.wins, n: b.n }), btKeepsHTML(shown), on ? btUnbanHTML(mine) || doneHTML(t.btApplied) : btApplyHTML(f, b.uids, 'best', t.btBanSet, true), true);
   }
   function btTowerBanHTML(f, r, score = null) {
     const t = T(), b = f.floor ? null : r?.ban, rank = BT_ROMAN[BT_TOWER_WEAK - 1] || BT_TOWER_WEAK;

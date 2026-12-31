@@ -72,7 +72,7 @@ A few features are easy to miss:
 | --- | --- | --- |
 | **Custom simulation** | Battles · a fight worked out | Tries any team on it, even Pokémon you don't have, with each one's share of the damage and hit rate; your save stays as it is |
 | **Find what to train** | Battles · Custom simulation | Finds the least training that wins the fight, or the one Pokémon whose training helps most; **Stock only** keeps to the gems and Pokéblocks you have |
-| **Move bans** | Battles · a fight worked out | Names the moves worth banning; **Apply bans** sets them, **Put back** undoes it |
+| **Move bans** | Battles · a fight worked out | Names the moves each Pokémon should have banned or allowed again; **Apply bans** sets them, **Put back** undoes it |
 | **Raid reroll** | Battles · Events | Says which shiny raid a reroll of today's draw would give, before you use it |
 | **Offline forecast** | Battles and the title screen | Says when to press **Continue** for a sure catch, and which Ball catches a boss |
 | **Trades** | The game's Trade screen | Says how and when each offer ends, and a shiny's chance before you post it |

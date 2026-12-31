@@ -768,7 +768,7 @@
     return JSON.stringify(S);
   }
   // The Battle Tower's bans (game v0.6.x) on the save given (btTowerPlain), as btBanTry gives a team's (uid → { ban: all
-  // it would set aside, its own too; cut: those cut; k; keep }), else null. A run of the Tower plays copies of the box
+  // it would set aside, its own too; was: its own }), else null. A run of the Tower plays copies of the box
   // made as it starts (Tower.newRun), each holding the bans its Pokémon holds then, all run long whatever the box holds
   // after. High in the Tower one of rank BT_TOWER_WEAK or below does little with its strongest move, where a burn or a
   // poison takes an eighth of a foe's health a turn whoever dealt it: so of those the game fields (the strongest of each
@@ -794,11 +794,9 @@
     for (const u of srcs) {
       const m = box.get(u);
       if (!m || G.rankOf(m) > BT_TOWER_WEAK) continue;
-      const own = strList(m.ban);
-      let dmg;
-      try { dmg = [...new Set((G.learnAllOf(m) || []).filter((x) => x[0] <= (+m.level || 1)).map((x) => x[1]))].filter((k) => !own.includes(k) && G.movePower(k, m) > 0); } catch { continue; }
+      const own = strList(m.ban), dmg = (btKnows(m)?.d || []).filter((k) => !own.includes(k));
       const keep = dmg.filter((k) => BT_BAN_DOT.includes(fx(k)?.[0]) && Math.min(+fx(k)[1] || 0, cap(k)) >= BT_TOWER_DOT_MIN);
-      if (keep.length && keep.length < dmg.length) { const cut = dmg.filter((k) => !keep.includes(k)); out[u] = { ban: [...own, ...cut], cut, k: 'd', keep }; }
+      if (keep.length && keep.length < dmg.length) out[u] = { ban: [...own, ...dmg.filter((k) => !keep.includes(k))], was: own };
     }
     return Object.keys(out).length ? out : null;
   }

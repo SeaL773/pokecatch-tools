@@ -357,9 +357,15 @@
     }
     // Moves set aside for the best (btBanTry): a fight with one foe, played with your box as it is; not for the queue,
     // which puts teams in without them. Offered, the team shows its chance without them on the same fresh runs as the
-    // one with them, and so does the team in place; the runs shown to begin with stay to compare by (won)
-    if (base && !box && !cost && !use.home && !use.after && btBanFight(f) && top.wins <= nf - BT_BAN_GAIN * nf) {
-      const x = await btBanTry(f, job, base, mons, top.uids, nf, clock, top.wins, kept.laid);
+    // one with them, and so does the team in place; the runs shown to begin with stay to compare by (won). Bans set for
+    // another fight can keep a strong one of yours out of the best team: so on the core the box is searched with all
+    // bans lifted too, and its best, where it wins more of the runs shown, is what they are worked out for
+    if (base && !box && !cost && !use.home && !use.after && btBanFight(f) && top.wins <= nf - BT_BAN_LEAST * nf) {
+      const bound = quick() ? pool.map((p) => p.mon).filter((m) => !m.lent && strList(m.ban).length) : [], free = new Map(mons);
+      for (const m of bound) free.set(m.uid, { ...m, ban: [] });
+      const open = bound.length ? (await btSearch(f, job, { box: [...free.values()], play: btPlayer(f, job, base, free, clock, { laid: kept.laid }), starts: [top.uids], cap: use.cap })).best : null;
+      const from = open?.wins > top.wins ? { ...open, bans: new Map(open.uids.filter((u) => bound.some((m) => m.uid === u)).map((u) => [u, []])) } : top;
+      const x = await btBanTry(f, job, base, mons, from, top, nf, clock, kept.laid);
       if (x) {
         if (cur) {
           const same = cur.uids.join() === top.uids.join();

@@ -256,7 +256,8 @@
       let moved = false;
       const told = (uids) => (raid && busy ? yours(uids) : uids).join();
       try { moved = !!r.now && told(btTeamNow(f)) !== told(r.now.uids); } catch {}
-      const base = 'was' in r ? r.was : r.now, split = !same(r.best, base), put = !moved && same(r.now, r.best);
+      // Apply bans can put in another team than the best (r.best.ban.now): both are shown then
+      const base = 'was' in r ? r.was : r.now, split = !same(r.best, base) || same(r.now, r.best.ban?.now), put = !moved && same(r.now, r.best);
       const trains = TRY_KINDS.includes(f.kind) && !off, none = quiet(t.btNoWin), goes = trains ? `<button type="button" class="cc-radd" data-try-train="${esc(f.key)}">${t.btTrainGo}</button>` : none;
       // A best not clearly better than the team in place says so under its chance (btNearHTML)
       const near = split && !put && !lost ? btNearHTML(r.best, r.now) : '';
@@ -264,7 +265,7 @@
       if (r.now) rows += line(t.btNow, r.now, lost ? (split ? none : goes) : split ? '' : put ? back || (r.applied ? doneHTML(t.btApplied) : quiet(t.btSame)) : '');
       if (split || !r.now) rows += line(lost ? t.btClose : t.btBest, r.best, lost ? goes : put ? back || doneHTML(t.btApplied) : btApplyHTML(f, r.best.uids), near);
       if (r.trained) rows += btTrainedRowHTML(f, r, split, back);
-      const warn = r.stale ? t.btStale : moved ? t.btMoved : btChanged(r, [r.now, (split || !r.now) && r.best, r.trained]) ? t.btChanged : '';
+      const warn = r.stale ? t.btStale : moved ? t.btMoved : btChanged(r, [r.now, (split || !r.now) && r.best, r.best.ban, r.trained]) ? t.btChanged : '';
       // A best team with a friend's Pokémon to borrow (btFindTeam): whose and which, and what the best of yours alone does
       const loan = r.own && r.best.uids.map(btMon).find((m) => m?.lent), alone = r.own && (r.own.wins ? `${Math.round((100 * r.own.wins) / r.own.n)}%` : t.tryFarTo(Math.round(100 * r.own.prog)));
       const notes = (loan ? `<div class="cc-btc">${esc(t.btLoan(lentBy(loan), rawName(loan.id), alone))}</div>` : '')
@@ -295,24 +296,37 @@
     return `<button type="button" class="cc-radd" data-bt-apply="${esc(f.key)}"${which === 'best' ? '' : ` data-bt-which="${which}"`}${bans ? ' data-bt-bans="1"' : ''}${busy || away || btJob ? ' disabled' : ''}${why ? ` title="${esc(why)}"` : ''}>${label}</button>`;
   }
   // The moves the best team sets aside (btBanTry), as a row of the card under its own heading: its chance with them, on
-  // the runs its own row shows it without, with each Pokémon cutting moves and the moves it keeps, then Apply bans (the
+  // the runs its own row shows it without, with what each Pokémon changed uses then (btBanSay), then Apply bans (the
   // team put in too) or, once they are set, Put back. Without, or with the fight not worked out, a row of the bans Apply
   // bans set on the teams shown or held (banMine), with Put back. A move named in the panel's language (its pack's
   // moves), else as the game names it.
   const moveName = (k) => panelMoves()?.[k] || tr(NS.MOVES?.[k]?.name || k);
-  const btBanTeams = (f) => { const r = btRes[f.key]; return r?.best ? [...new Set([...(r.now?.held || r.now?.uids || []), ...r.best.uids])] : btHeld(f); };
-  const btKeepsHTML = (list) => `<span class="cc-btkeeps">${list.map(([u, w]) => {
-    const m = btMon(u), text = (w.k === 's' ? T().btBanKeepSt : T().btBanKeep)(w.keep.map(moveName).join(lang === 'zh' ? '、' : ', '));
-    return `<span class="cc-btkeep">${m ? sprRank(m) : ''}${esc(text)}</span>`;
+  const btBanTeams = (f) => { const r = btRes[f.key]; return r?.best ? [...new Set([...(r.now?.held || r.now?.uids || []), ...r.best.uids, ...(r.best.ban?.uids || [])])] : btHeld(f); };
+  // What bans change for a Pokémon that had others (was), its damaging and its status moves each: allowed again, none
+  // used, or the shorter of those it keeps and those it sets aside
+  function btBanSay(m, ban, was) {
+    const t = T(), know = (m && btKnows(m)) || { d: [], s: [] }, names = (list) => list.map(moveName).join(lang === 'zh' ? '、' : ', ');
+    return [[know.d, t.btBanFree, t.btBanKeep], [know.s, t.btBanFreeSt, t.btBanKeepSt]].map(([list, free, only]) => {
+      const off = list.filter((k) => ban.includes(k)), keep = list.filter((k) => !off.includes(k));
+      if (banSame(off, list.filter((k) => was.includes(k)))) return '';
+      return !off.length ? free : !keep.length ? t.btBanNoSt : keep.length <= off.length ? only(names(keep)) : t.btBanOff(names(off));
+    }).filter(Boolean).join(lang === 'zh' ? '；' : '; ');
+  }
+  // list: uid → its bans and those it had
+  const btKeepsHTML = (list) => `<span class="cc-btkeeps">${list.map(([u, ban, was]) => {
+    const m = btMon(u);
+    return `<span class="cc-btkeep">${m ? sprRank(m) : ''}${esc(btBanSay(m, ban, was))}</span>`;
   }).join('')}</span>`;
   const btUnbanHTML = (uids) => (uids.length ? `<button type="button" class="cc-radd" data-bt-unban="${esc(uids.join(' '))}">${T().btBanUndo}</button>` : '');
-  const btBanMineHTML = (uids) => (uids.length ? btLineHTML(T().btBanMine, '', btKeepsHTML(uids.map((u) => [u, banSet[u]])), btUnbanHTML(uids), true) : '');
+  const btBanMineHTML = (uids) => (uids.length ? btLineHTML(T().btBanMine, '', btKeepsHTML(uids.map((u) => [u, banSet[u].set, banSet[u].was])), btUnbanHTML(uids), true) : '');
   function btBanHTML(f, r = null) {
     const t = T(), b = r?.best.ban, mine = banMine(btBanTeams(f));
     if (!b) return btBanMineHTML(mine);
+    // Another team than the best is shown whole, those keeping their moves first
+    const shown = [...(b.now ? b.uids.filter((u) => !b.bans[u]).map((u) => [u, [], []]) : []), ...Object.entries(b.bans).map(([u, w]) => [u, w.ban, w.was])];
     const on = Object.entries(b.bans).every(([u, w]) => banSame(NS.Game.getMon(u)?.ban, w.ban));
     return btHeadHTML(t.btBanHead)
-      + btLineHTML(t.btBanWith, btScoreHTML(f, { wins: b.wins, n: b.n }), btKeepsHTML(Object.entries(b.bans)), on ? btUnbanHTML(mine) || doneHTML(t.btApplied) : btApplyHTML(f, r.best.uids, 'best', t.btBanSet, true), true);
+      + btLineHTML(t.btBanWith, btScoreHTML(f, { wins: b.wins, n: b.n }), btKeepsHTML(shown), on ? btUnbanHTML(mine) || doneHTML(t.btApplied) : btApplyHTML(f, b.uids, 'best', t.btBanSet, true), true);
   }
   // The Battle Tower's bans (btTowerBans) as rows of its card under their own heading: the floors fresh runs reach with
   // them (score: as the card shows a run's), how many Pokémon they cut, then Apply bans or, once set, Put back; under

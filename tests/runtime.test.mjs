@@ -9400,14 +9400,14 @@ test('battles: when no team wins, the team from the box coming closest is still 
   assert.deepEqual(Array.from(g.state.eventTeams['zone:145']), ['kyurem', 'f1', 'f2', 'f3', 'f4', 'f5']);
 });
 // Move bans on the fake engine: Charizard's flamethrower can burn the legend and its slash cannot. Banned slash, it hits
-// with flamethrower only, which adds bonus(seed) to the team's power on that run; fire-blast it learns past its level,
-// and will-o-wisp it has banned already. The legend can get any status.
-function banGame(bonus, globals = {}) {
+// with flamethrower only, which adds bonus(seed) to the team's power on that run (or with the bans pays tells); fire-blast
+// it learns past its level, and will-o-wisp it has banned already. The legend can get any status.
+function banGame(bonus, globals = {}, pays = (ban) => ban.includes('slash')) {
   const need = (seed) => (seed % 2 ? 100 : 130);
   const g = battleGame({ need, globals, mods: () => ({ STATUS: { MOVES: { flamethrower: ['burn', 10], 'will-o-wisp': ['burn', 85], 'fire-blast': ['burn', 10] }, canGet: () => true } }),
     rule: (team, seed) => {
       const mons = g.ns.Game.S.mons, power = team.reduce((s, u) => s + (mons.find((m) => m.uid === u)?.power || 0), 0);
-      return power + (team.includes('fire') && mons.find((m) => m.uid === 'fire')?.ban?.includes('slash') ? bonus(seed) : 0) >= need(seed);
+      return power + (team.includes('fire') && pays(mons.find((m) => m.uid === 'fire')?.ban || []) ? bonus(seed) : 0) >= need(seed);
     },
     mons: [{ uid: 'fire', id: 6, power: 60, level: 50, ban: ['will-o-wisp'] }, ...fillers().slice(0, 5)] });
   Object.assign(g.ns.Game, {
@@ -9422,13 +9422,41 @@ test('battles: moves set aside for the best team are offered when it wins more w
   const g = banGame(() => 30), r = await battleOf(g);
   assert.deepEqual([r.best.wins, r.best.n], [60, 120]);
   assert.deepEqual(JSON.parse(JSON.stringify(r.best.ban)), {
-    bans: { fire: { ban: ['will-o-wisp', 'slash'], cut: ['slash'], k: 'd', keep: ['flamethrower'] } }, wins: 120, n: 120,
+    uids: Array.from(r.best.uids), bans: { fire: { ban: ['will-o-wisp', 'slash'], was: ['will-o-wisp'] } }, wins: 120, n: 120,
   });
   assert.deepEqual(Array.from(rowOf(g, '(x) => x.key === "zone:145"').matchAll(/<small class="cc-btof"[^>]*>(\d+\/\d+)</g), (m) => m[1]), ['60/120', '120/120']);
   // Banning slash wins the shown runs (from 1000) by luck, and past them no more than without
   const lucky = await battleOf(banGame((seed) => (seed < 2000 ? 30 : 0)));
   assert.equal(lucky.best.ban, undefined);
   assert.deepEqual([lucky.best.wins, lucky.best.n], [30, 60]);
+});
+test('battles: a ban left from another fight that costs this one is offered lifted, told so on the card; Apply bans lifts it and Put back sets it again', async () => {
+  // Charizard hits for less with flamethrower banned: the six win the odd runs only, and all of them with it allowed
+  const g = banGame(() => 30, {}, (list) => !list.includes('flamethrower'));
+  g.state.mons.find((m) => m.uid === 'fire').ban = ['will-o-wisp', 'flamethrower'];
+  const r = await battleOf(g), ban = () => Array.from(g.state.mons.find((m) => m.uid === 'fire').ban || []), row = () => rowOf(g, '(x) => x.key === "zone:145"');
+  assert.deepEqual(JSON.parse(JSON.stringify(r.best.ban.bans)), { fire: { ban: ['will-o-wisp'], was: ['will-o-wisp', 'flamethrower'] } });
+  assert.deepEqual([r.best.wins, r.best.ban.wins, r.best.n], [60, 120, 120]);
+  assert.ok(row().includes('解禁攻击招式'));
+  assert.equal(g.run('btApply("zone:145", "best", true)'), true);
+  assert.deepEqual(ban(), ['will-o-wisp']);
+  assert.ok(row().includes('data-bt-unban="fire"'));
+  g.run('banUndo(["fire"])');
+  assert.deepEqual(ban(), ['will-o-wisp', 'flamethrower']);
+});
+test('battles: what bans change for a Pokémon is told as the shorter of the moves it keeps and those it sets aside, its damaging and its status moves each', () => {
+  const g = banGame(() => 0);
+  rowOf(g, '(x) => x.key === "zone:145"');   // loads the cards
+  Object.assign(g.ns.STATUS.MOVES, { toxic: ['poison', 90], glare: ['paralysis', 100] });
+  g.ns.Game.learnAllOf = () => ['slash', 'flamethrower', 'tackle', 'will-o-wisp', 'toxic', 'glare'].map((k) => [1, k]);
+  const say = (ban, was = []) => g.run(`btBanSay({ id: 6, level: 50 }, ${JSON.stringify(ban)}, ${JSON.stringify(was)})`);
+  assert.equal(say(['slash', 'tackle']), '只用 flamethrower');
+  assert.equal(say(['slash']), '不用 slash');
+  assert.equal(say(['will-o-wisp', 'glare']), '变化招式只用 toxic');
+  assert.equal(say(['will-o-wisp', 'glare', 'toxic', 'slash']), '不用 slash；不用变化招式');
+  assert.equal(say(['toxic'], ['toxic', 'slash', 'tackle']), '解禁攻击招式');
+  assert.equal(say([], ['toxic', 'slash']), '解禁攻击招式；解禁变化招式');
+  assert.equal(say(['toxic'], ['toxic']), '');
 });
 test('battles: the runs a search tells it takes are those it plays, whether a cut of moves is kept, kept and not offered, or none is, and with one of yours taking the place of a borrowed one', async () => {
   // Whether bans are offered, and the runs told less those played
@@ -10998,7 +11026,7 @@ test('battles: bans set for a Mega Raid left out are offered back once, even on 
   const { g } = megaGame({ need: () => 140, mons: fillers(), trainer: true, zoneTeams: { 'zone:9070801': ['f1'] } });
   g.state.mega = { g: { slowbronite: [1, 0] }, s: { slowbronite: [0, 1] } };
   g.state.mons[0].ban = ['x'];
-  g.run('btView = "mega"; banSet.f1 = { was: [], set: ["x"], k: "s", keep: ["y"] }');
+  g.run('btView = "mega"; banSet.f1 = { was: [], set: ["x"] }');
   const undo = /data-bt-unban="f1"/g;
   assert.equal(btPageOf(g).match(undo)?.length, 1);
   g.state.eventTeams['zone:9074481'] = ['f1'];
@@ -12583,7 +12611,7 @@ test('battles: with no Battle Tower run under way, its weaker Pokémon at its to
   const row = () => rowOf(g, '(x) => x.kind === "tower"');
   const res = await battleOf(g, 'tower');
   assert.deepEqual([res.fresh.n, res.fresh.floor, res.ban.n, res.ban.floor, res.ban.lo, res.ban.hi], [30, 9, 30, 11, 10, 12]);
-  assert.deepEqual(JSON.parse(JSON.stringify(res.ban.bans)), { sev: { ban: ['glare', 'tackle'], cut: ['tackle'], k: 'd', keep: ['sludge-bomb'] } });
+  assert.deepEqual(JSON.parse(JSON.stringify(res.ban.bans)), { sev: { ban: ['glare', 'tackle'], was: ['glare'] } });
   assert.ok(row().includes(`data-tw-ban="${key}"`) && row().includes('1 只等阶 II 及以下的') && row().includes('新的一局开始前'));
   // Apply bans: set and saved, marked for the Tower; then Put back offered
   const saves = g.calls.length;

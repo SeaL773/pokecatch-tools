@@ -469,7 +469,7 @@
     const G = NS.Game, f = btFights().find((x) => x.key === key), r = btRes[key], pick = which === 'trained' ? r?.trainedNow : r?.best;
     if (which === 'back') return btMainBack(f);
     if (!f || !pick || btJob || btBusy(f)) return false;
-    const uids = pick.uids, cuts = bans ? pick.ban?.bans : null, lent = new Set([...btLent(f), ...btOffers(f)].map((m) => m.uid));
+    const ban = bans ? pick.ban : null, uids = (ban || pick).uids, cuts = ban?.bans, lent = new Set([...btLent(f), ...btOffers(f)].map((m) => m.uid));
     if (uids.some(btAwaySlot)) return false;
     if (!uids.every((u) => { const m = G.getMon(u); return m && btCan(f, m) && (!m.lent || lent.has(u)); }) || !btFits(f, uids)
       || (f.kind === 'wb' && uids.some((u) => f.used.includes(u))) || (cuts && !banFits(cuts))) { r.stale = true; return false; }
@@ -485,7 +485,7 @@
     if (f.kind === 'raid') try { NS.Raids.emit(); } catch {}
     // The team in place when worked out stays known, as it settles which rows the card shows
     if (!('was' in r)) r.was = r.now;
-    r.now = { ...pick };
+    r.now = { ...(ban?.now || pick) };
     r.applied = which;
     return true;
   }
@@ -561,7 +561,7 @@
       // Read before the search, which plays them as they are now
       const keys = update || f.kind === 'tower' ? null : new Map([...NS.Game.allMons(), ...btAwayMons(), ...btLent(f), ...lend].map((m) => [m.uid, btMonKey(m)]));
       const r = update ? { update: true } : await btSearchOf(f)(f, job, { ...use, lend });
-      if (keys && r.best) { const uids = new Set([r.now, r.best, r.trained].flatMap((x) => x?.uids || [])); r.keys = new Map([...keys].filter(([u]) => uids.has(u))); }
+      if (keys && r.best) { const uids = new Set([r.now, r.best, r.best.ban, r.trained].flatMap((x) => x?.uids || [])); r.keys = new Map([...keys].filter(([u]) => uids.has(u))); }
       btRes[key] = r;
     } catch (e) { if (!job.stop) { fault(`fight ${key}`, e); btRes[key] = { failed: true }; } }
     finally { clearInterval(beat); btJob = null; render(true); }
