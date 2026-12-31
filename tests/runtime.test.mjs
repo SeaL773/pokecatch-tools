@@ -216,11 +216,17 @@ for (const queueMode of [false, true]) {
     const g = game({ queueMode }); g.adv.paused = true; g.run('tick()');
     assert.equal(g.timers.size, 0); assert.match(g.frames.at(-1), /游戏已暂停/);
   });
+  test(`${mode}: nothing is scheduled at the title screen, though the save was left a moment ago; past it the replay comes`, () => {
+    const g = game({ queueMode }); g.page.titled = true; g.run('tick()');
+    assert.equal(g.timers.size, 0);
+    g.page.titled = false; g.run('tick()'); g.fire(); assert.deepEqual(g.calls, [['restart', 0]]);
+  });
   for (const [name, change] of [
     ['pause', g => { g.adv.paused = true; }],
     ['hidden tab', g => { g.document.hidden = true; }],
     ['catch-up', g => { g.ns.CatchUp.busy = true; }],
     ['game starting up', g => { g.ns.CatchUp.launching = true; }],
+    ['title screen', g => { g.page.titled = true; }],
     ['new run', g => { g.adv.nodes = [...g.adv.nodes]; }],
     ['special adventure', g => { g.adv.event = {}; }],
     ['automation off', g => { g.run('auto = false; qauto = false'); }],

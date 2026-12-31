@@ -40,13 +40,13 @@
     if (!s.raid && spotRests(s.gem) && m.ch != null && m.zone == null && sameSide(m.ch, s.ch)) return false;
     return queueAt(s) < queueAt(m);
   }
-  // Whether the game still owes the time away: still starting up (CatchUp.launching, from the title screen until the
-  // catch-up of the time away is over), its catch-up held, pending or under way, or not begun yet after a start or
+  // Whether the game still owes the time away: at the title screen, still starting up (CatchUp.launching, from the
+  // title's end until the catch-up is over), its catch-up held, pending or under way, or not begun yet after a start or
   // another screen (the game stamps lastTick every few seconds while the adventure plays). The catch-up plays that time on
   // the loops as they are while it runs, so nothing is moved, switched or eaten meanwhile.
   function catchUpOwed() {
     const CU = NS?.CatchUp, last = +NS?.Game?.S?.lastTick;
-    return !!(CU?.launching || CU?.held || CU?.pending || CU?.busy) || (last > 0 && NS.Game.time() - last > 60000);
+    return document.body.classList.contains('titled') || !!(CU?.launching || CU?.held || CU?.pending || CU?.busy) || (last > 0 && NS.Game.time() - last > 60000);
   }
   // On another screen, with the run at a gym yet to be beaten, the game stops the adventure (Screens.adventure.parked)
   // and plays the time away once you are back
@@ -54,10 +54,10 @@
   // A fight or an expedition worked out on a copy of the save plays the game's own steps, and each of those, on a copy
   // too, stamps the moment the game counts the time away from (its own, out of reach here). One played while the game
   // still owes that time has it counted from there, and what came before, up to its 8 hours, is lost. So nothing is
-  // worked out, and what is under way waits between two runs, while the tab is hidden, on the title screen, until the
-  // catch-up is over (catchUpOwed) and while the game holds the adventure (advParked). Only the title screen's own line
-  // is, which plays none of the game's steps (castPlay).
-  const simHeld = () => document.hidden || document.body.classList.contains('titled') || catchUpOwed() || advParked();
+  // worked out, and what is under way waits between two runs, while the tab is hidden, until the catch-up is over
+  // (catchUpOwed) and while the game holds the adventure (advParked). Only the title screen's own line is, which plays
+  // none of the game's steps (castPlay).
+  const simHeld = () => document.hidden || catchUpOwed() || advParked();
   // Waits that out for a search (its job): the job says so meanwhile (waits) and keeps how long, in ms (held), which its
   // time limits and its progress leave out. Over at once when the search is stopped.
   async function simWait(job) {
