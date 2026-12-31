@@ -379,7 +379,7 @@
       const ug = e.target.closest('[data-ug]');
       if (ug) { if (ug.dataset.ug === 'plan') ugFind(); else if (ugJob) ugJob.stop = true; render(true); return; }
       const cxAdd = e.target.closest('[data-cx-add]');
-      if (cxAdd) { toggleCx(+cxAdd.dataset.cxAdd); tick(true); return; }
+      if (cxAdd) { const [id, cap] = cxAdd.dataset.cxAdd.split(':'); toggleCx(+id, !!cap); tick(true); return; }
       const btx = e.target.closest('[data-bt-all]');
       if (btx) { btComputeAll(btx.dataset.btAll.split(' ').filter(Boolean)); render(true); return; }
       const btc = e.target.closest('[data-bt-calc]');

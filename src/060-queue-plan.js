@@ -24,8 +24,9 @@
   // queued stays done (got, set by the catch watcher): the game's level-ups evolve a catch into another species, which
   // would send the queue for another, and another. One lost before it was queued is hunted.
   // A roamer can only be caught once; never try to recatch one that was released. A Mega Stone is done once found, the
-  // shiny one as the shiny; a ✦ step once the game holds its shiny caught (cxStage 3).
-  const isDone = (e) => (e.gem ? gemFound(e.gem, !!e.shiny) : e.cx ? cxStage(e.id) === 3 : isRoamer(e.id) ? roamInfo(e.id).caught : !!e.got || (anyEntry(e) ? inDex(e.id) : ownedIn(e.id, e.reg)));
+  // shiny one as the shiny; a ✦ or capture step once the game holds it caught (cxStage 3), which at Arceus is for that
+  // time only, so its entry stays done as well (got).
+  const isDone = (e) => (e.gem ? gemFound(e.gem, !!e.shiny) : e.cx ? !!e.got || cxCaught(e.id, !!e.cap) : isRoamer(e.id) ? roamInfo(e.id).caught : !!e.got || (anyEntry(e) ? inDex(e.id) : ownedIn(e.id, e.reg)));
   // During an expedition (S.link), an entry for a species held on neither side is for one from either (any): hunted on
   // both, and done once one is held anywhere, so a catch on the other side does not send the queue for another. Set on
   // adding; an entry saved without it takes it while its species is held nowhere, stored as is (saveQueue would restart

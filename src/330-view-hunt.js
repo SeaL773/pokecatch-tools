@@ -413,23 +413,23 @@
     }
     return queueLi(qi, { name: rawName(id), pic: `<span class="cc-sp">${spr(id)}</span>`, line, tip, cls, tally });
   }
-  // A ✦ step in the queue: its zone and its chance a win, the Balls thrown at stage 2 at its right; shut, when it opens;
-  // set aside, why
+  // A ✦ or capture step in the queue: its zone and its chance a win, the Balls thrown there at its right; shut, when it
+  // opens; set aside, why
   function cxRow(e, qi, pick) {
-    const t = T(), id = e.id, z = LZ()?.get(id), where = z ? zoneName(z) : '', name = qName(e);
-    const here = !!zoneRun?.cx && zoneRun.zone === id && ownZone(ADV()), thrown = num(cxTries(id));
+    const t = T(), id = e.id, cap = !!e.cap, z = LZ()?.get(id), pct = cxPct(id, !cap), where = z ? zoneName(z) : '', name = qName(e);
+    const here = !!zoneRun?.cx && zoneRun.zone === id && !!zoneRun.cap === cap && ownZone(ADV()), thrown = num(cxTries(id, cap));
     let line, cls = '', tip, tally = '';
     if (!regionOpen(e.reg)) { line = `<small>${esc(regionName(e.reg))}</small>`; tip = t.qRegionLocked(regionName(e.reg)); }
     else {
-      const mine = here || (!!pick?.cx && pick.id === id), skip = !mine && cxSkipped(id), open = mine || cxOpen(id), next = open ? null : cxNext(id);
-      const note = skip ? t.zoneDropsAside(t.raidWhy(skip.why, skip.p, raidMin)) : open ? '' : ` · ${next != null ? t.cxOpens(dayAt(next)) : t.qNotFar(FAR)}`;
-      const burn = mine ? burnRowText(id, true) : null;
-      line = `<small class="cc-wrap${mine ? ' cc-hunt' : open && !skip ? ' cc-ok' : ''}">${partsHTML(burn || `${where} · ${t.btChroma(cxPct(id))}${note}`, '', mine ? ico('play') : '')}</small>`;
-      tip = burn ? `${where} · ${burn}` : mine && !here ? t.qZoneGo(name, where) : t.cxIn(name, where, cxPct(id), thrown) + note;
+      const mine = here || (!!pick?.cx && pick.id === id && !!pick.cap === cap), skip = !mine && cxSkipped(id), open = mine || cxOpen(id, cap), next = open ? null : cxNext(id, cap);
+      const note = skip ? t.zoneDropsAside(t.raidWhy(skip.why, skip.p, raidMin)) : open ? '' : ` · ${next != null ? t.cxOpens(dayAt(next)) : z?.mega || z?.wb ? t.cxUnsaid : t.qNotFar(FAR)}`;
+      const burn = mine ? burnRowText(id, true, cap) : null;
+      line = `<small class="cc-wrap${mine ? ' cc-hunt' : open && !skip ? ' cc-ok' : ''}">${partsHTML(burn || `${where} · ${(cap ? t.btMcap : t.btChroma)(pct)}${note}`, '', mine ? ico('play') : '')}</small>`;
+      tip = burn ? `${where} · ${burn}` : mine && !here ? t.qZoneGo(name, where) : t.cxIn(cap, name, where, pct, thrown) + note;
       if (mine) cls = ' cc-active';
       tally = tallyHTML(t.cxTries, thrown);
     }
-    return queueLi(qi, { name, pic: `<span class="cc-sp">${spr(cxFoe(id), 44, 42, true)}</span>`, line, tip, cls, tally });
+    return queueLi(qi, { name, pic: `<span class="cc-sp">${spr(cap ? id : cxFoe(id), 44, 42, !cap)}</span>`, line, tip, cls, tally });
   }
   // The least share of wins a chapter's Mega Raid's best team needs for the queue to go in
   function raidMinHTML() {

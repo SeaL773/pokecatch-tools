@@ -405,11 +405,12 @@
     }
   }
   const pendingQueue = () => queue.filter((e) => !isDone(e));
-  const qKey = (e) => (e.gem ? `${e.gem}${e.shiny ? '*' : ''}:${e.reg}` : e.cx ? `cx:${e.id}` : e.id + ':' + e.reg);
+  const qKey = (e) => (e.gem ? `${e.gem}${e.shiny ? '*' : ''}:${e.reg}` : e.cx ? `cx:${e.id}${e.cap ? ':cap' : ''}` : e.id + ':' + e.reg);
   // An entry's spots: where a Mega Stone drops, where a roamer is, where a species is met (huntSpots); a ✦ step has none
   const entrySpots = (e) => (!regionOpen(e.reg) || e.cx ? [] : e.gem ? stoneSpots(e.gem, e.reg) : isRoamer(e.id) ? roamSpots(e.id) : huntSpots(e.id, e.reg));
-  // An entry's name, and a target's: a Mega Stone by its own, the shiny one marked; a ✦ step by its shiny legend
-  const qName = (e) => (e.gem ? (e.shiny ? T().stoneShinyName(tr(itemName(e.gem))) : tr(itemName(e.gem))) : e.cx ? T().cxName(rawName(cxFoe(e.id))) : rawName(e.id));
+  // An entry's name, and a target's: a Mega Stone by its own, the shiny one marked; a ✦ step by its shiny legend, a
+  // capture step by its boss
+  const qName = (e) => (e.gem ? (e.shiny ? T().stoneShinyName(tr(itemName(e.gem))) : tr(itemName(e.gem))) : e.cx && !e.cap ? T().cxName(rawName(cxFoe(e.id))) : rawName(e.id));
   const targetName = (id) => qName({ id, gem: queueGem(id) });
   const skipUntil = new Map();   // `${id}:${ch}` -> time; set when a chapter keeps giving runs without the target
   // Battles one run costs when it replays `upto` battles in: the extra steps after the target and the restart itself
@@ -466,7 +467,7 @@
     return ordered.concat(done);
   }
   // Two entries for the same thing to get: a stone of a kind, a ✦ step or a species
-  const sameEntry = (a, b) => (a.gem || b.gem ? a.gem === b.gem && !a.shiny === !b.shiny : a.id === b.id && !a.cx === !b.cx);
+  const sameEntry = (a, b) => (a.gem || b.gem ? a.gem === b.gem && !a.shiny === !b.shiny : a.id === b.id && !a.cx === !b.cx && !a.cap === !b.cap);
   // Sort (the queue's button): the whole queue by place. Returns its undo: the former order for the entries still there
   // (as they are by then, with their marks), one added since staying right after the entry it follows
   function sortQueue() {
@@ -522,7 +523,7 @@
     const live = (e) => (capOn || isRoamer(e.id) || e.gem ? idx.get(qKey(e)).filter((r) => r.on && !((skipUntil.get(e.id + ':' + r.ch) || 0) > Date.now())) : []);
     let rest = null;
     for (const e of entries) {
-      // A ✦ step goes while the game holds it open (cxPick)
+      // A ✦ or capture step goes while the game holds it open (cxPick)
       if (e.cx) { const cx = cxPick(e); if (cx) return { entries, idx, pick: cx }; continue; }
       const raid = raidPick(e);
       if (raid) return { entries, idx, pick: raid };
@@ -549,5 +550,5 @@
   // The queue's targets in a chapter, its Pokémon and its stones alike: what a run there is played out for
   const queueTargetsHere = (ch) => new Set([...queueTargetsIn(queuePlan(), ch), ...queueTargetsIn(queuePlan(true), ch)]);
   // Where a plan's pick stands in the queue
-  const queueAt = (p) => queue.findIndex((e) => (p.gem ? e.gem === p.gem && !!e.shiny === !!p.shiny : p.cx ? !!e.cx && e.id === p.id : !e.gem && !e.cx && e.id === p.id && e.reg === p.reg));
+  const queueAt = (p) => queue.findIndex((e) => (p.gem ? e.gem === p.gem && !!e.shiny === !!p.shiny : p.cx ? !!e.cx && e.id === p.id && !e.cap === !p.cap : !e.gem && !e.cx && e.id === p.id && e.reg === p.reg));
 

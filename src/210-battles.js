@@ -98,8 +98,9 @@
   // The fights: legend zones whose legend is still to catch, the next Elite tier of each caught legend (the ✦ step past
   // Elite V) and of each league, the roaming legends still free, the chapters' Mega Raids open now, the gyms the planner
   // lists (btGymList); then, as the game's Event page lists them, Arceus, today's raids, the week's Legendary Mega Raid,
-  // the daily modes and the Battle Tower.
-  function btFights() {
+  // the daily modes and the Battle Tower. asGame: the Legendary Mega Raid at the step the game has it at, whichever its
+  // card shows.
+  function btFights(asGame = false) {
     const LZ = NS.LegendZones, adv = ADV(), list = [];
     if (!LZ?.ZONES || !adv) return list;
     const tiers = NS.CONFIG.ELITE?.TIERS || [];
@@ -150,7 +151,7 @@
           for (const z of MR ? LZ.MEGA_ZONES || [] : []) {
             const step = MR.nextStep(z.id), ahead = !!next && (next.bosses || [next.boss]).includes(z.id);
             if (!step || !(ahead ? MR.unlocked() && MR.ready(z.id) : MR.open(z.id))) continue;
-            const tier = btMegaPick[z.id] || step, week = ahead ? next.week : MR.weekKey();
+            const tier = (!asGame && btMegaPick[z.id]) || step, week = ahead ? next.week : MR.weekKey();
             weekly.push({ kind: 'mraid', key: btMegaKey(z.id, week, tier, ahead), id: z.id, reg: z.region, foe: LZ.eliteFoe(z) ?? z.id, tier, chroma: tier === BT_CHROMA ? 2 : 0, week, ...(ahead ? { ahead, at: MR.weekEnds() } : {}), team: `zone:${z.id}` });
           }
           for (const r of MC?.RAIDS || []) {

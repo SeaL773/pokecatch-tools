@@ -50,9 +50,9 @@
   // game repeats the zone by itself, win or lose, until that Pokémon is caught or the zone's time window shuts, then goes
   // back to the chapter you came from. The queue goes in only in the game's own "open" state: a wall inscription, a
   // closed time or moon window and an unmet condition wait for you or the clock (Kalos adds a Cell count, hatched eggs,
-  // knock-outs and an Elite item; the game's own progress text says which). The world boss is not hunted, nor the
-  // Legendary Mega Raid (LegendZones.MEGA_ZONES, which zoneOf also returns: never "open", a weekly Elite-like raid) or a
-  // chapter's Mega Raid (mch), whose boss cannot be caught.
+  // knock-outs and an Elite item; the game's own progress text says which). Not among these: Arceus and the
+  // Legendary Mega Raid (LegendZones.MEGA_ZONES, which zoneOf also returns: never "open", a weekly Elite-like raid),
+  // queued by their steps instead (cxPick), and a chapter's Mega Raid (mch), whose boss cannot be caught.
   const LZ = () => { try { return NS.LegendZones || null; } catch { return null; } };
   const zoneFor = (id) => { try { const z = LZ()?.zoneOf(id); return z && !z.wb && !z.mega && !z.mch ? z : null; } catch { return null; } };
   // LegendZones' state and progress write the save as they read it: the doors' record made (zoneDoors), an egg count's
@@ -142,7 +142,8 @@
     const itsWeek = foe === id || (foe == null && !!z.forms?.includes(id));
     return { zone: z, state, foe, itsWeek, lost, spent, drops, bare, aside, open: state === 'open' && itsWeek && regionOpen(z.region) && !lost && !spent && !aside };
   }
-  const zoneName = (z) => (z.region && z.region !== curRegion() ? `${regionName(z.region)} · ` : '') + tr(z.zone || '');
+  // A zone's name, its region before it on another side; the Legendary Mega Raid by its own, as the game shows it
+  const zoneName = (z) => (z.mega && NS.MegaRaid?.PLACE ? tr(NS.MegaRaid.PLACE) : (z.region && z.region !== curRegion() ? `${regionName(z.region)} · ` : '') + tr(z.zone || ''));
   const legTries = (id) => { try { return +NS.Game.S.legTries?.[id] || 0; } catch { return 0; } };
   // The chance a Ball holds at a zone's legend after so many thrown at it (legTries), no capture berry counted: the
   // legends' own rate, up by LEGEND_PITY.STEP a Ball once FROM of them missed (since v0.6.33), capped as any catch. Not
@@ -152,11 +153,12 @@
     return Math.min(C.CAPTURE_MAX, C.LEGENDARY_CAPTURE_RATE / 255 + (P ? Math.max(0, tries - P.FROM + 1) * P.STEP : 0));
   }
   // Still in the zone the queue went into, by what the save's zone says: the game keeps it as it is while it repeats the
-  // zone, and over a reload. Its own Elite tiers, capture step and wall inscription are never the queue's.
+  // zone, and over a reload. A step the queue did not go in for (a ✦ or the Legendary Mega Raid's capture, by zoneRun's
+  // cx and cap) is not its own, nor is an Elite tier or a wall inscription ever.
   const ownZone = (adv) => {
     const z = adv.zone, r = zoneRun, e = adv.event;
     if (r?.raidDay) return !!e?.raid && !e.fete && e.reg === r.raidDay.reg && e.date === r.raidDay.date && zoneBack(e) === r.back && r.who === trainerKey();
-    return !!z && !!r && z.id === r.zone && z.foe === r.foe && zoneBack(z) === r.back && !z.riddle && !z.mcap && !!z.elite === !!r.cx && r.who === trainerKey();
+    return !!z && !!r && z.id === r.zone && z.foe === r.foe && zoneBack(z) === r.back && !z.riddle && !!z.chroma === !!(r.cx && !r.cap) && !!z.mcap === !!(r.cap && z.id !== ARCEUS) && !!z.elite === !!(z.chroma || z.mcap) && r.who === trainerKey();
   };
   const zoneOver = () => { if (zoneRun && !ownZone(ADV())) setZoneRun(null); };
   const zoneWhere = (run) => zoneName(LZ().get(run.zone));
@@ -168,20 +170,38 @@
 
   // ---------- A legend zone's ✦ step, for the queue ----------
   // Past Elite V the game holds the zone's legend, shiny, at the ✦ step while the zone's Elite is open (chromaStage: 2
-  // to catch it, from Elite V on since v0.6.291, with no win needed first; 3 once caught; the Legendary Mega Raid's own
-  // ✦ is not this). A zone of one of a legend's forms (chromaOf: Genesect's Drives, since v0.6.24) has no Elite: its
-  // step is open at stage 2, once the legend's shiny and the form are caught. The game fights it again after each loss
-  // and after each win whose Ball (ELITE.CHROMA.CATCH) does not catch, until the catch; it keeps the Balls thrown (cxOf:
-  // for a zone of forms, this week's form's). A step queued from its Battles row ({ id: its zone, reg, cx }) goes while
-  // open (cxPick), its team made ready first (cxTeamTick).
-  function cxStage(id) { try { return +LZ()?.chromaStage(id) || 0; } catch { return 0; } }
-  const cxTries = (id) => { try { return +zoneRead(() => LZ().cxOf(id))?.tries || 0; } catch { return 0; } };
+  // to catch it, from Elite V on since v0.6.291, with no win needed first; 3 once caught). A zone of one of a legend's
+  // forms (chromaOf: Genesect's Drives, since v0.6.24) has no Elite: its step is open at stage 2, once the legend's
+  // shiny and the form are caught. The game fights it again after each loss and after each win whose Ball
+  // (ELITE.CHROMA.CATCH) does not catch, until the catch; it keeps the Balls thrown (cxOf: for a zone of forms, this
+  // week's form's). A step queued from its Battles row ({ id: its zone, reg, cx }) goes while open (cxPick), its team
+  // made ready first (cxTeamTick).
+  // So do the week's Legendary Mega Raid (its Mega the zone) and Arceus: both have a ✦ step, and before it a capture step
+  // of their own (cap), fought the same way until the catch: the raid's at Elite I (BT_MCAP), open on its day; Arceus's
+  // once its shield has fallen (WorldBoss, its zone fought at no tier). Arceus can be caught again, and its ✦, each time
+  // it comes. The game's own check of Arceus's Elite asks its server anew, so what that check reads is read here instead.
+  const ARCEUS = 493;
+  // The Legendary Mega Raid's getters, asked on a copy of the records they set up in the save (as btFights does)
+  const megaRead = (fn) => { const S = NS.Game.S, copy = (v) => (v == null ? v : JSON.parse(JSON.stringify(v))); return NS.Game.sandbox({ ...S, mega: copy(S.mega), megaRaid: copy(S.megaRaid) }, () => fn(NS.MegaRaid)); };
+  function cxCaught(id, cap = false) {
+    try { return !cap ? cxStage(id) === 3 : id === ARCEUS ? !!NS.WorldBoss.caught() : !!NS.MegaRaid.capDone(id); } catch { return false; }
+  }
+  function cxStage(id, cap = false) {
+    try {
+      if (!cap) return +LZ()?.chromaStage(id) || 0;
+      if (cxCaught(id, true)) return 3;
+      return (id === ARCEUS ? btWorldBoss().some((f) => f.kind === 'wbz') : megaRead((MR) => MR.on() && MR.unlocked() && MR.ready(id))) ? 2 : 0;
+    } catch { return 0; }
+  }
+  function cxTries(id, cap = false) {
+    try { return +(!cap ? zoneRead(() => LZ().cxOf(id))?.tries : id === ARCEUS ? NS.WorldBoss.tries() : NS.Game.S.elite?.[id]?.mc?.tries) || 0; } catch { return 0; }
+  }
   const wonCount = () => { try { return +NS.Game.S.stats?.wins || 0; } catch { return 0; } };
-  // The chance of a Ball there, by how many more miss before it (0: the next one). Flat at a legend zone; at a Legendary
-  // Mega Raid, where the capture step (not shiny) has Balls of its own, it goes up since v0.6.40, by MEGA_RAID.PITY.STEP
-  // for each Ball once FROM have missed (MegaRaid.odds)
+  // The chance of a Ball there, by how many more miss before it (0: the next one). Flat at a legend zone, and at Arceus
+  // (its capture's own, WORLDBOSS.CATCH); at a Legendary Mega Raid, where the capture step (not shiny) has Balls of its
+  // own, it goes up since v0.6.40, by MEGA_RAID.PITY.STEP for each Ball once FROM have missed (MegaRaid.odds)
   function cxRate(id, shiny = true) {
-    const C = NS.CONFIG, rate = C.ELITE?.CHROMA?.CATCH || 0, up = C.MEGA_RAID?.PITY;
+    const C = NS.CONFIG, rate = (!shiny && id === ARCEUS ? C.WORLDBOSS?.CATCH : C.ELITE?.CHROMA?.CATCH) || 0, up = C.MEGA_RAID?.PITY;
     let mega = false;
     try { mega = !!LZ()?.get(id)?.mega; } catch {}
     if (!mega || !up) return () => rate;
@@ -203,28 +223,44 @@
     }
     return null;
   }
-  const cxQueued = (id) => queue.some((e) => e.cx && e.id === id);
+  const cxQueued = (id, cap = false) => queue.some((e) => e.cx && e.id === id && !!e.cap === cap && !e.got);
   // Its shiny legend, and whether its Elite is open now, asked on a copy as the zone's state is (zoneRead)
   function cxFoe(id) { try { const z = LZ().get(id); return (z && zoneRead(() => LZ().eliteFoe(z))) ?? id; } catch { return id; } }
-  function cxOpen(id) { try { const z = LZ().get(id); return !!z && (z.chromaOf != null ? cxStage(id) === 2 : !!zoneRead(() => LZ().eliteOpen(z))); } catch { return false; } }
-  // When a step its zone's time or moon window shuts opens next, within FAR days
-  function cxNext(id) {
-    if (cxStage(id) !== 2 || cxOpen(id)) return null;
-    try { const z = LZ().get(id); return z && zoneRead(() => LZ().eliteShown(z)) ? zoneNext(z) : null; } catch { return null; }
+  function cxOpen(id, cap = false) {
+    try {
+      const z = LZ().get(id);
+      if (!z) return false;
+      if (z.mega) return !!megaRead((MR) => MR.open(id));
+      if (z.wb) return cxStage(id, cap) === 2 && NS.WorldBoss.open() && NS.WorldBoss.state().phase === 'capture' && !NS.Cloud?.hold;
+      return z.chromaOf != null ? cxStage(id) === 2 : !!zoneRead(() => LZ().eliteOpen(z));
+    } catch { return false; }
+  }
+  // When a step that is shut opens next: one its zone's time or moon window shuts, within FAR days; the Legendary Mega
+  // Raid's on its next day, once the game has said it is that Mega's
+  function cxNext(id, cap = false) {
+    if (cxStage(id, cap) !== 2 || cxOpen(id, cap)) return null;
+    try {
+      const z = LZ().get(id);
+      if (z.mega) return megaRead((MR) => { const next = MR.closed() ? MR.next() : null; return next && (next.bosses || [next.boss]).includes(id) ? MR.weekEnds() : null; });
+      return !z.wb && zoneRead(() => LZ().eliteShown(z)) ? zoneNext(z) : null;
+    } catch { return null; }
   }
   // A step set aside for an hour, and why (as zoneSkip): its best team wins too few (low, with p the share), its search
   // did not work out (sim), that team could not go in (team), or it lost too many fights in a row (lost)
   const cxSkip = new Map();  // zone id -> { until, why, p }
   const cxSkipped = (id) => { const s = cxSkip.get(id); return s && s.until > gameNow() ? s : null; };
   function cxPick(e) {
-    return cxStage(e.id) === 2 && !cxSkipped(e.id) && cxOpen(e.id) ? { id: e.id, reg: e.reg, ch: null, ph: null, zone: e.id, cx: 2 } : null;
+    const cap = !!e.cap;
+    return cxStage(e.id, cap) === 2 && !cxSkipped(e.id) && cxOpen(e.id, cap) ? { id: e.id, reg: e.reg, ch: null, ph: null, zone: e.id, cx: 2, ...(cap && { cap }) } : null;
   }
-  // The ✦ row's queue button on Battles: takes the step's entry out again, else adds it while the game holds the step
-  function toggleCx(id) {
-    if (cxQueued(id)) { queue = queue.filter((e) => !(e.cx && e.id === id)); saveQueue(); return true; }
-    const z = LZ()?.get(id);
-    if (!z?.region || cxStage(id) !== 2) return false;
-    const e = { id, reg: z.region, cx: true };
+  // The queue button of a ✦ or capture step's row on Battles: takes the step's entry out again, else adds it while the
+  // game holds the step (one done the time before makes way)
+  function toggleCx(id, cap = false) {
+    const was = cxQueued(id, cap), z = LZ()?.get(id);
+    if (!was && (!z?.region || cxStage(id, cap) !== 2)) return false;
+    queue = queue.filter((e) => !(e.cx && e.id === id && !!e.cap === cap));
+    if (was) { saveQueue(); return true; }
+    const e = { id, reg: z.region, cx: true, ...(cap && { cap }) };
     queue.push(e);
     placeNew([e]);
     return true;
@@ -327,10 +363,10 @@
       if (capOff && !e.gem && !e.cx) continue;
       const spots = plan.idx.get(qKey(e)) || [], zone = e.cx ? null : zoneInfo(e.id);
       let at = null;
-      if (e.cx) at = cxSkipped(e.id) ? null : cxNext(e.id);
+      if (e.cx) at = cxSkipped(e.id) ? null : cxNext(e.id, !!e.cap);
       else if (zone) at = zone.state === 'closed' && !zone.lost ? zoneNext(zone.zone) : null;
       else if (!isRoamer(e.id) && !spots.some((r) => r.on)) at = entryNext(e, spots)?.at ?? null;
-      if (at != null && (!best || at < best.at)) best = { id: e.id, gem: e.gem, ...(e.cx && { cx: true }), at };
+      if (at != null && (!best || at < best.at)) best = { id: e.id, gem: e.gem, ...(e.cx && { cx: true, cap: !!e.cap }), at };
     }
     return best;
   }

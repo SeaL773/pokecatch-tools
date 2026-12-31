@@ -184,11 +184,12 @@
       : queued ? `<button type="button" class="cc-radd" disabled>${t.btQueued}</button>`
       : again ? `<button type="button" class="cc-iconbtn" data-bt-calc="${esc(f.key)}"${dead} title="${esc(t.btRecalc)}" aria-label="${esc(t.btRecalc)}">${ico('reset')}</button>`
       : `<button type="button" class="cc-radd" data-bt-calc="${esc(f.key)}"${dead}>${t.btCalc}</button>`;
-    // A ✦ step's queue button (toggleCx): the queue puts in its best team and fights it until the catch; a legend zone's
-    // or a roaming legend's, as on the Pokédex (queueBtn): the queue goes into the zone once it is open, or to the
-    // chapter the legend is in, until it is caught
-    const cxOn = f.kind === 'elite' && f.id !== 493 && f.tier === BT_CHROMA ? cxQueued(f.id) : null;
-    const qBtn = cxOn != null ? addBtn(`data-cx-add="${f.id}"`, cxOn, t.cxAdd)
+    // The queue button of a ✦ step or a capture step the game holds (toggleCx), the Legendary Mega Raid's ahead of its
+    // day too: the queue puts in its best team and fights it until the catch; a legend zone's or a roaming legend's, as
+    // on the Pokédex (queueBtn): the queue goes into the zone once it is open, or to the chapter the legend is in, until
+    // it is caught
+    const cap = cxCap(f), cxOn = (cap || (btElite(f) && f.tier === BT_CHROMA)) && cxStage(f.id, cap) === 2 ? cxQueued(f.id, cap) : null;
+    const qBtn = cxOn != null ? addBtn(`data-cx-add="${f.id}${cap ? ':cap' : ''}"`, cxOn, t.cxAdd)
       : f.kind === 'zone' || f.kind === 'roam' ? queueBtn(f.foe) : '';
     // A Legendary Mega Raid's steps as the game's reward track lays them out, each to be worked out, the one picked
     // marked: those beaten ticked (the capture made, an Elite tier beaten, the shiny caught), the one being worked out

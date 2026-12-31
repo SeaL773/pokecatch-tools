@@ -9,30 +9,31 @@
     const S = NS?.Game?.S;
     if (!S || !Array.isArray(S.mons) || !ADV()) return;
     normQueue();
-    // A queued species held now stays done (isDone), stored as is (saveQueue would restart a run)
+    // A queued species held now stays done (isDone), as does a step of Arceus's caught this time it came; stored as is
+    // (saveQueue would restart a run)
     let got = false;
-    for (const e of queue) if (!e.gem && !e.cx && !e.got && !isRoamer(e.id) && (anyEntry(e) ? inDex(e.id) : ownedIn(e.id, e.reg))) { e.got = true; got = true; }
+    for (const e of queue) if (!e.gem && !e.got && (e.cx ? e.id === ARCEUS && isDone(e) : !isRoamer(e.id) && (anyEntry(e) ? inDex(e.id) : ownedIn(e.id, e.reg)))) { e.got = true; got = true; }
     if (got) store.set('queue', queue);
     const here = curRegion();
     const watch = new Map();
     if (!qauto) for (const id of picks) watch.set(id + ':' + here, { id, reg: here, queued: false, pick: true });
     for (const e of queue) {
-      const key = e.gem ? `gem:${e.gem}${e.shiny ? '*' : ''}` : e.cx ? `cx:${e.id}` : e.id + ':' + e.reg;
+      const key = e.gem ? `gem:${e.gem}${e.shiny ? '*' : ''}` : e.cx ? `cx:${e.id}${e.cap ? ':cap' : ''}` : e.id + ':' + e.reg;
       watch.set(key, { ...e, queued: true, pick: !!watch.get(key)?.pick });
     }
     // Caught entries stay queued, so what you have is counted once rather than once for each of them
     const counts = new Map();
     if (watch.size) for (const { m } of heldMons()) counts.set(m.id, (counts.get(m.id) || 0) + 1);
     for (const [k, w] of watch) {
-      // A queued Mega Stone counts once found, the shiny one as the shiny; a ✦ step once its shiny is caught there
+      // A queued Mega Stone counts once found, the shiny one as the shiny; a ✦ or capture step once caught there
       const now = w.gem || w.cx ? { found: isDone(w) } : { n: counts.get(w.id) || 0, dex: regCaught(w.id, w.reg), owned: ownedIn(w.id, w.reg) };
       const prev = catchBase.get(k);
       catchBase.set(k, now);
-      if (prev && (w.gem || w.cx ? now.found && !prev.found : (w.queued && now.owned && !prev.owned) || (now.dex && !prev.dex) || (w.reg === here && now.n > prev.n))) onCaught(w.id, w.queued, w.pick, w.gem, !!w.shiny, !!w.cx);
+      if (prev && (w.gem || w.cx ? now.found && !prev.found : (w.queued && now.owned && !prev.owned) || (now.dex && !prev.dex) || (w.reg === here && now.n > prev.n))) onCaught(w.id, w.queued, w.pick, w.gem, !!w.shiny, !!w.cx, !!w.cap);
     }
     for (const k of [...catchBase.keys()]) if (!watch.has(k)) catchBase.delete(k);
   }
-  function onCaught(id, isQueued, isPick, gem = null, shiny = false, cx = false) {
+  function onCaught(id, isQueued, isPick, gem = null, shiny = false, cx = false, cap = false) {
     let msg;
     cancelQueued();
     emptyRuns = 0;
@@ -49,7 +50,7 @@
       else if (auto) { auto = false; store.set('auto', false); if (away) setHome(homeRoom(landHome.to) === landHome.ch ? null : { ...landHome, sw: null }); }
     } else {
       // The queue's Pokémon and its stones are counted apart, as the hunt tab lists them
-      const left = pendingQueue().filter((e) => !e.gem === !gem).length, name = qName({ id, gem, shiny, cx });
+      const left = pendingQueue().filter((e) => !e.gem === !gem).length, name = qName({ id, gem, shiny, cx, cap });
       msg = gem ? (left ? T().qGotStone(name, left) : T().qGotStoneAll(name)) : left ? T().qGot(name, left) : T().qGotAll(name, loopsHere() ? T().qStayLoop : T().qBackFront);
     }
     announce(msg);

@@ -107,8 +107,8 @@ Choose a mode at the top of the **Hunt** tab: **Off**, **Replay chapter** or **H
 | --- | --- | --- |
 | **Replay chapter** | Hunt | Replays after your targets, after the items or after step N; with several targets, a catch leaves it on the rest |
 | **Hunt queue** | Hunt | Goes to the best chapter and works through your queue in order |
-| **Elite ✦** | Battles · Elite | Queues a legend's shiny past Elite V, or a Genesect Drive's shiny raid; the hunt queue puts in the best team and fights until the catch |
-| **Balls elsewhere first** | Hunt | Before a legend, throws the queue's Balls at whatever falls faster, such as today's raid, and comes back with about 3 to go. Off by default; needs the page open and in front |
+| **Elite ✦** | Battles · Elite | Queues a legend's shiny past Elite V, a Genesect Drive's shiny raid, or the capture and ✦ of the Legendary Mega Raid and Arceus; the hunt queue puts in the best team and fights until the catch |
+| **Balls elsewhere first** | Hunt | Before a legend, throws the queue's Balls at whatever falls faster, such as today's raid or the Legendary Mega Raid, and comes back with about 3 to go. Off by default; needs the page open and in front |
 | **Steer to shinies** | Shiny | Lands the next wild shiny on the one you picked; while a shiny is still due on the run, the other modes wait for its battle |
 | **Berries** | Hunt · Berries | Eats rarity berries for the target and keeps buff berries on, up to 7 hours ahead; one of no use where you are waits |
 | **Auto drop** | Casino · Coin Pusher | Drops coins on the landing, for the prize set as your goal |

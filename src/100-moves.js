@@ -90,7 +90,7 @@
   // handlers make, so the game stays on the screen you are using.
   function moveTo(kind, ch) {
     if (kind === 'zone') return enterZone(ch);
-    if (kind === 'cx') return enterCx(ch);
+    if (kind === 'cx' || kind === 'cap') return enterCx(ch, { cap: kind === 'cap' });
     if (kind === 'burn') return enterBurn(ch);
     if (!onAdventure()) return NS.Adventure.setChapter(ch) === true;
     if (kind === 'go') NS.Screens.adventure.goChapter(ch);
@@ -109,13 +109,16 @@
     zoneIn(zone, { ...(mch && { raid: mch, most: raidMost(raidGo?.gem === mch ? raidGo.p : null) }), ...more });
     return true;
   }
-  // The map's fight call for a zone's ✦ step (its tier, BT_CHROMA), only while the game holds the step open
+  // The kind of move that goes in at a boss the queue picked
+  const goKind = (pick) => (pick.cap ? 'cap' : pick.cx ? 'cx' : 'zone');
+  // The map's fight call for a zone's ✦ step (its tier, BT_CHROMA) or, with cap, a capture step (the Legendary Mega
+  // Raid's by its own, BT_MCAP; Arceus's by none), only while the game holds the step open
   function enterCx(id, more = {}) {
-    const z = LZ()?.get(id);
-    if (!z || cxStage(id) !== 2 || !cxOpen(id)) return false;
-    if (onAdventure()) NS.Screens.adventure.goZone(id, BT_CHROMA); else NS.Adventure.startZone(id, BT_CHROMA);
+    const z = LZ()?.get(id), cap = !!more.cap, tier = !cap ? BT_CHROMA : id === ARCEUS ? undefined : BT_MCAP;
+    if (!z || cxStage(id, cap) !== 2 || !cxOpen(id, cap)) return false;
+    if (onAdventure()) NS.Screens.adventure.goZone(id, tier); else NS.Adventure.startZone(id, tier);
     const zone = ADV().zone;
-    if (zone?.id !== id || !zone.chroma) return false;
+    if (zone?.id !== id || (tier === BT_CHROMA ? !zone.chroma : tier ? !zone.mcap : zone.elite)) return false;
     zoneIn(zone, { cx: true, most: raidMost(cxGo?.id === id ? cxGo.p : null), ...more });
     return true;
   }
@@ -327,11 +330,11 @@
       status = burn ? burnGoes(burn, plan.pick) : zone != null ? T().qZoneGo(name, zoneName(plan.pick.cx ? LZ().get(id) : zoneFor(id))) : hunting(ch);
       // The computer's clock put back since leaves the last switch ahead of it: that holds up no more than one just made
       if (Math.abs(Date.now() - lastSwitch) < 15000) return;
-      const cx = !!plan.pick.cx;
-      schedule(burn ? 'burn' : cx ? 'cx' : zone != null ? 'zone' : 'go', burn || (zone ?? ch), () => {
+      const cx = !!plan.pick.cx, cap = !!plan.pick.cap;
+      schedule(burn ? 'burn' : zone != null ? goKind(plan.pick) : 'go', burn || (zone ?? ch), () => {
         const a = ADV(), next = queuePlan(stones).pick;
         const played = a.chapter === frontierChapter() && midRun(a) && frontGoes(a);
-        return next?.id === id && next.reg === reg && next.ch === ch && next.zone === zone && !!next.cx === cx && !played && burnFor(next)?.f?.key === burn?.f.key;
+        return next?.id === id && next.reg === reg && next.ch === ch && next.zone === zone && !!next.cx === cx && !!next.cap === cap && !played && burnFor(next)?.f?.key === burn?.f.key;
       });
       return;
     }

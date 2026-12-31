@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.25
-// @builds       6.16.25 facbf5cb7b
+// @version      6.16.26
+// @builds       6.16.26 facbf5cb7b
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = 'facbf5cb7b';
-  const VERSION = '6.16.25';
+  const VERSION = '6.16.26';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -522,12 +522,13 @@
       qZoneGo: (n, z) => `去传说区域抓${n} · ${z}`, qZoneIn: (n, z) => `传说区域 · ${z} · 游戏会一直重打到抓到${n}`,
       qZoneOut: (n) => `传说区域连输 5 轮，一次都没能对${n}投球，退出`,
       qZoneRemoved: (n) => `${n}已移出队列，退出传说区域`, zoneSpent: '此形态已收录，区域不再开放捕捉',
-      cxName: (n) => `异色${n}`, cxSim: (n) => `${n}：正在模拟精英 ✦ 的最佳队伍…`,
-      cxTeamSet: (n, p) => `${n}：精英 ✦ 的最佳队伍胜率 ${p}%，已换上传说区域的队伍`,
-      cxIn: (n, z, p, k) => `精英 ✦ · ${n} · ${z} · 每胜 ${p}% · 已投 ${k} 球`,
-      cxOut: (n, k) => `${n}的精英 ✦ 连输 ${k} 场，退出，这一小时不打`,
+      cxUnsaid: '还不知道下次什么时候开放',
+      cxName: (n) => `异色${n}`, cxSim: (n, cap) => `${n}：正在模拟${cap ? '捕获战' : '精英 ✦ '}的最佳队伍…`,
+      cxTeamSet: (n, cap, p) => `${n}：${cap ? '捕获战' : '精英 ✦ '}的最佳队伍胜率 ${p}%，已换上${cap ? '这一战' : '传说区域'}的队伍`,
+      cxIn: (cap, n, z, p, k) => `${cap ? '捕获战' : '精英 ✦'} · ${n} · ${z} · 每胜 ${p}% · 已投 ${k} 球`,
+      cxOut: (n, cap, k) => `${n}的${cap ? '捕获战' : '精英 ✦ '}连输 ${k} 场，退出，这一小时不打`,
       cxTries: ['已投', '球'], cxOpens: (at) => `${at} 开放`,
-      burn: '抓传说前先去别处刷球', burnTip: '哪一颗球能抓到是定好的，前面的球扔给谁都一样。打开后，队列先去打得更快的首领（当天的团体战、别的传说区域或精英 ✦）扔球，快到那颗时再换回来抓',
+      burn: '抓传说前先去别处刷球', burnTip: '哪一颗球能抓到是定好的，前面的球扔给谁都一样。打开后，队列先去打得更快的首领（当天的团体战、传说超级团体战、阿尔宙斯、别的传说区域或精英 ✦）扔球，快到那颗时再换回来抓',
       burnSay: '页面要开着并放在前台。切走或关掉页面时，会先换到要抓的传说那里，离线照样扔球。',
       burnRaid: (n) => `${n}团体战`, burnSim: (n) => `${n}：正在算去哪里扔球最快…`,
       burnGo: (n, w, k, time) => `为${n}先去${w}刷 ${k} 颗球，约省 ${time}`,
@@ -799,7 +800,7 @@
         mons: '点一下设为目标，再点取消；绿点是还没抓到，变淡是已经有了。自动按目标重玩时，走过最后一个目标就重玩本章。',
         drops: '从开始挂这一章（或清零）起拿到的，按游戏自己的计数。商店买的道具和喂糖得到的经验不算；培育屋支援位上的宝可梦带来的也不算；地下的收获不算在这里（在别的设备上领取的分不出来），看「地下」页的挖矿记录。',
         auto: '重玩本章：满足所选条件后重开本章，重玩前多走的步数在设置里调。\n追捕队列：按队列顺序跨章节去抓宝可梦、拿超级石。',
-        queue: '从上往下追，拖把手调整顺序，「排序」按地点重排。抓到一只，那一项就完成了。对战页「传说」的每一行和「精英 ✦」那一行也能加入：传说等它的区域开放就进去抓；精英 ✦ 换上胜率最高的队伍反复打，直到抓到异色。\n抓传说前先去别处刷球：第几颗球能抓到是定好的，所有首领合在一起数。打开后，队列先去打得最快的首领扔球，只剩 3 颗左右时换回来抓。能去的是当天的团体战、别的已开放的传说区域和精英 ✦，都要先配好队伍，还没抓到；算下来省不到 3 分钟就直接去抓。团体战队伍里跟好友借的宝可梦，进去一次当天就用掉了。',
+        queue: '从上往下追，拖把手调整顺序，「排序」按地点重排。抓到一只，那一项就完成了。对战页「传说」的每一行和「精英 ✦」那一行也能加入：传说等它的区域开放就进去抓；精英 ✦ 换上胜率最高的队伍反复打，直到抓到异色。每周的传说超级团体战和阿尔宙斯也一样，捕获战和 ✦ 都能加入，开放时才打。\n抓传说前先去别处刷球：第几颗球能抓到是定好的，所有首领合在一起数。打开后，队列先去打得最快的首领扔球，只剩 3 颗左右时换回来抓。能去的是当天的团体战、传说超级团体战、阿尔宙斯、别的已开放的传说区域和精英 ✦，都要先配好队伍，还没抓到；野生宝可梦的球另外数，去普通地图刷没有用；算下来省不到 3 分钟就直接去抓。团体战队伍里跟好友借的宝可梦，进去一次当天就用掉了。',
         berries: '按目标稀有度吃果子：队列追捕时，吃最能让目标出现的那颗。\n保持生效：点亮的果子快用完时再吃一颗。\n剩余时间至少保持：填了小时数，就一直补到不低于它，离线时也照样生效。游戏最多叠到 8 小时，所以最多填 7。',
         roam: '打败地区冠军后出现，过一阵会换地方；离线时碰不到，开着游戏才会遇到。加入队列就会去追；打赢它的胜率和最佳队伍在「对战」的「传说」里算。',
         dex: '已收录：得到过的种类，有其他形态（Mega 除外）也算，和游戏侧栏的图鉴数一致。\n已拥有：现在还留着的，有其他形态（Mega 除外）也算，和游戏图鉴页一致。\n缺的才能加入队列；靠升级进化得到的，会改为抓它的低阶。已有它的低阶、它自己野外又遇不到的，没有 + 按钮，进化那只就行。赠送、化石、交换等只列出来。点一行看全部获取途径。\n绿色的球是现在有，灰色的球是得到过、现在没有了。点 + 加入队列，再点一次移除。右边的数字是平均打多少场野生战斗遇到一次。\n勾选「形态」会把其他形态也列出来，但它们不单独计数；超级进化开放、卡洛斯解锁后，Mega 排在本体后面，和游戏图鉴一样。\n彩粉蝶每种花纹在图鉴里各占一格，勾选「形态」才全部列出，不勾时那一行是花园花纹。野生遇到和粉蝶蛹进化出的花纹看你所在的地区：遇到第一只彩粉蝶时设备的时区，每 30 天最多换一次；进化抽到已有的花纹时，改为本地区的下一种，都有了才暂停。其他花纹只能交换获得。',
@@ -940,12 +941,13 @@
       qZoneGo: (n, z) => `Off to ${z} for ${n}`, qZoneIn: (n, z) => `${z} · until ${n} is caught`,
       qZoneOut: (n) => `${n}: five runs lost without a throw; leaving the zone`,
       qZoneRemoved: (n) => `${n} is out of the queue; leaving the zone`, zoneSpent: 'This form was already registered; the zone cannot offer it again',
-      cxName: (n) => `shiny ${n}`, cxSim: (n) => `${n}: finding the best Elite ✦ team…`,
-      cxTeamSet: (n, p) => `${n}: best Elite ✦ team put in, wins ${p}%`,
-      cxIn: (n, z, p, k) => `Elite ✦ · ${n} · ${z} · ${p}% · ${k} Balls`,
-      cxOut: (n, k) => `${n}: lost ${k} Elite ✦ fights in a row; out for this hour`,
+      cxUnsaid: 'next opening not known yet',
+      cxName: (n) => `shiny ${n}`, cxSim: (n, cap) => `${n}: finding the best ${cap ? 'capture' : 'Elite ✦'} team…`,
+      cxTeamSet: (n, cap, p) => `${n}: best ${cap ? 'capture' : 'Elite ✦'} team put in, wins ${p}%`,
+      cxIn: (cap, n, z, p, k) => `${cap ? 'Capture' : 'Elite ✦'} · ${n} · ${z} · ${p}% · ${k} Balls`,
+      cxOut: (n, cap, k) => `${n}: lost ${k} ${cap ? 'capture' : 'Elite ✦'} fights in a row; out for this hour`,
       cxTries: ['', 'Balls thrown'], cxOpens: (at) => `opens ${at}`,
-      burn: 'Throw Balls elsewhere before a legend', burnTip: 'Which Ball catches is already set, and those before it can go at any boss. With this on, the queue throws them at one that falls faster (today’s raid, another legendary zone or Elite ✦), then comes back for the catch',
+      burn: 'Throw Balls elsewhere before a legend', burnTip: 'Which Ball catches is already set, and those before it can go at any boss. With this on, the queue throws them at one that falls faster (today’s raid, the Legendary Mega Raid, Arceus, another legendary zone or Elite ✦), then comes back for the catch',
       burnSay: 'Needs the page open and in front. As you leave or close it, the queue moves to the legend first, so the time away throws there.',
       burnRaid: (n) => `${n} raid`, burnSim: (n) => `${n}: finding where Balls go fastest…`,
       burnGo: (n, w, k, time) => `For ${n}: ${k} Balls at ${w} first, saves about ${time}`,
@@ -1217,7 +1219,7 @@
         mons: 'Click to target a Pokémon, again to drop it; a green dot is not caught yet, faded means you have it. Replaying on targets, the chapter replays after the last one.',
         drops: 'What you’ve gained since this chapter started here (or since Reset), by the game’s own counters. Shop items and EXP from candies don’t count, nor what the daycare’s supports bring, nor what the Underground brings, unless collected on another device: see the Mining record (Mining tab).',
         auto: 'Replay chapter restarts this chapter once the chosen condition is met; set the extra steps before a replay in Settings.\nHunt queue works through the queue in order across chapters, Pokémon and Mega Stones alike.',
-        queue: 'Hunted top to bottom; drag a handle to reorder, or Sort by place. Once one is caught, its entry is done. A Legends row or an Elite ✦ row on Battles can be queued too: a legend is hunted once its zone opens; at Elite ✦ the queue puts in the best team and fights until the shiny is caught.\nThrow Balls elsewhere before a legend: which Ball catches is already set, counted over all bosses together. With this on, the queue throws at the boss that falls fastest and comes back with about 3 Balls to go. It uses today’s raid and other open legendary zones or Elite ✦, not caught yet and with a team set; if that saves under 3 minutes it goes straight to the legend. Pokémon friends lend to your raid team are used up for the day once you go in.',
+        queue: 'Hunted top to bottom; drag a handle to reorder, or Sort by place. Once one is caught, its entry is done. A Legends row or an Elite ✦ row on Battles can be queued too: a legend is hunted once its zone opens; at Elite ✦ the queue puts in the best team and fights until the shiny is caught. The weekly Legendary Mega Raid and Arceus work the same way, for the capture and the ✦, while they are open.\nThrow Balls elsewhere before a legend: which Ball catches is already set, counted over all bosses together. With this on, the queue throws at the boss that falls fastest and comes back with about 3 Balls to go. It uses today’s raid, the Legendary Mega Raid, Arceus and other open legendary zones or Elite ✦, not caught yet and with a team set; Balls at wild Pokémon are counted apart, so ordinary maps do not help; if that saves under 3 minutes it goes straight to the legend. Pokémon friends lend to your raid team are used up for the day once you go in.',
         berries: 'Rarity berry: while the queue hunts, eats the berry that brings its target most often.\nKeep on: lit berries get another before they run out.\nKeep at least: with a number of hours set, they are topped up to have that much left, which goes on while you are away. The game stacks 8 hours at most, so 7 is the most to set.',
         roam: 'They appear after a region’s Champion is beaten and move every so often; none is met while the game is shut. Queue one to chase it. Battles, under Legends, works out your odds against each and the best team.',
         dex: 'Registered: species you have ever had, in any form but a Mega, as the game’s sidebar counts them.\nOwned: those you still keep, in any form but a Mega, as the game’s Pokédex counts them.\nOnly missing species can be queued; one you get by levelling up queues its lower form. One a lower form you hold evolves into, never met in the wild itself, has no + button: evolve that one. Gifts, fossils and trades are listed only. Click a row for every source.\nA green ball marks one you own, a grey ball one you had and no longer own. + adds one to the queue; press again to remove it. The number on the right: how many wild battles it takes on average to meet one.\nForms lists the other forms too, which never count as entries of their own; once Mega Evolution is open and Kalos unlocked, each Mega sits right after its species, as in the game’s Pokédex.\nEach Vivillon pattern has its own Pokédex entry; tick Forms to list them all, otherwise its row is the Meadow Pattern. The patterns met wild or evolved from Spewpa depend on your part of the world: your device’s time zone at your first Vivillon, which can change only once every 30 days. A Spewpa that draws a pattern you already own evolves into the next one of your part of the world, and waits only once you own them all. The others come by trade only.',
@@ -1269,7 +1271,7 @@
   const clampStep = (v, d) => { const n = Math.floor(+v); return Number.isFinite(n) ? Math.max(1, Math.min(99, n)) : d; };
   const idList = (v) => (Array.isArray(v) ? v.map(Number).filter((n) => Number.isInteger(n) && n > 0) : []);
   const queueList = (v) => (Array.isArray(v) ? v.flatMap((e) => (e && typeof e === 'object'
-    ? (Number.isInteger(+e.id) && +e.id > 0 && typeof e.reg === 'string' ? [{ id: +e.id, reg: e.reg, ...(typeof e.gem === 'string' && /^[\w-]{1,40}$/.test(e.gem) && { gem: e.gem, ...(e.shiny === true && { shiny: true }) }), ...(e.cx === true && { cx: true }), ...(e.got === true && { got: true }), ...(e.any === true && { any: true }) }] : [])
+    ? (Number.isInteger(+e.id) && +e.id > 0 && typeof e.reg === 'string' ? [{ id: +e.id, reg: e.reg, ...(typeof e.gem === 'string' && /^[\w-]{1,40}$/.test(e.gem) && { gem: e.gem, ...(e.shiny === true && { shiny: true }) }), ...(e.cx === true && { cx: true, ...(e.cap === true && { cap: true }) }), ...(e.got === true && { got: true }), ...(e.any === true && { any: true }) }] : [])
     : (Number.isInteger(+e) && +e > 0 ? [+e] : []))) : []);
   const gameLang = (() => { try { return localStorage.getItem('pokecatch.lang'); } catch { return null; } })();
   const defaultLang = /^zh/.test(gameLang || navigator.language) ? 'zh' : 'en';
@@ -2100,7 +2102,7 @@
     queue = queue.map((e) => (typeof e === 'object' ? e : { id: +e, reg }));
     saveQueue();
   }
-  const isDone = (e) => (e.gem ? gemFound(e.gem, !!e.shiny) : e.cx ? cxStage(e.id) === 3 : isRoamer(e.id) ? roamInfo(e.id).caught : !!e.got || (anyEntry(e) ? inDex(e.id) : ownedIn(e.id, e.reg)));
+  const isDone = (e) => (e.gem ? gemFound(e.gem, !!e.shiny) : e.cx ? !!e.got || cxCaught(e.id, !!e.cap) : isRoamer(e.id) ? roamInfo(e.id).caught : !!e.got || (anyEntry(e) ? inDex(e.id) : ownedIn(e.id, e.reg)));
   function anyEntry(e) {
     if (!e.any && NS.Game.S?.link && !inDex(e.id)) { e.any = true; store.set('queue', queue); }
     return !!e.any;
@@ -2500,9 +2502,9 @@
     }
   }
   const pendingQueue = () => queue.filter((e) => !isDone(e));
-  const qKey = (e) => (e.gem ? `${e.gem}${e.shiny ? '*' : ''}:${e.reg}` : e.cx ? `cx:${e.id}` : e.id + ':' + e.reg);
+  const qKey = (e) => (e.gem ? `${e.gem}${e.shiny ? '*' : ''}:${e.reg}` : e.cx ? `cx:${e.id}${e.cap ? ':cap' : ''}` : e.id + ':' + e.reg);
   const entrySpots = (e) => (!regionOpen(e.reg) || e.cx ? [] : e.gem ? stoneSpots(e.gem, e.reg) : isRoamer(e.id) ? roamSpots(e.id) : huntSpots(e.id, e.reg));
-  const qName = (e) => (e.gem ? (e.shiny ? T().stoneShinyName(tr(itemName(e.gem))) : tr(itemName(e.gem))) : e.cx ? T().cxName(rawName(cxFoe(e.id))) : rawName(e.id));
+  const qName = (e) => (e.gem ? (e.shiny ? T().stoneShinyName(tr(itemName(e.gem))) : tr(itemName(e.gem))) : e.cx && !e.cap ? T().cxName(rawName(cxFoe(e.id))) : rawName(e.id));
   const targetName = (id) => qName({ id, gem: queueGem(id) });
   const skipUntil = new Map();   // `${id}:${ch}` -> time; set when a chapter keeps giving runs without the target
   const runCost = (upto) => upto + (extraMin + extraMax) / 2 + 1;
@@ -2548,7 +2550,7 @@
     }
     return ordered.concat(done);
   }
-  const sameEntry = (a, b) => (a.gem || b.gem ? a.gem === b.gem && !a.shiny === !b.shiny : a.id === b.id && !a.cx === !b.cx);
+  const sameEntry = (a, b) => (a.gem || b.gem ? a.gem === b.gem && !a.shiny === !b.shiny : a.id === b.id && !a.cx === !b.cx && !a.cap === !b.cap);
   function sortQueue() {
     if (!NS || !ADV()) return null;
     const was = queue;
@@ -2613,7 +2615,7 @@
     return new Set(plan.entries.filter((e) => (capOn || isRoamer(e.id) || e.gem) && (plan.idx.get(qKey(e)) || []).some((r) => r.ch === ch && r.on)).map((e) => e.id));
   }
   const queueTargetsHere = (ch) => new Set([...queueTargetsIn(queuePlan(), ch), ...queueTargetsIn(queuePlan(true), ch)]);
-  const queueAt = (p) => queue.findIndex((e) => (p.gem ? e.gem === p.gem && !!e.shiny === !!p.shiny : p.cx ? !!e.cx && e.id === p.id : !e.gem && !e.cx && e.id === p.id && e.reg === p.reg));
+  const queueAt = (p) => queue.findIndex((e) => (p.gem ? e.gem === p.gem && !!e.shiny === !!p.shiny : p.cx ? !!e.cx && e.id === p.id && !e.cap === !p.cap : !e.gem && !e.cx && e.id === p.id && e.reg === p.reg));
 
   const DROP_SCAN = 20000;
   const pityChance = (rate, dry, from, step) => Math.min(1, rate + Math.max(0, dry + 2 - from) * step);
@@ -3061,7 +3063,7 @@
     const itsWeek = foe === id || (foe == null && !!z.forms?.includes(id));
     return { zone: z, state, foe, itsWeek, lost, spent, drops, bare, aside, open: state === 'open' && itsWeek && regionOpen(z.region) && !lost && !spent && !aside };
   }
-  const zoneName = (z) => (z.region && z.region !== curRegion() ? `${regionName(z.region)} · ` : '') + tr(z.zone || '');
+  const zoneName = (z) => (z.mega && NS.MegaRaid?.PLACE ? tr(NS.MegaRaid.PLACE) : (z.region && z.region !== curRegion() ? `${regionName(z.region)} · ` : '') + tr(z.zone || ''));
   const legTries = (id) => { try { return +NS.Game.S.legTries?.[id] || 0; } catch { return 0; } };
   function legendBall(tries) {
     const C = NS.CONFIG, P = C.LEGEND_PITY;
@@ -3070,7 +3072,7 @@
   const ownZone = (adv) => {
     const z = adv.zone, r = zoneRun, e = adv.event;
     if (r?.raidDay) return !!e?.raid && !e.fete && e.reg === r.raidDay.reg && e.date === r.raidDay.date && zoneBack(e) === r.back && r.who === trainerKey();
-    return !!z && !!r && z.id === r.zone && z.foe === r.foe && zoneBack(z) === r.back && !z.riddle && !z.mcap && !!z.elite === !!r.cx && r.who === trainerKey();
+    return !!z && !!r && z.id === r.zone && z.foe === r.foe && zoneBack(z) === r.back && !z.riddle && !!z.chroma === !!(r.cx && !r.cap) && !!z.mcap === !!(r.cap && z.id !== ARCEUS) && !!z.elite === !!(z.chroma || z.mcap) && r.who === trainerKey();
   };
   const zoneOver = () => { if (zoneRun && !ownZone(ADV())) setZoneRun(null); };
   const zoneWhere = (run) => zoneName(LZ().get(run.zone));
@@ -3079,11 +3081,24 @@
     try { return changeTimes(gameNow(), FAR * 24).find(open) ?? null; } catch { return null; }
   }
 
-  function cxStage(id) { try { return +LZ()?.chromaStage(id) || 0; } catch { return 0; } }
-  const cxTries = (id) => { try { return +zoneRead(() => LZ().cxOf(id))?.tries || 0; } catch { return 0; } };
+  const ARCEUS = 493;
+  const megaRead = (fn) => { const S = NS.Game.S, copy = (v) => (v == null ? v : JSON.parse(JSON.stringify(v))); return NS.Game.sandbox({ ...S, mega: copy(S.mega), megaRaid: copy(S.megaRaid) }, () => fn(NS.MegaRaid)); };
+  function cxCaught(id, cap = false) {
+    try { return !cap ? cxStage(id) === 3 : id === ARCEUS ? !!NS.WorldBoss.caught() : !!NS.MegaRaid.capDone(id); } catch { return false; }
+  }
+  function cxStage(id, cap = false) {
+    try {
+      if (!cap) return +LZ()?.chromaStage(id) || 0;
+      if (cxCaught(id, true)) return 3;
+      return (id === ARCEUS ? btWorldBoss().some((f) => f.kind === 'wbz') : megaRead((MR) => MR.on() && MR.unlocked() && MR.ready(id))) ? 2 : 0;
+    } catch { return 0; }
+  }
+  function cxTries(id, cap = false) {
+    try { return +(!cap ? zoneRead(() => LZ().cxOf(id))?.tries : id === ARCEUS ? NS.WorldBoss.tries() : NS.Game.S.elite?.[id]?.mc?.tries) || 0; } catch { return 0; }
+  }
   const wonCount = () => { try { return +NS.Game.S.stats?.wins || 0; } catch { return 0; } };
   function cxRate(id, shiny = true) {
-    const C = NS.CONFIG, rate = C.ELITE?.CHROMA?.CATCH || 0, up = C.MEGA_RAID?.PITY;
+    const C = NS.CONFIG, rate = (!shiny && id === ARCEUS ? C.WORLDBOSS?.CATCH : C.ELITE?.CHROMA?.CATCH) || 0, up = C.MEGA_RAID?.PITY;
     let mega = false;
     try { mega = !!LZ()?.get(id)?.mega; } catch {}
     if (!mega || !up) return () => rate;
@@ -3100,23 +3115,37 @@
     }
     return null;
   }
-  const cxQueued = (id) => queue.some((e) => e.cx && e.id === id);
+  const cxQueued = (id, cap = false) => queue.some((e) => e.cx && e.id === id && !!e.cap === cap && !e.got);
   function cxFoe(id) { try { const z = LZ().get(id); return (z && zoneRead(() => LZ().eliteFoe(z))) ?? id; } catch { return id; } }
-  function cxOpen(id) { try { const z = LZ().get(id); return !!z && (z.chromaOf != null ? cxStage(id) === 2 : !!zoneRead(() => LZ().eliteOpen(z))); } catch { return false; } }
-  function cxNext(id) {
-    if (cxStage(id) !== 2 || cxOpen(id)) return null;
-    try { const z = LZ().get(id); return z && zoneRead(() => LZ().eliteShown(z)) ? zoneNext(z) : null; } catch { return null; }
+  function cxOpen(id, cap = false) {
+    try {
+      const z = LZ().get(id);
+      if (!z) return false;
+      if (z.mega) return !!megaRead((MR) => MR.open(id));
+      if (z.wb) return cxStage(id, cap) === 2 && NS.WorldBoss.open() && NS.WorldBoss.state().phase === 'capture' && !NS.Cloud?.hold;
+      return z.chromaOf != null ? cxStage(id) === 2 : !!zoneRead(() => LZ().eliteOpen(z));
+    } catch { return false; }
+  }
+  function cxNext(id, cap = false) {
+    if (cxStage(id, cap) !== 2 || cxOpen(id, cap)) return null;
+    try {
+      const z = LZ().get(id);
+      if (z.mega) return megaRead((MR) => { const next = MR.closed() ? MR.next() : null; return next && (next.bosses || [next.boss]).includes(id) ? MR.weekEnds() : null; });
+      return !z.wb && zoneRead(() => LZ().eliteShown(z)) ? zoneNext(z) : null;
+    } catch { return null; }
   }
   const cxSkip = new Map();  // zone id -> { until, why, p }
   const cxSkipped = (id) => { const s = cxSkip.get(id); return s && s.until > gameNow() ? s : null; };
   function cxPick(e) {
-    return cxStage(e.id) === 2 && !cxSkipped(e.id) && cxOpen(e.id) ? { id: e.id, reg: e.reg, ch: null, ph: null, zone: e.id, cx: 2 } : null;
+    const cap = !!e.cap;
+    return cxStage(e.id, cap) === 2 && !cxSkipped(e.id) && cxOpen(e.id, cap) ? { id: e.id, reg: e.reg, ch: null, ph: null, zone: e.id, cx: 2, ...(cap && { cap }) } : null;
   }
-  function toggleCx(id) {
-    if (cxQueued(id)) { queue = queue.filter((e) => !(e.cx && e.id === id)); saveQueue(); return true; }
-    const z = LZ()?.get(id);
-    if (!z?.region || cxStage(id) !== 2) return false;
-    const e = { id, reg: z.region, cx: true };
+  function toggleCx(id, cap = false) {
+    const was = cxQueued(id, cap), z = LZ()?.get(id);
+    if (!was && (!z?.region || cxStage(id, cap) !== 2)) return false;
+    queue = queue.filter((e) => !(e.cx && e.id === id && !!e.cap === cap));
+    if (was) { saveQueue(); return true; }
+    const e = { id, reg: z.region, cx: true, ...(cap && { cap }) };
     queue.push(e);
     placeNew([e]);
     return true;
@@ -3199,10 +3228,10 @@
       if (capOff && !e.gem && !e.cx) continue;
       const spots = plan.idx.get(qKey(e)) || [], zone = e.cx ? null : zoneInfo(e.id);
       let at = null;
-      if (e.cx) at = cxSkipped(e.id) ? null : cxNext(e.id);
+      if (e.cx) at = cxSkipped(e.id) ? null : cxNext(e.id, !!e.cap);
       else if (zone) at = zone.state === 'closed' && !zone.lost ? zoneNext(zone.zone) : null;
       else if (!isRoamer(e.id) && !spots.some((r) => r.on)) at = entryNext(e, spots)?.at ?? null;
-      if (at != null && (!best || at < best.at)) best = { id: e.id, gem: e.gem, ...(e.cx && { cx: true }), at };
+      if (at != null && (!best || at < best.at)) best = { id: e.id, gem: e.gem, ...(e.cx && { cx: true, cap: !!e.cap }), at };
     }
     return best;
   }
@@ -3273,7 +3302,7 @@
   }
   function moveTo(kind, ch) {
     if (kind === 'zone') return enterZone(ch);
-    if (kind === 'cx') return enterCx(ch);
+    if (kind === 'cx' || kind === 'cap') return enterCx(ch, { cap: kind === 'cap' });
     if (kind === 'burn') return enterBurn(ch);
     if (!onAdventure()) return NS.Adventure.setChapter(ch) === true;
     if (kind === 'go') NS.Screens.adventure.goChapter(ch);
@@ -3290,12 +3319,13 @@
     zoneIn(zone, { ...(mch && { raid: mch, most: raidMost(raidGo?.gem === mch ? raidGo.p : null) }), ...more });
     return true;
   }
+  const goKind = (pick) => (pick.cap ? 'cap' : pick.cx ? 'cx' : 'zone');
   function enterCx(id, more = {}) {
-    const z = LZ()?.get(id);
-    if (!z || cxStage(id) !== 2 || !cxOpen(id)) return false;
-    if (onAdventure()) NS.Screens.adventure.goZone(id, BT_CHROMA); else NS.Adventure.startZone(id, BT_CHROMA);
+    const z = LZ()?.get(id), cap = !!more.cap, tier = !cap ? BT_CHROMA : id === ARCEUS ? undefined : BT_MCAP;
+    if (!z || cxStage(id, cap) !== 2 || !cxOpen(id, cap)) return false;
+    if (onAdventure()) NS.Screens.adventure.goZone(id, tier); else NS.Adventure.startZone(id, tier);
     const zone = ADV().zone;
-    if (zone?.id !== id || !zone.chroma) return false;
+    if (zone?.id !== id || (tier === BT_CHROMA ? !zone.chroma : tier ? !zone.mcap : zone.elite)) return false;
     zoneIn(zone, { cx: true, most: raidMost(cxGo?.id === id ? cxGo.p : null), ...more });
     return true;
   }
@@ -3466,11 +3496,11 @@
       if (burn?.wait) { cancelQueued(); status = burn.wait; return; }
       status = burn ? burnGoes(burn, plan.pick) : zone != null ? T().qZoneGo(name, zoneName(plan.pick.cx ? LZ().get(id) : zoneFor(id))) : hunting(ch);
       if (Math.abs(Date.now() - lastSwitch) < 15000) return;
-      const cx = !!plan.pick.cx;
-      schedule(burn ? 'burn' : cx ? 'cx' : zone != null ? 'zone' : 'go', burn || (zone ?? ch), () => {
+      const cx = !!plan.pick.cx, cap = !!plan.pick.cap;
+      schedule(burn ? 'burn' : zone != null ? goKind(plan.pick) : 'go', burn || (zone ?? ch), () => {
         const a = ADV(), next = queuePlan(stones).pick;
         const played = a.chapter === frontierChapter() && midRun(a) && frontGoes(a);
-        return next?.id === id && next.reg === reg && next.ch === ch && next.zone === zone && !!next.cx === cx && !played && burnFor(next)?.f?.key === burn?.f.key;
+        return next?.id === id && next.reg === reg && next.ch === ch && next.zone === zone && !!next.cx === cx && !!next.cap === cap && !played && burnFor(next)?.f?.key === burn?.f.key;
       });
       return;
     }
@@ -3611,26 +3641,29 @@
     return true;
   }
 
-  let cxGo = null;   // { id, stage, until, key, before, tries, p, ready }: the ✦ step made ready, for its hour
+  let cxGo = null;   // { id, cap, stage, until, key, before, tries, p, ready }: the step made ready, for its hour
+  const cxFight = (f, id, cap) => f.id === id && !f.ahead && (cap ? cxCap(f) : btElite(f) && f.tier === BT_CHROMA);
+  const cxCap = (f) => f.kind === 'wbz' || (f.kind === 'mraid' && f.tier === BT_MCAP);
   function cxTeamTick(pick) {
-    const t = T(), id = pick.id, name = qName(pick);
+    const t = T(), id = pick.id, cap = !!pick.cap, name = qName(pick);
     const aside = (why, p = null) => {
       cxSkip.set(id, { until: gameNow() + HOUR, why, p });
       cxGo = null; cancelQueued();
       status = t.zoneAside(name, t.raidWhy(why, p, raidMin));
       return true;
     };
-    if (cxGo?.id !== id || cxGo.stage !== pick.cx || !(gameNow() < cxGo.until)) cxGo = { id, stage: pick.cx, until: gameNow() + HOUR, key: null, before: null, tries: 0, p: null, ready: false };
+    if (cxGo?.id !== id || cxGo.cap !== cap || cxGo.stage !== pick.cx || !(gameNow() < cxGo.until)) cxGo = { id, cap, stage: pick.cx, until: gameNow() + HOUR, key: null, before: null, tries: 0, p: null, ready: false };
     if (cxGo.ready) return false;
-    const f = btFights().find((x) => x.kind === 'elite' && x.id === id && x.tier === BT_CHROMA);
+    delete btMegaPick[id];
+    const f = btFights().find((x) => cxFight(x, id, cap));
     if (!f) return aside('sim');
     const r = btRes[f.key];
     if (cxGo.key !== f.key || r === cxGo.before) {
       cancelQueued();
-      if (btJob) { status = btJob.key === f.key ? t.cxSim(name) : t.raidSimWait(name); return true; }
+      if (btJob) { status = btJob.key === f.key ? t.cxSim(name, cap) : t.raidSimWait(name); return true; }
       if (cxGo.tries >= 2) return aside('sim');
       Object.assign(cxGo, { key: f.key, before: r, tries: cxGo.tries + 1 });
-      status = t.cxSim(name);
+      status = t.cxSim(name, cap);
       btCompute(f.key, { home: true });
       return true;
     }
@@ -3645,25 +3678,25 @@
       return cxGo.tries >= 2 ? aside('team') : true;
     }
     cxGo.ready = true; cancelQueued();
-    status = t.cxTeamSet(name, Math.round(p * 100));
+    status = t.cxTeamSet(name, cap, Math.round(p * 100));
     return true;
   }
   function cxRunTick(run) {
-    const t = T(), id = run.zone, name = qName({ id, cx: true });
-    if (!cxQueued(id)) {
+    const t = T(), id = run.zone, cap = !!run.cap, name = qName({ id, cx: true, cap });
+    if (!cxQueued(id, cap)) {
       status = t.qZoneRemoved(name);
-      schedule('go', run.back, () => zoneRun === run && ownZone(ADV()) && !cxQueued(id));
+      schedule('go', run.back, () => zoneRun === run && ownZone(ADV()) && !cxQueued(id, cap));
       return;
     }
-    if (cxStage(id) === 3) { cancelQueued(); return; }
+    if (cxCaught(id, cap)) { cancelQueued(); return; }
     zoneCount(run);
     if (run.lost < run.most) {
       if (burnFromAim(run)) return;
       cancelQueued();
-      status = t.cxIn(name, zoneWhere(run), cxPct(id), num(cxTries(id)));
+      status = t.cxIn(cap, name, zoneWhere(run), cxPct(id, !cap), num(cxTries(id, cap)));
       return;
     }
-    status = t.cxOut(name, run.lost);
+    status = t.cxOut(name, cap, run.lost);
     schedule('go', run.back, () => {
       if (zoneRun !== run || !ownZone(ADV())) return false;
       cxSkip.set(id, { until: gameNow() + HOUR, why: 'lost' });
@@ -3683,15 +3716,15 @@
     burnRest = 0; burnSkips.clear(); cancelQueued();
     store.set('burnFirst', burnFirst); tick(true);
   }
-  const burnAims = (run, pick) => pick?.zone != null && !pick.raid && pick.id === run.burn.id && !!pick.cx === run.burn.cx;
+  const burnAims = (run, pick) => pick?.zone != null && !pick.raid && pick.id === run.burn.id && !!pick.cx === run.burn.cx && !!pick.cap === !!run.burn.cap;
   const burnOn = () => !!zoneRun?.burn && ownZone(ADV());
   function burnBall(pick) {
     const z = LZ()?.get(pick.zone);
     if (!z) return null;
-    const rate = pick.cx ? cxRate(pick.zone)() : legendBall(legTries(zoneFoe(z) ?? z.id));
+    const rate = pick.cx ? cxRate(pick.zone, !pick.cap)() : legendBall(legTries(zoneFoe(z) ?? z.id));
     return bossBall(() => rate);
   }
-  const burnAimFight = (pick, fights) => fights.find((f) => f.id === pick.zone && (pick.cx ? f.kind === 'elite' && f.tier === BT_CHROMA : f.kind === 'zone')) || null;
+  const burnAimFight = (pick, fights) => fights.find((f) => (pick.cx ? cxFight(f, pick.zone, !!pick.cap) : f.id === pick.zone && f.kind === 'zone')) || null;
   function burnPlace(f) {
     if (burnSkips.get(f.key) > gameNow()) return false;
     const S = NS.Game.S;
@@ -3699,10 +3732,10 @@
       if (btOff(f)) return false;
       try { return NS.Game.sandbox({ ...S, eventTeams: { ...S.eventTeams, [f.team]: [...(S.eventTeams?.[f.team] || [])] } }, () => !NS.Raids.block(f.reg)); } catch { return false; }
     }
-    const step = f.kind === 'elite' && f.tier === BT_CHROMA && f.id !== 493;
+    const cap = cxCap(f), step = cap || (btElite(f) && f.tier === BT_CHROMA);
     if (!step && f.kind !== 'zone') return false;
     const z = LZ().get(f.id);
-    if (!z || !regionOpen(f.reg) || (step ? f.shut || !cxOpen(f.id) || cxSkipped(f.id) : f.state !== 'open' || zoneLost.has(f.foe))) return false;
+    if (!z || !regionOpen(f.reg) || (step ? f.shut || !cxOpen(f.id, cap) || cxSkipped(f.id) : f.state !== 'open' || zoneLost.has(f.foe))) return false;
     const drops = zoneDrops(z);
     return !drops.length && !zoneBare(z, drops);
   }
@@ -3734,10 +3767,10 @@
     if (!burnFirst || !qauto || !pick || pick.zone == null || pick.raid || Date.now() < burnRest || !NS.Game.hasRoom()) return null;
     const ball = burnBall(pick);
     if (!ball || ball <= BURN_LEFT) return null;
-    const S = NS.Game.S, stamp = JSON.stringify([pick.zone, !!pick.cx, +S.bossN || 0, Math.floor(gameNow() / 60000), burnSkips.size, S.eventTeams]);
+    const S = NS.Game.S, stamp = JSON.stringify([pick.zone, goKind(pick), +S.bossN || 0, Math.floor(gameNow() / 60000), burnSkips.size, S.eventTeams]);
     if (burnKept.stamp === stamp && !burnKept.out?.wait) return burnKept.out;
     const keep = (out) => { burnKept = { stamp, out }; return out; };
-    const fights = btFights(), own = burnAimFight(pick, fights), places = own ? fights.filter((f) => f !== own && burnPlace(f)) : [];
+    const fights = btFights(true), own = burnAimFight(pick, fights), places = own ? fights.filter((f) => f !== own && burnPlace(f)) : [];
     if (!places.length) return keep(null);
     const lack = [own, ...places].filter((f) => burnPer(f) === undefined);
     if (lack.length) {
@@ -3751,15 +3784,15 @@
     const f = places.sort((a, b) => cost(a) - cost(b))[0], saves = btRunSecs(castBall(own) * per - cost(f));
     if (!(saves >= BURN_WORTH)) return keep(null);
     const { r } = burnRes.get(f.key);
-    return keep({ f, aim: { id: pick.id, cx: !!pick.cx }, left: ball - BURN_LEFT, saves, p: r.wins / r.n });
+    return keep({ f, aim: { id: pick.id, cx: !!pick.cx, cap: !!pick.cap }, left: ball - BURN_LEFT, saves, p: r.wins / r.n });
   }
-  const burnName = (f) => (f.kind === 'raid' ? T().burnRaid(rawName(f.boss)) : qName({ id: f.kind === 'elite' ? f.id : f.foe, cx: f.kind === 'elite' }));
-  const burnWhere = (run) => (run.raidDay ? T().burnRaid(rawName(run.foe)) : qName({ id: run.cx ? run.zone : run.foe, cx: !!run.cx }));
+  const burnName = (f) => (f.kind === 'raid' ? T().burnRaid(rawName(f.boss)) : f.kind === 'zone' ? rawName(f.foe) : qName({ id: f.id, cx: true, cap: cxCap(f) }));
+  const burnWhere = (run) => (run.raidDay ? T().burnRaid(rawName(run.foe)) : qName({ id: run.cx ? run.zone : run.foe, cx: !!run.cx, cap: !!run.cap }));
   const burnGoes = (b, pick) => T().burnGo(qName(pick), burnName(b.f), b.left, ugHM(b.saves * 1000));
   function enterBurn({ f, aim, p }) {
     const more = { burn: { ...aim, key: f.key }, most: raidMost(p) };
     if (f.kind === 'zone') return enterZone(f.id, more);
-    if (f.kind === 'elite') return enterCx(f.id, more);
+    if (f.kind !== 'raid') return enterCx(f.id, { ...more, cap: cxCap(f) });
     if (!burnPlace(f)) return false;
     if (onAdventure()) NS.Screens.adventure.goRaid(f.reg); else NS.Adventure.startRaid(f.reg);
     const e = ADV().event;
@@ -3768,7 +3801,7 @@
     return true;
   }
   function burnFromAim(run) {
-    const pick = queuePlan().pick, at = (p) => p?.zone === run.zone && !!p.cx === !!run.cx, b = at(pick) ? burnFor(pick) : null;
+    const pick = queuePlan().pick, at = (p) => p?.zone === run.zone && !!p.cx === !!run.cx && !!p.cap === !!run.cap, b = at(pick) ? burnFor(pick) : null;
     if (!b?.f || Math.abs(Date.now() - lastSwitch) < 15000) return false;
     status = burnGoes(b, pick);
     schedule('burn', b, () => { const next = queuePlan().pick; return zoneRun === run && ownZone(ADV()) && at(next) && burnFor(next)?.f?.key === b.f.key; });
@@ -3776,7 +3809,7 @@
   }
   const burnReady = (pick) => { const z = !pick.cx && zoneInfo(pick.id); return !z || !(z.drops.length || z.bare); };
   function burnTick(run) {
-    const t = T(), pick = queuePlan().pick, name = qName({ id: run.burn.id, cx: run.burn.cx }), here = () => zoneRun === run && ownZone(ADV()), aims = () => burnAims(run, queuePlan().pick);
+    const t = T(), pick = queuePlan().pick, name = qName(run.burn), here = () => zoneRun === run && ownZone(ADV()), aims = () => burnAims(run, queuePlan().pick);
     if (!burnFirst || !aims()) {
       status = t.burnOff(name, burnWhere(run));
       schedule('go', run.back, () => here() && !(burnFirst && aims()));
@@ -3785,7 +3818,7 @@
     const ball = burnBall(pick);
     if (!ball || ball <= BURN_LEFT) {
       status = t.burnDone(name, ball || 0);
-      const kind = burnReady(pick) ? (pick.cx ? 'cx' : 'zone') : 'go';
+      const kind = burnReady(pick) ? goKind(pick) : 'go';
       schedule(kind, kind === 'go' ? run.back : pick.zone, () => here() && aims());
       return;
     }
@@ -3798,12 +3831,12 @@
     if (!burnOn() || !qauto || ADV().paused || catchUpOwed()) return false;
     const pick = queuePlan().pick;
     try {
-      if (!burnAims(zoneRun, pick) || !burnReady(pick) || !moveTo(pick.cx ? 'cx' : 'zone', pick.zone)) return false;
+      if (!burnAims(zoneRun, pick) || !burnReady(pick) || !moveTo(goKind(pick), pick.zone)) return false;
       lastSwitch = Date.now();
       return true;
     } catch (err) { fault('burn hide', err); return false; }
   }
-  const burnRowText = (id, cx) => { const r = burnOn() ? zoneRun.burn : null, pick = r?.id === id && r.cx === cx ? queuePlan().pick : null; return pick && burnAims(zoneRun, pick) ? T().burnRow(burnWhere(zoneRun), Math.max(0, (burnBall(pick) || 0) - BURN_LEFT)) : null; };
+  const burnRowText = (id, cx, cap = false) => { const r = burnOn() ? zoneRun.burn : null, pick = r?.id === id && r.cx === cx && !!r.cap === cap ? queuePlan().pick : null; return pick && burnAims(zoneRun, pick) ? T().burnRow(burnWhere(zoneRun), Math.max(0, (burnBall(pick) || 0) - BURN_LEFT)) : null; };
   const burnHTML = () => tog('burn', burnFirst, T().burn, T().burnTip) + (burnFirst ? `<div class="cc-sub">${esc(T().burnSay)}</div>` : '');
   const wildNext = () => { const S = NS.Game.S; return Number.isFinite(S.wildN) ? S.wildN : Math.max(0, Math.floor(+S.stats?.battles || 0)); };
   function liveShiny(b) {
@@ -7346,7 +7379,7 @@
       : chs.find((c) => (z.badge ? !ST.CHAPTERS[c].league && badge(c) === z.badge : ST.CHAPTERS[c].steps.some((s) => s.kind === 'route' && s.name === (z.near || z.zone)))) ?? null;
     return ch != null && ch >= 0 ? ch : leagues.length ? leagues[leagues.length - 1] + 0.5 : Infinity;
   }
-  function btFights() {
+  function btFights(asGame = false) {
     const LZ = NS.LegendZones, adv = ADV(), list = [];
     if (!LZ?.ZONES || !adv) return list;
     const tiers = NS.CONFIG.ELITE?.TIERS || [];
@@ -7383,7 +7416,7 @@
           for (const z of MR ? LZ.MEGA_ZONES || [] : []) {
             const step = MR.nextStep(z.id), ahead = !!next && (next.bosses || [next.boss]).includes(z.id);
             if (!step || !(ahead ? MR.unlocked() && MR.ready(z.id) : MR.open(z.id))) continue;
-            const tier = btMegaPick[z.id] || step, week = ahead ? next.week : MR.weekKey();
+            const tier = (!asGame && btMegaPick[z.id]) || step, week = ahead ? next.week : MR.weekKey();
             weekly.push({ kind: 'mraid', key: btMegaKey(z.id, week, tier, ahead), id: z.id, reg: z.region, foe: LZ.eliteFoe(z) ?? z.id, tier, chroma: tier === BT_CHROMA ? 2 : 0, week, ...(ahead ? { ahead, at: MR.weekEnds() } : {}), team: `zone:${z.id}` });
           }
           for (const r of MC?.RAIDS || []) {
@@ -11331,13 +11364,13 @@
     if (!S || !Array.isArray(S.mons) || !ADV()) return;
     normQueue();
     let got = false;
-    for (const e of queue) if (!e.gem && !e.cx && !e.got && !isRoamer(e.id) && (anyEntry(e) ? inDex(e.id) : ownedIn(e.id, e.reg))) { e.got = true; got = true; }
+    for (const e of queue) if (!e.gem && !e.got && (e.cx ? e.id === ARCEUS && isDone(e) : !isRoamer(e.id) && (anyEntry(e) ? inDex(e.id) : ownedIn(e.id, e.reg)))) { e.got = true; got = true; }
     if (got) store.set('queue', queue);
     const here = curRegion();
     const watch = new Map();
     if (!qauto) for (const id of picks) watch.set(id + ':' + here, { id, reg: here, queued: false, pick: true });
     for (const e of queue) {
-      const key = e.gem ? `gem:${e.gem}${e.shiny ? '*' : ''}` : e.cx ? `cx:${e.id}` : e.id + ':' + e.reg;
+      const key = e.gem ? `gem:${e.gem}${e.shiny ? '*' : ''}` : e.cx ? `cx:${e.id}${e.cap ? ':cap' : ''}` : e.id + ':' + e.reg;
       watch.set(key, { ...e, queued: true, pick: !!watch.get(key)?.pick });
     }
     const counts = new Map();
@@ -11346,11 +11379,11 @@
       const now = w.gem || w.cx ? { found: isDone(w) } : { n: counts.get(w.id) || 0, dex: regCaught(w.id, w.reg), owned: ownedIn(w.id, w.reg) };
       const prev = catchBase.get(k);
       catchBase.set(k, now);
-      if (prev && (w.gem || w.cx ? now.found && !prev.found : (w.queued && now.owned && !prev.owned) || (now.dex && !prev.dex) || (w.reg === here && now.n > prev.n))) onCaught(w.id, w.queued, w.pick, w.gem, !!w.shiny, !!w.cx);
+      if (prev && (w.gem || w.cx ? now.found && !prev.found : (w.queued && now.owned && !prev.owned) || (now.dex && !prev.dex) || (w.reg === here && now.n > prev.n))) onCaught(w.id, w.queued, w.pick, w.gem, !!w.shiny, !!w.cx, !!w.cap);
     }
     for (const k of [...catchBase.keys()]) if (!watch.has(k)) catchBase.delete(k);
   }
-  function onCaught(id, isQueued, isPick, gem = null, shiny = false, cx = false) {
+  function onCaught(id, isQueued, isPick, gem = null, shiny = false, cx = false, cap = false) {
     let msg;
     cancelQueued();
     emptyRuns = 0;
@@ -11362,7 +11395,7 @@
       if (left) { picks.delete(id); store.set('picks', [...picks]); }
       else if (auto) { auto = false; store.set('auto', false); if (away) setHome(homeRoom(landHome.to) === landHome.ch ? null : { ...landHome, sw: null }); }
     } else {
-      const left = pendingQueue().filter((e) => !e.gem === !gem).length, name = qName({ id, gem, shiny, cx });
+      const left = pendingQueue().filter((e) => !e.gem === !gem).length, name = qName({ id, gem, shiny, cx, cap });
       msg = gem ? (left ? T().qGotStone(name, left) : T().qGotStoneAll(name)) : left ? T().qGot(name, left) : T().qGotAll(name, loopsHere() ? T().qStayLoop : T().qBackFront);
     }
     announce(msg);
@@ -14650,7 +14683,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
       const ug = e.target.closest('[data-ug]');
       if (ug) { if (ug.dataset.ug === 'plan') ugFind(); else if (ugJob) ugJob.stop = true; render(true); return; }
       const cxAdd = e.target.closest('[data-cx-add]');
-      if (cxAdd) { toggleCx(+cxAdd.dataset.cxAdd); tick(true); return; }
+      if (cxAdd) { const [id, cap] = cxAdd.dataset.cxAdd.split(':'); toggleCx(+id, !!cap); tick(true); return; }
       const btx = e.target.closest('[data-bt-all]');
       if (btx) { btComputeAll(btx.dataset.btAll.split(' ').filter(Boolean)); render(true); return; }
       const btc = e.target.closest('[data-bt-calc]');
@@ -16034,20 +16067,20 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
     return queueLi(qi, { name: rawName(id), pic: `<span class="cc-sp">${spr(id)}</span>`, line, tip, cls, tally });
   }
   function cxRow(e, qi, pick) {
-    const t = T(), id = e.id, z = LZ()?.get(id), where = z ? zoneName(z) : '', name = qName(e);
-    const here = !!zoneRun?.cx && zoneRun.zone === id && ownZone(ADV()), thrown = num(cxTries(id));
+    const t = T(), id = e.id, cap = !!e.cap, z = LZ()?.get(id), pct = cxPct(id, !cap), where = z ? zoneName(z) : '', name = qName(e);
+    const here = !!zoneRun?.cx && zoneRun.zone === id && !!zoneRun.cap === cap && ownZone(ADV()), thrown = num(cxTries(id, cap));
     let line, cls = '', tip, tally = '';
     if (!regionOpen(e.reg)) { line = `<small>${esc(regionName(e.reg))}</small>`; tip = t.qRegionLocked(regionName(e.reg)); }
     else {
-      const mine = here || (!!pick?.cx && pick.id === id), skip = !mine && cxSkipped(id), open = mine || cxOpen(id), next = open ? null : cxNext(id);
-      const note = skip ? t.zoneDropsAside(t.raidWhy(skip.why, skip.p, raidMin)) : open ? '' : ` · ${next != null ? t.cxOpens(dayAt(next)) : t.qNotFar(FAR)}`;
-      const burn = mine ? burnRowText(id, true) : null;
-      line = `<small class="cc-wrap${mine ? ' cc-hunt' : open && !skip ? ' cc-ok' : ''}">${partsHTML(burn || `${where} · ${t.btChroma(cxPct(id))}${note}`, '', mine ? ico('play') : '')}</small>`;
-      tip = burn ? `${where} · ${burn}` : mine && !here ? t.qZoneGo(name, where) : t.cxIn(name, where, cxPct(id), thrown) + note;
+      const mine = here || (!!pick?.cx && pick.id === id && !!pick.cap === cap), skip = !mine && cxSkipped(id), open = mine || cxOpen(id, cap), next = open ? null : cxNext(id, cap);
+      const note = skip ? t.zoneDropsAside(t.raidWhy(skip.why, skip.p, raidMin)) : open ? '' : ` · ${next != null ? t.cxOpens(dayAt(next)) : z?.mega || z?.wb ? t.cxUnsaid : t.qNotFar(FAR)}`;
+      const burn = mine ? burnRowText(id, true, cap) : null;
+      line = `<small class="cc-wrap${mine ? ' cc-hunt' : open && !skip ? ' cc-ok' : ''}">${partsHTML(burn || `${where} · ${(cap ? t.btMcap : t.btChroma)(pct)}${note}`, '', mine ? ico('play') : '')}</small>`;
+      tip = burn ? `${where} · ${burn}` : mine && !here ? t.qZoneGo(name, where) : t.cxIn(cap, name, where, pct, thrown) + note;
       if (mine) cls = ' cc-active';
       tally = tallyHTML(t.cxTries, thrown);
     }
-    return queueLi(qi, { name, pic: `<span class="cc-sp">${spr(cxFoe(id), 44, 42, true)}</span>`, line, tip, cls, tally });
+    return queueLi(qi, { name, pic: `<span class="cc-sp">${spr(cap ? id : cxFoe(id), 44, 42, !cap)}</span>`, line, tip, cls, tally });
   }
   function raidMinHTML() {
     const t = T();
@@ -17146,8 +17179,8 @@ ${prizes}`;
       : queued ? `<button type="button" class="cc-radd" disabled>${t.btQueued}</button>`
       : again ? `<button type="button" class="cc-iconbtn" data-bt-calc="${esc(f.key)}"${dead} title="${esc(t.btRecalc)}" aria-label="${esc(t.btRecalc)}">${ico('reset')}</button>`
       : `<button type="button" class="cc-radd" data-bt-calc="${esc(f.key)}"${dead}>${t.btCalc}</button>`;
-    const cxOn = f.kind === 'elite' && f.id !== 493 && f.tier === BT_CHROMA ? cxQueued(f.id) : null;
-    const qBtn = cxOn != null ? addBtn(`data-cx-add="${f.id}"`, cxOn, t.cxAdd)
+    const cap = cxCap(f), cxOn = (cap || (btElite(f) && f.tier === BT_CHROMA)) && cxStage(f.id, cap) === 2 ? cxQueued(f.id, cap) : null;
+    const qBtn = cxOn != null ? addBtn(`data-cx-add="${f.id}${cap ? ':cap' : ''}"`, cxOn, t.cxAdd)
       : f.kind === 'zone' || f.kind === 'roam' ? queueBtn(f.foe) : '';
     let steps = '';
     if (f.kind === 'mraid') {

@@ -121,32 +121,38 @@
     return true;
   }
 
-  // ---------- The queue at a legend zone's ✦ step ----------
+  // ---------- The queue at a ✦ step, or a capture step ----------
   // As for a chapter's Mega Raid (raidTick), the Battles search works out the ✦ fight's best team, at the stage the game
   // holds, of those in the box now that can go in (btCompute with home, as zoneTeamTick: the zone's own team is the one
   // sent); once a stage's hour. When that team wins at least raidMin percent of the search's fights it goes in as the
   // zone's team (btApply), and the queue goes in (enterCx). Else the step is set aside for the hour, as when its search
-  // does not work out or twice finds a team that cannot go in. True while it holds the queue; false to go in.
-  let cxGo = null;   // { id, stage, until, key, before, tries, p, ready }: the ✦ step made ready, for its hour
+  // does not work out or twice finds a team that cannot go in. The Legendary Mega Raid's card goes back to the step the
+  // game has it at, the one worked out here. True while it holds the queue; false to go in.
+  let cxGo = null;   // { id, cap, stage, until, key, before, tries, p, ready }: the step made ready, for its hour
+  // Whether a Battles fight is that step of a zone's, on its day
+  const cxFight = (f, id, cap) => f.id === id && !f.ahead && (cap ? cxCap(f) : btElite(f) && f.tier === BT_CHROMA);
+  // Whether a Battles fight is a capture step: the Legendary Mega Raid's, or Arceus's
+  const cxCap = (f) => f.kind === 'wbz' || (f.kind === 'mraid' && f.tier === BT_MCAP);
   function cxTeamTick(pick) {
-    const t = T(), id = pick.id, name = qName(pick);
+    const t = T(), id = pick.id, cap = !!pick.cap, name = qName(pick);
     const aside = (why, p = null) => {
       cxSkip.set(id, { until: gameNow() + HOUR, why, p });
       cxGo = null; cancelQueued();
       status = t.zoneAside(name, t.raidWhy(why, p, raidMin));
       return true;
     };
-    if (cxGo?.id !== id || cxGo.stage !== pick.cx || !(gameNow() < cxGo.until)) cxGo = { id, stage: pick.cx, until: gameNow() + HOUR, key: null, before: null, tries: 0, p: null, ready: false };
+    if (cxGo?.id !== id || cxGo.cap !== cap || cxGo.stage !== pick.cx || !(gameNow() < cxGo.until)) cxGo = { id, cap, stage: pick.cx, until: gameNow() + HOUR, key: null, before: null, tries: 0, p: null, ready: false };
     if (cxGo.ready) return false;
-    const f = btFights().find((x) => x.kind === 'elite' && x.id === id && x.tier === BT_CHROMA);
+    delete btMegaPick[id];
+    const f = btFights().find((x) => cxFight(x, id, cap));
     if (!f) return aside('sim');
     const r = btRes[f.key];
     if (cxGo.key !== f.key || r === cxGo.before) {
       cancelQueued();
-      if (btJob) { status = btJob.key === f.key ? t.cxSim(name) : t.raidSimWait(name); return true; }
+      if (btJob) { status = btJob.key === f.key ? t.cxSim(name, cap) : t.raidSimWait(name); return true; }
       if (cxGo.tries >= 2) return aside('sim');
       Object.assign(cxGo, { key: f.key, before: r, tries: cxGo.tries + 1 });
-      status = t.cxSim(name);
+      status = t.cxSim(name, cap);
       btCompute(f.key, { home: true });
       return true;
     }
@@ -162,30 +168,30 @@
       return cxGo.tries >= 2 ? aside('team') : true;
     }
     cxGo.ready = true; cancelQueued();
-    status = t.cxTeamSet(name, Math.round(p * 100));
+    status = t.cxTeamSet(name, cap, Math.round(p * 100));
     return true;
   }
-  // In the ✦ fight the queue went into. The game fights it again after each loss, and at stage 2 after each win whose
-  // Ball does not catch; the stage-1 win and the catch end it. A fight that ends with no win (the save's win count as it
+  // In the ✦ or capture fight the queue went into. The game fights it again after each loss, and after each win whose
+  // Ball does not catch; the catch ends it. A fight that ends with no win (the save's win count as it
   // was) was lost: after run.most lost in a row (raidMost of the team's share) the queue goes back to the chapter it
   // came from and sets the step aside for the hour. It leaves too once the step is taken out of the queue.
   function cxRunTick(run) {
-    const t = T(), id = run.zone, name = qName({ id, cx: true });
-    if (!cxQueued(id)) {
+    const t = T(), id = run.zone, cap = !!run.cap, name = qName({ id, cx: true, cap });
+    if (!cxQueued(id, cap)) {
       status = t.qZoneRemoved(name);
-      schedule('go', run.back, () => zoneRun === run && ownZone(ADV()) && !cxQueued(id));
+      schedule('go', run.back, () => zoneRun === run && ownZone(ADV()) && !cxQueued(id, cap));
       return;
     }
     // Caught: the game leaves by itself, and the catch watcher says so
-    if (cxStage(id) === 3) { cancelQueued(); return; }
+    if (cxCaught(id, cap)) { cancelQueued(); return; }
     zoneCount(run);
     if (run.lost < run.most) {
       if (burnFromAim(run)) return;
       cancelQueued();
-      status = t.cxIn(name, zoneWhere(run), cxPct(id), num(cxTries(id)));
+      status = t.cxIn(cap, name, zoneWhere(run), cxPct(id, !cap), num(cxTries(id, cap)));
       return;
     }
-    status = t.cxOut(name, run.lost);
+    status = t.cxOut(name, cap, run.lost);
     schedule('go', run.back, () => {
       if (zoneRun !== run || !ownZone(ADV())) return false;
       cxSkip.set(id, { until: gameNow() + HOUR, why: 'lost' });
