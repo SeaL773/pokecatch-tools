@@ -1,10 +1,9 @@
   // ---------- Shiny berry ----------
-  // For the first battle ahead that only a berry makes shiny and gets one (berryFor: the berry switch on, or a pick for it
-  // with steering on), eats the strongest shiny berry when berryWhen says so: it clicks that berry in the game's
-  // Consumables box after the usual 1.5–4 second wait, so the game's own handler eats it with its own checks. One
-  // battle gets two tries at most. A battle due whose shiny cannot be caught then gets none (berryMiss), and is named
-  // while no other is due. In a League no wild battle passes, so it waits there too (shinyEats), but for steering about
-  // to leave for the battle's landing.
+  // For the first battle ahead that only a berry makes shiny, with the berry switch on (shinyFed), eats the strongest
+  // shiny berry when berryWhen says so: it clicks that berry in the game's Consumables box after the usual 1.5–4 second
+  // wait, so the game's own handler eats it with its own checks. One battle gets two tries at most. A battle due whose
+  // shiny cannot be caught then gets none (berryMiss), and is named while no other is due. In a League no wild battle
+  // passes, so it waits there too (shinyEats), but for steering about to leave for the battle's landing.
   const BERRY_TRIES = 2;
   // What each wait before a berry's click checks again as it ends: the page is still the game's, and the adventure goes on
   const eatsNow = () => ownsGameLock() && !document.hidden && !ADV().paused && !catchUpOwed();
@@ -24,7 +23,7 @@
   function berryTick() {
     berryState = null;
     const adv = ADV();
-    if ((!(berryAuto && !resting) && !shinyAuto) || special(adv) || adv.paused || catchUpOwed()) return;
+    if (!shinyFed() || (resting && !shinyAuto) || special(adv) || adv.paused || catchUpOwed()) return;
     const d = berryDue();
     if (!d) return;
     if (holding && !holding.steer && d.n >= holding.n) return;   // a held shiny's battle, and any after it, wait for it to land: a berry eaten for them now would run out first
@@ -55,12 +54,12 @@
     berryAuto = on; clearTimeout(berryQueued); berryQueued = null; berryRun = { n: -1, tries: 0 };
     store.set('berryAuto', berryAuto); berriesSet(on); tick(true);
   }
-  // The berry switches working without a hunt mode or steering: the shiny berry's and the berries kept going. One
+  // The berry switches working without a hunt mode or steering: the shinies' and the berries kept going. One
   // switched on ends their rest (resting), as does the last one switched off.
   const berriesOn = () => berryAuto || renewKeys.size > 0;
   const berriesSet = (on) => { if (on || !berriesOn()) setResting(false); };
   // ---------- Capture berry for steering ----------
-  // When the shiny steering goes for needs a capture berry for its one ball, the steering switch eats one the shiny
+  // When the shiny steering goes for needs a capture berry for its one ball, the berry switch eats one the shiny
   // berry's way: by its cell in the game's Consumables box after the usual 1.5–4 second wait, once the battle is
   // BERRY_LEAD minutes away at the recent pace but no fewer than BERRY_NEAR battles (within BERRY_BLIND while no pace is
   // known), and at once while that battle is on. A berry eaten then lasts its hour past the battle. Of the berries its

@@ -423,7 +423,6 @@
 #cc-panel .cc-ptog{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 12px;color:var(--soft);white-space:nowrap;cursor:pointer}
 #cc-panel .cc-ptog:disabled{opacity:.45;cursor:not-allowed}
 #cc-panel .cc-ptog:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-#cc-panel .cc-ptog .cc-hb{width:20px;height:20px;margin-left:-4px;object-fit:none}
 #cc-panel .cc-switch{position:relative;width:38px;height:22px;flex:none}
 #cc-panel .cc-switch i{position:absolute;inset:0;border-radius:2px;background:var(--well);box-shadow:inset 0 0 0 2px var(--line2)}
 #cc-panel .cc-switch i::after{content:"";position:absolute;top:4px;left:4px;width:14px;height:14px;border-radius:2px;background:var(--dim);transition:transform .08s steps(2)}
@@ -455,7 +454,7 @@
 #cc-panel .cc-tslot{display:grid;place-items:center;min-height:20px}
 #cc-panel .cc-nocatch{justify-self:end;display:grid;place-items:center;min-width:var(--pic);color:var(--faint);white-space:nowrap}
 #cc-panel .cc-shlist:has(.cc-picked) .cc-nocatch{height:calc(var(--pic) - 6px)}
-#cc-panel .cc-hero .cc-hb,#cc-panel .cc-label .cc-hb,#cc-panel .cc-meta .cc-hb{width:20px;height:20px;margin:-2px 4px -2px 0;object-fit:none;vertical-align:-3px}
+#cc-panel .cc-hero .cc-hb,#cc-panel .cc-label .cc-hb,#cc-panel .cc-meta .cc-hb,#cc-panel .cc-shsteer .cc-hb{width:20px;height:20px;margin:-2px 4px -2px 0;object-fit:none;vertical-align:-3px}
 #cc-panel .cc-tslot .cc-hb{width:20px;height:20px;object-fit:none}
 #cc-panel .cc-picked{justify-self:end;display:grid;grid-template-columns:minmax(0,1fr) var(--pic);align-items:center;gap:8px;height:calc(var(--pic) - 6px);color:var(--good);text-align:right}
 #cc-panel .cc-missline{margin-top:8px;color:var(--faint)}

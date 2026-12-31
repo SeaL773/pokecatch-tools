@@ -71,7 +71,8 @@
     try { aim = landNext(); } catch (err) { fault('landNext', err); }
     const bn = aim?.berry ? aim.n : null, hn = bn ?? n, bName = bn != null ? esc(itemName(aim.berry)) : '';
     // The switch and the targets stand under the count in one card, so its one help button explains all three
-    const steerTip = t.shAutoTip(LAND_AHEAD) + '\n' + t.shAutoPickTip(LAND_AHEAD) + (f.top ? '\n' + t.shEatTip(itemName(f.top[0])) : '');
+    const names = (keys) => keys.map(itemName).join(t.listSep), eatTip = t.shEatTip(names(captureBerries().map(([k]) => k)), names(drawsOf(Object.keys(NS.CONFIG?.BUFF_BERRIES || {}))), f.top ? itemName(f.top[0]) : '');
+    const steerTip = [t.shAutoTip(LAND_AHEAD), t.shAutoPickTip(LAND_AHEAD), eatTip].join('\n');
     let head = `<div class="cc-label"><span>${t.shNextLabel}</span>${helpBtn('shNext', [t.help.shNext, steerTip, t.help.shTargets].join('\n'))}</div>`;
     if (f.live) head += sub(`<b class="cc-warn">${spark()} ${t.shOn} · ${nameOf(f.live.id)}</b>`);
     if (hn == null) head += sub(`<b>${t.shNone(num(SHINY_SCAN))}</b>`);
@@ -93,13 +94,22 @@
     try { have = f.top ? Math.max(0, +NS.Game.itemCount(f.top[0]) || 0) : 0; } catch {}
     const EAT = { lasts: t.shEatLasts, at: t.shEatAt, soon: t.shEatSoon, none: t.shEatNone, failed: t.shEatFailed, nobag: t.shEatNoBag, miss: t.shEatMiss, place: () => t.renewPlace };
     const berry = f.top ? esc(itemName(f.top[0])) : '';
-    // The switches: steering as the one switch row; under it, while it is on, two small toggles: picking for you and the
-    // shiny berry (which, once on, also runs without steering, so it stays in view while it is on)
+    // The switches: steering as the one switch row; under it, while it is on, two small toggles: picking for you and
+    // eating the berries its shinies need (which, once set on, also eats the shiny berry without steering, so it stays
+    // in view then); under these, which berry it eats next, with its icon, and when. That the one working lasts is told
+    // on hover
     const eat = (s, b = esc(itemName(s.key))) => (s.k === 'after' ? t.shEatAfter(b, esc(itemName(s.after))) : EAT[s.k](b, when(s.k === 'at' ? Math.max(s.n, f.w) : s.n)));
-    const steer = tog('shauto', shinyAuto, t.shAuto) + (shinyAuto && catchState ? sub(eat(catchState)) : '')
-      + (shinyAuto && drawState ? sub(eat(drawState)) : '');
+    const steer = tog('shauto', shinyAuto, t.shAuto);
     const pill = (act, on, label, tip) => `<button type="button" class="cc-ptog${on ? ' cc-on' : ''}" data-act="${act}" aria-pressed="${on}" title="${esc(tip)}">${on ? ico('check') : ''}${label}</button>`;
     let pills = shinyAuto ? pill('shautopick', shinyAutoPick, t.shAutoPick, t.shAutoPickTip(LAND_AHEAD)) : '', pillSub = '';
+    if (shinyAuto || berryAuto) {
+      const lasts = berryState?.k === 'lasts';
+      pills += pill('shberry', shinyFed(), t.shEatShort, eatTip + (lasts ? '\n' + eat(berryState, itemName(f.top[0])) : ''));
+      const eatSub = (key, line) => sub(`<img class="cc-hb" src="${esc(itemSrc(key))}" alt="">${line}`);
+      if (shinyAuto) for (const s of [catchState, drawState]) if (s) pillSub += eatSub(s.key, eat(s));
+      if (berryAuto && resting) pillSub += sub(t.renewRest);
+      else if (berryState && !lasts) pillSub += eatSub(f.top[0], eat(berryState, berry));
+    }
     // The list for the region you are in, with the shinies only another opened region gives up to its last row: the first
     // SHINY_LIST of them
     const list = shinyList(f).slice(0, SHINY_LIST);
@@ -130,13 +140,6 @@
         return `<li class="cc-qi cc-shrow${lost ? ' cc-shlost' : ''}" title="${esc([when(h.n), full].filter(Boolean).join('\n'))}"><span class="cc-shk">${t.shToGo(`<b>${num(k)}</b>`)}</span><span class="cc-tslot">${bi}</span><span class="cc-shat">${more ? `<small>${more}</small>` : ''}${where}</span>${pk}</li>`;
       }).join('');
       const state = f.active ? bIco(f.active, itemName(f.active)) + t.shBerryOn(esc(itemName(f.active)), Math.ceil(f.left / 60000)) : f.top ? bIco(f.top[0], itemName(f.top[0])) + t.shBerryHave(berry, num(have)) : '';
-      // The berry's toggle: its icon and a short label, the full tip and how long the active one still covers as its title
-      if (f.top && (shinyAuto || berryAuto)) {
-        const lasts = berryAuto && berryState?.k === 'lasts', eatTip = t.shEatTip(itemName(f.top[0])) + (lasts ? '\n' + eat(berryState, itemName(f.top[0])) : '');
-        pills += pill('shberry', berryAuto, `<img class="cc-hb" src="${esc(itemSrc(f.top[0]))}" alt="">${t.shEatShort}`, eatTip);
-        if (berryAuto && resting) pillSub = sub(t.renewRest);
-        else if (berryAuto && berryState && !lasts) pillSub = sub(eat(berryState, berry));
-      }
       seq = `<div class="cc-sec"><div class="cc-label"><span>${t.shSeqLabel}</span>${state ? `<span class="cc-meta">${state}</span>` : ''}${helpBtn('shList')}</div><ol class="cc-q cc-shlist">${rows}</ol></div>`;
     }
     const switches = `<div class="cc-shsteer">${steer}${pills ? `<div class="cc-ptogs">${pills}</div>` : ''}${pillSub}</div>`;
@@ -148,7 +151,7 @@
     // What a shiny can be wherever steering can still put it, one row per evolution line, to pick from: steering goes
     // for a pick alone with that shiny, and for the targets otherwise. Lines worth catching first, then the others, of
     // one region or all. Above it, the shinies to pick for: the next one, then the others in the list ahead, those only
-    // a shiny berry makes shiny while one is in the bag. A pick for one of those has steering eat a berry for it.
+    // a shiny berry makes shiny while one is in the bag. With the berry switch on, one is eaten for it.
     let where = '';
     const ln = aim;
     if (ln && !shRoutesDone) {
@@ -201,7 +204,7 @@
         // One that Mega Evolves, as it is or once evolved: the game's Mega symbol, which Megas in its title
         if (o.mega) pic(' cc-mega', GAME_PX.mega, megaTip(o));
         for (const k of o.draws || []) {
-          const auto = shinyAuto && heldCount(k, o.ch != null ? regionOfCh(o.ch) : null) > 0, b = itemName(k);
+          const auto = shinyAuto && shinyFed() && heldCount(k, o.ch != null ? regionOfCh(o.ch) : null) > 0, b = itemName(k);
           pic(auto ? '' : ' cc-need', itemSrc(k), auto ? (on ? t.shCatchEat(b) : t.shDrawEat(b)) : `${t.shCatchBerry(b)} · ${eatWhen}`);
         }
         const bn = o.berry ? itemName(o.berry) : '';
@@ -265,7 +268,7 @@
       const pick = (offPage ? sub(`${esc((choiceAt(wn)?.auto ? t.shPickedAuto : t.shPicked)(rawName(chosen)))}${dead ? ` · <b class="cc-warn">${dead === 'later' ? t.shPickWait : t.shPickDead}</b>` : ''} <button class="cc-link" type="button" data-shchoose="${chosen}" data-shn="${wn}">${t.shUnchoose}</button>`) : '')
         + (dead ? `<div class="cc-missline">${esc(t.shMissFor(rawName(chosen), t.shMiss[dead]))}</div>${sub(esc(deadTip))}` : '')
         + holdUi
-        + (chosen != null && !shinyAuto ? sub(esc(t.shChoiceOff), ' cc-warn') : '');
+        + (chosen == null ? '' : !shinyAuto ? sub(esc(t.shChoiceOff), ' cc-warn') : !shinyFed() && (sel.berry || r.rows.some((o) => o.base === r.pick && o.draws)) ? sub(esc(t.shChoiceNoEat), ' cc-warn') : '');
       const awayAt = shinyElsewhere(wn, sel.mult);
       // The title in a few words: whether anything can be caught, the berry it needs as the game's icon, and where else
       const bTip = sel.berry ? esc(t.shOnlyBerry(itemName(sel.berry))) : '';

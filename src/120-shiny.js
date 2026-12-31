@@ -180,12 +180,13 @@
     const covered = [curRegion(), ...(h.away || [])].some((reg) => shinyAt(h.n, reg)) && (!pace || f.left >= k / pace * HOUR);
     return { n: h.n, covered, now: !covered && k <= span, at: h.n - span };
   }
-  // A battle only a shiny berry makes shiny gets a berry eaten for it with the berry switch on, or when you picked for it
-  // with steering on
-  const berryFor = (n) => berryAuto || (shinyAuto && choiceFor(n) != null);
+  // Whether the berries a shiny needs are eaten for it: the capture berry its one ball needs and the draw berries its
+  // pick needs, while steering is on, and the shiny berry of a battle only that makes shiny. The berry switch says so;
+  // one never set goes by steering, which ate berries before the switch covered them all.
+  const shinyFed = () => berryAuto ?? shinyAuto;
   // The battles a berry gets eaten for, the first first: those only a berry makes shiny here, and while steering is on
   // (it goes there) those only a berry makes shiny in another opened region
-  const berryAims = (f) => (f.top ? [...f.ahead, ...(shinyAuto ? f.away : [])].filter((x) => !x.plain && berryFor(x.n)).sort((a, b) => a.n - b.n) : []);
+  const berryAims = (f) => (f.top && shinyFed() ? [...f.ahead, ...(shinyAuto ? f.away : [])].filter((x) => !x.plain).sort((a, b) => a.n - b.n) : []);
   // Whether battle n's shiny, at the strongest shiny berry's rate (mult), can be caught where steering can still put it:
   // a species in reach whose one ball holds, or holds with a capture berry in the bag (with the draw berries a pick for
   // it counts on). A berry due for a battle whose shiny cannot be caught is not eaten (berryMiss): it would be lost.

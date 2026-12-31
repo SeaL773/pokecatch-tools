@@ -98,7 +98,7 @@ function game({ queueMode = false, overlap = false, stored = {}, more = () => ({
     ...globals,
   });
   vm.runInContext(`${core}
-    const rawName = id => String(id), formLabel = f => String(f.form || ''), syncControls = () => {};
+    const rawName = (id, l = lang) => (l === lang ? '' : '#') + id, formLabel = f => String(f.form || ''), syncControls = () => {};
     var decorateMarket = () => {};   // the game page's own, where a test loads that part, takes its place
     ${numDef}
     const render = () => frames.push(status);
@@ -2958,22 +2958,38 @@ test('shiny berry: at the recent pace, eats 5 minutes and at least 3 battles ahe
   assert.deepEqual(g.berry(), { k: 'failed', n: 103 });
   assert.equal(g.timers.size, 0);
 });
-test('shiny berry: with berries in the bag and the switch off, a pick for a battle only the berry makes shiny has steering plan for it and eat one in time', () => {
-  const g = berryGame({ wildN: 98, eats: true, stored: { 'cc-shinyAuto': 'true', 'cc-berryAuto': 'false', 'cc-shinyPicks': '[]' } });
-  assert.equal(g.berry(), null);
-  assert.equal(g.run('landNext().n'), 110);
-  g.run('chooseShiny(1, 103)');
-  const next = g.run('landNext()');
-  assert.deepEqual([next.n, next.mult, next.berry], [103, 2, 'starf']);
-  assert.deepEqual(g.berry(), { k: 'soon', n: 103 });
-  // Steering's move for 103 is due in the same tick; both run
+test('shiny berries: one switch eats all a shiny needs; never set, it goes by steering; switched off it eats none and nothing that needs one is steered to', () => {
+  const fed = (stored) => { const g = berryGame({ wildN: 98, eats: true, stored: { 'cc-shinyPicks': '[]', ...stored } }); return [g, g.berry(), g.run('landNext().n')]; };
+  // Never set: with steering on it plans for the battle only the berry makes shiny and eats one in time
+  const [g, state, n] = fed({ 'cc-shinyAuto': 'true', 'cc-berryAuto': null });
+  assert.deepEqual([state, n], [{ k: 'soon', n: 103 }, 103]);
   for (let i = 0; i < 4 && g.timers.size; i++) g.fire();
   assert.deepEqual(g.clicks, [98]);
-  // With steering off the pick steers nothing, so no berry is eaten for it
-  const off = berryGame({ wildN: 98, eats: true, stored: { 'cc-berryAuto': 'false', 'cc-shinyPicks': '[]' } });
+  // Steering off, none; with the switch set on, the shiny berry goes in without steering too
+  assert.deepEqual(fed({ 'cc-berryAuto': null }).slice(1), [null, 110]);
+  assert.deepEqual(fed({ 'cc-berryAuto': 'true' }).slice(1), [{ k: 'soon', n: 103 }, 103]);
+  // Off: not even for a pick of yours, until it is switched on again
+  const [off, none, plain] = fed({ 'cc-shinyAuto': 'true', 'cc-berryAuto': 'false' });
+  assert.deepEqual([none, plain], [null, 110]);
   off.run('chooseShiny(1, 103)');
-  assert.equal(off.berry(), null);
-  assert.equal(off.run('landNext().n'), 110);
+  assert.deepEqual([off.berry(), off.run('landNext().n')], [null, 110]);
+  off.run('setBerryAuto(!shinyFed())');
+  assert.equal(off.values.get('cc-berryAuto'), 'true'); assert.deepEqual([off.berry(), off.run('landNext().n')], [{ k: 'soon', n: 103 }, 103]);
+  // The capture berry: the target only it catches is left, and nothing is eaten
+  const ball = shinyGame({ stored: { 'cc-berryAuto': 'false' } }), clicks = [];
+  ball.rolls.catch = [0.2, 0.9, 0.3, 0.1]; ball.ns.Game.DEX[333].captureRate = 255;
+  ball.ns.CONFIG.BUFF_BERRIES['golden-razz'] = { family: 'capture', mult: 1.5 };
+  ball.ns.Game.itemCount = () => 1; ball.document.querySelector = () => ({ click() { clicks.push(1); } });
+  const hit = () => { const e = JSON.parse(ball.run('JSON.stringify(landOdds({ type: "wild", species: [333] }, 2, 101).hits[0])')); return [e.ok, e.berry, e.eat]; };
+  assert.deepEqual(hit(), [false, 'golden-razz', false]);
+  ball.run('tick()'); while (ball.timers.size) ball.fire(); assert.deepEqual([clicks, ball.calls], [[], []]);
+  ball.run('setBerryAuto(true)'); assert.deepEqual(hit(), [false, 'golden-razz', true]);
+  // The draw berries: neither for a pick of yours nor picked for you
+  const draw = drawGame({ stored: { 'cc-berryAuto': 'false', 'cc-shinyPicks': '[]', 'cc-shinyAutoPick': 'true' } });
+  draw.run('shinyRecs = () => [{ target: 444, id: 444, rank: 1 }, { target: 1, id: 1, rank: 4 }]'); draw.run('tick()');
+  assert.deepEqual(JSON.parse(draw.values.get('cc-shinyChoice')), [{ n: 101, id: 1, who: '1:7', auto: true }]);
+  draw.run('chooseShiny(444, 101, ["enigma"]); tick()'); while (draw.timers.size) draw.fire();
+  assert.deepEqual(draw.clicks, []);
 });
 // The queue hunts Uncommon 2 on a route with Common 1 and Rare 3, each at the same share; the switch for the target's
 // berry on. A click on a berry's cell eats it as the game does: the same berry working adds its hour, another or none
@@ -3813,7 +3829,7 @@ function drawGame({ have = 1, stored = {} } = {}) {
   } });
   return { ...g, clicks, setHave: (k) => { have = k; } };
 }
-test('shiny draw berry: what the shiny is only with a berry in the bag is listed with that berry; Pick for me passes it over', () => {
+test('shiny draw berry: what the shiny is only with a berry in the bag is listed with that berry', () => {
   const g = drawGame();
   const rows = () => JSON.parse(g.run('JSON.stringify(shinyRows(101).rows.map((r) => [r.id, r.draws || null]))'));
   assert.deepEqual(rows(), [[333, null], [1, null], [444, ['enigma']]]);
@@ -3821,12 +3837,63 @@ test('shiny draw berry: what the shiny is only with a berry in the bag is listed
   // One working until the battle draws it as things are: nothing to eat
   g.setHave(1); g.state.buffs.dex = { key: 'enigma', until: Date.now() + 3600e3 };
   assert.deepEqual(rows(), [[444, null]]);
-  // Pick for me takes the best-ranked one that needs no berry
-  const auto = drawGame({ stored: { 'cc-shinyPicks': '[]', 'cc-shinyAutoPick': 'true' } });
-  auto.run('shinyRecs = () => [{ target: 444, id: 444, rank: 1 }, { target: 1, id: 1, rank: 4 }]');
-  auto.run('tick()');
-  assert.deepEqual(JSON.parse(auto.values.get('cc-shinyChoice')), [{ n: 101, id: 1, who: '1:7', auto: true }]);
-  assert.deepEqual(auto.clicks, []);
+});
+test('shiny draw berry: picked for you, one a berry in the bag gives is taken when it is better, or a target, and the berry eaten in time; as good a one without a berry comes first', () => {
+  const auto = ({ recs = '[]', ...opts } = {}) => { const g = drawGame({ ...opts, stored: { 'cc-shinyPicks': '[]', 'cc-shinyAutoPick': 'true', ...opts.stored } }); g.run(`shinyRecs = () => ${recs}`); return g; };
+  const choice = (g) => { g.run('tick()'); return JSON.parse(g.values.get('cc-shinyChoice') ?? '[]').map(({ n, id, draws, auto: mine }) => [n, id, draws || null, !!mine]); };
+  const RECS = '[{ target: 444, id: 444, rank: 1 }, { target: 1, id: 1, rank: 4 }]';
+  // The better-ranked one: the berry goes in once, and is counted on no more while it works
+  const g = auto({ recs: RECS });
+  assert.deepEqual(choice(g), [[101, 444, ['enigma'], true]]);
+  while (g.timers.size && !g.clicks.length) g.fire();
+  assert.equal(g.clicks.length, 1);
+  assert.deepEqual(choice(g), [[101, 444, null, true]]);
+  while (g.timers.size) g.fire();
+  assert.equal(g.clicks.length, 1);
+  // None in the bag, or one ranked lower: the one that needs none, and nothing eaten
+  for (const x of [auto({ recs: RECS, have: 0 }), auto({ recs: '[{ target: 444, id: 444, rank: 5 }, { target: 1, id: 1, rank: 4 }]' })]) {
+    assert.deepEqual(choice(x), [[101, 1, null, true]]);
+    while (x.timers.size) x.fire();
+    assert.deepEqual(x.clicks, []);
+  }
+  // Nothing to tell them apart but the shiny you do not hold: no berry for that alone
+  const same = auto(); same.ns.Game.dexState = (id, shiny) => (shiny && id !== 444 ? 'caught' : 'seen');
+  assert.deepEqual(choice(same).map((c) => c[2]), [null]);
+  // A target only the berry gives comes before a guide pick; one in reach without it is steered to as before
+  assert.deepEqual(choice(auto({ recs: '[{ target: 1, id: 1, rank: 1 }]', stored: { 'cc-shinyPicks': '[444]' } })), [[101, 444, ['enigma'], true]]);
+  assert.deepEqual(choice(auto({ recs: RECS, stored: { 'cc-shinyPicks': '[444,333]' } })), []);
+});
+test('names in a list: the starters a gift hangs on and the team a drop wants go by name, not by number', () => {
+  const g = shinyGame();
+  for (const way of ["k: 'gift', starter: [201, 202]", "k: 'drop', e: { team: [201, 202] }"]) assert.match(g.run(`howText([{ ch: 0, s: { name: 'Grass' }, ${way} }])`), /(?<!#)201 \/ 202/);
+});
+test('shiny draw berry: a pick steering eats a berry for is listed with it, not by a way later in the day without one; with the berry switch off or the berry gone, by that way', () => {
+  const g = drawGame(), row = () => JSON.parse(g.run('JSON.stringify(shinyRows(101, 1, true).rows.filter((r) => r.id === 444).map((r) => [r.draws || null, r.at ?? null]))'));
+  g.run('shinyLater = () => [{ id: 444, ok: true, reach: true, p: 0.5, at: 9e12 }]');
+  assert.deepEqual(row(), [[null, 9e12]]);
+  g.run("setChoice(101, { n: 101, id: 444, who: trainerKey(), draws: ['enigma'] })");
+  assert.deepEqual(row(), [[['enigma'], null]]);
+  g.run('berryAuto = false');
+  assert.deepEqual(row(), [[null, 9e12]]);
+  g.run('berryAuto = null'); g.setHave(0);
+  assert.deepEqual(row(), [[null, 9e12]]);
+});
+test('shiny draw berry: picked for you, no rare-family berry working gives way to another, while one of another family still counts', () => {
+  const g = drawGame({ stored: { 'cc-shinyPicks': '[]', 'cc-shinyAutoPick': 'true' } }), B = g.ns.CONFIG.BUFF_BERRIES;
+  B.cheri = { family: 'rare', mult: 1, only: 'common' }; B.bluk = { family: 'rare', mult: 2, tier: 'uncommon' };
+  g.ns.Game.DEX[555] = { captureRate: 255, types: ['normal'] };
+  // 444 comes with a Bluk or an Enigma Berry, 555 with a Bluk alone
+  g.run('previewWild = (node, ch, n, bm) => ({ kind: "guess", level: 5, entries: bm?.rare === "bluk" ? [{ id: 555, p: 0.5 }, { id: 444, p: 0.5 }] : [{ id: bm?.dex > 1 ? 444 : node.species?.[0] ?? 1, p: 1 }] })');
+  g.run('shinyRecs = () => [{ target: 555, id: 555, rank: 1 }, { target: 444, id: 444, rank: 2 }, { target: 1, id: 1, rank: 4 }]');
+  g.ns.Game.itemCount = () => 1;
+  const choice = () => { g.run('autoChoose()'); const c = JSON.parse(g.values.get('cc-shinyChoice') ?? '[]')[0]; return [c.id, c.draws || null]; };
+  assert.deepEqual(choice(), [555, ['bluk']]);
+  g.state.buffs.rare = { key: 'cheri', until: Date.now() + 3600e3 };
+  assert.deepEqual(choice(), [444, ['enigma']]);
+  // The list still offers what a swap gives, for you to choose
+  assert.deepEqual(JSON.parse(g.run('JSON.stringify(shinyRows(101).rows.filter((r) => r.draws).map((r) => [r.id, r.draws]))')), [[444, ['enigma']], [555, ['bluk']]]);
+  delete g.state.buffs.rare;
+  assert.deepEqual(choice(), [555, ['bluk']]);
 });
 // Counts the draws made from here on
 const countDraws = (g) => { g.run('var draws = 0; previewWild = ((draw) => (...a) => (draws++, draw(...a)))(previewWild)'); return () => g.run('draws'); };
@@ -3918,6 +3985,17 @@ function shinyTab(g) {
   const settle = () => { html(); for (let i = 0; g.timers.size && i < 200; i++) { g.fire(); if (!g.timers.size) html(); } return html(); };
   return { ...g, html, rows, settle };
 }
+test('shiny tab: with the berry switch off, a pick only a berry gives says it needs one; one that also comes later in the day without it does not', () => {
+  const says = (stored, late) => {
+    const g = shinyTab(drawGame({ stored: { 'cc-shinyPicks': '[]', ...stored } }));
+    // The same way later, without the berry
+    if (late) g.run(`const way = shinyOptions(101, 1, ['enigma']).find((o) => o.id === 444 && o.reach);
+      laterReady = () => true; shinyLater = () => [{ ...way, at: Date.now() + 3600e3, until: Date.now() + 7200e3, keys: ['night'] }]`);
+    g.run('setChoice(101, { n: 101, id: 444, who: trainerKey(), draws: ["enigma"] })');
+    return /这一场要吃果子/.test(g.settle());
+  };
+  assert.deepEqual([says({ 'cc-berryAuto': 'false' }), says({ 'cc-berryAuto': 'false' }, true), says({})], [true, false, false]);
+});
 test('shiny tab: the first drawing shows what is known, the rows then those of the next 24 hours joining as they are worked out', () => {
   const g = shinyTab(laterGame({ 'cc-shinyAuto': 'false' }));
   assert.match(g.html(), /正在算这一场能是哪些宝可梦/); assert.deepEqual(g.rows(), []);
@@ -3997,6 +4075,9 @@ test("shiny tab: when to eat a berry reads as battles left and, once the pace is
   // Steering's own line says how far, not which; its capture berry waits for a stronger one to end
   const far = make({ 'cc-shinyAuto': 'true', 'cc-lang': '"en"', 'cc-berryAuto': 'false' });
   far.run('tick()'); assert.match(far.frames.at(-1), /^Next shiny: 60 to go; /);
+  // The one switch, off; a pick that takes a berry says what it needs
+  const sw = (g) => /data-act="shberry" aria-pressed="(\w+)"[^>]*>(?:<svg.*?<\/svg>)?([^<]*)</.exec(text(g)).slice(1);
+  assert.deepEqual([sw(far), sw(g)], [['false', 'Eat needed berries'], ['true', '自动吃需要的果子']]);
   far.run('catchState = { k: "after", n: 5060, key: "razz", after: "golden-razz" }');
   assert.match(text(far), /waits for the active golden-razz to end, then eats a razz/);
   // Paused, the berries eat nothing until Resume

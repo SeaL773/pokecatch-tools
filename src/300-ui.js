@@ -424,7 +424,7 @@
       const act = e.target.closest('[data-act]');
       if (act) {
         if (act.dataset.act === 'shauto') setShinyAuto(!shinyAuto);
-        else if (act.dataset.act === 'shberry') setBerryAuto(!berryAuto);
+        else if (act.dataset.act === 'shberry') setBerryAuto(!shinyFed());
         else if (act.dataset.act === 'shautopick') setShinyAutoPick(!shinyAutoPick);
         else if (act.dataset.act === 'shhold') holdShiny(+act.dataset.shn);
         else if (act.dataset.act === 'qberry') setHuntBerry(!huntBerry);

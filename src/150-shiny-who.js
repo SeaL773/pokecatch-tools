@@ -365,19 +365,25 @@
   // those it holds, its own or its family's, in either part: the shiny stat bonus grows with the species of a region's
   // Shiny Pokédex, so a second one adds nothing. With later, the lines battle n gives in reach only at another time of
   // day, weather or tide in the next 24 hours join (ahead), each at its earliest moment. Then those only draw berries in
-  // the bag give now (drawWorlds), each with the berries it needs (draws), fewest first. opts holds every option so
-  // found.
+  // the bag give now (drawWorlds), each with the berries it needs (draws), fewest first. A pick steering
+  // eats a berry for (landDraw) shows with that berry, and by its way later without one only while no berry gives it.
+  // opts holds every option so found.
   function shinyRows(n, mult = 1, later = false) {
     if (!shinyPass) return withShiny(() => shinyRows(n, mult, later));
     const id = choiceFor(n), pick = id == null ? null : lineBase(id), opts = [], lines = [], seen = new Set();
     const take = (list) => { for (const x of list) if (!seen.has(x.base)) { seen.add(x.base); lines.push(x); } };
-    let ahead = [];
+    const eats = landDraw(n).length ? pick : null;
+    let ahead = [], last = [];
     for (const draws of drawWorlds(n)) {
       const o = shinyOptions(n, mult, draws).map((x) => (draws.length ? { ...x, draws } : x));
       opts.push(...o);
       take(shinyLines(o.filter((x) => x.reach && (x.ok || x.berry))));
-      if (later && !draws.length) take(shinyLines(ahead = shinyLater(n, mult).filter((x) => x.ok || x.berry)));
+      if (later && !draws.length) {
+        const late = shinyLines(ahead = shinyLater(n, mult).filter((x) => x.ok || x.berry));
+        take(late.filter((x) => x.base !== eats)); last = late.filter((x) => x.base === eats);
+      }
     }
+    take(last);
     const good = (x) => x.target != null || !!x.rec || x.rare || x.scarce != null || x.form != null || !!x.mega || x.base === pick;
     // Past the pick and the targets, a shiny held, its own or its family's, sorts after every one not held
     const heldMemo = new Map(), held = (x) => { if (!heldMemo.has(x)) heldMemo.set(x, shinyHeld(x) ? 1 : 0); return heldMemo.get(x); };

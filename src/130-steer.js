@@ -81,19 +81,24 @@
   const heldAny = (key) => { const L = NS.Game.S?.link; return L ? heldCount(key, L.from) + heldCount(key, L.to) : heldCount(key); };
   // The draw berries to list what battle n gives with, those held that change what it meets: each rare-family berry
   // (they work differently, none is the strongest) and the strongest Pokédex berry; each alone, then each rare-family
-  // one with the Pokédex one. The first, none. One held on either side of an expedition counts where its bag is
-  // (landOdds).
+  // one with the Pokédex one. The first, none; those that end another berry's time (drawSwaps) last, so what comes
+  // without that is listed so. One held on either side of an expedition counts where its bag is (landOdds).
   function drawWorlds(n) {
     const meets = drawBoosts(n, curRegion()), B = NS.CONFIG?.BUFF_BERRIES || {};
     const rare = Object.keys(B).filter((k) => B[k]?.family === 'rare' && heldAny(k) > 0 && !drawHas(meets, k));
     const top = topBerry('dex'), dex = top && heldAny(top[0]) > 0 && !drawHas(meets, top[0]) ? top[0] : null;
-    return [[], ...rare.map((k) => [k]), ...(dex ? [[dex], ...rare.map((k) => [k, dex])] : [])];
+    return [[], ...rare.map((k) => [k]), ...(dex ? [[dex], ...rare.map((k) => [k, dex])] : [])].sort((a, b) => drawSwaps(a) - drawSwaps(b));
   }
-  // The draw berries steering can eat for battle n: those its pick needs, held, with steering on
-  const landDraw = (n) => (shinyAuto && n !== pickOff ? drawsOf(choiceAt(n)?.draws).filter((k) => heldAny(k) > 0) : []);
-  // Steering eats a capture berry for a shiny whose one ball needs one: with its switch on and one held in the bag of
-  // the region it lands in
-  const landEats = (reg) => { try { return shinyAuto && captureBerries().some(([k]) => heldCount(k, reg) > 0); } catch { return false; } };
+  // Whether eating these draw berries takes the place of another rare-family berry working now, its time left lost
+  function drawSwaps(draws) {
+    const cur = rareBerry(curRegion())?.key;
+    return !!cur && draws.some((k) => k !== cur && NS.CONFIG.BUFF_BERRIES[k]?.family === 'rare');
+  }
+  // The draw berries steering can eat for battle n: those its pick needs, held, with it and the berry switch on
+  const landDraw = (n) => (shinyAuto && shinyFed() && n !== pickOff ? drawsOf(choiceAt(n)?.draws).filter((k) => heldAny(k) > 0) : []);
+  // Steering eats a capture berry for a shiny whose one ball needs one: with it and the berry switch on and one held in
+  // the bag of the region it lands in
+  const landEats = (reg) => { try { return shinyAuto && shinyFed() && captureBerries().some(([k]) => heldCount(k, reg) > 0); } catch { return false; } };
   // Whether the one ball after battle n catches a species in region reg: with the capture berry it meets (ok; at a later
   // moment, at); else the weakest capture berry in that region's bag that makes it hold, so a stronger one is kept for a
   // harder ball, or the weakest there is that does when none there does (lack) (berry); and whether steering eats it
@@ -110,7 +115,7 @@
   const bagKey = () => {
     try {
       const L = NS.Game.S.link, keys = [...captureBerries().map(([k]) => k), ...drawsOf(Object.keys(NS.CONFIG?.BUFF_BERRIES || {}))];
-      return `${shinyAuto ? 1 : 0}:${(L ? [L.from, L.to] : [null]).map((r) => keys.filter((k) => heldCount(k, r) > 0).join(',')).join('/')}`;
+      return `${shinyAuto && shinyFed() ? 1 : 0}:${(L ? [L.from, L.to] : [null]).map((r) => keys.filter((k) => heldCount(k, r) > 0).join(',')).join('/')}`;
     } catch { return ''; }
   };
   // What the chapters' tables and weather read besides the clock: the trainer, the chapters unlocked, what the game is
@@ -518,27 +523,29 @@
     tick(true);
   }
   // With the switch on, the next shiny within LAND_AHEAD battles that has no pick of yours and lands on no target gets
-  // one, of what it can be in reach whose one ball holds, or holds after a capture berry in the bag, never one only draw
-  // berries give: the guide's best-ranked recommendation you lack; with none, the one that fills the most species the
-  // Shiny Pokédexes lack, caught and then evolved (shinyLacks, dexPath); then one whose shiny you do not hold now, had
-  // once or never, its family's neither, then one whose family's you do; then any. Ties go to the one picked already,
-  // then in the rows' order. It is weighed again each time, so what you got meanwhile gives way; you can change or
-  // cancel it.
+  // one, of what it can be in reach whose one ball holds, or holds after a capture berry in the bag; with the berry
+  // switch on, those draw berries in the bag give too, unless eating them ends another's time (drawSwaps): a target only
+  // such a berry gives, in the targets' order; then the guide's best-ranked recommendation you lack; with none, the one
+  // that fills the most species the Shiny Pokédexes lack, caught and then evolved (shinyLacks, dexPath), the one taking
+  // the fewest draw berries on a tie, so none is eaten for no gain; then one whose shiny you do not hold now, had once
+  // or never, its family's neither, then one whose family's you do; then any. Ties go to the one picked already, then in
+  // the rows' order. It is weighed again each time, so what you got meanwhile gives way, and a berry eaten is counted on
+  // no more; you can change or cancel it.
   function autoChoose() {
     const next = shinyAutoPick ? landNext() : null;
     if (!next || next.n - wildNext() > LAND_AHEAD) return;
     const c = choiceAt(next.n);
     if (c && !c.auto) return;
-    const r = shinyRows(next.n, next.mult), can = r.rows.filter((o) => (o.ok || o.eat) && !o.draws);
+    const r = shinyRows(next.n, next.mult), can = r.rows.filter((o) => (o.ok || o.eat) && !(o.draws && (!shinyFed() || drawSwaps(o.draws))));
     let best = null;
-    if (can.length && !can.some((o) => o.target != null)) {
-      best = can.filter((o) => o.rec).sort((a, b) => a.rec.rank - b.rec.rank)[0];
+    if (can.length && !can.some((o) => o.target != null && !o.draws)) {
+      best = can.filter((o) => o.target != null).sort((a, b) => a.target - b.target)[0] || can.filter((o) => o.rec).sort((a, b) => a.rec.rank - b.rec.rank)[0];
       if (!best) {
         const left = shinyLacks(), by = new Map(can.map((o) => [o, { fills: dexPath(o.id, true, left).length, held: shinyOwned(o.id) + shinyHeld(o.id) }]));
-        best = can.sort((a, b) => by.get(b).fills - by.get(a).fills || by.get(a).held - by.get(b).held || (b.base === r.pick) - (a.base === r.pick))[0];
+        best = can.sort((a, b) => by.get(b).fills - by.get(a).fills || (a.draws?.length || 0) - (b.draws?.length || 0) || by.get(a).held - by.get(b).held || (b.base === r.pick) - (a.base === r.pick))[0];
       }
     }
-    if (best ? best.base !== r.pick : c) setChoice(next.n, best ? { n: next.n, id: best.id, who: trainerKey(), auto: true } : null);
+    if (best ? best.base !== r.pick || String(best.draws || '') !== String(c.draws || '') : c) setChoice(next.n, best ? { n: next.n, id: best.id, who: trainerKey(), auto: true, ...(best.draws && { draws: best.draws }) } : null);
   }
   function setShinyAutoPick(on) {
     shinyAutoPick = on; store.set('shinyAutoPick', on);

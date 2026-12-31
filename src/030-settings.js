@@ -123,8 +123,9 @@
   }
   let shinyChoices = [store.get('shinyChoice', null)].flat().map(choiceOf).filter((c, i, all) => c && all.findIndex((x) => x && x.n === c.n && x.who === c.who) === i);
   let shinyAutoPick = store.get('shinyAutoPick', false) === true, shinyOptN = null, shinyOptPage = 0, shRegion = String(store.get('shRegion', '') || '');
-  // The switch that eats a shiny berry for a battle only a berry makes shiny, its pending click, tries and state
-  let berryAuto = store.get('berryAuto', false) === true, berryQueued = null, berryRun = { n: -1, tries: 0 }, berryState = null;
+  // The switch that eats the berries a shiny needs (shinyFed), null until you set it; the shiny berry's pending click,
+  // tries and state
+  let berryAuto = [true, false].find((x) => x === store.get('berryAuto', null)) ?? null, berryQueued = null, berryRun = { n: -1, tries: 0 }, berryState = null;
   let catchQueued = null, catchRun = { n: -1, tries: 0 }, catchState = null;   // the capture berry steering eats
   let drawQueued = null, drawRun = { n: -1, key: null, tries: 0 }, drawState = null;   // the draw berries a pick needs
   // The switch that has the queue eat the rare-family berry its target is met most with (huntTick), its pending click,

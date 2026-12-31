@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.19
-// @builds       6.16.19 4e68b45bee
+// @version      6.16.20
+// @builds       6.16.20 4e68b45bee
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '4e68b45bee';
-  const VERSION = '6.16.19';
+  const VERSION = '6.16.20';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -567,7 +567,7 @@
       shOnlyBerry: (b) => `需${b}生效`, shBerryHave: (b, n) => `${b} ×${n}`,
       shOnlyIn: (regs) => `仅在${regs.join('、')}为异色`, shWhenAway: (regs) => `（仅在${regs.join('、')}为异色）`,
       shAwayFirst: (k, regs) => `更早一只还要 ${k} 场，仅在${regs.join('、')}为异色`,
-      shEatShort: '自动使用', shEatTip: (b) => `自动使用${b}：只有${b}生效才是异色的那一场，按「后续野生异色」里写的时间吃一颗；生效中的那颗撑得到就不吃，那一场的异色在能安排到的地方都抓不住（算上背包里的捕获果子）也不吃。`,
+      shEatShort: '自动吃需要的果子', shEatTip: (ball, draw, shiny) => `自动吃需要的果子：异色缺哪种果子，就到时从背包里吃一颗。\n不吃就抓不住的：${ball}。\n不吃就遇不到选定那只的：${draw}。\n不吃就不是异色的：${shiny}，按「后续野生异色」里写的时间吃。\n生效中的撑得到，或者吃了也抓不住，就不吃。没开异色定位时只吃${shiny}。关掉就一颗都不吃，也不会去安排要吃果子的异色。`,
       shEatAt: (b, when) => `${when}使用${b}`, shEatLasts: (b, when) => `${when}的异色：当前${b}管得到`, shEatSoon: (b, when) => `${when}的异色：即将使用${b}`,
       shEatAfter: (b, cur) => `${cur}还在生效，等它结束再使用${b}`, shEatNone: (b) => `${b}已用完`, shEatNoBag: () => '需在冒险页面使用', shEatFailed: (b, when) => `${when}的异色：使用${b}失败，这一只不再尝试`, shEatMiss: (b, when) => `${when}的异色：抓不住，不使用${b}`,
       shAhead: '场后为异色', shNextUp: '下一场即为异色',
@@ -576,8 +576,8 @@
       shCatchBerry: (b) => `需先使用${b}`, shCatchLack: (b) => `需先使用${b}，背包里没有`, shCatchEat: (b) => `届时自动使用${b}`, shDrawEat: (b) => `选定后届时自动使用${b}`,
       shStepHere: (s, k) => (k > 0 ? `第 ${s} 步，还剩 ${k} 步` : '就在本步'), shNotRun: '这一轮遇不到', shShiny: '异色',
       shTargets: '异色目标', shSearch: '搜索宝可梦，设为异色目标', shOwned: '已有异色', shHave: '已有', shOwnedFam: (n) => `已有异色${n}（同一进化链，进化或孵蛋就有）`, shAdd: '添加',
-      shAuto: '异色定位', shAutoTip: (a) => `异色定位：下一只异色还有 ${a} 场以内时，换到能让它落在目标上的章节，在合适的时候重开（需打开游戏的自动捕捉）。要吃果子才抓得住或才出现时，到时替你吃一颗。选定后打开「等条件再抓」，这一场异色就只留给它：没到它的时段或天气时，先去联盟挂机等着。这一轮里还有异色要打（在前面或正在打）时，追捕队列和其他自动先等这一场打完。`,
-      shAutoPick: '自动选定', shAutoPickTip: (a) => `自动选定：下一只异色还有 ${a} 场以内、你没选、目标也落不到时，替你选一只抓得住的。先选攻略推荐里你还没有的，按名次；没有就选抓到再一路进化、能给异色图鉴补上最多种的；再没有就选现在手上没有的，以前有过的也算；都有就任选一只。不选要吃樱子果、墨莓果、蕉香果或谜芝果的。可以改选或取消。`,
+      shAuto: '异色定位', shAutoTip: (a) => `异色定位：下一只异色还有 ${a} 场以内时，换到能让它落在目标上的章节，在合适的时候重开（需打开游戏的自动捕捉）。选定后打开「等条件再抓」，这一场异色就只留给它：没到它的时段或天气时，先去联盟挂机等着。这一轮里还有异色要打（在前面或正在打）时，追捕队列和其他自动先等这一场打完。`,
+      shAutoPick: '自动选定', shAutoPickTip: (a) => `自动选定：下一只异色还有 ${a} 场以内、你没选、目标也落不到时，替你选一只抓得住的。先选攻略推荐里你还没有的，按名次；没有就选抓到再一路进化、能给异色图鉴补上最多种的；再没有就选现在手上没有的，以前有过的也算；都有就任选一只。开着「自动吃需要的果子」时，吃背包里的樱子果、墨莓果、蕉香果或谜芝果能落到目标，或能选到更好的，就选它；樱子果、墨莓果、蕉香果里有一种正在生效时，不会换成另一种。可以改选或取消。`,
       shCanBe: '可以是哪只', shCanBeNone: '这一场抓不到', shIn: (k, s) => `${num(k)} 场后${s ? `（约 ${s}）` : ''}`, shInNext: '下一场', shInNow: '这一场', shWorking: '正在算这一场能是哪些宝可梦…', shLaterWorking: '正在算之后 24 小时…', shNoCatch: '抓不到', shNoCatchTip: '能安排到的地方现在都抓不住这只异色',
       shNoneWhy: (k) => ({ none: '能去的章节里都不是异色', late: '太近了，重开也赶不上', ball: '投球抓不住，吃捕获果子也不行' })[k],
       shOptAll: '全部', shOptRegs: '地区', shOptOthers: '其他',
@@ -594,7 +594,7 @@
       shFresh: (a, b) => (a === b ? `重开后第 ${a} 场` : `重开后第 ${a}–${b} 场`), shFreshNow: '立即重开即可',
       shFar: (k, then) => `异色还要 ${num(k)} 场；${then}`, shFarBerry: (k, b, then) => `吃了${b}才有的异色还要 ${num(k)} 场；${then}`,
       shFarAt: (a) => `剩 ${a} 场以内才开始安排`, shFarGo: (a, to) => `剩 ${a} 场时去${to}守着`, shFarPark: (a, place, at) => `剩 ${a} 场时去${place}挂机，等到 ${at}`,
-      shChoose: '选定', shUnchoose: '取消', shChoiceOff: '开启「异色定位」后生效',
+      shChoose: '选定', shUnchoose: '取消', shChoiceOff: '开启「异色定位」后生效', shChoiceNoEat: '这一场要吃果子：打开「自动吃需要的果子」，或到时自己吃',
       shPicked: (n) => `已选定${n}`, shPickedAuto: (n) => `已自动选定${n}`,
       shPickDead: '失效', shPickDeadTip: '这一场先按异色目标安排；条件恢复后自动换回，也可以改选或取消',
       shPickParkTip: (a, place) => `异色还剩 ${a} 场时先去${place}挂机（联盟只有训练家，不用掉场次），到它那一行的时段再回来抓；也可以改选或取消`,
@@ -976,7 +976,7 @@
       shOnlyBerry: (b) => `shiny only while a ${b} is active`, shBerryHave: (b, n) => `${b} ×${n}`,
       shOnlyIn: (regs) => `shiny only in ${regs.join(', ')}`, shWhenAway: (regs) => ` (shiny only in ${regs.join(', ')})`,
       shAwayFirst: (k, regs) => `An earlier one, ${k} to go, is shiny only in ${regs.join(', ')}`,
-      shEatShort: 'Auto-eat', shEatTip: (b) => `Eat a ${b} when it's time: for a battle only the ${b} makes shiny, eats one at the time its row under Wild shinies ahead gives. Not while the active one lasts until then, nor for a shiny that can't be caught anywhere in reach, even with the capture berries in your bag.`,
+      shEatShort: 'Eat needed berries', shEatTip: (ball, draw, shiny) => `Eat needed berries: when a shiny needs a berry, eats one from your bag in time.\nFor the ball to hold: ${ball}.\nTo meet the Pokémon picked: ${draw}.\nFor the battle to be shiny at all: ${shiny}, at the time its row under Wild shinies ahead gives.\nNone while the one working lasts until then, nor for a shiny that can't be caught even so. With Steer to shinies off, only the ${shiny}. Switched off, it eats none and steers to nothing that needs one.`,
       shEatAt: (b, when) => `eats a ${b} ${when}`, shEatLasts: (b, when) => `the active ${b} covers the shiny ${when}`, shEatSoon: (b, when) => `eating a ${b} for the shiny ${when}`,
       shEatAfter: (b, cur) => `waits for the active ${cur} to end, then eats a ${b}`, shEatNone: (b) => `no ${b} left`, shEatNoBag: () => 'eats on the Adventure screen', shEatFailed: (b, when) => `eating a ${b} for the shiny ${when} did not work; not trying again for it`, shEatMiss: (b, when) => `the shiny ${when} can't be caught anywhere in reach: no ${b} eaten for it`,
       shAhead: 'wild battles to go', shNextUp: 'The next wild battle is shiny',
@@ -985,8 +985,8 @@
       shCatchBerry: (b) => `needs a ${b} first`, shCatchLack: (b) => `needs a ${b} first; none in the bag`, shCatchEat: (b) => `eats a ${b} in time`, shDrawEat: (b) => `eats a ${b} in time once picked`,
       shStepHere: (s, k) => (k > 0 ? `Step ${s}, ${k} steps away` : 'At this step'), shNotRun: 'Not on this run', shShiny: 'Shiny',
       shTargets: 'Shiny targets', shSearch: 'Search a Pokémon to target its shiny', shOwned: 'shiny owned', shHave: 'owned', shOwnedFam: (n) => `Shiny ${n} owned (same family: it evolves or breeds into this one)`, shAdd: 'Add',
-      shAuto: 'Steer to shinies', shAutoTip: (a) => `Steer to shinies: when the next shiny is within ${a} wild battles, moves to a chapter where it lands on a target and restarts at the right moment (the game's auto capture must be on). When a berry is needed to catch it or make it appear, eats one in time. Turn on Wait for its time under a pick, and that shiny is kept for it alone, idling in a League until its time of day or weather. A shiny still ahead on this run, or in battle now, is played out before the hunt queue or any other automatic move goes on.`,
-      shAutoPick: 'Pick for me', shAutoPickTip: (a) => `Pick for me: when the next shiny is within ${a} wild battles, has no pick and lands on no target, picks one that can be caught: the top-ranked guide pick you do not have; else the one that adds the most species to your Shiny Pokédex once caught and evolved all the way; else a shiny you do not hold now, even one you had before; else any. Never one needing a Cheri, Bluk, Nanab or Enigma Berry. Change or cancel it anytime.`,
+      shAuto: 'Steer to shinies', shAutoTip: (a) => `Steer to shinies: when the next shiny is within ${a} wild battles, moves to a chapter where it lands on a target and restarts at the right moment (the game's auto capture must be on). Turn on Wait for its time under a pick, and that shiny is kept for it alone, idling in a League until its time of day or weather. A shiny still ahead on this run, or in battle now, is played out before the hunt queue or any other automatic move goes on.`,
+      shAutoPick: 'Pick for me', shAutoPickTip: (a) => `Pick for me: when the next shiny is within ${a} wild battles, has no pick and lands on no target, picks one that can be caught: the top-ranked guide pick you do not have; else the one that adds the most species to your Shiny Pokédex once caught and evolved all the way; else a shiny you do not hold now, even one you had before; else any. With Eat needed berries on, it also picks what a Cheri, Bluk, Nanab or Enigma Berry in your bag brings, when that is a target or a better pick; a Cheri, Bluk or Nanab already working is never replaced by another of the three. Change or cancel it anytime.`,
       shCanBe: 'What it can be', shCanBeNone: 'Nothing can be caught', shIn: (k, s) => `in ${num(k)} battle${k === 1 ? '' : 's'}${s ? ` (about ${s})` : ''}`, shInNext: 'in the next battle', shInNow: 'on now', shWorking: 'Working out what this battle can be…', shLaterWorking: 'Working out the next 24 hours…', shNoCatch: 'No catch', shNoCatchTip: "Nothing steering can reach would catch this shiny now",
       shNoneWhy: (k) => ({ none: 'No chapter in reach makes it a shiny', late: 'Too close for a restart to reach', ball: 'The one ball misses, even with capture berries' })[k],
       shOptAll: 'All', shOptRegs: 'Regions', shOptOthers: 'Others',
@@ -1003,7 +1003,7 @@
       shFresh: (a, b, inTip) => (a === b ? `battle ${a}` : `battles ${a}–${b}`) + (inTip ? ' after a restart' : ''), shFreshNow: 'restart now',
       shFar: (k, then) => `Next shiny: ${num(k)} to go; ${then}`, shFarBerry: (k, b, then) => `Next shiny, with a ${b}: ${num(k)} to go; ${then}`,
       shFarAt: (a) => `steering starts within ${a}`, shFarGo: (a, to) => `moving to ${to} within ${a}`, shFarPark: (a, place, at) => `idling in the ${place} within ${a} until ${at}`,
-      shChoose: 'Pick', shUnchoose: 'Cancel', shChoiceOff: 'Takes effect with Steer to shinies on',
+      shChoose: 'Pick', shUnchoose: 'Cancel', shChoiceOff: 'Takes effect with Steer to shinies on', shChoiceNoEat: 'This one needs a berry: turn on Eat needed berries, or eat it yourself in time',
       shPicked: (n) => `Picked: ${n}`, shPickedAuto: (n) => `Picked for you: ${n}`,
       shPickDead: 'not catchable now', shPickDeadTip: 'Meanwhile steering goes for your targets; the pick takes over again once conditions allow, or pick another, or cancel',
       shPickParkTip: (a, place) => `With ${a} battles to go, steering idles in the ${place} (only trainers there, so no battles are used up) and comes back for it at the time its row shows; or pick another, or cancel`,
@@ -1313,7 +1313,7 @@
   }
   let shinyChoices = [store.get('shinyChoice', null)].flat().map(choiceOf).filter((c, i, all) => c && all.findIndex((x) => x && x.n === c.n && x.who === c.who) === i);
   let shinyAutoPick = store.get('shinyAutoPick', false) === true, shinyOptN = null, shinyOptPage = 0, shRegion = String(store.get('shRegion', '') || '');
-  let berryAuto = store.get('berryAuto', false) === true, berryQueued = null, berryRun = { n: -1, tries: 0 }, berryState = null;
+  let berryAuto = [true, false].find((x) => x === store.get('berryAuto', null)) ?? null, berryQueued = null, berryRun = { n: -1, tries: 0 }, berryState = null;
   let catchQueued = null, catchRun = { n: -1, tries: 0 }, catchState = null;   // the capture berry steering eats
   let drawQueued = null, drawRun = { n: -1, key: null, tries: 0 }, drawState = null;   // the draw berries a pick needs
   let huntBerry = store.get('huntBerry', false) === true, huntQueued = null, huntRun = { sig: '', tries: 0 }, huntState = null;
@@ -3758,8 +3758,8 @@
     const covered = [curRegion(), ...(h.away || [])].some((reg) => shinyAt(h.n, reg)) && (!pace || f.left >= k / pace * HOUR);
     return { n: h.n, covered, now: !covered && k <= span, at: h.n - span };
   }
-  const berryFor = (n) => berryAuto || (shinyAuto && choiceFor(n) != null);
-  const berryAims = (f) => (f.top ? [...f.ahead, ...(shinyAuto ? f.away : [])].filter((x) => !x.plain && berryFor(x.n)).sort((a, b) => a.n - b.n) : []);
+  const shinyFed = () => berryAuto ?? shinyAuto;
+  const berryAims = (f) => (f.top && shinyFed() ? [...f.ahead, ...(shinyAuto ? f.away : [])].filter((x) => !x.plain).sort((a, b) => a.n - b.n) : []);
   function berryCatches(n, mult) {
     const draws = landDraw(n);
     return [[], ...(draws.length ? [draws] : [])].some((d) => shinyOptions(n, mult, d).some((o) => o.reach && (o.ok || (o.berry && !o.lack))));
@@ -3853,10 +3853,14 @@
     const meets = drawBoosts(n, curRegion()), B = NS.CONFIG?.BUFF_BERRIES || {};
     const rare = Object.keys(B).filter((k) => B[k]?.family === 'rare' && heldAny(k) > 0 && !drawHas(meets, k));
     const top = topBerry('dex'), dex = top && heldAny(top[0]) > 0 && !drawHas(meets, top[0]) ? top[0] : null;
-    return [[], ...rare.map((k) => [k]), ...(dex ? [[dex], ...rare.map((k) => [k, dex])] : [])];
+    return [[], ...rare.map((k) => [k]), ...(dex ? [[dex], ...rare.map((k) => [k, dex])] : [])].sort((a, b) => drawSwaps(a) - drawSwaps(b));
   }
-  const landDraw = (n) => (shinyAuto && n !== pickOff ? drawsOf(choiceAt(n)?.draws).filter((k) => heldAny(k) > 0) : []);
-  const landEats = (reg) => { try { return shinyAuto && captureBerries().some(([k]) => heldCount(k, reg) > 0); } catch { return false; } };
+  function drawSwaps(draws) {
+    const cur = rareBerry(curRegion())?.key;
+    return !!cur && draws.some((k) => k !== cur && NS.CONFIG.BUFF_BERRIES[k]?.family === 'rare');
+  }
+  const landDraw = (n) => (shinyAuto && shinyFed() && n !== pickOff ? drawsOf(choiceAt(n)?.draws).filter((k) => heldAny(k) > 0) : []);
+  const landEats = (reg) => { try { return shinyAuto && shinyFed() && captureBerries().some(([k]) => heldCount(k, reg) > 0); } catch { return false; } };
   function catchOdds(id, n, reg, eat = landEats(reg), at = null) {
     const need = catchNeed(n), ok = catchChance(id, captureAt(n, reg, at)) > need;
     if (ok) return { ok, berry: null, eat: false };
@@ -3867,7 +3871,7 @@
   const bagKey = () => {
     try {
       const L = NS.Game.S.link, keys = [...captureBerries().map(([k]) => k), ...drawsOf(Object.keys(NS.CONFIG?.BUFF_BERRIES || {}))];
-      return `${shinyAuto ? 1 : 0}:${(L ? [L.from, L.to] : [null]).map((r) => keys.filter((k) => heldCount(k, r) > 0).join(',')).join('/')}`;
+      return `${shinyAuto && shinyFed() ? 1 : 0}:${(L ? [L.from, L.to] : [null]).map((r) => keys.filter((k) => heldCount(k, r) > 0).join(',')).join('/')}`;
     } catch { return ''; }
   };
   const routeWorld = () => {
@@ -4201,16 +4205,16 @@
     if (!next || next.n - wildNext() > LAND_AHEAD) return;
     const c = choiceAt(next.n);
     if (c && !c.auto) return;
-    const r = shinyRows(next.n, next.mult), can = r.rows.filter((o) => (o.ok || o.eat) && !o.draws);
+    const r = shinyRows(next.n, next.mult), can = r.rows.filter((o) => (o.ok || o.eat) && !(o.draws && (!shinyFed() || drawSwaps(o.draws))));
     let best = null;
-    if (can.length && !can.some((o) => o.target != null)) {
-      best = can.filter((o) => o.rec).sort((a, b) => a.rec.rank - b.rec.rank)[0];
+    if (can.length && !can.some((o) => o.target != null && !o.draws)) {
+      best = can.filter((o) => o.target != null).sort((a, b) => a.target - b.target)[0] || can.filter((o) => o.rec).sort((a, b) => a.rec.rank - b.rec.rank)[0];
       if (!best) {
         const left = shinyLacks(), by = new Map(can.map((o) => [o, { fills: dexPath(o.id, true, left).length, held: shinyOwned(o.id) + shinyHeld(o.id) }]));
-        best = can.sort((a, b) => by.get(b).fills - by.get(a).fills || by.get(a).held - by.get(b).held || (b.base === r.pick) - (a.base === r.pick))[0];
+        best = can.sort((a, b) => by.get(b).fills - by.get(a).fills || (a.draws?.length || 0) - (b.draws?.length || 0) || by.get(a).held - by.get(b).held || (b.base === r.pick) - (a.base === r.pick))[0];
       }
     }
-    if (best ? best.base !== r.pick : c) setChoice(next.n, best ? { n: next.n, id: best.id, who: trainerKey(), auto: true } : null);
+    if (best ? best.base !== r.pick || String(best.draws || '') !== String(c.draws || '') : c) setChoice(next.n, best ? { n: next.n, id: best.id, who: trainerKey(), auto: true, ...(best.draws && { draws: best.draws }) } : null);
   }
   function setShinyAutoPick(on) {
     shinyAutoPick = on; store.set('shinyAutoPick', on);
@@ -4241,7 +4245,7 @@
   function berryTick() {
     berryState = null;
     const adv = ADV();
-    if ((!(berryAuto && !resting) && !shinyAuto) || special(adv) || adv.paused || catchUpOwed()) return;
+    if (!shinyFed() || (resting && !shinyAuto) || special(adv) || adv.paused || catchUpOwed()) return;
     const d = berryDue();
     if (!d) return;
     if (holding && !holding.steer && d.n >= holding.n) return;   // a held shiny's battle, and any after it, wait for it to land: a berry eaten for them now would run out first
@@ -4766,13 +4770,18 @@
     if (!shinyPass) return withShiny(() => shinyRows(n, mult, later));
     const id = choiceFor(n), pick = id == null ? null : lineBase(id), opts = [], lines = [], seen = new Set();
     const take = (list) => { for (const x of list) if (!seen.has(x.base)) { seen.add(x.base); lines.push(x); } };
-    let ahead = [];
+    const eats = landDraw(n).length ? pick : null;
+    let ahead = [], last = [];
     for (const draws of drawWorlds(n)) {
       const o = shinyOptions(n, mult, draws).map((x) => (draws.length ? { ...x, draws } : x));
       opts.push(...o);
       take(shinyLines(o.filter((x) => x.reach && (x.ok || x.berry))));
-      if (later && !draws.length) take(shinyLines(ahead = shinyLater(n, mult).filter((x) => x.ok || x.berry)));
+      if (later && !draws.length) {
+        const late = shinyLines(ahead = shinyLater(n, mult).filter((x) => x.ok || x.berry));
+        take(late.filter((x) => x.base !== eats)); last = late.filter((x) => x.base === eats);
+      }
     }
+    take(last);
     const good = (x) => x.target != null || !!x.rec || x.rare || x.scarce != null || x.form != null || !!x.mega || x.base === pick;
     const heldMemo = new Map(), held = (x) => { if (!heldMemo.has(x)) heldMemo.set(x, shinyHeld(x) ? 1 : 0); return heldMemo.get(x); };
     const rows = lines.sort((a, b) => good(b) - good(a) || (b.base === pick) - (a.base === pick)
@@ -11237,7 +11246,7 @@
       `PokeCatch Tools ${[VERSION, gfURL && 'Greasy Fork', via].filter(Boolean).join(' · ')}`,
       `Game build ${window.BUILD}${window.BUILD === BUILD ? '' : ` (made for ${BUILD})`} · panel ${lang}, tab ${tab} · window ${innerWidth}x${innerHeight}`,
       navigator.userAgent,
-      `On: ${list([autoMode(), shinyAuto && 'steering', berryAuto && 'shiny berry', huntBerry && 'target berry', renewKeys.size && `kept berries ${renewKeys.size}`, pushAuto && 'coin drops'])}`,
+      `On: ${list([autoMode(), shinyAuto && 'steering', shinyFed() && 'shiny berries', huntBerry && 'target berry', renewKeys.size && `kept berries ${renewKeys.size}`, pushAuto && 'coin drops'])}`,
       `Port off: ${list([...Object.keys(btTrialEng).filter((k) => !btTrialEng[k].on), !ugEngOn && 'expedition'])}`,
       `Errors: ${faults.length || 'none'}`,
       ...faults.map((x) => `${at(x.at)} x${x.n} ${x.where}: ${x.what}`),
@@ -13455,7 +13464,6 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
 #cc-panel .cc-ptog{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 12px;color:var(--soft);white-space:nowrap;cursor:pointer}
 #cc-panel .cc-ptog:disabled{opacity:.45;cursor:not-allowed}
 #cc-panel .cc-ptog:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-#cc-panel .cc-ptog .cc-hb{width:20px;height:20px;margin-left:-4px;object-fit:none}
 #cc-panel .cc-switch{position:relative;width:38px;height:22px;flex:none}
 #cc-panel .cc-switch i{position:absolute;inset:0;border-radius:2px;background:var(--well);box-shadow:inset 0 0 0 2px var(--line2)}
 #cc-panel .cc-switch i::after{content:"";position:absolute;top:4px;left:4px;width:14px;height:14px;border-radius:2px;background:var(--dim);transition:transform .08s steps(2)}
@@ -13487,7 +13495,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
 #cc-panel .cc-tslot{display:grid;place-items:center;min-height:20px}
 #cc-panel .cc-nocatch{justify-self:end;display:grid;place-items:center;min-width:var(--pic);color:var(--faint);white-space:nowrap}
 #cc-panel .cc-shlist:has(.cc-picked) .cc-nocatch{height:calc(var(--pic) - 6px)}
-#cc-panel .cc-hero .cc-hb,#cc-panel .cc-label .cc-hb,#cc-panel .cc-meta .cc-hb{width:20px;height:20px;margin:-2px 4px -2px 0;object-fit:none;vertical-align:-3px}
+#cc-panel .cc-hero .cc-hb,#cc-panel .cc-label .cc-hb,#cc-panel .cc-meta .cc-hb,#cc-panel .cc-shsteer .cc-hb{width:20px;height:20px;margin:-2px 4px -2px 0;object-fit:none;vertical-align:-3px}
 #cc-panel .cc-tslot .cc-hb{width:20px;height:20px;object-fit:none}
 #cc-panel .cc-picked{justify-self:end;display:grid;grid-template-columns:minmax(0,1fr) var(--pic);align-items:center;gap:8px;height:calc(var(--pic) - 6px);color:var(--good);text-align:right}
 #cc-panel .cc-missline{margin-top:8px;color:var(--faint)}
@@ -14444,7 +14452,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
       const act = e.target.closest('[data-act]');
       if (act) {
         if (act.dataset.act === 'shauto') setShinyAuto(!shinyAuto);
-        else if (act.dataset.act === 'shberry') setBerryAuto(!berryAuto);
+        else if (act.dataset.act === 'shberry') setBerryAuto(!shinyFed());
         else if (act.dataset.act === 'shautopick') setShinyAutoPick(!shinyAutoPick);
         else if (act.dataset.act === 'shhold') holdShiny(+act.dataset.shn);
         else if (act.dataset.act === 'qberry') setHuntBerry(!huntBerry);
@@ -16167,7 +16175,8 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
     let aim = null;
     try { aim = landNext(); } catch (err) { fault('landNext', err); }
     const bn = aim?.berry ? aim.n : null, hn = bn ?? n, bName = bn != null ? esc(itemName(aim.berry)) : '';
-    const steerTip = t.shAutoTip(LAND_AHEAD) + '\n' + t.shAutoPickTip(LAND_AHEAD) + (f.top ? '\n' + t.shEatTip(itemName(f.top[0])) : '');
+    const names = (keys) => keys.map(itemName).join(t.listSep), eatTip = t.shEatTip(names(captureBerries().map(([k]) => k)), names(drawsOf(Object.keys(NS.CONFIG?.BUFF_BERRIES || {}))), f.top ? itemName(f.top[0]) : '');
+    const steerTip = [t.shAutoTip(LAND_AHEAD), t.shAutoPickTip(LAND_AHEAD), eatTip].join('\n');
     let head = `<div class="cc-label"><span>${t.shNextLabel}</span>${helpBtn('shNext', [t.help.shNext, steerTip, t.help.shTargets].join('\n'))}</div>`;
     if (f.live) head += sub(`<b class="cc-warn">${spark()} ${t.shOn} · ${nameOf(f.live.id)}</b>`);
     if (hn == null) head += sub(`<b>${t.shNone(num(SHINY_SCAN))}</b>`);
@@ -16189,10 +16198,17 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
     const EAT = { lasts: t.shEatLasts, at: t.shEatAt, soon: t.shEatSoon, none: t.shEatNone, failed: t.shEatFailed, nobag: t.shEatNoBag, miss: t.shEatMiss, place: () => t.renewPlace };
     const berry = f.top ? esc(itemName(f.top[0])) : '';
     const eat = (s, b = esc(itemName(s.key))) => (s.k === 'after' ? t.shEatAfter(b, esc(itemName(s.after))) : EAT[s.k](b, when(s.k === 'at' ? Math.max(s.n, f.w) : s.n)));
-    const steer = tog('shauto', shinyAuto, t.shAuto) + (shinyAuto && catchState ? sub(eat(catchState)) : '')
-      + (shinyAuto && drawState ? sub(eat(drawState)) : '');
+    const steer = tog('shauto', shinyAuto, t.shAuto);
     const pill = (act, on, label, tip) => `<button type="button" class="cc-ptog${on ? ' cc-on' : ''}" data-act="${act}" aria-pressed="${on}" title="${esc(tip)}">${on ? ico('check') : ''}${label}</button>`;
     let pills = shinyAuto ? pill('shautopick', shinyAutoPick, t.shAutoPick, t.shAutoPickTip(LAND_AHEAD)) : '', pillSub = '';
+    if (shinyAuto || berryAuto) {
+      const lasts = berryState?.k === 'lasts';
+      pills += pill('shberry', shinyFed(), t.shEatShort, eatTip + (lasts ? '\n' + eat(berryState, itemName(f.top[0])) : ''));
+      const eatSub = (key, line) => sub(`<img class="cc-hb" src="${esc(itemSrc(key))}" alt="">${line}`);
+      if (shinyAuto) for (const s of [catchState, drawState]) if (s) pillSub += eatSub(s.key, eat(s));
+      if (berryAuto && resting) pillSub += sub(t.renewRest);
+      else if (berryState && !lasts) pillSub += eatSub(f.top[0], eat(berryState, berry));
+    }
     const list = shinyList(f).slice(0, SHINY_LIST);
     let seq = '';
     if (list.length) {
@@ -16216,12 +16232,6 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
         return `<li class="cc-qi cc-shrow${lost ? ' cc-shlost' : ''}" title="${esc([when(h.n), full].filter(Boolean).join('\n'))}"><span class="cc-shk">${t.shToGo(`<b>${num(k)}</b>`)}</span><span class="cc-tslot">${bi}</span><span class="cc-shat">${more ? `<small>${more}</small>` : ''}${where}</span>${pk}</li>`;
       }).join('');
       const state = f.active ? bIco(f.active, itemName(f.active)) + t.shBerryOn(esc(itemName(f.active)), Math.ceil(f.left / 60000)) : f.top ? bIco(f.top[0], itemName(f.top[0])) + t.shBerryHave(berry, num(have)) : '';
-      if (f.top && (shinyAuto || berryAuto)) {
-        const lasts = berryAuto && berryState?.k === 'lasts', eatTip = t.shEatTip(itemName(f.top[0])) + (lasts ? '\n' + eat(berryState, itemName(f.top[0])) : '');
-        pills += pill('shberry', berryAuto, `<img class="cc-hb" src="${esc(itemSrc(f.top[0]))}" alt="">${t.shEatShort}`, eatTip);
-        if (berryAuto && resting) pillSub = sub(t.renewRest);
-        else if (berryAuto && berryState && !lasts) pillSub = sub(eat(berryState, berry));
-      }
       seq = `<div class="cc-sec"><div class="cc-label"><span>${t.shSeqLabel}</span>${state ? `<span class="cc-meta">${state}</span>` : ''}${helpBtn('shList')}</div><ol class="cc-q cc-shlist">${rows}</ol></div>`;
     }
     const switches = `<div class="cc-shsteer">${steer}${pills ? `<div class="cc-ptogs">${pills}</div>` : ''}${pillSub}</div>`;
@@ -16267,7 +16277,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
         if (o.form != null) tag('cc-rk cc-form', t.shOptFormTip(rawName(o.form)), t.shOptForm);
         if (o.mega) pic(' cc-mega', GAME_PX.mega, megaTip(o));
         for (const k of o.draws || []) {
-          const auto = shinyAuto && heldCount(k, o.ch != null ? regionOfCh(o.ch) : null) > 0, b = itemName(k);
+          const auto = shinyAuto && shinyFed() && heldCount(k, o.ch != null ? regionOfCh(o.ch) : null) > 0, b = itemName(k);
           pic(auto ? '' : ' cc-need', itemSrc(k), auto ? (on ? t.shCatchEat(b) : t.shDrawEat(b)) : `${t.shCatchBerry(b)} · ${eatWhen}`);
         }
         const bn = o.berry ? itemName(o.berry) : '';
@@ -16317,7 +16327,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
       const pick = (offPage ? sub(`${esc((choiceAt(wn)?.auto ? t.shPickedAuto : t.shPicked)(rawName(chosen)))}${dead ? ` · <b class="cc-warn">${dead === 'later' ? t.shPickWait : t.shPickDead}</b>` : ''} <button class="cc-link" type="button" data-shchoose="${chosen}" data-shn="${wn}">${t.shUnchoose}</button>`) : '')
         + (dead ? `<div class="cc-missline">${esc(t.shMissFor(rawName(chosen), t.shMiss[dead]))}</div>${sub(esc(deadTip))}` : '')
         + holdUi
-        + (chosen != null && !shinyAuto ? sub(esc(t.shChoiceOff), ' cc-warn') : '');
+        + (chosen == null ? '' : !shinyAuto ? sub(esc(t.shChoiceOff), ' cc-warn') : !shinyFed() && (sel.berry || r.rows.some((o) => o.base === r.pick && o.draws)) ? sub(esc(t.shChoiceNoEat), ' cc-warn') : '');
       const awayAt = shinyElsewhere(wn, sel.mult);
       const bTip = sel.berry ? esc(t.shOnlyBerry(itemName(sel.berry))) : '';
       const label = (r.rows.length || !ready ? t.shCanBe : t.shCanBeNone) + (sel.berry ? ` <img class="cc-hb" src="${esc(itemSrc(sel.berry))}" alt="${bTip}" title="${bTip}">` : '') + (awayAt ? esc(t.shWhenAway(awayAt.map(regionName))) : '');
