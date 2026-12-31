@@ -98,7 +98,7 @@
     const stat = new Map();
     try {
       G.sandbox({ ...S, adv }, () => {
-        for (const p of pool) { let v = 0; try { const s = G.statsOf(p.mon); v = s.hp + s.atk + s.def + s.spa + s.spd + s.spe; } catch {} stat.set(p.mon.uid, v || 0); }
+        for (const p of pool) if (!stat.has(p.mon.uid)) { let v = 0; try { const s = G.statsOf(p.mon); v = s.hp + s.atk + s.def + s.spa + s.spd + s.spe; } catch {} stat.set(p.mon.uid, v || 0); }
       });
     } catch {}
     return stat;
@@ -273,29 +273,58 @@
       }
       return best.team;
     };
-    // The box tried whole on the core: the pool, and those of the starts it leaves out (one of a kind weaker than another
-    // of yours), so the team in place is weighed as it is; null once the core is off (btPlayer)
+    // The box tried whole on the core (btHunt): list, those it may take, each under the name (name) the player (by) has it
+    // by, from the teams given; null once the core is off (btPlayer). One of yours can be there under more than one name,
+    // each with bans of its own, and is then taken under one
     const quick = () => !!play.core?.(), foes = btFoes(f), outs = new Set(btAwayMons().map((m) => m?.uid));
     for (const m of mons.values()) if (G.godOut?.(m)) outs.add(m.uid);
-    const hunt = async () => {
+    // some, and those of the teams given that they leave out (one of a kind weaker than another of yours), so that a team
+    // in place is weighed as it is
+    const withAll = (some, teams) => {
+      const has = new Set(some.map((p) => p.mon.uid)), rest = [...new Set(teams.flat())].filter((u) => !has.has(u)).map((u) => mons.get(u));
+      return [...some, ...rest.map((mon) => ({ mon, value: +btParts(btAtTier(f, mon), foes).value || 0, legend: !!G.isLegend(mon.id), out: outs.has(mon.uid) }))].map((p) => ({ ...p, name: p.mon.uid }));
+    };
+    const hunt = async (list, teams, by, farmed, late) => {
       // The fight was laid out just now (btArena), some tens of ms in one go
       await btYield();
-      const rest = [...new Set(starts.flat())].filter((u) => !inPool.has(u)).map((u) => mons.get(u));
-      const list = [...pool, ...rest.map((mon) => ({ mon, value: +btParts(btAtTier(f, mon), foes).value || 0, legend: !!G.isLegend(mon.id), out: outs.has(mon.uid) }))], uids = list.map((p) => p.mon.uid), at = new Map(uids.map((u, i) => [u, i]));
+      const names = list.map((p) => p.name), at = new Map(names.map((u, i) => [u, i])), firsts = new Map(), who = list.map((p, i) => firsts.get(p.mon.uid) ?? (firsts.set(p.mon.uid, i), i));
       const stats = btStats(list, f), apart = new Map(), less = list.map((p) => (p.mon.lent ? BT_HUNT.lent : 0) + (p.out ? BT_HUNT.out : 0));
       const field = (k) => btField({
-        nodes: play.core().course.nodes, less: (t) => t.reduce((s, i) => s + less[i], 0),
+        nodes: by.core().course.nodes, less: (t) => t.reduce((s, i) => s + less[i], 0),
         // Asked of a box of the two alone, as the game looks each of a team up in its box again and again
-        legal: (a, b) => { const k = a < b ? a * uids.length + b : b * uids.length + a; return apart.get(k) ?? apart.set(k, btFits(f, [uids[a], uids[b]], [list[a].mon, list[b].mon])).get(k); },
-        play: async (teams, from, n) => { const got = await play.many(teams.map((x) => x.map((i) => uids[i])), btSeq(BT_HUNT_AT * (k + 1) + from, n)); if (!quick()) throw new Error('core off'); return got; },
+        legal: (x, y) => {
+          const a = Math.min(who[x], who[y]), b = Math.max(who[x], who[y]), k = a * list.length + b;
+          return a !== b && (apart.get(k) ?? apart.set(k, btFits(f, [list[a].mon.uid, list[b].mon.uid], [list[a].mon, list[b].mon])).get(k));
+        },
+        play: async (some, from, n) => { const got = await by.many(some.map((x) => x.map((i) => names[i])), btSeq(BT_HUNT_AT * (k + 1) + from, n)); if (!quick()) throw new Error('core off'); return got; },
       });
       try {
         const t = await btHunt(field, {
-          units: btSeq(0, uids.length), size, starts: starts.map((team) => team.map((u) => at.get(u))), legend: list.map((p) => p.legend), value: list.map((p) => p.value), stat: uids.map((u) => stats.get(u) || 0),
-          farmed: btFarmed(f), thrift: false, late, tell: (left) => { job.total = job.runs + left + finals(null); },
+          units: btSeq(0, list.length), size, starts: teams.map((team) => team.map((u) => at.get(u))), legend: list.map((p) => p.legend), value: list.map((p) => p.value), stat: list.map((p) => stats.get(p.mon.uid) || 0),
+          farmed, thrift: false, late, tell: (left) => { job.total = job.runs + left + finals(null); },
         });
-        return t.map((i) => uids[i]);
+        return t.map((i) => names[i]);
       } catch (e) { if (job.stop || quick()) throw e; return null; }
+    };
+    // The box tried whole again, from the best (team), each of yours as it is, with no bans and with each it can try
+    // (btBanWays): one can be worth its place only with some of its moves set aside, and one bound by bans of another
+    // fight only without them. The team found as the shown runs have it (final), its Pokémon by uid, and the bans it
+    // takes where they are others than held (bans); null once the core is off. No friend's Pokémon to borrow (after) but
+    // the best's own is among them, as the card names the one
+    const banHunt = async (team) => {
+      const since = btClock(), own = (m) => strList(m.ban), bound = pool.some((p) => !p.mon.lent && own(p.mon).length), held = new Map(), list = [];
+      const open = bound ? await btPool(f, foes, job, [...mons.values()].map((m) => (m.lent ? m : { ...m, ban: [] }))) : pool;
+      for (const p of withAll(open, [team])) {
+        const m = mons.get(p.mon.uid), ways = m.lent ? [] : [[], ...btBanWays(foes, m, [])].filter((ban) => !banSame(ban, own(m)));
+        if (use.after && m.lent && !team.includes(m.uid)) continue;
+        for (const [k, ban] of [null, ...ways].entries()) { const name = k ? `${m.uid}|${k}` : m.uid; held.set(name, k ? { ...m, ban } : m); list.push({ ...p, name }); }
+        if (btDue()) await btYield();
+      }
+      const by = btPlayer(f, job, base, held, clock, { laid: kept.laid }).play, t = await hunt(list, [team], by, false, () => btClock() - since >= BT_BAN_MS);
+      if (!t) return null;
+      const got = await by.final(t, nf), of = t.map((name) => held.get(name));
+      if (!quick() || !(await by.sure(t, 1000))) return null;
+      return { ...got, uids: of.map((m) => m.uid), bans: new Map(of.filter((m) => m !== mons.get(m.uid)).map((m) => [m.uid, m.ban])) };
     };
     // Played on runs not used to pick: the runs won and how close the others come; for the Candy Factory the floor
     // reached on average and at best. extra: a team more than reckoned (finals), one played before taking no more runs
@@ -304,7 +333,7 @@
     let top = null;
     if (quick()) {
       nf = BT_CORE_FINAL;
-      const team = await hunt();
+      const team = await hunt(withAll(pool, starts), starts, play, btFarmed(f), late);
       if (team && btFits(f, team, box)) { job.total = job.runs + finals(team); top = await final(team); if (!(await play.sure(team, 1000))) top = null; }
       if (!quick()) nf = BT_FINAL;
     }
@@ -355,17 +384,16 @@
       const teams = mine.map((p) => top.uids.map((x, j) => (j === i ? p.mon.uid : x))).filter((team) => btFits(f, team, box)).slice(0, BT_KEEP);
       for (const team of teams) { const alt = await extra(team); if (level(alt, top)) { top = alt; break; } }
     }
-    // Moves set aside for the best (btBanTry): a fight with one foe, played with your box as it is; not for the queue,
+    // Moves set aside for the best (btBanTry): a fight of btBanFight, played with your box as it is; not for the queue,
     // which puts teams in without them. Offered, the team shows its chance without them on the same fresh runs as the
-    // one with them, and so does the team in place; the runs shown to begin with stay to compare by (won). Bans set for
-    // another fight can keep a strong one of yours out of the best team: so on the core the box is searched with all
-    // bans lifted too, and its best, where it wins more of the runs shown, is what they are worked out for
-    if (base && !box && !cost && !use.home && !use.after && btBanFight(f) && top.wins <= nf - BT_BAN_LEAST * nf) {
-      const bound = quick() ? pool.map((p) => p.mon).filter((m) => !m.lent && strList(m.ban).length) : [], free = new Map(mons);
-      for (const m of bound) free.set(m.uid, { ...m, ban: [] });
-      const open = bound.length ? (await btSearch(f, job, { box: [...free.values()], play: btPlayer(f, job, base, free, clock, { laid: kept.laid }), starts: [top.uids], cap: use.cap })).best : null;
-      const from = open?.wins > top.wins ? { ...open, bans: new Map(open.uids.filter((u) => bound.some((m) => m.uid === u)).map((u) => [u, []])) } : top;
-      const x = await btBanTry(f, job, base, mons, from, top, nf, clock, kept.laid);
+    // one with them, and so does the team in place; the runs shown to begin with stay to compare by (won). On the core
+    // the box is searched with bans first (banHunt), and what it finds, where it wins more of the runs shown, is what
+    // they are worked out from; one winning clearly more with the moves as held is the best itself. Of teams with a
+    // friend's Pokémon (after), only one that has it
+    if (base && !box && !cost && !use.home && (!use.after || lentN(top.uids)) && btBanFight(f) && top.wins <= nf - BT_BAN_LEAST * nf) {
+      const got = quick() ? await banHunt(top.uids) : null, from = got?.wins > top.wins ? got : top;
+      if (from === got && !got.bans.size && btClear(got, top)) { const { bans, ...best } = got; top = best; }
+      const x = await btBanTry(f, foes, job, base, mons, from, top, nf, clock, kept.laid);
       if (x) {
         if (cur) {
           const same = cur.uids.join() === top.uids.join();
@@ -381,7 +409,7 @@
   // yours: only while the best of yours (one the team has borrowed counting as yours) loses some of the runs shown,
   // searched from that team on, with no round begun past BT_LEND_CAP. A team with a friend's is the best only where it
   // clearly does better on the same runs: winning clearly more of them (btClear), some where yours win none, or, when
-  // neither wins any, getting BT_LEND_FAR further; and no fewer than yours win with moves set aside (btBanTry). own:
+  // neither wins any, getting BT_LEND_FAR further; and no fewer than yours, each with its moves set aside (btBanTry). own:
   // what the best of yours does then, to say beside it
   const BT_LEND_CAP = 10000, BT_LEND_FAR = 0.05;
   async function btFindTeam(f, job, use = {}) {
@@ -392,8 +420,8 @@
     part(1);
     const { best, ...x } = await btSearch({ ...f, lend: [...btLent(f), ...lend] }, job, { ...use, kept, after: r, starts: [own.uids], cap: BT_LEND_CAP });
     const won = (y) => y.won.filter(Boolean).length, lent = new Set(lend.map((m) => m.uid));
-    const better = btClear(best, own) || (!won(own) && (won(best) > 0 || best.prog > own.prog + BT_LEND_FAR));
-    if (!better || !best.uids.some((u) => lent.has(u)) || best.wins / best.n < (own.ban ? own.ban.wins / own.ban.n : 0)) return r;
+    const better = btClear(best, own) || (!won(own) && (won(best) > 0 || best.prog > own.prog + BT_LEND_FAR)), rate = (y) => (y.ban ? y.ban.wins / y.ban.n : y.wins / y.n);
+    if (!better || !best.uids.some((u) => lent.has(u)) || rate(best) < (own.ban ? rate(own) : 0)) return r;
     return { ...x, now: r.now, best, own: { wins: own.wins, n: own.n, prog: own.prog } };
   }
   // The Pokémon of a copy of the save (base) holding only a team: the team's (mons: names to Pokémon), fresh, and your

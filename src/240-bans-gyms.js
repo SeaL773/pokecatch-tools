@@ -5,14 +5,15 @@
   // first while the foe can get that status: so against a boss a weaker move that can burn or poison it can do more,
   // the boss's health worn down each turn and its attack cut. It also rates a move by its accuracy, though a move that
   // missed never misses the next time: so its strongest move alone, if a less sure one, can do more too. Once the best
-  // team of a fight with one foe is found (a legend zone, a roaming legend, an Elite tier, a Mega Raid), each of its
-  // Pokémon in turn tries the bans of btBanWays. The one winning most of the shown runs is kept when it wins BT_BAN_GAIN
-  // of them more than those so far, and round again, BT_BAN_ROUNDS at most, until none of them does better; none starts
-  // once BT_BAN_MS have gone. Picked as the best of the shown runs, they can be ahead there by luck: so those kept are
-  // played again on twice as many runs past them (from BT_BAN_FRESH) beside the team as it is, and offered only when
-  // they do clearly better there (btClear), by BT_BAN_LEAST of them at least; the chances of both shown are those runs'.
+  // team of a fight with one foe (a legend zone, a roaming legend, an Elite tier, a Mega Raid) or of an Elite League is
+  // found, each of its Pokémon in turn tries the bans of btBanWays, from what the box searched with such bans gave
+  // (btSearch). The one winning most of the shown runs is kept when it wins BT_BAN_GAIN of them more than those so far,
+  // and round again, BT_BAN_ROUNDS at most, until none of them does better; none starts once BT_BAN_MS have gone. Picked
+  // as the best of the shown runs, they can be ahead there by luck: so those kept are played again on twice as many runs
+  // past them (from BT_BAN_FRESH) beside the team as it is, and offered only when they do clearly better there
+  // (btClear), by BT_BAN_LEAST of them at least; the chances of both shown are those runs'.
   const BT_BAN_GAIN = 0.025, BT_BAN_LEAST = 0.04, BT_BAN_MS = 20000, BT_BAN_ROUNDS = 3, BT_BAN_FRESH = 2000, BT_BAN_TOP = 5, BT_BAN_DOT = ['burn', 'poison'];
-  const btBanFight = (f) => (f.kind === 'zone' || f.kind === 'roam' || f.kind === 'elite' || f.kind === 'mraid' || f.kind === 'mch') && f.foe != null;
+  const btBanFight = (f) => f.kind === 'league' || ((f.kind === 'zone' || f.kind === 'roam' || f.kind === 'elite' || f.kind === 'mraid' || f.kind === 'mch') && f.foe != null);
   const strList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
   // The moves a Pokémon knows that count in a battle, banned or not: its damaging moves (d) and its status moves (s);
   // null where the game does not tell
@@ -25,24 +26,25 @@
       return { d: known.filter((k) => hits.has(k)), s: known.filter((k) => !hits.has(k) && ST.MOVES[k]) };
     } catch { return null; }
   }
-  // The bans a Pokémon can try against a fight's foe in place of those it has (ban), each the whole list it would hold.
-  // One changes its damaging moves or its status moves, the others left as they are: all of them allowed (bans of
-  // another fight can cost this one), only those that can burn or poison this foe, only those of one status it can get,
-  // one of its BT_BAN_TOP strongest against it alone, or no status move at all
-  function btBanWays(f, m, ban) {
-    const G = NS.Game, ST = NS.STATUS, know = btKnows(m), foe = { id: f.foe };
+  // The bans a Pokémon can try against a fight's foes (btFoes) in place of those it has (ban), each the whole list it
+  // would hold. One changes its damaging moves or its status moves, the others left as they are: all of them allowed
+  // (bans of another fight can cost this one), only those that can burn or poison a foe, only those of one status a foe
+  // can get, one of its BT_BAN_TOP strongest against them alone or those allowed without it (so the next best is used),
+  // the same for each status move a foe can get, or no status move at all
+  function btBanWays(foes, m, ban) {
+    const G = NS.Game, ST = NS.STATUS, know = btKnows(m), ids = [...new Set(foes.map((x) => x.id))];
     if (!know || typeof ST.canGet !== 'function') return [];
-    const ail = (k) => ST.MOVES[k]?.[0], ails = [...new Set([...know.d, ...know.s].map(ail))].filter((a) => { try { return !!a && !!ST.canGet(foe, a); } catch { return false; } });
-    const mine = G.DEX?.[m.id], its = G.DEX?.[f.foe];
+    const gets = (a) => ids.some((id) => { try { return !!ST.canGet({ id }, a); } catch { return false; } });
+    const ail = (k) => ST.MOVES[k]?.[0], ails = [...new Set([...know.d, ...know.s].map(ail))].filter((a) => a && gets(a)), mine = G.DEX?.[m.id];
     const force = (k) => {
-      const v = NS.MOVES?.[k] || {}, p = v.cat === 'phys';
-      return G.movePower(k, m) * (mine?.types?.includes(v.type) ? 1.5 : 1) * (its?.types || []).reduce((x, t) => x * (NS.TYPE_CHART?.[v.type]?.[t] ?? 1), 1)
-        * ((p ? mine?.stats?.atk : mine?.stats?.spa) || 1) / ((p ? its?.stats?.def : its?.stats?.spd) || 1);
+      const v = NS.MOVES?.[k] || {}, p = v.cat === 'phys', hit = G.movePower(k, m) * (mine?.types?.includes(v.type) ? 1.5 : 1) * ((p ? mine?.stats?.atk : mine?.stats?.spa) || 1);
+      return ids.reduce((s, id) => { const its = G.DEX?.[id]; return s + (its?.types || []).reduce((x, t) => x * (NS.TYPE_CHART?.[v.type]?.[t] ?? 1), hit) / ((p ? its?.stats?.def : its?.stats?.spd) || 1); }, 0);
     };
-    const top = know.d.map((k) => [k, force(k)]).sort((a, b) => b[1] - a[1]).slice(0, BT_BAN_TOP).map(([k]) => [k]);
+    const top = know.d.map((k) => [k, force(k)]).sort((a, b) => b[1] - a[1]).slice(0, BT_BAN_TOP).map(([k]) => k);
     const some = (list) => [list, ...[BT_BAN_DOT.filter((a) => ails.includes(a)), ...ails.map((a) => [a])].map((want) => list.filter((k) => want.includes(ail(k)))).filter((x) => x.length)];
+    const each = (list, moves) => moves.flatMap((k) => [[k], list.filter((x) => x !== k && !ban.includes(x))]).filter((x) => x.length);
     const key = (list) => [...list].sort().join(), seen = new Set([key(ban)]), out = [];
-    for (const [list, keeps] of [[know.d, know.d.length ? [...some(know.d), ...top] : []], [know.s, know.s.length ? [...some(know.s), []] : []]]) {
+    for (const [list, keeps] of [[know.d, know.d.length ? [...some(know.d), ...each(know.d, top)] : []], [know.s, know.s.length ? [...some(know.s), ...each(know.s, know.s.filter((k) => ails.includes(ail(k)))), []] : []]]) {
       for (const keep of keeps) {
         const next = [...ban.filter((k) => !list.includes(k)), ...list.filter((k) => !keep.includes(k))];
         if (!seen.has(key(next))) { seen.add(key(next)); out.push(next); }
@@ -54,8 +56,8 @@
   // it wins (its bans: uid → list, where it wins them with others than it holds), beside top, the best as it is. Those
   // doing no harm put back as they were are. { ban: { uids: the team, bans: uid → { ban: all it would hold, was: what it
   // holds }, wins, n, now: that team as it is, where it is not top's }, plain: top as it is }, all on the runs past the
-  // shown ones; else null. laid: the fight as the core has it (btPlayer)
-  async function btBanTry(f, job, base, mons, from, top, nf, when, laid) {
+  // shown ones; else null. foes: the fight's (btFoes); laid: the fight as the core has it (btPlayer)
+  async function btBanTry(f, foes, job, base, mons, from, top, nf, when, laid) {
     const t0 = btClock(), own = (u) => strList(mons.get(u)?.ban), late = () => btClock() - t0 > BT_BAN_MS;
     // A borrowed one has no moves screen to set bans on
     const team = from.uids, mine = team.filter((u) => mons.get(u) && !mons.get(u).lent);
@@ -68,7 +70,7 @@
     let bans = from.bans || new Map(), now = from.wins;
     // still: how many in a row did no better, all of them once round
     for (let i = 0, still = 0; still < mine.length && i < BT_BAN_ROUNDS * mine.length && !late(); i++) {
-      const u = mine[i % mine.length], ways = btBanWays(f, mons.get(u), bans.get(u) || own(u));
+      const u = mine[i % mine.length], ways = btBanWays(foes, mons.get(u), bans.get(u) || own(u));
       // The runs left, about: as many for each of the others
       job.total = job.runs + ways.length * nf * (mine.length - still);
       let pick = null;

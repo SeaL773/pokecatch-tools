@@ -9430,6 +9430,17 @@ test('battles: moves set aside for the best team are offered when it wins more w
   assert.equal(lucky.best.ban, undefined);
   assert.deepEqual([lucky.best.wins, lucky.best.n], [30, 60]);
 });
+test('battles: a move is set aside alone where the others do better without it, none of them alone', async () => {
+  // Charizard wins the runs it loses only with flamethrower banned and both its other moves left
+  const g = banGame(() => 30, {}, (list) => list.includes('flamethrower') && !list.includes('slash') && !list.includes('air-slash'));
+  Object.assign(g.ns.Game, {
+    learnAllOf: (m) => (m.id === 6 ? [[1, 'slash'], [1, 'flamethrower'], [1, 'air-slash'], [1, 'will-o-wisp']] : [[1, 'tackle']]),
+    movePower: (k) => ({ slash: 70, flamethrower: 90, 'air-slash': 75, tackle: 40 })[k] || 0,
+  });
+  const r = await battleOf(g);
+  assert.deepEqual(JSON.parse(JSON.stringify(r.best.ban.bans)), { fire: { ban: ['will-o-wisp', 'flamethrower'], was: ['will-o-wisp'] } });
+  assert.deepEqual([r.best.wins, r.best.ban.wins, r.best.n], [60, 120, 120]);
+});
 test('battles: a ban left from another fight that costs this one is offered lifted, told so on the card; Apply bans lifts it and Put back sets it again', async () => {
   // Charizard hits for less with flamethrower banned: the six win the odd runs only, and all of them with it allowed
   const g = banGame(() => 30, {}, (list) => !list.includes('flamethrower'));

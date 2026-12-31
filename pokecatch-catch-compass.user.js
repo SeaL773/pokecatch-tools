@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.34
-// @builds       6.16.34 8d943327fc
+// @version      6.16.35
+// @builds       6.16.35 8d943327fc
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '8d943327fc';
-  const VERSION = '6.16.34';
+  const VERSION = '6.16.35';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -8129,7 +8129,7 @@
     const stat = new Map();
     try {
       G.sandbox({ ...S, adv }, () => {
-        for (const p of pool) { let v = 0; try { const s = G.statsOf(p.mon); v = s.hp + s.atk + s.def + s.spa + s.spd + s.spe; } catch {} stat.set(p.mon.uid, v || 0); }
+        for (const p of pool) if (!stat.has(p.mon.uid)) { let v = 0; try { const s = G.statsOf(p.mon); v = s.hp + s.atk + s.def + s.spa + s.spd + s.spe; } catch {} stat.set(p.mon.uid, v || 0); }
       });
     } catch {}
     return stat;
@@ -8246,30 +8246,51 @@
     };
     const quick = () => !!play.core?.(), foes = btFoes(f), outs = new Set(btAwayMons().map((m) => m?.uid));
     for (const m of mons.values()) if (G.godOut?.(m)) outs.add(m.uid);
-    const hunt = async () => {
+    const withAll = (some, teams) => {
+      const has = new Set(some.map((p) => p.mon.uid)), rest = [...new Set(teams.flat())].filter((u) => !has.has(u)).map((u) => mons.get(u));
+      return [...some, ...rest.map((mon) => ({ mon, value: +btParts(btAtTier(f, mon), foes).value || 0, legend: !!G.isLegend(mon.id), out: outs.has(mon.uid) }))].map((p) => ({ ...p, name: p.mon.uid }));
+    };
+    const hunt = async (list, teams, by, farmed, late) => {
       await btYield();
-      const rest = [...new Set(starts.flat())].filter((u) => !inPool.has(u)).map((u) => mons.get(u));
-      const list = [...pool, ...rest.map((mon) => ({ mon, value: +btParts(btAtTier(f, mon), foes).value || 0, legend: !!G.isLegend(mon.id), out: outs.has(mon.uid) }))], uids = list.map((p) => p.mon.uid), at = new Map(uids.map((u, i) => [u, i]));
+      const names = list.map((p) => p.name), at = new Map(names.map((u, i) => [u, i])), firsts = new Map(), who = list.map((p, i) => firsts.get(p.mon.uid) ?? (firsts.set(p.mon.uid, i), i));
       const stats = btStats(list, f), apart = new Map(), less = list.map((p) => (p.mon.lent ? BT_HUNT.lent : 0) + (p.out ? BT_HUNT.out : 0));
       const field = (k) => btField({
-        nodes: play.core().course.nodes, less: (t) => t.reduce((s, i) => s + less[i], 0),
-        legal: (a, b) => { const k = a < b ? a * uids.length + b : b * uids.length + a; return apart.get(k) ?? apart.set(k, btFits(f, [uids[a], uids[b]], [list[a].mon, list[b].mon])).get(k); },
-        play: async (teams, from, n) => { const got = await play.many(teams.map((x) => x.map((i) => uids[i])), btSeq(BT_HUNT_AT * (k + 1) + from, n)); if (!quick()) throw new Error('core off'); return got; },
+        nodes: by.core().course.nodes, less: (t) => t.reduce((s, i) => s + less[i], 0),
+        legal: (x, y) => {
+          const a = Math.min(who[x], who[y]), b = Math.max(who[x], who[y]), k = a * list.length + b;
+          return a !== b && (apart.get(k) ?? apart.set(k, btFits(f, [list[a].mon.uid, list[b].mon.uid], [list[a].mon, list[b].mon])).get(k));
+        },
+        play: async (some, from, n) => { const got = await by.many(some.map((x) => x.map((i) => names[i])), btSeq(BT_HUNT_AT * (k + 1) + from, n)); if (!quick()) throw new Error('core off'); return got; },
       });
       try {
         const t = await btHunt(field, {
-          units: btSeq(0, uids.length), size, starts: starts.map((team) => team.map((u) => at.get(u))), legend: list.map((p) => p.legend), value: list.map((p) => p.value), stat: uids.map((u) => stats.get(u) || 0),
-          farmed: btFarmed(f), thrift: false, late, tell: (left) => { job.total = job.runs + left + finals(null); },
+          units: btSeq(0, list.length), size, starts: teams.map((team) => team.map((u) => at.get(u))), legend: list.map((p) => p.legend), value: list.map((p) => p.value), stat: list.map((p) => stats.get(p.mon.uid) || 0),
+          farmed, thrift: false, late, tell: (left) => { job.total = job.runs + left + finals(null); },
         });
-        return t.map((i) => uids[i]);
+        return t.map((i) => names[i]);
       } catch (e) { if (job.stop || quick()) throw e; return null; }
+    };
+    const banHunt = async (team) => {
+      const since = btClock(), own = (m) => strList(m.ban), bound = pool.some((p) => !p.mon.lent && own(p.mon).length), held = new Map(), list = [];
+      const open = bound ? await btPool(f, foes, job, [...mons.values()].map((m) => (m.lent ? m : { ...m, ban: [] }))) : pool;
+      for (const p of withAll(open, [team])) {
+        const m = mons.get(p.mon.uid), ways = m.lent ? [] : [[], ...btBanWays(foes, m, [])].filter((ban) => !banSame(ban, own(m)));
+        if (use.after && m.lent && !team.includes(m.uid)) continue;
+        for (const [k, ban] of [null, ...ways].entries()) { const name = k ? `${m.uid}|${k}` : m.uid; held.set(name, k ? { ...m, ban } : m); list.push({ ...p, name }); }
+        if (btDue()) await btYield();
+      }
+      const by = btPlayer(f, job, base, held, clock, { laid: kept.laid }).play, t = await hunt(list, [team], by, false, () => btClock() - since >= BT_BAN_MS);
+      if (!t) return null;
+      const got = await by.final(t, nf), of = t.map((name) => held.get(name));
+      if (!quick() || !(await by.sure(t, 1000))) return null;
+      return { ...got, uids: of.map((m) => m.uid), bans: new Map(of.filter((m) => m !== mons.get(m.uid)).map((m) => [m.uid, m.ban])) };
     };
     const shown = new Set(), final = (team) => { shown.add(team.join()); return play.final(team, nf); };
     const extra = (team) => { if (!shown.has(team.join())) job.total += nf; return final(team); };
     let top = null;
     if (quick()) {
       nf = BT_CORE_FINAL;
-      const team = await hunt();
+      const team = await hunt(withAll(pool, starts), starts, play, btFarmed(f), late);
       if (team && btFits(f, team, box)) { job.total = job.runs + finals(team); top = await final(team); if (!(await play.sure(team, 1000))) top = null; }
       if (!quick()) nf = BT_FINAL;
     }
@@ -8305,12 +8326,10 @@
       const teams = mine.map((p) => top.uids.map((x, j) => (j === i ? p.mon.uid : x))).filter((team) => btFits(f, team, box)).slice(0, BT_KEEP);
       for (const team of teams) { const alt = await extra(team); if (level(alt, top)) { top = alt; break; } }
     }
-    if (base && !box && !cost && !use.home && !use.after && btBanFight(f) && top.wins <= nf - BT_BAN_LEAST * nf) {
-      const bound = quick() ? pool.map((p) => p.mon).filter((m) => !m.lent && strList(m.ban).length) : [], free = new Map(mons);
-      for (const m of bound) free.set(m.uid, { ...m, ban: [] });
-      const open = bound.length ? (await btSearch(f, job, { box: [...free.values()], play: btPlayer(f, job, base, free, clock, { laid: kept.laid }), starts: [top.uids], cap: use.cap })).best : null;
-      const from = open?.wins > top.wins ? { ...open, bans: new Map(open.uids.filter((u) => bound.some((m) => m.uid === u)).map((u) => [u, []])) } : top;
-      const x = await btBanTry(f, job, base, mons, from, top, nf, clock, kept.laid);
+    if (base && !box && !cost && !use.home && (!use.after || lentN(top.uids)) && btBanFight(f) && top.wins <= nf - BT_BAN_LEAST * nf) {
+      const got = quick() ? await banHunt(top.uids) : null, from = got?.wins > top.wins ? got : top;
+      if (from === got && !got.bans.size && btClear(got, top)) { const { bans, ...best } = got; top = best; }
+      const x = await btBanTry(f, foes, job, base, mons, from, top, nf, clock, kept.laid);
       if (x) {
         if (cur) {
           const same = cur.uids.join() === top.uids.join();
@@ -8331,8 +8350,8 @@
     part(1);
     const { best, ...x } = await btSearch({ ...f, lend: [...btLent(f), ...lend] }, job, { ...use, kept, after: r, starts: [own.uids], cap: BT_LEND_CAP });
     const won = (y) => y.won.filter(Boolean).length, lent = new Set(lend.map((m) => m.uid));
-    const better = btClear(best, own) || (!won(own) && (won(best) > 0 || best.prog > own.prog + BT_LEND_FAR));
-    if (!better || !best.uids.some((u) => lent.has(u)) || best.wins / best.n < (own.ban ? own.ban.wins / own.ban.n : 0)) return r;
+    const better = btClear(best, own) || (!won(own) && (won(best) > 0 || best.prog > own.prog + BT_LEND_FAR)), rate = (y) => (y.ban ? y.ban.wins / y.ban.n : y.wins / y.n);
+    if (!better || !best.uids.some((u) => lent.has(u)) || rate(best) < (own.ban ? rate(own) : 0)) return r;
     return { ...x, now: r.now, best, own: { wins: own.wins, n: own.n, prog: own.prog } };
   }
   function btTeamMons(base, mons, team) {
@@ -10454,7 +10473,7 @@
     return btEng;
   }
   const BT_BAN_GAIN = 0.025, BT_BAN_LEAST = 0.04, BT_BAN_MS = 20000, BT_BAN_ROUNDS = 3, BT_BAN_FRESH = 2000, BT_BAN_TOP = 5, BT_BAN_DOT = ['burn', 'poison'];
-  const btBanFight = (f) => (f.kind === 'zone' || f.kind === 'roam' || f.kind === 'elite' || f.kind === 'mraid' || f.kind === 'mch') && f.foe != null;
+  const btBanFight = (f) => f.kind === 'league' || ((f.kind === 'zone' || f.kind === 'roam' || f.kind === 'elite' || f.kind === 'mraid' || f.kind === 'mch') && f.foe != null);
   const strList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
   function btKnows(m) {
     const G = NS.Game, ST = NS.STATUS, out = NS.CONFIG.MOVE_BLACKLIST || [];
@@ -10465,20 +10484,20 @@
       return { d: known.filter((k) => hits.has(k)), s: known.filter((k) => !hits.has(k) && ST.MOVES[k]) };
     } catch { return null; }
   }
-  function btBanWays(f, m, ban) {
-    const G = NS.Game, ST = NS.STATUS, know = btKnows(m), foe = { id: f.foe };
+  function btBanWays(foes, m, ban) {
+    const G = NS.Game, ST = NS.STATUS, know = btKnows(m), ids = [...new Set(foes.map((x) => x.id))];
     if (!know || typeof ST.canGet !== 'function') return [];
-    const ail = (k) => ST.MOVES[k]?.[0], ails = [...new Set([...know.d, ...know.s].map(ail))].filter((a) => { try { return !!a && !!ST.canGet(foe, a); } catch { return false; } });
-    const mine = G.DEX?.[m.id], its = G.DEX?.[f.foe];
+    const gets = (a) => ids.some((id) => { try { return !!ST.canGet({ id }, a); } catch { return false; } });
+    const ail = (k) => ST.MOVES[k]?.[0], ails = [...new Set([...know.d, ...know.s].map(ail))].filter((a) => a && gets(a)), mine = G.DEX?.[m.id];
     const force = (k) => {
-      const v = NS.MOVES?.[k] || {}, p = v.cat === 'phys';
-      return G.movePower(k, m) * (mine?.types?.includes(v.type) ? 1.5 : 1) * (its?.types || []).reduce((x, t) => x * (NS.TYPE_CHART?.[v.type]?.[t] ?? 1), 1)
-        * ((p ? mine?.stats?.atk : mine?.stats?.spa) || 1) / ((p ? its?.stats?.def : its?.stats?.spd) || 1);
+      const v = NS.MOVES?.[k] || {}, p = v.cat === 'phys', hit = G.movePower(k, m) * (mine?.types?.includes(v.type) ? 1.5 : 1) * ((p ? mine?.stats?.atk : mine?.stats?.spa) || 1);
+      return ids.reduce((s, id) => { const its = G.DEX?.[id]; return s + (its?.types || []).reduce((x, t) => x * (NS.TYPE_CHART?.[v.type]?.[t] ?? 1), hit) / ((p ? its?.stats?.def : its?.stats?.spd) || 1); }, 0);
     };
-    const top = know.d.map((k) => [k, force(k)]).sort((a, b) => b[1] - a[1]).slice(0, BT_BAN_TOP).map(([k]) => [k]);
+    const top = know.d.map((k) => [k, force(k)]).sort((a, b) => b[1] - a[1]).slice(0, BT_BAN_TOP).map(([k]) => k);
     const some = (list) => [list, ...[BT_BAN_DOT.filter((a) => ails.includes(a)), ...ails.map((a) => [a])].map((want) => list.filter((k) => want.includes(ail(k)))).filter((x) => x.length)];
+    const each = (list, moves) => moves.flatMap((k) => [[k], list.filter((x) => x !== k && !ban.includes(x))]).filter((x) => x.length);
     const key = (list) => [...list].sort().join(), seen = new Set([key(ban)]), out = [];
-    for (const [list, keeps] of [[know.d, know.d.length ? [...some(know.d), ...top] : []], [know.s, know.s.length ? [...some(know.s), []] : []]]) {
+    for (const [list, keeps] of [[know.d, know.d.length ? [...some(know.d), ...each(know.d, top)] : []], [know.s, know.s.length ? [...some(know.s), ...each(know.s, know.s.filter((k) => ails.includes(ail(k)))), []] : []]]) {
       for (const keep of keeps) {
         const next = [...ban.filter((k) => !list.includes(k)), ...list.filter((k) => !keep.includes(k))];
         if (!seen.has(key(next))) { seen.add(key(next)); out.push(next); }
@@ -10486,7 +10505,7 @@
     }
     return out;
   }
-  async function btBanTry(f, job, base, mons, from, top, nf, when, laid) {
+  async function btBanTry(f, foes, job, base, mons, from, top, nf, when, laid) {
     const t0 = btClock(), own = (u) => strList(mons.get(u)?.ban), late = () => btClock() - t0 > BT_BAN_MS;
     const team = from.uids, mine = team.filter((u) => mons.get(u) && !mons.get(u).lent);
     const final = (bans, at = 1000, n = nf, uids = team) => {
@@ -10496,7 +10515,7 @@
     };
     let bans = from.bans || new Map(), now = from.wins;
     for (let i = 0, still = 0; still < mine.length && i < BT_BAN_ROUNDS * mine.length && !late(); i++) {
-      const u = mine[i % mine.length], ways = btBanWays(f, mons.get(u), bans.get(u) || own(u));
+      const u = mine[i % mine.length], ways = btBanWays(foes, mons.get(u), bans.get(u) || own(u));
       job.total = job.runs + ways.length * nf * (mine.length - still);
       let pick = null;
       for (const ban of ways) {
