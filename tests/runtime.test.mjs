@@ -2925,7 +2925,7 @@ function shinyGame({ wildN = 100, shiny = [101], stored = {}, more } = {}) {
   g.state.wildN = wildN; g.state.trainer = { since: 1, id: 7 };
   Object.assign(g.ns.CONFIG, { SHINY_RATE: 0.01, CAPTURE_MAX: 0.6, CAPTURE_BONUS: 0.6, LEGENDARY_CAPTURE_RATE: 3 });
   Object.assign(g.ns.Game, {
-    shinyRate: () => 0.01, capFor: () => 0, isLegend: () => false, PREVO: {},
+    shinyRate: () => 0.01, capFor: () => 0, isLegend: () => false, isDup: () => false, PREVO: {},
     DEX: { 1: { captureRate: 255, types: ['grass'] }, 333: { captureRate: 45, types: ['normal'] } },
     fixedRoll: (key, n, slot) => key === 'wild' ? (rolls.wild.push(n), set.has(n) ? 0.001 : 0.9) : key === 'wildcatch' ? rolls.catch[slot] : 0.4,
   });
@@ -3928,6 +3928,13 @@ test('shiny draw berry: picked for you, one a berry in the bag gives is taken wh
   // Nothing to tell them apart but the shiny you do not hold: no berry for that alone
   const same = auto(); same.ns.Game.dexState = (id, shiny) => (shiny && id !== 444 ? 'caught' : 'seen');
   assert.deepEqual(choice(same).map((c) => c[2]), [null]);
+  // One the game would turn into EXP, its family full, gives way to one it keeps, for a berry too; all full, any
+  const full = (...ids) => { const x = auto(), asked = []; x.ns.Game.isDup = (m, reg) => { asked.push([m.shiny, reg]); return ids.includes(m.id); }; const c = choice(x); assert.ok(asked.length && asked.every(([shiny, reg]) => shiny === true && reg === 'unova')); return c.map((k) => [k[1], k[2]]); };
+  const [first] = full();
+  assert.ok([1, 333].includes(first[0]));
+  assert.deepEqual(full(first[0]), [[334 - first[0], null]]);
+  assert.deepEqual(full(1, 333), [[444, ['enigma']]]);
+  assert.deepEqual(full(1, 333, 444), [first]);
   // A target only the berry gives comes before a guide pick; one in reach without it is steered to as before
   assert.deepEqual(choice(auto({ recs: '[{ target: 1, id: 1, rank: 1 }]', stored: { 'cc-shinyPicks': '[444]' } })), [[101, 444, ['enigma'], true]]);
   assert.deepEqual(choice(auto({ recs: RECS, stored: { 'cc-shinyPicks': '[444,333]' } })), []);

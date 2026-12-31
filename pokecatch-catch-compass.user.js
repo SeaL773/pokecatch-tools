@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.31
-// @builds       6.16.31 8d943327fc
+// @version      6.16.32
+// @builds       6.16.32 8d943327fc
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '8d943327fc';
-  const VERSION = '6.16.31';
+  const VERSION = '6.16.32';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -590,7 +590,7 @@
       shStepHere: (s, k) => (k > 0 ? `第 ${s} 步，还剩 ${k} 步` : '就在本步'), shNotRun: '这一轮遇不到', shShiny: '异色',
       shTargets: '异色目标', shSearch: '搜索宝可梦，设为异色目标', shOwned: '已有异色', shHave: '已有', shOwnedFam: (n) => `已有异色${n}（同一进化链，进化或孵蛋就有）`, shAdd: '添加',
       shAuto: '异色定位', shAutoTip: (a) => `异色定位：下一只异色还有 ${a} 场以内时，换到能让它落在目标上的章节，在合适的时候重开（需打开游戏的自动捕捉）。选定后打开「等条件再抓」，这一场异色就只留给它：没到它的时段或天气时，先去联盟挂机等着。这一轮里还有异色要打（在前面或正在打）时，追捕队列和其他自动先等这一场打完。`,
-      shAutoPick: '自动选定', shAutoPickTip: (a) => `自动选定：下一只异色还有 ${a} 场以内、你没选、目标也落不到时，替你选一只抓得住的。先选攻略推荐里你还没有的，按名次；没有就选抓到再一路进化、能给异色图鉴补上最多种的；再没有就选现在手上没有的，以前有过的也算；都有就任选一只。开着「自动吃需要的果子」时，吃背包里的樱子果、墨莓果、蕉香果或谜芝果能落到目标，或能选到更好的，就选它；樱子果、墨莓果、蕉香果里有一种正在生效时，不会换成另一种。可以改选或取消。`,
+      shAutoPick: '自动选定', shAutoPickTip: (a) => `自动选定：下一只异色还有 ${a} 场以内、你没选、目标也落不到时，替你选一只抓得住的。先选攻略推荐里你还没有的，按名次；没有就选抓到再一路进化、能给异色图鉴补上最多种的；再没有就选现在手上没有的，以前有过的也算；都有就任选一只。家族位置满了的，抓到只会变成经验，有别的可选就不选它。开着「自动吃需要的果子」时，吃背包里的樱子果、墨莓果、蕉香果或谜芝果能落到目标，或能选到更好的，就选它；樱子果、墨莓果、蕉香果里有一种正在生效时，不会换成另一种。可以改选或取消。`,
       shCanBe: '可以是哪只', shCanBeNone: '这一场抓不到', shIn: (k, s) => `${num(k)} 场后${s ? `（约 ${s}）` : ''}`, shInNext: '下一场', shInNow: '这一场', shWorking: '正在算这一场能是哪些宝可梦…', shLaterWorking: '正在算之后 24 小时…', shNoCatch: '抓不到', shNoCatchTip: '能安排到的地方现在都抓不住这只异色',
       shNoneWhy: (k) => ({ none: '能去的章节里都不是异色', late: '太近了，重开也赶不上', ball: '投球抓不住，吃捕获果子也不行' })[k],
       shOptAll: '全部', shOptRegs: '地区', shOptOthers: '其他',
@@ -1015,7 +1015,7 @@
       shStepHere: (s, k) => (k > 0 ? `Step ${s}, ${k} steps away` : 'At this step'), shNotRun: 'Not on this run', shShiny: 'Shiny',
       shTargets: 'Shiny targets', shSearch: 'Search a Pokémon to target its shiny', shOwned: 'shiny owned', shHave: 'owned', shOwnedFam: (n) => `Shiny ${n} owned (same family: it evolves or breeds into this one)`, shAdd: 'Add',
       shAuto: 'Steer to shinies', shAutoTip: (a) => `Steer to shinies: when the next shiny is within ${a} wild battles, moves to a chapter where it lands on a target and restarts at the right moment (the game's auto capture must be on). Turn on Wait for its time under a pick, and that shiny is kept for it alone, idling in a League until its time of day or weather. A shiny still ahead on this run, or in battle now, is played out before the hunt queue or any other automatic move goes on.`,
-      shAutoPick: 'Pick for me', shAutoPickTip: (a) => `Pick for me: when the next shiny is within ${a} wild battles, has no pick and lands on no target, picks one that can be caught: the top-ranked guide pick you do not have; else the one that adds the most species to your Shiny Pokédex once caught and evolved all the way; else a shiny you do not hold now, even one you had before; else any. With Eat needed berries on, it also picks what a Cheri, Bluk, Nanab or Enigma Berry in your bag brings, when that is a target or a better pick; a Cheri, Bluk or Nanab already working is never replaced by another of the three. Change or cancel it anytime.`,
+      shAutoPick: 'Pick for me', shAutoPickTip: (a) => `Pick for me: when the next shiny is within ${a} wild battles, has no pick and lands on no target, picks one that can be caught: the top-ranked guide pick you do not have; else the one that adds the most species to your Shiny Pokédex once caught and evolved all the way; else a shiny you do not hold now, even one you had before; else any. One whose family has no room left only turns into EXP, so it is picked last. With Eat needed berries on, it also picks what a Cheri, Bluk, Nanab or Enigma Berry in your bag brings, when that is a target or a better pick; a Cheri, Bluk or Nanab already working is never replaced by another of the three. Change or cancel it anytime.`,
       shCanBe: 'What it can be', shCanBeNone: 'Nothing can be caught', shIn: (k, s) => `in ${num(k)} battle${k === 1 ? '' : 's'}${s ? ` (about ${s})` : ''}`, shInNext: 'in the next battle', shInNow: 'on now', shWorking: 'Working out what this battle can be…', shLaterWorking: 'Working out the next 24 hours…', shNoCatch: 'No catch', shNoCatchTip: "Nothing steering can reach would catch this shiny now",
       shNoneWhy: (k) => ({ none: 'No chapter in reach makes it a shiny', late: 'Too close for a restart to reach', ball: 'The one ball misses, even with capture berries' })[k],
       shOptAll: 'All', shOptRegs: 'Regions', shOptOthers: 'Others',
@@ -4500,8 +4500,9 @@
     if (can.length && !can.some((o) => o.target != null && !o.draws)) {
       best = can.filter((o) => o.target != null).sort((a, b) => a.target - b.target)[0] || can.filter((o) => o.rec).sort((a, b) => a.rec.rank - b.rec.rank)[0];
       if (!best) {
-        const left = shinyLacks(), by = new Map(can.map((o) => [o, { fills: dexPath(o.id, true, left).length, held: shinyOwned(o.id) + shinyHeld(o.id) }]));
-        best = can.sort((a, b) => by.get(b).fills - by.get(a).fills || (a.draws?.length || 0) - (b.draws?.length || 0) || by.get(a).held - by.get(b).held || (b.base === r.pick) - (a.base === r.pick))[0];
+        const left = shinyLacks(), full = (o) => +NS.Game.isDup({ id: o.id, shiny: true }, o.ch != null ? regionOfCh(o.ch) : null);
+        const by = new Map(can.map((o) => [o, { full: full(o), fills: dexPath(o.id, true, left).length, held: shinyOwned(o.id) + shinyHeld(o.id) }]));
+        best = can.sort((a, b) => by.get(a).full - by.get(b).full || by.get(b).fills - by.get(a).fills || (a.draws?.length || 0) - (b.draws?.length || 0) || by.get(a).held - by.get(b).held || (b.base === r.pick) - (a.base === r.pick))[0];
       }
     }
     if (best ? best.base !== r.pick || String(best.draws || '') !== String(c.draws || '') : c) setChoice(next.n, best ? { n: next.n, id: best.id, who: trainerKey(), auto: true, ...(best.draws && { draws: best.draws }) } : null);

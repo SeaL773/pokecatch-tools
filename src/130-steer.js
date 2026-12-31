@@ -525,7 +525,8 @@
   // With the switch on, the next shiny within LAND_AHEAD battles that has no pick of yours and lands on no target gets
   // one, of what it can be in reach whose one ball holds, or holds after a capture berry in the bag; with the berry
   // switch on, those draw berries in the bag give too, unless eating them ends another's time (drawSwaps): a target only
-  // such a berry gives, in the targets' order; then the guide's best-ranked recommendation you lack; with none, the one
+  // such a berry gives, in the targets' order; then the guide's best-ranked recommendation you lack; with none, one the
+  // game keeps before one it turns into its family's EXP, its shinies having no room left (Game.isDup); of those, the one
   // that fills the most species the Shiny Pokédexes lack, caught and then evolved (shinyLacks, dexPath), the one taking
   // the fewest draw berries on a tie, so none is eaten for no gain; then one whose shiny you do not hold now, had once
   // or never, its family's neither, then one whose family's you do; then any. Ties go to the one picked already, then in
@@ -541,8 +542,9 @@
     if (can.length && !can.some((o) => o.target != null && !o.draws)) {
       best = can.filter((o) => o.target != null).sort((a, b) => a.target - b.target)[0] || can.filter((o) => o.rec).sort((a, b) => a.rec.rank - b.rec.rank)[0];
       if (!best) {
-        const left = shinyLacks(), by = new Map(can.map((o) => [o, { fills: dexPath(o.id, true, left).length, held: shinyOwned(o.id) + shinyHeld(o.id) }]));
-        best = can.sort((a, b) => by.get(b).fills - by.get(a).fills || (a.draws?.length || 0) - (b.draws?.length || 0) || by.get(a).held - by.get(b).held || (b.base === r.pick) - (a.base === r.pick))[0];
+        const left = shinyLacks(), full = (o) => +NS.Game.isDup({ id: o.id, shiny: true }, o.ch != null ? regionOfCh(o.ch) : null);
+        const by = new Map(can.map((o) => [o, { full: full(o), fills: dexPath(o.id, true, left).length, held: shinyOwned(o.id) + shinyHeld(o.id) }]));
+        best = can.sort((a, b) => by.get(a).full - by.get(b).full || by.get(b).fills - by.get(a).fills || (a.draws?.length || 0) - (b.draws?.length || 0) || by.get(a).held - by.get(b).held || (b.base === r.pick) - (a.base === r.pick))[0];
       }
     }
     if (best ? best.base !== r.pick || String(best.draws || '') !== String(c.draws || '') : c) setChoice(next.n, best ? { n: next.n, id: best.id, who: trainerKey(), auto: true, ...(best.draws && { draws: best.draws }) } : null);
