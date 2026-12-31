@@ -6654,6 +6654,38 @@ function twEggGame({ linked = true, solo = true, done = ['johto', 'hoenn'], shin
   return g;
 }
 const twEggList = (g) => JSON.parse(g.run('JSON.stringify(towerEggs())'));
+test('daily wish: the next seven, one a day from when the next can be made, each its number’s gift at Jirachi’s rank, an egg with its shiny; the save is left as it is', () => {
+  // Wishes 3 to 9; an egg's shiny goes by the wish's own second roll, over the Battle Tower eggs' species
+  const rolls = { 3: 0, 4: 0.25, 5: 0.45, 6: 0.65, 7: 0.85, 8: 0.95, 9: 0.99 }, second = { 8: 0.99, 9: 0.99 }, DAY = 864e5;
+  const g = twEggGame(), G = g.ns.Game, S = g.state, now = Date.now(), end = now + 5 * 3600e3, asked = [];
+  G.time = () => now;
+  Object.assign(G, {
+    fixedRoll: (key, n, slot = 0) => (key !== 'wish' ? 0 : slot ? second[n] : rolls[n]),
+    sandbox: (state, fn) => { const real = G.S; G.S = state; try { return fn(); } finally { G.S = real; } },
+    // As the game's: the count of a save from before moves over from the daycare as it is asked
+    wishLeft: () => { const w = (G.S.wish ||= {}), p = G.S.pension?.prep; if (p && 'wishes' in p) { w.n = p.wishes; w.at = p.wishAt; delete p.wishes; delete p.wishAt; } return w.at > end - DAY ? end - now : 0; },
+    wishMon: () => G.S.mons.filter((m) => m.id === 385).sort((a, b) => b.rank - a.rank)[0] || null, wishRank: (m) => m.rank,
+    wishGifts: (rank) => { asked.push(rank); return [{ key: 'money', n: 700000, w: 20 }, { key: 'berry-sitrus', n: 50, w: 20 }, { key: 'geode', t: 2, n: 1, w: 20 }, { key: 'hatch', n: 1, w: 20 }, { key: 'levels', n: 50, w: 10 }, { key: 'egg', n: 1, w: 10 }]; },
+  });
+  const view = () => JSON.parse(g.run('JSON.stringify(wishView())'));
+  assert.equal(view(), null);   // no Jirachi
+  S.mons.push({ uid: 'j1', id: 385, rank: 1 }, { uid: 'j3', id: 385, rank: 3 });
+  S.pension = { mons: [], prep: { wishes: 2, wishAt: now - 2 * DAY } };
+  const before = JSON.stringify(S), v = view();
+  assert.equal(JSON.stringify(S), before);
+  assert.deepEqual([v.rank, asked], [3, [3]]);
+  // The second egg goes as if the first's shiny were in the box
+  assert.deepEqual(v.list.map((e) => [e.key, e.t ?? e.id]), [['money', null], ['berry-sitrus', null], ['geode', 2], ['hatch', null], ['levels', null], ['egg', 172], ['egg', 152]]);
+  assert.deepEqual(v.list.map((e) => e.at), [null, ...[0, 1, 2, 3, 4, 5].map((i) => end + i * DAY)]);
+  // One made today: the next is wish 4, from the next day on
+  delete S.pension.prep; S.wish = { at: now - 1000, n: 3 };
+  assert.deepEqual(view().list.slice(0, 2).map((e) => [e.key, e.at]), [['berry-sitrus', end], ['geode', end + DAY]]);
+  // On the tab, by name and amount
+  S.wish = { at: now - 2 * DAY, n: 2 };
+  g.run("var itemSrc = (k) => k, ugGeodeSrc = (i) => 'geode' + i, ugGeodeName = (i) => 'Geode ' + i, RANKS = ['', 'I', 'II', 'III'];");
+  const html = eggTab(g).run('eggHTML()'), text = words(html.slice(html.indexOf('每日心愿')));
+  assert.match(text, /^每日心愿 基拉祈 III 阶 700,000 ₽ 现在能许 berry-sitrus ×50 .* 起 Geode 2 .* 起 孵化器里的蛋全部可孵化 .* 起 寄养的宝可梦各升 50 级 .* 起 172 .* 起 异色 152 .* 起 异色$/);
+});
 test('Battle Tower eggs: each hatches the shiny the game picks from its week and floor, those waiting first, then this week’s still to win, each leaving the pick for the eggs after it', () => {
   // The waiting egg (last week, floor 200) picks 152 of [1, 4, 152, 172]; this week's floor-150 egg then 172 of
   // [1, 4, 172], and the floor-200 one 1 of [1, 4]

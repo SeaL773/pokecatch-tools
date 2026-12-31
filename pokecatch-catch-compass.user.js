@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.30
-// @builds       6.16.30 8d943327fc
+// @version      6.16.31
+// @builds       6.16.31 8d943327fc
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '8d943327fc';
-  const VERSION = '6.16.30';
+  const VERSION = '6.16.31';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -655,6 +655,7 @@
       eggShiny: '异色', eggPending: '待定',
       eggHatched: (n) => `累计孵化 ${n}`,
       twEggs: '对战塔的蛋', twEggWaiting: '待打开', twEggAt: (f) => `本周打到第 ${f} 层`,
+      wishTitle: '每日心愿', wishNow: '现在能许', wishRank: (r) => `基拉祈 ${r} 阶`, wishHatch: '孵化器里的蛋全部可孵化', wishLevels: (n) => (n > 99 ? '寄养的宝可梦升到满级' : `寄养的宝可梦各升 ${n} 级`),
       ugLocked: (b) => `获得${b}后开放`, ugNoSave: '在游戏里打开地下通道',
       ugToday: '今天', ugLeft: (n, of) => `还能派 ${n}/${of} 次`,
       ugBay: (b) => `${b} 号栏位`, ugBays: (list) => `${list.join('、')} 号栏位`, ugFree: '空闲', ugBack: '已回来，可领取', ugFloor: (f, of) => `第 ${f}/${of} 层`, ugIn: (d) => `${d}后回来`,
@@ -815,6 +816,7 @@
         shOpts: '选定一只，这一场异色就只为它安排，之后再按目标来。\n推荐的在前：异色目标、攻略推荐（奖牌上是攻略名次）、游戏标「稀有」的、野外很难遇到的（「难遇」：哪里都只占不到 5% 的遭遇，悬停看最多占多少）、特殊形态，和能超级进化的宝可梦（Mega 标志：悬停看能变成哪只超级宝可梦，要先进化的也写明）。已有异色的（标着「已有」，同一进化链的也算）排在没有的后面。\n其他：这一场还能是的，都在「其他」下面。\n地区：只看计入这个地区异色图鉴的，不计入的只在「全部」里。只筛选这里的列表，异色定位照常。\n没写条件的现在就能落到；带时段、天气或潮汐图标的，要等到那个时候。选定这样一只再打开「等条件再抓」，会先去联盟挂机，不用掉场次，到时再回来抓。\n「出现」后的百分比：这一场异色是这个形态的机会（每次重开重新抽）。列出的都抓得住。\n第二行开头的地区：这只异色计入哪个地区的异色图鉴（地区形态算它原本的物种）。金色是那里还没有它，抓到能多收一只；灰色是已经有了，或者不计入（传说、幻之宝可梦和交换任务的宝可梦）。悬停看那个地区收集了多少。\n果子图标：要先吃这种果子，灰色表示不会替你吃。樱子果、墨莓果、蕉香果、谜芝果改变出现哪只，不改变是不是异色；包里有的，才会列出吃了它才遇到的宝可梦。',
         eggs: '根据存档推算孵化器里的蛋、下一颗蛋和之后的蛋。之后的蛋用档位的颜色标出怎样才是异色，按现在的亲代和靛莓果就是异色的会显示成异色。每颗新蛋用掉一次靛莓果加成，所以「喂果」的蛋等它成为下一颗时喂 1 颗就够。支援位的加成已经算进去；双胞胎和前一颗蛋同种，占下一个编号，也用掉一次靛莓果加成。',
         twEggs: '每颗蛋孵出哪只异色已经定好，按打开顺序列出。得到新的异色后可能会变。',
+        wish: '每次许愿给什么已经定好，哪天许都一样；有一天没许，后面的就往后推。基拉祈升阶后结果会变，有好几只时游戏用阶级最高的那只。许到「全部可孵化」之前先把孵化器放满，许到「升级」之前先寄养想练的宝可梦。送的异色是哪只，得到新的异色后可能会变。',
         slots: '数字是到下一次中奖还要转几次。绿色表示你的钱够转到那一次。卡片底部是钱够转几次、转完共得多少币；金框是其中币最多的倍率（悬停看转到第几次就停）。',
         pachi: '中间的洞留住弹珠时会给一件道具，第几颗给什么是定好的。金框是好奖品，「…」后面是更往后的好奖品。',
         push: '游戏用固定的随机数决定接下来的奖品和掉落位置。抽到用不上的宝石时，会尽量换成同一档里能用的。你拥有的阿尔宙斯形态变了，传说宝石的属性也可能跟着变。胡地进化石另算，每计满 3300 枚从正中间掉下。',
@@ -1078,6 +1080,7 @@
       eggShiny: 'Shiny', eggPending: 'Pending',
       eggHatched: (n) => `${n} hatched`,
       twEggs: 'Battle Tower eggs', twEggWaiting: 'Unopened', twEggAt: (f) => `At floor ${f} this week`,
+      wishTitle: 'Daily wish', wishNow: 'Ready now', wishRank: (r) => `Jirachi rank ${r}`, wishHatch: 'All eggs ready to hatch', wishLevels: (n) => (n > 99 ? 'Daycare guests to max level' : `+${n} levels for daycare guests`),
       ugLocked: (b) => `Opens after the ${b}`, ugNoSave: 'Open the Underground in the game',
       ugToday: 'Today', ugLeft: (n, of) => `${n} of ${of} left`,
       ugBay: (b) => `Bay\u00a0${b}`, ugBays: (list) => `${list.length > 1 ? 'Bays' : 'Bay'} ${list.join(', ')}`, ugFree: 'Free', ugBack: 'Back, ready to collect', ugFloor: (f, of) => `Floor ${f}/${of}`, ugIn: (d) => `Back in ${d}`,
@@ -1238,6 +1241,7 @@
         shOpts: 'Pick one, and that shiny is steered for it alone; then your targets take over again.\nWorth catching first: your shiny targets, guide picks (the medal is the guide rank), Pokémon the game ranks Rare, those the wild rarely gives (Scarce: under 5% of encounters wherever met; hover it for the most), special forms, and those that Mega Evolve, as they are or once evolved (the Mega symbol: hover it for which Mega). Shinies you already own (marked owned, family included) come after those you don’t.\nOthers: everything else this battle can be.\nRegions: only the shinies that count in that region’s Shiny Pokédex; those that count in none show under All. This filters the list alone; steering goes on as before.\nA row with no condition can be landed now; one with a time, weather or tide icon needs that condition first. Pick one of those and turn on Wait for its time, and steering idles in a League meanwhile, using up no battles, then comes back for it.\nThe chance after the name: how likely the shiny shows as that form (redrawn on each restart). Every row listed is caught.\nThe region starting the second line: the Shiny Pokédex this shiny counts in (a regional form counts as its species). Gold while that Shiny Pokédex lacks it, so catching it adds one; grey once it has it, or when it counts in none (legendaries, mythicals and trade-quest Pokémon). Hover it for that region’s count.\nA berry icon means eat that berry first; greyed, it won’t be eaten for you. Cheri, Bluk, Nanab and Enigma Berries change which Pokémon appears, not whether it’s shiny; a Pokémon only one of them brings is listed while that berry is in your bag.',
         eggs: 'The eggs in the incubator, the next egg and those after it, worked out from your save. Those after it carry the colour of the tier that makes them shiny, and show shiny when the parents and Belue charges in place already do. Each new egg uses up one Belue charge, so for a Berry egg one berry fed once it is the next egg is enough. What your supports add is counted in; a twin is the same species as the egg before it, takes the next number and uses up a Belue charge of its own.',
         twEggs: 'Each egg’s shiny is already decided; listed in the order you open them. A new shiny can change them.',
+        wish: 'What each wish gives is already decided, whichever day you make it; skip a day and the rest move back. Ranking Jirachi up changes them; with several, the game uses the one of the highest rank. Fill the incubator before the wish that readies all eggs, and board the Pokémon you want to train before the one that gives levels. A new shiny can change which shiny a wish gives.',
         slots: 'Numbers are spins until each win. Green: your money lasts that long. Each card ends with the spins your money affords and the coins they pay in all; gold marks the bet that pays the most (hover for the spin to stop at).',
         pachi: 'The middle hole sometimes keeps a ball and gives an item; what each kept ball gives is fixed. Gold marks a good prize; after the “…” come good prizes further on.',
         push: 'The game uses fixed rolls for each prize and where it falls. If a gem has no use, the game picks a usable type of the same tier when it can. Which forms of Arceus you own can change the Legendary Gems to come. Alakazite counts apart and falls from the middle every 3,300 medals.',
@@ -6153,10 +6157,15 @@
     for (const k of ['items', 'megas']) for (const [id, n] of Object.entries(took[k])) base[k][id] = (base[k][id] || 0) + n;
   };
   let penSeen = null;
+  const wishCount = (S) => Math.max(+S.wish?.n || 0, +S.pension?.prep?.wishes || 0);
+  function wishGift(gifts, n) {
+    let roll = NS.Game.fixedRoll('wish', n) * gifts.reduce((sum, g) => sum + g.w, 0);
+    return gifts.find((g) => (roll -= g.w) < 0) || gifts[0];
+  }
   function penCounts() {
     const S = NS.Game.S, p = S.pension, prep = p?.prep || {}, at = new Map();
     for (const x of eggArr(p?.mons)) if (x?.sup && x.mon) at.set(x.mon.uid, x.goal > 0 ? { of: x.of, at: (+x.got || 0) / x.goal } : { at: 0 });
-    return { tick: +p?.tick || 0, away: +prep.away || 0, found: +prep.found || 0, wishes: Math.max(+S.wish?.n || 0, +prep.wishes || 0), at };
+    return { tick: +p?.tick || 0, away: +prep.away || 0, found: +prep.found || 0, wishes: wishCount(S), at };
   }
   function penBrought(was, now) {
     const G = NS.Game, P = eggPension(), mons = eggArr(G.S.pension?.mons), span = Math.min(now.tick - was.tick, (+P.OFFLINE_MS || 0) + was.away);
@@ -6184,9 +6193,7 @@
       }
       const wish = now.wishes > was.wishes && G.wishMon();
       if (!wish) return;
-      const gifts = G.wishGifts(G.wishRank(wish));
-      let roll = G.fixedRoll('wish', now.wishes) * gifts.reduce((sum, g) => sum + g.w, 0);
-      const gift = gifts.find((g) => (roll -= g.w) < 0) || gifts[0];
+      const gift = wishGift(G.wishGifts(G.wishRank(wish)), now.wishes);
       if (gift?.key === 'money') out.earned += gift.n;
       else if (gift && gift.t == null && !['hatch', 'levels', 'egg'].includes(gift.key)) add(gift.key, gift.n);
     });
@@ -6456,6 +6463,10 @@
     return (pick.length ? pick : all.length ? all : [25]).slice().sort((a, b) => a - b);
   }
   let towerCache = { stamp: '', list: null };
+  function shinyStamp() {
+    const G = NS.Game, mons = eggArr(G.S.mons), done = (NS.STORY?.REGIONS || []).map((r) => (G.regionDone?.(r.key) ? 1 : 0)).join('');
+    return [trainerKey(), mons.length, mons.filter((m) => m?.shiny).length, Object.keys(G.S.dex || {}).length, done, Math.floor(Date.now() / 10000)];
+  }
   function towerEggs() {
     const G = NS.Game, S = G?.S;
     if (!S || serverRolls() || ['fixedRoll', 'famPool', 'famRoot', 'nativeHome', 'isDup'].some((k) => typeof G[k] !== 'function')) return null;
@@ -6467,8 +6478,7 @@
     const list = [...eggArr(tw.eggs).filter((e) => e && typeof e.w === 'string' && Number.isInteger(e.f)).map((e) => ({ w: e.w, f: e.f, won: true })),
       ...(open ? eggArr(steps.EGGS).filter((f) => Number.isInteger(f) && f > paid).map((f) => ({ w: week, f, won: false })) : [])];
     if (!list.length) return [];
-    const mons = eggArr(S.mons), done = (NS.STORY?.REGIONS || []).map((r) => (G.regionDone?.(r.key) ? 1 : 0)).join('');
-    const stamp = JSON.stringify([trainerKey(), list, mons.length, mons.filter((m) => m?.shiny).length, Object.keys(S.dex || {}).length, done, Math.floor(Date.now() / 10000)]);
+    const stamp = JSON.stringify([list, ...shinyStamp()]);
     if (towerCache.stamp === stamp) return towerCache.list;
     const got = new Map();
     const out = list.map((e) => {
@@ -6478,6 +6488,40 @@
     });
     towerCache = { stamp, list: out };
     return out;
+  }
+
+  const WISH_AHEAD = 7;
+  let wishCache = { stamp: '', view: null };
+  function wishView() {
+    const G = NS.Game, S = G?.S;
+    if (!S || ['wishMon', 'wishRank', 'wishGifts', 'wishLeft', 'fixedRoll', 'sandbox'].some((k) => typeof G[k] !== 'function')) return null;
+    const next = wishCount(S) + 1, stamp = JSON.stringify([next, S.wish?.at, ...shinyStamp()]);
+    if (wishCache.stamp === stamp) return wishCache.view;
+    let view = null;
+    try {
+      const now = gameNow(), p = S.pension;
+      const got = G.sandbox({ ...S, wish: { ...S.wish }, pension: p && { ...p, prep: { ...p.prep } } }, () => {
+        const mon = G.wishMon();
+        if (!mon) return null;
+        const rank = G.wishRank(mon), left = G.wishLeft();
+        G.S.wish = { at: now, n: 0 };
+        return { rank, ready: left === 0, day: now + G.wishLeft(), gifts: G.wishGifts(rank) };
+      });
+      if (got?.gifts.length) {
+        const shinies = new Map();
+        view = { rank: got.rank, list: Array.from({ length: WISH_AHEAD }, (_, i) => {
+          const n = next + i, gift = wishGift(got.gifts, n), days = got.ready ? i - 1 : i;
+          const row = { at: days < 0 ? null : got.day + days * 864e5, key: gift.key, n: gift.n, t: gift.t ?? null, id: null };
+          if (gift.key === 'egg') {
+            const pool = towerEggPool(shinies), h = G.nativeHome(row.id = pool[Math.floor(G.fixedRoll('wish', n, 1) * pool.length)], undefined);
+            shinies.set(h, [...(shinies.get(h) || []), row.id]);
+          }
+          return row;
+        }) };
+      }
+    } catch { view = null; }
+    wishCache = { stamp, view };
+    return view;
   }
 
   const UGC = () => NS.CONFIG?.UNDERGROUND;
@@ -17681,6 +17725,17 @@ ${prizes}`;
     if (tower?.length) {
       const rows = tower.map((e) => row(spr(e.id, 44, 42, true), nameOf(e.id), e.won ? t.twEggWaiting : t.twEggAt(e.f), shinyPill)).join('');
       h += card(t.twEggs, '', `<ol class="cc-q">${rows}</ol>`, helpBtn('twEggs'));
+    }
+    const wish = wishView();
+    if (wish) {
+      const pic = (src) => `<img data-spr="${esc(src)}" data-w="34" data-h="34" data-even="1" alt="">`, count = (name, n) => esc(name) + (n > 1 ? ` ×${num(n)}` : '');
+      const gift = ({ key, n, t: tier, id }) => (key === 'egg' ? [spr(id, 44, 42, true), nameOf(id)]
+        : key === 'money' ? [pic('assets/ui/nugget.png'), `${num(n)} ₽`]
+        : key === 'hatch' ? [pic('assets/items/mystery-egg.png'), t.wishHatch]
+        : key === 'levels' ? [pic('assets/ui/exp-share.png'), t.wishLevels(n)]
+        : tier != null ? [pic(ugGeodeSrc(tier)), count(ugGeodeName(tier), n)] : [pic(itemSrc(key)), count(itemName(key), n)]);
+      const rows = wish.list.map((e) => row(...gift(e), e.at == null ? `<span class="cc-okc">${t.wishNow}</span>` : t.shLaterFrom(dayAt(e.at)), e.key === 'egg' ? shinyPill : '')).join('');
+      h += card(t.wishTitle, wish.rank ? t.wishRank(RANKS[wish.rank] || wish.rank) : '', `<ol class="cc-q">${rows}</ol>`, helpBtn('wish'));
     }
     return h;
   }

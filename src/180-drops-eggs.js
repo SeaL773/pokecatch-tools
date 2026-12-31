@@ -45,10 +45,16 @@
   // game first looks at that, a save from before still counts them at the daycare (prep.wishes). The geodes and eggs they
   // bring are in none of the counts. A support has no goal until the clock first goes on with it there.
   let penSeen = null;
+  const wishCount = (S) => Math.max(+S.wish?.n || 0, +S.pension?.prep?.wishes || 0);
+  // What wish n gives of these gifts (Game.wishGifts), as the game draws it by their weights
+  function wishGift(gifts, n) {
+    let roll = NS.Game.fixedRoll('wish', n) * gifts.reduce((sum, g) => sum + g.w, 0);
+    return gifts.find((g) => (roll -= g.w) < 0) || gifts[0];
+  }
   function penCounts() {
     const S = NS.Game.S, p = S.pension, prep = p?.prep || {}, at = new Map();
     for (const x of eggArr(p?.mons)) if (x?.sup && x.mon) at.set(x.mon.uid, x.goal > 0 ? { of: x.of, at: (+x.got || 0) / x.goal } : { at: 0 });
-    return { tick: +p?.tick || 0, away: +prep.away || 0, found: +prep.found || 0, wishes: Math.max(+S.wish?.n || 0, +prep.wishes || 0), at };
+    return { tick: +p?.tick || 0, away: +prep.away || 0, found: +prep.found || 0, wishes: wishCount(S), at };
   }
   // What they brought between two readings, as { earned, items }; null for nothing
   function penBrought(was, now) {
@@ -77,9 +83,7 @@
       }
       const wish = now.wishes > was.wishes && G.wishMon();
       if (!wish) return;
-      const gifts = G.wishGifts(G.wishRank(wish));
-      let roll = G.fixedRoll('wish', now.wishes) * gifts.reduce((sum, g) => sum + g.w, 0);
-      const gift = gifts.find((g) => (roll -= g.w) < 0) || gifts[0];
+      const gift = wishGift(G.wishGifts(G.wishRank(wish)), now.wishes);
       if (gift?.key === 'money') out.earned += gift.n;
       else if (gift && gift.t == null && !['hatch', 'levels', 'egg'].includes(gift.key)) add(gift.key, gift.n);
     });
@@ -430,6 +434,12 @@
   // Each Battle Tower egg in the order it opens, with the shiny it hatches: { w, f, won (waiting, else still to win), id };
   // [] with none, null while the game cannot tell. Worked out again as what it turns on changes, or every few seconds.
   let towerCache = { stamp: '', list: null };
+  // What the pick of a shiny turns on, read cheaply: who you are, how many Pokémon and shinies you have, the dex, the
+  // regions completed; the rest (which home each shiny is in) every ten seconds
+  function shinyStamp() {
+    const G = NS.Game, mons = eggArr(G.S.mons), done = (NS.STORY?.REGIONS || []).map((r) => (G.regionDone?.(r.key) ? 1 : 0)).join('');
+    return [trainerKey(), mons.length, mons.filter((m) => m?.shiny).length, Object.keys(G.S.dex || {}).length, done, Math.floor(Date.now() / 10000)];
+  }
   function towerEggs() {
     const G = NS.Game, S = G?.S;
     if (!S || serverRolls() || ['fixedRoll', 'famPool', 'famRoot', 'nativeHome', 'isDup'].some((k) => typeof G[k] !== 'function')) return null;
@@ -441,10 +451,7 @@
     const list = [...eggArr(tw.eggs).filter((e) => e && typeof e.w === 'string' && Number.isInteger(e.f)).map((e) => ({ w: e.w, f: e.f, won: true })),
       ...(open ? eggArr(steps.EGGS).filter((f) => Number.isInteger(f) && f > paid).map((f) => ({ w: week, f, won: false })) : [])];
     if (!list.length) return [];
-    // What the list turns on, read cheaply: who you are, the eggs, how many Pokémon and shinies you have, the dex, the
-    // regions completed; the rest (which home each shiny is in) every ten seconds
-    const mons = eggArr(S.mons), done = (NS.STORY?.REGIONS || []).map((r) => (G.regionDone?.(r.key) ? 1 : 0)).join('');
-    const stamp = JSON.stringify([trainerKey(), list, mons.length, mons.filter((m) => m?.shiny).length, Object.keys(S.dex || {}).length, done, Math.floor(Date.now() / 10000)]);
+    const stamp = JSON.stringify([list, ...shinyStamp()]);
     if (towerCache.stamp === stamp) return towerCache.list;
     const got = new Map();
     const out = list.map((e) => {
@@ -454,5 +461,48 @@
     });
     towerCache = { stamp, list: out };
     return out;
+  }
+
+  // ---- Jirachi's daily wish ----
+  // Since v0.6.41 the Jirachi you have, the one of the highest rank, grants one wish a day (days turn at midnight in
+  // Paris). Each has its number (S.wish.n), whose fixed roll picks the gift out of those its rank can give and, for an
+  // egg, the shiny out of the Battle Tower eggs' species (towerEggPool). So the day changes nothing; the rank does, and
+  // so does what those gifts wait for (a badge, room in the box).
+  const WISH_AHEAD = 7;
+  let wishCache = { stamp: '', view: null };
+  // The next WISH_AHEAD wishes, one a day: { rank, list: [{ at (from when, null for now), key, n, t (a geode's tier),
+  // id (the shiny an egg gives) }] }; null without a Jirachi or in a game that has no such wish
+  function wishView() {
+    const G = NS.Game, S = G?.S;
+    if (!S || ['wishMon', 'wishRank', 'wishGifts', 'wishLeft', 'fixedRoll', 'sandbox'].some((k) => typeof G[k] !== 'function')) return null;
+    const next = wishCount(S) + 1, stamp = JSON.stringify([next, S.wish?.at, ...shinyStamp()]);
+    if (wishCache.stamp === stamp) return wishCache.view;
+    let view = null;
+    try {
+      const now = gameNow(), p = S.pension;
+      // wishLeft moves an old save's count from the daycare to S.wish, so it is asked on copies of both. As if a wish had
+      // just been made, it tells how long the day still is
+      const got = G.sandbox({ ...S, wish: { ...S.wish }, pension: p && { ...p, prep: { ...p.prep } } }, () => {
+        const mon = G.wishMon();
+        if (!mon) return null;
+        const rank = G.wishRank(mon), left = G.wishLeft();
+        G.S.wish = { at: now, n: 0 };
+        return { rank, ready: left === 0, day: now + G.wishLeft(), gifts: G.wishGifts(rank) };
+      });
+      if (got?.gifts.length) {
+        const shinies = new Map();
+        view = { rank: got.rank, list: Array.from({ length: WISH_AHEAD }, (_, i) => {
+          const n = next + i, gift = wishGift(got.gifts, n), days = got.ready ? i - 1 : i;
+          const row = { at: days < 0 ? null : got.day + days * 864e5, key: gift.key, n: gift.n, t: gift.t ?? null, id: null };
+          if (gift.key === 'egg') {
+            const pool = towerEggPool(shinies), h = G.nativeHome(row.id = pool[Math.floor(G.fixedRoll('wish', n, 1) * pool.length)], undefined);
+            shinies.set(h, [...(shinies.get(h) || []), row.id]);
+          }
+          return row;
+        }) };
+      }
+    } catch { view = null; }
+    wishCache = { stamp, view };
+    return view;
   }
 

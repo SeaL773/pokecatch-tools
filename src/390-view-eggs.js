@@ -43,6 +43,18 @@
       const rows = tower.map((e) => row(spr(e.id, 44, 42, true), nameOf(e.id), e.won ? t.twEggWaiting : t.twEggAt(e.f), shinyPill)).join('');
       h += card(t.twEggs, '', `<ol class="cc-q">${rows}</ol>`, helpBtn('twEggs'));
     }
+    // Jirachi's next wishes, one a day: what each gives, from when
+    const wish = wishView();
+    if (wish) {
+      const pic = (src) => `<img data-spr="${esc(src)}" data-w="34" data-h="34" data-even="1" alt="">`, count = (name, n) => esc(name) + (n > 1 ? ` ×${num(n)}` : '');
+      const gift = ({ key, n, t: tier, id }) => (key === 'egg' ? [spr(id, 44, 42, true), nameOf(id)]
+        : key === 'money' ? [pic('assets/ui/nugget.png'), `${num(n)} ₽`]
+        : key === 'hatch' ? [pic('assets/items/mystery-egg.png'), t.wishHatch]
+        : key === 'levels' ? [pic('assets/ui/exp-share.png'), t.wishLevels(n)]
+        : tier != null ? [pic(ugGeodeSrc(tier)), count(ugGeodeName(tier), n)] : [pic(itemSrc(key)), count(itemName(key), n)]);
+      const rows = wish.list.map((e) => row(...gift(e), e.at == null ? `<span class="cc-okc">${t.wishNow}</span>` : t.shLaterFrom(dayAt(e.at)), e.key === 'egg' ? shinyPill : '')).join('');
+      h += card(t.wishTitle, wish.rank ? t.wishRank(RANKS[wish.rank] || wish.rank) : '', `<ol class="cc-q">${rows}</ol>`, helpBtn('wish'));
+    }
     return h;
   }
 
