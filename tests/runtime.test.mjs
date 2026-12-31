@@ -5371,6 +5371,11 @@ test("drops: since v0.6.40 what the daycare's supports and a wish bring is not t
   // Away for a day: they worked the eight hours the daycare counts
   pass(1440, 480); S.stats.earned += 32 * 500; add('berry-oran', 16);
   assert.deepEqual(gains(), [70, { 'berry-oran': 1 }]);
+  // One just put there has no goal until the daycare's clock first goes on, which may be the time it takes to get there
+  const fresh = { mon: { uid: 'n52', id: 52, rank: 0 }, sup: 1, candy: 0 };
+  S.pension.mons = [fresh, { mon: { uid: 'l', id: 132 }, sup: 1, lay: 1 }]; assert.deepEqual(gains(), [70, { 'berry-oran': 1 }]);
+  Object.assign(fresh, { of: 'money', goal: 15 * MIN, got: 0 }); pass(35); S.stats.earned += 2 * 500;
+  assert.deepEqual(gains(), [70, { 'berry-oran': 1 }]);
   // Others in their place: Rare and EXP Candies, the berries found by their rolls, and one that does as its neighbour
   S.pension.mons = [sup(316, 60, 'sweet'), sup(582, 30, 'candy', 1)]; assert.deepEqual(gains(), [70, { 'berry-oran': 1 }]);
   pass(60); add('rare-candy'); add('exp-candy-xl', 2);
@@ -5387,6 +5392,10 @@ test("drops: since v0.6.40 what the daycare's supports and a wish bring is not t
   assert.deepEqual(gains(), [70, { 'berry-oran': 1, 'berry-sitrus': 1 }]);
   rolls.wish.push(0.1); S.wish.n = 3; S.stats.earned += 150000 + 30;
   assert.deepEqual(gains(), [100, { 'berry-oran': 1, 'berry-sitrus': 1 }]);
+  // The shiny a wish gives is none of the chapter's; one hatched from an egg laid there is
+  const hatched = { id: 4, shiny: true, egg: true, where: 'Pension', caughtAt: Date.now() + 1000 };
+  S.mons.push({ ...hatched, uid: 'w' }); assert.equal(g.run('dropGains().shiny'), 0);
+  S.mons.push({ ...hatched, uid: 'h', ek: 7 }); assert.equal(g.run('dropGains().shiny'), 1);
 });
 test('drops: Mega Stones count by key, a shiny one apart, from what the game holds and has used', () => {
   const g = game();

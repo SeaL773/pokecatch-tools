@@ -43,18 +43,18 @@
   // progress at two readings tells how often it got there; the berries found are numbered (prep.found), each number with
   // its fixed roll, and so are Jirachi's wishes (S.wish.n), since v0.6.41 one a day of its own, wherever it is; until the
   // game first looks at that, a save from before still counts them at the daycare (prep.wishes). The geodes and eggs they
-  // bring are in none of the counts.
+  // bring are in none of the counts. A support has no goal until the clock first goes on with it there.
   let penSeen = null;
   function penCounts() {
     const S = NS.Game.S, p = S.pension, prep = p?.prep || {}, at = new Map();
-    for (const x of eggArr(p?.mons)) if (x?.sup && x.mon && x.goal > 0) at.set(x.mon.uid, { of: x.of, at: (+x.got || 0) / x.goal });
+    for (const x of eggArr(p?.mons)) if (x?.sup && x.mon) at.set(x.mon.uid, x.goal > 0 ? { of: x.of, at: (+x.got || 0) / x.goal } : { at: 0 });
     return { tick: +p?.tick || 0, away: +prep.away || 0, found: +prep.found || 0, wishes: Math.max(+S.wish?.n || 0, +prep.wishes || 0), at };
   }
   // What they brought between two readings, as { earned, items }; null for nothing
   function penBrought(was, now) {
     const G = NS.Game, P = eggPension(), mons = eggArr(G.S.pension?.mons), span = Math.min(now.tick - was.tick, (+P.OFFLINE_MS || 0) + was.away);
     const times = new Map(mons.flatMap((x) => {
-      const a = x?.sup && was.at.get(x.mon?.uid), b = a && now.at.get(x.mon.uid), n = b && a.of === b.of ? Math.round(a.at + span / x.goal - b.at) : 0;
+      const a = x?.sup && was.at.get(x.mon?.uid), b = a && x.goal > 0 && now.at.get(x.mon.uid), n = b && (a.of ?? b.of) === b.of ? Math.round(a.at + span / x.goal - b.at) : 0;
       return n > 0 ? [[x, n]] : [];
     }));
     if (!times.size && now.wishes <= was.wishes) return null;
@@ -182,7 +182,9 @@
     out.items = gained('items', drops.bought);
     out.megas = gained('megas').map(([id, n]) => [id.replace(/\*$/, ''), id.endsWith('*'), n]);
     const under = UGC()?.PLACE ?? null;
-    out.shiny = (NS.Game.S.mons || []).filter((m) => m.shiny && +m.caughtAt >= drops.at && m.where !== under).length;
+    // A wish's shiny comes as if hatched at the daycare, but without the number an egg laid there has (ek)
+    const wished = (m) => m.egg && m.where === 'Pension' && m.ek == null;
+    out.shiny = (NS.Game.S.mons || []).filter((m) => m.shiny && +m.caughtAt >= drops.at && m.where !== under && !wished(m)).length;
     return out;
   }
   // Starts the record over. Returns its undo: the former record, read up to the reset, goes on with the EXP and purchases

@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.29
-// @builds       6.16.29 8d943327fc
+// @version      6.16.30
+// @builds       6.16.30 8d943327fc
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '8d943327fc';
-  const VERSION = '6.16.29';
+  const VERSION = '6.16.30';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -6155,13 +6155,13 @@
   let penSeen = null;
   function penCounts() {
     const S = NS.Game.S, p = S.pension, prep = p?.prep || {}, at = new Map();
-    for (const x of eggArr(p?.mons)) if (x?.sup && x.mon && x.goal > 0) at.set(x.mon.uid, { of: x.of, at: (+x.got || 0) / x.goal });
+    for (const x of eggArr(p?.mons)) if (x?.sup && x.mon) at.set(x.mon.uid, x.goal > 0 ? { of: x.of, at: (+x.got || 0) / x.goal } : { at: 0 });
     return { tick: +p?.tick || 0, away: +prep.away || 0, found: +prep.found || 0, wishes: Math.max(+S.wish?.n || 0, +prep.wishes || 0), at };
   }
   function penBrought(was, now) {
     const G = NS.Game, P = eggPension(), mons = eggArr(G.S.pension?.mons), span = Math.min(now.tick - was.tick, (+P.OFFLINE_MS || 0) + was.away);
     const times = new Map(mons.flatMap((x) => {
-      const a = x?.sup && was.at.get(x.mon?.uid), b = a && now.at.get(x.mon.uid), n = b && a.of === b.of ? Math.round(a.at + span / x.goal - b.at) : 0;
+      const a = x?.sup && was.at.get(x.mon?.uid), b = a && x.goal > 0 && now.at.get(x.mon.uid), n = b && (a.of ?? b.of) === b.of ? Math.round(a.at + span / x.goal - b.at) : 0;
       return n > 0 ? [[x, n]] : [];
     }));
     if (!times.size && now.wishes <= was.wishes) return null;
@@ -6278,7 +6278,8 @@
     out.items = gained('items', drops.bought);
     out.megas = gained('megas').map(([id, n]) => [id.replace(/\*$/, ''), id.endsWith('*'), n]);
     const under = UGC()?.PLACE ?? null;
-    out.shiny = (NS.Game.S.mons || []).filter((m) => m.shiny && +m.caughtAt >= drops.at && m.where !== under).length;
+    const wished = (m) => m.egg && m.where === 'Pension' && m.ek == null;
+    out.shiny = (NS.Game.S.mons || []).filter((m) => m.shiny && +m.caughtAt >= drops.at && m.where !== under && !wished(m)).length;
     return out;
   }
   function resetDrops() {
