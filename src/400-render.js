@@ -214,8 +214,9 @@
         }
       });
       if (broke) { status = T().modeFault; statusKind = 'bad'; }
-      // The queue's target berry, then the berries kept going in the families it leaves
+      // The queue's target berry and its legend's, then the berries kept going in the families the first leaves
       part('target berry', () => huntTick(mode));
+      part('legend berry', () => legTick(mode));
       part('kept berries', () => renewTick(huntState?.rules ? 'rare' : null));
     }
     render(force === true);

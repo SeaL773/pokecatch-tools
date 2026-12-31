@@ -428,6 +428,7 @@
         else if (act.dataset.act === 'shautopick') setShinyAutoPick(!shinyAutoPick);
         else if (act.dataset.act === 'shhold') holdShiny(+act.dataset.shn);
         else if (act.dataset.act === 'qberry') setHuntBerry(!huntBerry);
+        else if (act.dataset.act === 'legberry') setLegBerry(!legBerry);
         else if (act.dataset.act === 'burn') setBurnFirst(!burnFirst);
         else if (act.dataset.act === 'pushauto') { setPushAuto(!pushAuto); render(true); }
         return;

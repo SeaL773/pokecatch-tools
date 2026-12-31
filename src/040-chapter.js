@@ -199,10 +199,11 @@
   // costs (spent only on a catch), the species it wants registered first, the time of day, its weather and a chance per
   // run. Like the game's Pokédex, a spirit battle (it ends in a gift) and a shiny one-off are not sources, nor is a Mega
   // boss on the route (nocatch: it only leaves its stone), though it stays a battle of the run.
-  // need/any are clock conditions as for route steps; req lists what the clock does not change.
-  function staticSource(ch, step) {
+  // need/any are clock conditions as for route steps; req lists what the clock does not change. shiny: that one-off too,
+  // for the Balls thrown at it (burnFixed).
+  function staticSource(ch, step, shiny = false) {
     const adv = ADV(), dex = NS.Game.S.dex || {};
-    if (step?.kind !== 'static' || step.spirit || step.shiny || step.nocatch || !Number.isInteger(step.id) || step.id <= 0 || (step.once && adv.gifts?.[step.once])) return null;
+    if (step?.kind !== 'static' || step.spirit || (step.shiny && !shiny) || step.nocatch || !Number.isInteger(step.id) || step.id <= 0 || (step.once && adv.gifts?.[step.once])) return null;
     const req = [];
     if (step.after && !adv.gifts?.[step.after]) req.push({ after: step.after });
     if (step.needs) {

@@ -213,10 +213,11 @@
   // the save has thrown at bosses so far (bossN), those at legend zones, ✦ steps, raids, Arceus and roaming legends all in
   // one count, and no longer on the dice of the moment: coming in again draws none anew, but one thrown at another boss
   // meanwhile takes its turn. rate: the chance of a Ball after so many more have missed; sure: the one that always holds,
-  // a raid's Master Ball. No capture berry counted, under which one may hold sooner. null: none of the next BOSS_BALLS
+  // a raid's Master Ball. No capture berry counted, under which one may hold sooner. null: none of the next BOSS_BALLS.
+  // from: so many thrown elsewhere before the first
   const BOSS_BALLS = 5000;
-  function bossBall(rate, sure = Infinity) {
-    const G = NS.Game, thrown = +G.S.bossN || 0;
+  function bossBall(rate, sure = Infinity, from = 0) {
+    const G = NS.Game, thrown = (+G.S.bossN || 0) + from;
     for (let k = 1; k <= BOSS_BALLS; k++) {
       const hold = rate(k - 1) ** 0.25;
       if (k >= sure || [0, 1, 2, 3].every((i) => G.fixedRoll('bosscatch', thrown + k, i) < hold)) return k;

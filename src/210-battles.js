@@ -373,13 +373,18 @@
     // played from its start: its battles and Pokémon Centers, to the leader or the boss (the step the game marks so, else
     // the last battle) in the fight's chapter and through the last step in the others. Left out: steps that want a
     // choice or hand something out (gifts, trades, items, eggs), a roaming legend met there (the game's Roaming module
-    // records its catch) and what a fixed encounter hands out once beaten.
+    // records its catch) and what a fixed encounter hands out once beaten. Up to a fixed encounter (fix) instead of the
+    // last battle: it is built without what it waits for, as the game keeps the hour out of its sandbox and draws some.
     adv.chapter = ch;
-    NS.Adventure.buildChapter(ch);
+    if (f.fix) {
+      const steps = ST.CHAPTERS[ch].steps, step = steps[f.fix.i];
+      steps[f.fix.i] = { ...step, night: false, day: false, skies: null, chance: 0 };
+      try { NS.Adventure.buildChapter(ch); } finally { steps[f.fix.i] = step; }
+    } else NS.Adventure.buildChapter(ch);
     let nodes = adv.nodes.filter((n) => BT_WAY.has(n.type)).map((n) => { const x = { ...n, night: btNight(f) }; delete x.roamer; delete x.reward; return x; });
     if (ch === f.ch) {
       const boss = nodes.findIndex((n) => n.chapterBoss);
-      const to = f.gym ? nodes.findIndex((n) => n.type === 'gym') : boss >= 0 ? boss : nodes.findLastIndex((n) => n.type === 'trainer' || n.type === 'static');
+      const to = f.gym ? nodes.findIndex((n) => n.type === 'gym') : f.fix ? nodes.findIndex((n) => n.type === 'static' && n.id === f.fix.id) : boss >= 0 ? boss : nodes.findLastIndex((n) => n.type === 'trainer' || n.type === 'static');
       if (to < 0) throw new Error('no gym');
       nodes = nodes.slice(0, to + 1);
     }

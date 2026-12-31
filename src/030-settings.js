@@ -131,6 +131,8 @@
   // The switch that has the queue eat the rare-family berry its target is met most with (huntTick), its pending click,
   // tries and state; and the berries the settings keep going (renewTick), theirs
   let huntBerry = store.get('huntBerry', false) === true, huntQueued = null, huntRun = { sig: '', tries: 0 }, huntState = null;
+  // The switch that has it eat a capture berry for a legend's Ball (legTick), its pending click, tries and state
+  let legBerry = store.get('legBerry', false) === true, legQueued = null, legRun = { sig: '', tries: 0 }, legState = null;
   let renewKeys = new Set([].concat(store.get('renew', [])).filter(keyLike)), renewQueued = null, renewRun = { sig: '', tries: 0 }, renewState = null;
   // The hours each of those has left at the least (0: another only as it runs out)
   const clampHours = (v, d) => { const n = Math.round(+v); return Number.isFinite(n) ? Math.max(0, Math.min(24, n)) : d; };

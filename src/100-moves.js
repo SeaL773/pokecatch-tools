@@ -319,21 +319,25 @@
       // Switching chapters restarts the run at step 1, and a zone builds its own. In the newest chapter the run in
       // progress is played out first; any later run is left at once, so a short first step cannot make the switch
       // miss its moment.
-      if (adv.chapter === frontier && midRun(adv) && frontGoes(adv)) {
+      if (adv.chapter === frontier && midRun(adv) && frontGoes(adv) && !burnFixOn(plan.pick)) {
         frontWait = { ch: adv.chapter, nodes: adv.nodes };
         status = T().qWaitFront(name);
         return;
       }
       // At a boss, its Balls may be thrown at a faster one first
-      const burn = zone != null ? burnFor(plan.pick) : null;
+      let burn = zone != null ? burnFor(plan.pick) : null;
+      if (burn?.f?.fix && burnLost(burn)) burn = burnFor(plan.pick);
       if (burn?.wait) { cancelQueued(); status = burn.wait; return; }
-      status = burn ? burnGoes(burn, plan.pick) : zone != null ? T().qZoneGo(name, zoneName(plan.pick.cx ? LZ().get(id) : zoneFor(id))) : hunting(ch);
+      // At a chapter's fixed encounter: played up to it, and the run started again once it is behind or not in it
+      const again = !!burn?.f.fix && burnThere(burn.f);
+      if (again && burnAhead(burn.f)) { cancelQueued(); status = T().burnIn(name, burnName(burn.f), burn.left); return; }
+      status = again ? T().burnIn(name, burnName(burn.f), burn.left) : burn ? burnGoes(burn, plan.pick) : zone != null ? T().qZoneGo(name, zoneName(plan.pick.cx ? LZ().get(id) : zoneFor(id))) : hunting(ch);
       // The computer's clock put back since leaves the last switch ahead of it: that holds up no more than one just made
-      if (Math.abs(Date.now() - lastSwitch) < 15000) return;
+      if (!again && Math.abs(Date.now() - lastSwitch) < 15000) return;
       const cx = !!plan.pick.cx, cap = !!plan.pick.cap;
       schedule(burn ? 'burn' : zone != null ? goKind(plan.pick) : 'go', burn || (zone ?? ch), () => {
         const a = ADV(), next = queuePlan(stones).pick;
-        const played = a.chapter === frontierChapter() && midRun(a) && frontGoes(a);
+        const played = a.chapter === frontierChapter() && midRun(a) && frontGoes(a) && !burnFixOn(next);
         return next?.id === id && next.reg === reg && next.ch === ch && next.zone === zone && !!next.cx === cx && !!next.cap === cap && !played && burnFor(next)?.f?.key === burn?.f.key;
       });
       return;

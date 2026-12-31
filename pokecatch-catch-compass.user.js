@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.27
-// @builds       6.16.27 facbf5cb7b
+// @version      6.16.28
+// @builds       6.16.28 facbf5cb7b
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = 'facbf5cb7b';
-  const VERSION = '6.16.27';
+  const VERSION = '6.16.28';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -453,6 +453,10 @@
       qEat: '按目标稀有度吃果子', qEatTip: (names) => `队列追捕时，吃最能让目标出现的稀有度果子（${names}）`,
       qEatSoon: (b, a, c) => `即将使用${b}：${a} → ${c}`, qEatNever: '遇不到', qEatRenew: (b) => `即将再吃一颗${b}续上`,
       qEatOn: (b, m) => `${b}生效中，剩 ${m} 分钟`, qEatOut: (b, m) => `${b}生效中，剩 ${m} 分钟，背包里没有了`, qEatNone: (b) => `${b}能让目标更常出现，背包里没有`,
+      legBerry: '抓传说时自动吃捕获果子', legBerryTip: (names) => `哪一颗球能抓到是定好的，捕获果子（${names}）能让更早的一颗抓到。能提前时，追这只传说期间一直保持背包里最强的那种生效；不能提前就不吃。只对传说区域有效`,
+      legAt: (n, b, k, m) => `${n}：吃${b}第 ${k} 颗球抓到，不吃要${m ? `到第 ${m} 颗` : '更久'}；开打后就吃`,
+      legSoon: (n, b, k, m) => `即将吃${b}：第 ${k} 颗球抓到${n}，不吃要${m ? `到第 ${m} 颗` : '更久'}`, legOn: (n, b, k, m) => `${b}生效中：第 ${k} 颗球抓到${n}，不吃要${m ? `到第 ${m} 颗` : '更久'}`,
+      legNoHelp: (n) => `背包里没有能让${n}提前抓到的果子，不吃`, legSkip: '现在追的不是传说区域里的传说，不吃',
       qEatNoHelp: '这里没有果子能让目标更常出现', qEatFailed: (b) => `使用${b}失败，不再尝试`, qEatWait: '到了追捕的章节再吃', qEatSkip: '这个目标不受果子影响',
       qIdle: (w) => `队列里暂时没有能抓的，${w}`, qIdleNext: (n, at, w) => `${n}预计 ${at} 起能抓；${w}`, qAllDone: (w) => `队列都抓完了，${w}`,
       qPushFront: '推最新章节中', qBackFront: '回去推最新章节', qStayLoop: '这一章开着循环，留在这里',
@@ -528,12 +532,12 @@
       cxIn: (cap, n, z, p, k) => `${cap ? '捕获战' : '精英 ✦'} · ${n} · ${z} · 每胜 ${p}% · 已投 ${k} 球`,
       cxOut: (n, cap, k) => `${n}的${cap ? '捕获战' : '精英 ✦ '}连输 ${k} 场，退出，这一小时不打`,
       cxTries: ['已投', '球'], cxOpens: (at) => `${at} 开放`,
-      burn: '抓传说前先去别处刷球', burnTip: '哪一颗球能抓到是定好的，前面的球扔给谁都一样。打开后，队列先去打得更快的首领（当天的团体战、传说超级团体战、阿尔宙斯、别的传说区域或精英 ✦）扔球，快到那颗时再换回来抓',
+      burn: '抓传说前先去别处刷球', burnTip: '哪一颗球能抓到是定好的，前面的球扔给谁都一样。打开后，队列先去扔得更快的地方（当天的团体战、传说超级团体战、阿尔宙斯、别的传说区域、精英 ✦，或章节里固定出现、还没抓到的宝可梦）扔球，快到那颗时再换回来抓',
       burnSay: '页面要开着并放在前台。切走或关掉页面时，会先换到要抓的传说那里，离线照样扔球。',
-      burnRaid: (n) => `${n}团体战`, burnSim: (n) => `${n}：正在算去哪里扔球最快…`,
+      burnRaid: (n) => `${n}团体战`, burnFix: (n, w) => `${w}（${n}）`, burnSim: (n) => `${n}：正在算去哪里扔球最快…`,
       burnGo: (n, w, k, time) => `为${n}先去${w}刷 ${k} 颗球，约省 ${time}`,
       burnIn: (n, w, k) => `在${w}刷球 · 还差 ${k} 颗就去抓${n}`, burnRow: (w, k) => `在${w}刷球 · 还差 ${k} 颗`,
-      burnDone: (n, k) => (k ? `球刷够了，第 ${k} 颗抓到${n}，换过去` : `换去抓${n}`), burnOff: (n, w) => `不再为${n}刷球，离开${w}`,
+      burnDone: (n, k, b) => (k ? `球刷够了，${b ? `吃${b}后` : ''}第 ${k} 颗抓到${n}，换过去` : `换去抓${n}`), burnOff: (n, w) => `不再为${n}刷球，离开${w}`,
       burnOut: (w, k) => `在${w}连输 ${k} 场，退出，这一小时不去那里刷球`,
       cxAdd: '加入追捕队列：换上胜率最高的队伍反复打，直到抓到',
       zoneDrops: (names, n) => `${names ? `队伍里的${names}` : `队伍里有 ${n} 只`}现在上不了场（不在电脑里，或这个地区不让上），进区域时队伍会少了它们`,
@@ -800,8 +804,8 @@
         mons: '点一下设为目标，再点取消；绿点是还没抓到，变淡是已经有了。自动按目标重玩时，走过最后一个目标就重玩本章。',
         drops: '从开始挂这一章（或清零）起拿到的，按游戏自己的计数。商店买的道具和喂糖得到的经验不算；培育屋支援位上的宝可梦带来的也不算；地下的收获不算在这里（在别的设备上领取的分不出来），看「地下」页的挖矿记录。',
         auto: '重玩本章：满足所选条件后重开本章，重玩前多走的步数在设置里调。\n追捕队列：按队列顺序跨章节去抓宝可梦、拿超级石。',
-        queue: '从上往下追，拖把手调整顺序，「排序」按地点重排。抓到一只，那一项就完成了。对战页「传说」的每一行和「精英 ✦」那一行也能加入：传说等它的区域开放就进去抓；精英 ✦ 换上胜率最高的队伍反复打，直到抓到异色。每周的传说超级团体战和阿尔宙斯也一样，捕获战和 ✦ 都能加入，开放时才打。\n抓传说前先去别处刷球：第几颗球能抓到是定好的，所有首领合在一起数。打开后，队列先去打得最快的首领扔球，只剩 3 颗左右时换回来抓。能去的是当天的团体战、传说超级团体战、阿尔宙斯、别的已开放的传说区域和精英 ✦，都要先配好队伍，还没抓到；野生宝可梦的球另外数，去普通地图刷没有用；算下来省不到 3 分钟就直接去抓。团体战队伍里跟好友借的宝可梦，进去一次当天就用掉了。',
-        berries: '按目标稀有度吃果子：队列追捕时，吃最能让目标出现的那颗。\n保持生效：点亮的果子快用完时再吃一颗。\n剩余时间至少保持：填了小时数，就一直补到不低于它，离线时也照样生效。游戏最多叠到 8 小时，所以最多填 7。',
+        queue: '从上往下追，拖把手调整顺序，「排序」按地点重排。抓到一只，那一项就完成了。对战页「传说」的每一行和「精英 ✦」那一行也能加入：传说等它的区域开放就进去抓；精英 ✦ 换上胜率最高的队伍反复打，直到抓到异色。每周的传说超级团体战和阿尔宙斯也一样，捕获战和 ✦ 都能加入，开放时才打。\n抓传说前先去别处刷球：第几颗球能抓到是定好的，所有首领合在一起数。打开后，队列先去扔得最快的地方，只剩 3 颗左右时换回来抓。能去的有两类，都要还没抓到：一类是当天的团体战、传说超级团体战、阿尔宙斯、别的已开放的传说区域和精英 ✦，要先配好队伍；另一类是章节里固定出现的宝可梦，比如卡比兽、洛托姆和愤怒之湖的红色暴鲤龙，用主队打，扔完球就重开那一章。普通野生宝可梦的球另外数，不算；算下来省不到 3 分钟就直接去抓。团体战队伍里跟好友借的宝可梦，进去一次当天就用掉了。',
+        berries: '按目标稀有度吃果子：队列追捕时，吃最能让目标出现的那颗。\n抓传说时自动吃捕获果子：哪一颗球能抓到是定好的，捕获果子能让更早的一颗抓到。能提前时，追这只传说期间一直保持背包里最强的那种生效，去别处刷球时也是，球数按提前的那颗算；不能提前就不吃。要停在冒险页面才能吃。想离线时也有效，把「剩余时间至少保持」填大一些。精英 ✦ 和各种捕获战不受果子影响。\n保持生效：点亮的果子快用完时再吃一颗。\n剩余时间至少保持：填了小时数，就一直补到不低于它，离线时也照样生效。游戏最多叠到 8 小时，所以最多填 7。',
         roam: '打败地区冠军后出现，过一阵会换地方；离线时碰不到，开着游戏才会遇到。加入队列就会去追；打赢它的胜率和最佳队伍在「对战」的「传说」里算。',
         dex: '已收录：得到过的种类，有其他形态（Mega 除外）也算，和游戏侧栏的图鉴数一致。\n已拥有：现在还留着的，有其他形态（Mega 除外）也算，和游戏图鉴页一致。\n缺的才能加入队列；靠升级进化得到的，会改为抓它的低阶。已有它的低阶、它自己野外又遇不到的，没有 + 按钮，进化那只就行。赠送、化石、交换等只列出来。点一行看全部获取途径。\n绿色的球是现在有，灰色的球是得到过、现在没有了。点 + 加入队列，再点一次移除。右边的数字是平均打多少场野生战斗遇到一次。\n勾选「形态」会把其他形态也列出来，但它们不单独计数；超级进化开放、卡洛斯解锁后，Mega 排在本体后面，和游戏图鉴一样。\n彩粉蝶每种花纹在图鉴里各占一格，勾选「形态」才全部列出，不勾时那一行是花园花纹。野生遇到和粉蝶蛹进化出的花纹看你所在的地区：遇到第一只彩粉蝶时设备的时区，每 30 天最多换一次；进化抽到已有的花纹时，改为本地区的下一种，都有了才暂停。其他花纹只能交换获得。',
         stones: '游戏里的每块超级石，上方切换普通/异色，可以搜索，并按地区、获得状态和获得途径筛选；地区按它的宝可梦算。拿到过的有绿色的球；灰字是怎么拿到，点一行看全部途径。\n还没拿到的，名字下面先写这一种（普通或异色）还差多少：超级团体战从现在数起第几场打赢就掉，野生掉落还要赢几场，括号里是团体战什么时候出现。团体战每章一场，不定时出现，每次一小时，那一小时里有雾莲果生效就多留一小时；有的还要特定天气，要下雨或下雪的，当地自然下雨、下雪时也会出现；连着的几小时算同一场。Boss 有时是异色，拿到普通石后就一直是异色；打赢异色 Boss 才掉异色石。团体战输了也算一场，会掉的那一场输了就错过了，要等后面的。连续赢了很多场都没掉，之后每赢一场掉率都会提高一点。场数记在存档里，这次打不完，下次出现接着算。野生的成群出现时，每只各算一次掉落机会，所以还要赢的场数是平均值。\n野生掉落或章节超级团体战给的，可以加入追捕页的队列；卡洛斯联盟前加入的，等打完联盟才开始。\n拿到了还没用掉的（筛选「待使用」），再下一行是谁能用它，按游戏自己的规则：同色（升过阶的也行），不在培育屋、地下大洞穴或交换中。有能超级进化的，写等级最高的那只；只是暂时不在，写它在哪里；已经有这只超级宝可梦（同色），这块就用不上；一只都没有，写还需要哪一只：普通石可以把它（或它的低阶）加入队列，但已有这种宝可梦时队列不会再抓；异色石点「+」，把这只宝可梦设为异色页的目标。',
@@ -872,6 +876,10 @@
       qEat: 'Eat a rarity berry for the target', qEatTip: (names) => `While the queue hunts, eats the rarity berry (${names}) that brings its target most often`,
       qEatSoon: (b, a, c) => `eating a ${b}: ${a} → ${c}`, qEatNever: 'never', qEatRenew: (b) => `eating another ${b} to keep it going`,
       qEatOn: (b, m) => `${b} working, ${m} min left`, qEatOut: (b, m) => `${b} working, ${m} min left; none left in the bag`, qEatNone: (b) => `a ${b} would bring the target more often; none in the bag`,
+      legBerry: 'Eat a capture berry for a legend', legBerryTip: (names) => `Which Ball catches is already set, and a capture berry (${names}) can make an earlier one hold. When it does, the strongest in your bag is kept on while the queue goes for that legend; else none is eaten. Works in legendary zones only`,
+      legAt: (n, b, k, m) => `${n}: Ball ${k} catches with a ${b}, ${m ? `Ball ${m}` : 'a far later one'} without; eaten once the fights start`,
+      legSoon: (n, b, k, m) => `eating a ${b}: Ball ${k} catches ${n}, ${m ? `Ball ${m}` : 'a far later one'} without`, legOn: (n, b, k, m) => `${b} working: Ball ${k} catches ${n}, ${m ? `Ball ${m}` : 'a far later one'} without`,
+      legNoHelp: (n) => `no berry in the bag catches ${n} sooner; none eaten`, legSkip: 'the queue is not at a legend of a legendary zone now; none eaten',
       qEatNoHelp: 'no berry brings the target more often here', qEatFailed: (b) => `eating a ${b} did not work; not trying again`, qEatWait: 'eats once in the hunted chapter', qEatSkip: 'berries do not change how this target comes',
       qIdle: (w) => `Nothing to catch now, ${w}`, qIdleNext: (n, at, w) => `Next ${n}, ${at}; ${w}`, qAllDone: (w) => `Queue done, ${w}`,
       qPushFront: 'on the newest chapter', qBackFront: 'back to the newest chapter', qStayLoop: 'looping this chapter',
@@ -947,12 +955,12 @@
       cxIn: (cap, n, z, p, k) => `${cap ? 'Capture' : 'Elite ✦'} · ${n} · ${z} · ${p}% · ${k} Balls`,
       cxOut: (n, cap, k) => `${n}: lost ${k} ${cap ? 'capture' : 'Elite ✦'} fights in a row; out for this hour`,
       cxTries: ['', 'Balls thrown'], cxOpens: (at) => `opens ${at}`,
-      burn: 'Throw Balls elsewhere before a legend', burnTip: 'Which Ball catches is already set, and those before it can go at any boss. With this on, the queue throws them at one that falls faster (today’s raid, the Legendary Mega Raid, Arceus, another legendary zone or Elite ✦), then comes back for the catch',
+      burn: 'Throw Balls elsewhere before a legend', burnTip: 'Which Ball catches is already set, and those before it can go at any boss. With this on, the queue throws them where that goes faster (today’s raid, the Legendary Mega Raid, Arceus, another legendary zone, Elite ✦, or a chapter’s fixed Pokémon you have yet to catch), then comes back for the catch',
       burnSay: 'Needs the page open and in front. As you leave or close it, the queue moves to the legend first, so the time away throws there.',
-      burnRaid: (n) => `${n} raid`, burnSim: (n) => `${n}: finding where Balls go fastest…`,
+      burnRaid: (n) => `${n} raid`, burnFix: (n, w) => `${w} (${n})`, burnSim: (n) => `${n}: finding where Balls go fastest…`,
       burnGo: (n, w, k, time) => `For ${n}: ${k} Balls at ${w} first, saves about ${time}`,
       burnIn: (n, w, k) => `${w} · ${k} more Balls, then ${n}`, burnRow: (w, k) => `${w} · ${k} more Balls first`,
-      burnDone: (n, k) => (k ? `Ball ${k} catches ${n}; going there` : `Going to ${n}`), burnOff: (n, w) => `No more Balls for ${n} here; leaving ${w}`,
+      burnDone: (n, k, b) => (k ? `Ball ${k} catches ${n}${b ? ` with a ${b}` : ''}; going there` : `Going to ${n}`), burnOff: (n, w) => `No more Balls for ${n} here; leaving ${w}`,
       burnOut: (w, k) => `Lost ${k} in a row at ${w}; no Balls there for an hour`,
       cxAdd: 'Add to the hunt queue: it puts in the best team and fights until the catch',
       zoneDrops: (names, n) => `${names || `${n} Pokémon`} in its team can’t go in now (not in your PC, or kept out of this region), so the team would go in without them`,
@@ -1219,8 +1227,8 @@
         mons: 'Click to target a Pokémon, again to drop it; a green dot is not caught yet, faded means you have it. Replaying on targets, the chapter replays after the last one.',
         drops: 'What you’ve gained since this chapter started here (or since Reset), by the game’s own counters. Shop items and EXP from candies don’t count, nor what the daycare’s supports bring, nor what the Underground brings, unless collected on another device: see the Mining record (Mining tab).',
         auto: 'Replay chapter restarts this chapter once the chosen condition is met; set the extra steps before a replay in Settings.\nHunt queue works through the queue in order across chapters, Pokémon and Mega Stones alike.',
-        queue: 'Hunted top to bottom; drag a handle to reorder, or Sort by place. Once one is caught, its entry is done. A Legends row or an Elite ✦ row on Battles can be queued too: a legend is hunted once its zone opens; at Elite ✦ the queue puts in the best team and fights until the shiny is caught. The weekly Legendary Mega Raid and Arceus work the same way, for the capture and the ✦, while they are open.\nThrow Balls elsewhere before a legend: which Ball catches is already set, counted over all bosses together. With this on, the queue throws at the boss that falls fastest and comes back with about 3 Balls to go. It uses today’s raid, the Legendary Mega Raid, Arceus and other open legendary zones or Elite ✦, not caught yet and with a team set; Balls at wild Pokémon are counted apart, so ordinary maps do not help; if that saves under 3 minutes it goes straight to the legend. Pokémon friends lend to your raid team are used up for the day once you go in.',
-        berries: 'Rarity berry: while the queue hunts, eats the berry that brings its target most often.\nKeep on: lit berries get another before they run out.\nKeep at least: with a number of hours set, they are topped up to have that much left, which goes on while you are away. The game stacks 8 hours at most, so 7 is the most to set.',
+        queue: 'Hunted top to bottom; drag a handle to reorder, or Sort by place. Once one is caught, its entry is done. A Legends row or an Elite ✦ row on Battles can be queued too: a legend is hunted once its zone opens; at Elite ✦ the queue puts in the best team and fights until the shiny is caught. The weekly Legendary Mega Raid and Arceus work the same way, for the capture and the ✦, while they are open.\nThrow Balls elsewhere before a legend: which Ball catches is already set, counted over all bosses together. With this on, the queue throws where that goes fastest and comes back with about 3 Balls to go. It uses what you have yet to catch: today’s raid, the Legendary Mega Raid, Arceus and other open legendary zones or Elite ✦, each with a team set; and the fixed Pokémon of the chapters, such as Snorlax, Rotom or the red Gyarados at the Lake of Rage, fought with your main team, the chapter started again after each Ball. Balls at ordinary wild Pokémon are counted apart and do not help; if that saves under 3 minutes it goes straight to the legend. Pokémon friends lend to your raid team are used up for the day once you go in.',
+        berries: 'Rarity berry: while the queue hunts, eats the berry that brings its target most often.\nCapture berry for a legend: which Ball catches is already set, and a capture berry can make an earlier one hold. When it does, the strongest in your bag is kept on while the queue goes for that legend, also where it throws Balls first, and those count up to that Ball; else none is eaten. It is eaten on the Adventure screen. For it to last while you are away, raise Keep at least. Elite ✦ and the capture fights do not change with berries.\nKeep on: lit berries get another before they run out.\nKeep at least: with a number of hours set, they are topped up to have that much left, which goes on while you are away. The game stacks 8 hours at most, so 7 is the most to set.',
         roam: 'They appear after a region’s Champion is beaten and move every so often; none is met while the game is shut. Queue one to chase it. Battles, under Legends, works out your odds against each and the best team.',
         dex: 'Registered: species you have ever had, in any form but a Mega, as the game’s sidebar counts them.\nOwned: those you still keep, in any form but a Mega, as the game’s Pokédex counts them.\nOnly missing species can be queued; one you get by levelling up queues its lower form. One a lower form you hold evolves into, never met in the wild itself, has no + button: evolve that one. Gifts, fossils and trades are listed only. Click a row for every source.\nA green ball marks one you own, a grey ball one you had and no longer own. + adds one to the queue; press again to remove it. The number on the right: how many wild battles it takes on average to meet one.\nForms lists the other forms too, which never count as entries of their own; once Mega Evolution is open and Kalos unlocked, each Mega sits right after its species, as in the game’s Pokédex.\nEach Vivillon pattern has its own Pokédex entry; tick Forms to list them all, otherwise its row is the Meadow Pattern. The patterns met wild or evolved from Spewpa depend on your part of the world: your device’s time zone at your first Vivillon, which can change only once every 30 days. A Spewpa that draws a pattern you already own evolves into the next one of your part of the world, and waits only once you own them all. The others come by trade only.',
         stones: 'Every Mega Stone in the game, normal or shiny (the switch at the top), with a search and filters for region, status and way; the region is its Pokémon’s. A green ball marks the ones found; the grey text says how to get it, and a click on a row shows every way.\nFor one not found yet, the line under its name says which fight from now drops that kind in its Mega Raid, if you win it, and the wins still to go where wild Pokémon drop it, with when the raid comes up in brackets. There is one raid per chapter; it comes up now and then for an hour, and stays the next hour too if a Rowap Berry works at any time in it. Some need a given weather; those that need rain or snow also come up whenever it rains or snows there. Hours in a row are one raid. Its boss is sometimes shiny, and always once the normal stone is found; only a shiny boss drops the shiny stone. A raid fight counts even when lost: lose the one that would drop the stone and you wait for a later one. After a long run of wins without the stone, each further win raises its chance a little. The count is kept in your save: a raid not finished in time goes on from there the next time it comes up. In a Horde, each wild Pokémon has its own chance to drop the stone, so the wins still to go are an average.\nOne that wild Pokémon drop or a chapter’s Mega Raid gives can be added to the Hunt tab’s queue; added before the Kalos League, it starts once the League is won.\nFor one found and not used yet (the Unused status), the next line says who can take it, by the game’s own rules: its colour, ranked or not, not at the Daycare, out in the Underground or in a trade. Of those that can Mega Evolve now, the highest level; else one only away for now, and where; with that Mega of that colour owned already, the stone has no use; with none at all, the one still needed: for a normal stone it (or its lower form) can be queued, though not while you hold that species, which the queue counts as done; for a shiny stone, + makes that Pokémon a target on the Shiny tab.',
@@ -1337,6 +1345,7 @@
   let catchQueued = null, catchRun = { n: -1, tries: 0 }, catchState = null;   // the capture berry steering eats
   let drawQueued = null, drawRun = { n: -1, key: null, tries: 0 }, drawState = null;   // the draw berries a pick needs
   let huntBerry = store.get('huntBerry', false) === true, huntQueued = null, huntRun = { sig: '', tries: 0 }, huntState = null;
+  let legBerry = store.get('legBerry', false) === true, legQueued = null, legRun = { sig: '', tries: 0 }, legState = null;
   let renewKeys = new Set([].concat(store.get('renew', [])).filter(keyLike)), renewQueued = null, renewRun = { sig: '', tries: 0 }, renewState = null;
   const clampHours = (v, d) => { const n = Math.round(+v); return Number.isFinite(n) ? Math.max(0, Math.min(24, n)) : d; };
   let renewMin = clampHours(store.get('renewMin', 0), 0);
@@ -1529,9 +1538,9 @@
       });
     } catch { return []; }
   }
-  function staticSource(ch, step) {
+  function staticSource(ch, step, shiny = false) {
     const adv = ADV(), dex = NS.Game.S.dex || {};
-    if (step?.kind !== 'static' || step.spirit || step.shiny || step.nocatch || !Number.isInteger(step.id) || step.id <= 0 || (step.once && adv.gifts?.[step.once])) return null;
+    if (step?.kind !== 'static' || step.spirit || (step.shiny && !shiny) || step.nocatch || !Number.isInteger(step.id) || step.id <= 0 || (step.once && adv.gifts?.[step.once])) return null;
     const req = [];
     if (step.after && !adv.gifts?.[step.after]) req.push({ after: step.after });
     if (step.needs) {
@@ -3107,8 +3116,8 @@
   }
   const cxPct = (id, shiny = true) => +(100 * cxRate(id, shiny)()).toFixed(2);
   const BOSS_BALLS = 5000;
-  function bossBall(rate, sure = Infinity) {
-    const G = NS.Game, thrown = +G.S.bossN || 0;
+  function bossBall(rate, sure = Infinity, from = 0) {
+    const G = NS.Game, thrown = (+G.S.bossN || 0) + from;
     for (let k = 1; k <= BOSS_BALLS; k++) {
       const hold = rate(k - 1) ** 0.25;
       if (k >= sure || [0, 1, 2, 3].every((i) => G.fixedRoll('bosscatch', thrown + k, i) < hold)) return k;
@@ -3487,19 +3496,22 @@
     const name = qName(plan.pick), hunting = (c) => (plan.pick.gem ? T().qFarm : T().qHunting)(name, placeName(c));
     if (ch == null && zone == null) { cancelQueued(); status = T().qRoamMoving(name); return; }
     if (zone != null || adv.chapter !== ch) {
-      if (adv.chapter === frontier && midRun(adv) && frontGoes(adv)) {
+      if (adv.chapter === frontier && midRun(adv) && frontGoes(adv) && !burnFixOn(plan.pick)) {
         frontWait = { ch: adv.chapter, nodes: adv.nodes };
         status = T().qWaitFront(name);
         return;
       }
-      const burn = zone != null ? burnFor(plan.pick) : null;
+      let burn = zone != null ? burnFor(plan.pick) : null;
+      if (burn?.f?.fix && burnLost(burn)) burn = burnFor(plan.pick);
       if (burn?.wait) { cancelQueued(); status = burn.wait; return; }
-      status = burn ? burnGoes(burn, plan.pick) : zone != null ? T().qZoneGo(name, zoneName(plan.pick.cx ? LZ().get(id) : zoneFor(id))) : hunting(ch);
-      if (Math.abs(Date.now() - lastSwitch) < 15000) return;
+      const again = !!burn?.f.fix && burnThere(burn.f);
+      if (again && burnAhead(burn.f)) { cancelQueued(); status = T().burnIn(name, burnName(burn.f), burn.left); return; }
+      status = again ? T().burnIn(name, burnName(burn.f), burn.left) : burn ? burnGoes(burn, plan.pick) : zone != null ? T().qZoneGo(name, zoneName(plan.pick.cx ? LZ().get(id) : zoneFor(id))) : hunting(ch);
+      if (!again && Math.abs(Date.now() - lastSwitch) < 15000) return;
       const cx = !!plan.pick.cx, cap = !!plan.pick.cap;
       schedule(burn ? 'burn' : zone != null ? goKind(plan.pick) : 'go', burn || (zone ?? ch), () => {
         const a = ADV(), next = queuePlan(stones).pick;
-        const played = a.chapter === frontierChapter() && midRun(a) && frontGoes(a);
+        const played = a.chapter === frontierChapter() && midRun(a) && frontGoes(a) && !burnFixOn(next);
         return next?.id === id && next.reg === reg && next.ch === ch && next.zone === zone && !!next.cx === cx && !!next.cap === cap && !played && burnFor(next)?.f?.key === burn?.f.key;
       });
       return;
@@ -3705,12 +3717,13 @@
   }
 
 
-  const BURN_LEFT = 3, BURN_WORTH = 180, BURN_RUNS = 30;
+  const BURN_LEFT = 3, BURN_WORTH = 180, BURN_RUNS = 30, BURN_TURN = 4;
   let burnFirst = store.get('burnFirst', false) === true;
   const burnRes = new Map();    // fight key -> { sig, r }: how its team did ({ wins, n, all }), and the team it was (burnSig)
   const burnSkips = new Map();  // fight key -> until when it is left out, its team having lost too many there in a row
   let burnRest = 0;             // until when nothing is worked out: stopped by hand, or a game update waits
   let burnKept = { stamp: '', out: null };
+  let burnRun = null;           // the fixed encounter thrown at: { key, n, nodes, runs }, see burnLost
   function setBurnFirst(on) {
     burnFirst = on;
     burnRest = 0; burnSkips.clear(); cancelQueued();
@@ -3718,12 +3731,19 @@
   }
   const burnAims = (run, pick) => pick?.zone != null && !pick.raid && pick.id === run.burn.id && !!pick.cx === run.burn.cx && !!pick.cap === !!run.burn.cap;
   const burnOn = () => !!zoneRun?.burn && ownZone(ADV());
-  function burnBall(pick) {
+  function burnAim(pick) {
     const z = LZ()?.get(pick.zone);
-    if (!z) return null;
-    const rate = pick.cx ? cxRate(pick.zone, !pick.cap)() : legendBall(legTries(zoneFoe(z) ?? z.id));
-    return bossBall(() => rate);
+    if (!z) return { ball: null, plain: null, key: null };
+    const rate = pick.cx ? cxRate(pick.zone, !pick.cap)() : legendBall(legTries(zoneFoe(z) ?? z.id)), plain = bossBall(() => rate);
+    let ball = plain, key = null;
+    if (legBerry && !pick.cx && !z.wb) {
+      const on = buffOn('capture', z.region)?.key, top = captureBerries().findLast(([k]) => k === on || heldCount(k, z.region) > 0);
+      const sooner = top && bossBall(() => rate * top[1].mult);
+      if (sooner && !(plain <= sooner && plain)) { ball = sooner; key = top[0]; }
+    }
+    return { ball, plain, key };
   }
+  const burnBall = (pick) => burnAim(pick).ball;
   const burnAimFight = (pick, fights) => fights.find((f) => (pick.cx ? cxFight(f, pick.zone, !!pick.cap) : f.id === pick.zone && f.kind === 'zone')) || null;
   function burnPlace(f) {
     if (burnSkips.get(f.key) > gameNow()) return false;
@@ -3739,8 +3759,47 @@
     const drops = zoneDrops(z);
     return !drops.length && !zoneBare(z, drops);
   }
-  const burnSig = (f) => JSON.stringify([btTeamNow(f).map((u) => { const m = btMon(u), k = m && btMonKey(m); return [u, k?.k, k?.ban]; }), f.kind === 'raid' ? NS.Game.S.raids?.pick?.[f.reg] : 0]);
+  function burnThrows(ch, step) {
+    const G = NS.Game, S = G.S, cap = S.adv.capture || {}, w = { id: step.id, shiny: !!step.shiny };
+    try {
+      return !!cap.on && G.sandbox({ ...S, adv: { ...S.adv, chapter: ch, event: null, zone: null } }, () => !G.isDup(w, null) && !G.overRoom(w, null) &&
+        ((w.shiny && cap.shiny) || !['new', 'missing'].includes(cap.target) || !G.ownsHere(w.id) || G.fitsFamily(w, null)));
+    } catch { return false; }
+  }
+  function burnFixed() {
+    const adv = ADV(), CH = NS.STORY.CHAPTERS || [], front = frontierChapter(), out = [];
+    for (let ch = 0; ch <= (adv.unlocked | 0) && ch < CH.length; ch++) for (const [i, step] of (CH[ch].steps || []).entries()) {
+      if (step.kind !== 'static' || ch === front || !sameSide(ch, adv.chapter) || !regionOpen(regionOfCh(ch))) continue;
+      const key = `fix:${ch}:${i}`, st = staticSource(ch, step, true);
+      if (st?.on && !(burnSkips.get(key) > gameNow()) && burnThrows(ch, step)) out.push({ kind: 'gym', key, ch, from: ch, reg: regionOfCh(ch), gym: null, boss: step, fix: { i, id: step.id, shiny: !!step.shiny, chance: st.chance } });
+    }
+    return out;
+  }
+  const burnThere = (f) => !special(ADV()) && ADV().chapter === f.ch;
+  const burnAhead = (f) => burnThere(f) && (ADV().nodes || []).some((n, i) => i >= (ADV().node | 0) && n?.type === 'static' && n.id === f.fix.id);
+  const burnBegin = (key) => { if (burnRun?.key !== key) burnRun = { key, n: +NS.Game.S.bossN || 0, nodes: null, runs: 0 }; };
+  function burnLost({ f, p }) {
+    if (!burnThere(f)) return false;
+    const { nodes } = ADV(), n = +NS.Game.S.bossN || 0;
+    burnBegin(f.key);
+    if (burnRun.n !== n) Object.assign(burnRun, { n, nodes, runs: 0 });
+    if (burnRun.nodes === nodes) return false;
+    burnRun.nodes = nodes;
+    if (++burnRun.runs <= emptyLimit(false, p * f.fix.chance)) return false;
+    burnSkips.set(f.key, gameNow() + HOUR);
+    burnRun = null; burnKept.stamp = '';
+    return true;
+  }
+  const burnFixOn = (pick) => { const b = burnKept.out; return burnFirst && qauto && !!burnRun && b?.f?.key === burnRun.key && !special(ADV()) && burnAims({ burn: b.aim }, pick); };
+  const burnSig = (f) => JSON.stringify([btTeamNow(f).map((u) => { const m = btMon(u), k = m && btMonKey(m); return [u, f.fix ? m && `${m.id}/${Math.floor(m.level / 10)}` : k?.k, k?.ban]; }), f.kind === 'raid' ? NS.Game.S.raids?.pick?.[f.reg] : 0]);
   const burnPer = (f) => { const x = burnRes.get(f.key); return x && x.sig === burnSig(f) ? tryPer(x.r) : undefined; };
+  const burnSecs = (f) => btRunSecs(burnPer(f)) + (f.fix ? BURN_TURN / f.fix.chance : 0);
+  function burnHolds(f, from) {
+    if (!f.fix) return castBall(f, from) || Infinity;
+    const C = NS.CONFIG, d = NS.Game.DEX?.[f.fix.id] || {}, r = f.boss.rate ?? (d.legendary || d.mythical ? C.LEGENDARY_CAPTURE_RATE : null), k = berryMult('capture', f.reg);
+    const hold = Math.min(C.CAPTURE_MAX, (r ?? d.captureRate * C.CAPTURE_BONUS) / 255) * k;
+    return bossBall(() => hold, Infinity, from) || Infinity;
+  }
   async function burnTime(keys) {
     if (btJob || btAll) return;
     const job = btJob = { key: 'burn', runs: 0, t0: Date.now(), stop: false };
@@ -3749,7 +3808,7 @@
       if (await btUpdateWaits()) { burnRest = Date.now() + 10 * 60000; return; }
       for (const key of keys) {
         await simWait(job);
-        const f = btFights(true).find((x) => x.key === key);
+        const f = (key.startsWith('fix:') ? burnFixed() : btFights(true)).find((x) => x.key === key);
         if (!f || job.stop) continue;
         const sig = burnSig(f), uids = btTeamNow(f);
         let rs = [];
@@ -3767,10 +3826,10 @@
     if (!burnFirst || !qauto || !pick || pick.zone == null || pick.raid || Date.now() < burnRest || !NS.Game.hasRoom()) return null;
     const ball = burnBall(pick);
     if (!ball || ball <= BURN_LEFT) return null;
-    const S = NS.Game.S, stamp = JSON.stringify([pick.zone, goKind(pick), +S.bossN || 0, Math.floor(gameNow() / 60000), burnSkips.size, S.eventTeams]);
+    const S = NS.Game.S, adv = ADV(), stamp = JSON.stringify([pick.zone, goKind(pick), +S.bossN || 0, ball, Math.floor(gameNow() / 60000), burnSkips.size, S.eventTeams, S.team, adv.chapter, adv.capture]);
     if (burnKept.stamp === stamp && !burnKept.out?.wait) return burnKept.out;
     const keep = (out) => { burnKept = { stamp, out }; return out; };
-    const fights = btFights(true), own = burnAimFight(pick, fights), places = own ? fights.filter((f) => f !== own && burnPlace(f)) : [];
+    const fights = btFights(true), own = burnAimFight(pick, fights), places = own ? [...fights.filter((f) => f !== own && burnPlace(f)), ...burnFixed()] : [];
     if (!places.length) return keep(null);
     const lack = [own, ...places].filter((f) => burnPer(f) === undefined);
     if (lack.length) {
@@ -3778,18 +3837,26 @@
       if (!btJob && !btAll) burnTime(lack.map((f) => f.key));
       return keep({ wait: busy ? T().raidSimWait(qName(pick)) : T().burnSim(qName(pick)) });
     }
-    const per = burnPer(own);
+    const per = burnSecs(own);
     if (!Number.isFinite(per)) return keep(null);   // its team never wins there: no Ball would be thrown at it
-    const cost = (f) => (ball - BURN_LEFT) * burnPer(f) + BURN_LEFT * per;
-    const f = places.sort((a, b) => cost(a) - cost(b))[0], saves = btRunSecs(castBall(own) * per - cost(f));
-    if (!(saves >= BURN_WORTH)) return keep(null);
+    const left = ball - BURN_LEFT, faster = places.map((f) => ({ f, secs: burnSecs(f) })).filter((x) => x.secs < per).sort((a, b) => a.secs - b.secs);
+    if (!faster.length) return keep(null);
+    const { f } = faster[0];
+    let done = 0, saves = (Math.min(castBall(own) || Infinity, ball) - ball) * per, n = 0;
+    for (const x of faster) {
+      if (done >= left) break;
+      const k = Math.min(burnHolds(x.f, done), left - done);
+      n ||= k; done += k; saves += k * (per - x.secs);
+    }
+    if (!(saves >= (f.fix && burnRun?.key === f.key && burnThere(f) ? 0 : BURN_WORTH))) return keep(null);
     const { r } = burnRes.get(f.key);
-    return keep({ f, aim: { id: pick.id, cx: !!pick.cx, cap: !!pick.cap }, left: ball - BURN_LEFT, saves, p: r.wins / r.n });
+    return keep({ f, aim: { id: pick.id, cx: !!pick.cx, cap: !!pick.cap }, n, left, saves, p: r.wins / r.n });
   }
-  const burnName = (f) => (f.kind === 'raid' ? T().burnRaid(rawName(f.boss)) : f.kind === 'zone' ? rawName(f.foe) : qName({ id: f.id, cx: true, cap: cxCap(f) }));
+  const burnName = (f) => (f.fix ? T().burnFix(f.fix.shiny ? T().cxName(rawName(f.fix.id)) : rawName(f.fix.id), placeName(f.ch)) : f.kind === 'raid' ? T().burnRaid(rawName(f.boss)) : f.kind === 'zone' ? rawName(f.foe) : qName({ id: f.id, cx: true, cap: cxCap(f) }));
   const burnWhere = (run) => (run.raidDay ? T().burnRaid(rawName(run.foe)) : qName({ id: run.cx ? run.zone : run.foe, cx: !!run.cx, cap: !!run.cap }));
-  const burnGoes = (b, pick) => T().burnGo(qName(pick), burnName(b.f), b.left, ugHM(b.saves * 1000));
+  const burnGoes = (b, pick) => T().burnGo(qName(pick), burnName(b.f), b.n, ugHM(b.saves * 1000));
   function enterBurn({ f, aim, p }) {
+    if (f.fix) { burnBegin(f.key); return moveTo(burnThere(f) ? 'restart' : 'go', f.ch); }
     const more = { burn: { ...aim, key: f.key }, most: raidMost(p) };
     if (f.kind === 'zone') return enterZone(f.id, more);
     if (f.kind !== 'raid') return enterCx(f.id, { ...more, cap: cxCap(f) });
@@ -3815,9 +3882,9 @@
       schedule('go', run.back, () => here() && !(burnFirst && aims()));
       return;
     }
-    const ball = burnBall(pick);
+    const { ball, key } = burnAim(pick);
     if (!ball || ball <= BURN_LEFT) {
-      status = t.burnDone(name, ball || 0);
+      status = t.burnDone(name, ball || 0, key && itemName(key));
       const kind = burnReady(pick) ? goKind(pick) : 'go';
       schedule(kind, kind === 'go' ? run.back : pick.zone, () => here() && aims());
       return;
@@ -3828,15 +3895,19 @@
     schedule('go', run.back, () => { if (!here()) return false; burnSkips.set(run.burn.key, gameNow() + HOUR); return true; });
   }
   function burnHide() {
-    if (!burnOn() || !qauto || ADV().paused || catchUpOwed()) return false;
+    if (!(burnOn() || burnRun) || !qauto || ADV().paused || catchUpOwed()) return false;
     const pick = queuePlan().pick;
     try {
-      if (!burnAims(zoneRun, pick) || !burnReady(pick) || !moveTo(goKind(pick), pick.zone)) return false;
+      if (!(burnOn() ? burnAims(zoneRun, pick) : burnFixOn(pick)) || !burnReady(pick) || !moveTo(goKind(pick), pick.zone)) return false;
       lastSwitch = Date.now();
       return true;
     } catch (err) { fault('burn hide', err); return false; }
   }
-  const burnRowText = (id, cx, cap = false) => { const r = burnOn() ? zoneRun.burn : null, pick = r?.id === id && r.cx === cx && !!r.cap === cap ? queuePlan().pick : null; return pick && burnAims(zoneRun, pick) ? T().burnRow(burnWhere(zoneRun), Math.max(0, (burnBall(pick) || 0) - BURN_LEFT)) : null; };
+  function burnRowText(id, cx, cap = false) {
+    const at = burnOn(), r = at ? zoneRun.burn : burnRun && burnKept.out?.aim, pick = r?.id === id && r.cx === cx && !!r.cap === cap ? queuePlan().pick : null;
+    if (!pick || !(at ? burnAims(zoneRun, pick) : burnFixOn(pick))) return null;
+    return T().burnRow(at ? burnWhere(zoneRun) : burnName(burnKept.out.f), Math.max(0, (burnBall(pick) || 0) - BURN_LEFT));
+  }
   const burnHTML = () => tog('burn', burnFirst, T().burn, T().burnTip) + (burnFirst ? `<div class="cc-sub">${esc(T().burnSay)}</div>` : '');
   const wildNext = () => { const S = NS.Game.S; return Number.isFinite(S.wildN) ? S.wildN : Math.max(0, Math.floor(+S.stats?.battles || 0)); };
   function liveShiny(b) {
@@ -4624,6 +4695,42 @@
     huntBerry = on; clearTimeout(huntQueued); huntQueued = null; huntRun = { sig: '', tries: 0 };
     store.set('huntBerry', huntBerry); tick(true);
   }
+  function legDue() {
+    const pick = queuePlan().pick;
+    if (!pick || pick.zone == null || pick.raid || pick.cx) return { k: 'skip' };
+    const { ball, plain, key } = burnAim(pick), id = pick.id;
+    if (!key) return { k: 'nohelp', id };
+    const reg = LZ().get(pick.zone).region, on = buffOn('capture', reg), left = berryLeft('capture', reg), due = { key, id, ball, plain };
+    const renew = on?.key === key && left <= renewLeast() && heldCount(key, reg) > 0;
+    if (on && !renew && +on.berry.mult >= +NS.CONFIG.BUFF_BERRIES[key].mult) return { ...due, k: 'on', key: on.key };
+    const r = ownZone(ADV()) ? zoneRun : null, here = r && !r.burn ? !r.cx && !r.raid && r.zone === pick.zone : (r ? burnAims(r, pick) : burnFixOn(pick)) && !NS.Game.S.link;
+    if (!here) return { ...due, k: on ? 'on' : 'at' };
+    return { ...due, k: 'soon', sig: `${key}:${(+NS.Game.S.bossN || 0) + ball}:${renew ? NS.Game.S.buffs.capture.until : 0}` };
+  }
+  function legTick(mode) {
+    legState = null;
+    if (!legBerry || mode !== 'queue' || ADV().paused || catchUpOwed()) return;
+    const due = legDue(), say = (k) => { legState = { ...due, k }; };
+    if (!due.sig) return say(due.k);
+    if (legRun.sig === due.sig && legRun.tries >= BERRY_TRIES) return say('failed');
+    if (!berryCell(due.key)) return say('nobag');
+    say('soon');
+    if (legQueued) return;
+    legQueued = setTimeout(() => {
+      legQueued = null;
+      try {
+        if (!legBerry || !eatsNow() || moveMode() !== 'queue') return;
+        const cell = legDue().sig === due.sig && berryCell(due.key);
+        if (!cell) return;
+        legRun = { sig: due.sig, tries: legRun.sig === due.sig ? legRun.tries + 1 : 1 };
+        cell.click();
+      } catch (err) { fault('legend berry', err); }
+    }, randInt(1500, 4000));
+  }
+  function setLegBerry(on) {
+    legBerry = on; clearTimeout(legQueued); legQueued = null; legRun = { sig: '', tries: 0 };
+    store.set('legBerry', legBerry); tick(true);
+  }
   const WILD_FAMILIES = ['capture', 'dex', 'horde', 'rare', 'roam', 'shiny'];
   function worksHere(fam, adv = ADV()) {
     if (!WILD_FAMILIES.includes(fam)) return true;
@@ -4631,8 +4738,9 @@
     return !special(adv) && !NS.STORY.CHAPTERS[adv.chapter]?.league && idling?.kind !== 'park' && idling?.kind !== 'parked';
   }
   const renewMost = () => Math.floor(((+NS.CONFIG.BUFF_STACK || 1) - 1) * (+NS.CONFIG.BUFF_MIN || 60) / 60);
+  const renewLeast = () => Math.max(RENEW_LEFT, Math.min(renewMin, renewMost()) * 3600e3);
   function renewDue(skip = null) {
-    const G = NS.Game, B = NS.CONFIG?.BUFF_BERRIES || {}, now = G.time(), fams = new Map(), least = Math.max(RENEW_LEFT, Math.min(renewMin, renewMost()) * 3600e3);
+    const G = NS.Game, B = NS.CONFIG?.BUFF_BERRIES || {}, now = G.time(), fams = new Map(), least = renewLeast();
     for (const key of renewKeys) {
       const fam = B[key]?.family;
       if (fam && fam !== skip && worksHere(fam)) fams.set(fam, [...(fams.get(fam) || []), key]);
@@ -7576,11 +7684,15 @@
       return { from: 0, to: 0 };
     }
     adv.chapter = ch;
-    NS.Adventure.buildChapter(ch);
+    if (f.fix) {
+      const steps = ST.CHAPTERS[ch].steps, step = steps[f.fix.i];
+      steps[f.fix.i] = { ...step, night: false, day: false, skies: null, chance: 0 };
+      try { NS.Adventure.buildChapter(ch); } finally { steps[f.fix.i] = step; }
+    } else NS.Adventure.buildChapter(ch);
     let nodes = adv.nodes.filter((n) => BT_WAY.has(n.type)).map((n) => { const x = { ...n, night: btNight(f) }; delete x.roamer; delete x.reward; return x; });
     if (ch === f.ch) {
       const boss = nodes.findIndex((n) => n.chapterBoss);
-      const to = f.gym ? nodes.findIndex((n) => n.type === 'gym') : boss >= 0 ? boss : nodes.findLastIndex((n) => n.type === 'trainer' || n.type === 'static');
+      const to = f.gym ? nodes.findIndex((n) => n.type === 'gym') : f.fix ? nodes.findIndex((n) => n.type === 'static' && n.id === f.fix.id) : boss >= 0 ? boss : nodes.findLastIndex((n) => n.type === 'trainer' || n.type === 'static');
       if (to < 0) throw new Error('no gym');
       nodes = nodes.slice(0, to + 1);
     }
@@ -11519,7 +11631,7 @@
       `PokeCatch Tools ${[VERSION, gfURL && 'Greasy Fork', via].filter(Boolean).join(' · ')}`,
       `Game build ${window.BUILD}${window.BUILD === BUILD ? '' : ` (made for ${BUILD})`} · panel ${lang}, tab ${tab} · window ${innerWidth}x${innerHeight}`,
       navigator.userAgent,
-      `On: ${list([autoMode(), shinyAuto && 'steering', shinyFed() && 'shiny berries', huntBerry && 'target berry', renewKeys.size && `kept berries ${renewKeys.size}`, pushAuto && 'coin drops'])}`,
+      `On: ${list([autoMode(), shinyAuto && 'steering', shinyFed() && 'shiny berries', huntBerry && 'target berry', legBerry && 'legend berry', renewKeys.size && `kept berries ${renewKeys.size}`, pushAuto && 'coin drops'])}`,
       `Port off: ${list([...Object.keys(btTrialEng).filter((k) => !btTrialEng[k].on), !ugEngOn && 'expedition'])}`,
       `Errors: ${faults.length || 'none'}`,
       ...faults.map((x) => `${at(x.at)} x${x.n} ${x.where}: ${x.what}`),
@@ -14729,6 +14841,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
         else if (act.dataset.act === 'shautopick') setShinyAutoPick(!shinyAutoPick);
         else if (act.dataset.act === 'shhold') holdShiny(+act.dataset.shn);
         else if (act.dataset.act === 'qberry') setHuntBerry(!huntBerry);
+        else if (act.dataset.act === 'legberry') setLegBerry(!legBerry);
         else if (act.dataset.act === 'burn') setBurnFirst(!burnFirst);
         else if (act.dataset.act === 'pushauto') { setPushAuto(!pushAuto); render(true); }
         return;
@@ -15651,10 +15764,10 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
     if (f.kind === 'mch') return z.mch === f.mch && raidStones(z.mch).length > 0;
     return (z.foe ?? z.id) === f.foe && (btElite(f) ? !!z[f.tier === BT_CHROMA ? 'chroma' : 'mcap'] : !z.elite && !z.mch);
   }
-  function castBall(f) {
+  function castBall(f, from = 0) {
     const C = NS.CONFIG, n = f.kind === 'zone' ? legTries(f.foe) : 0;
-    if (f.kind === 'raid') return bossBall(() => C.RAID.CATCH, C.RAID.PITY - f.pity);
-    return bossBall(f.kind === 'zone' ? (k) => legendBall(n + k) : f.kind === 'wbz' ? () => C.WORLDBOSS.CATCH : cxRate(f.id, f.tier === BT_CHROMA));
+    if (f.kind === 'raid') return bossBall(() => C.RAID.CATCH, C.RAID.PITY - f.pity, from);
+    return bossBall(f.kind === 'zone' ? (k) => legendBall(n + k) : f.kind === 'wbz' ? () => C.WORLDBOSS.CATCH : cxRate(f.id, f.tier === BT_CHROMA), Infinity, from);
   }
   const castTakes = (x, ball) => (x.wins ? ball * x.n / x.wins * (x.all + 1) * castEvery() : Infinity);
   function castStay(f, r) {
@@ -16009,6 +16122,14 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
     const names = keys.map((k) => itemName(k)).join(lang === 'zh' ? '、' : ', ');
     return tog('qberry', huntBerry, t.qEat, t.qEatTip(names)) + (say ? `<div class="cc-sub">${say()}</div>` : '');
   }
+  function legBerryHTML() {
+    const t = T(), keys = captureBerries().map(([k]) => k);
+    if (!keys.length) return '';
+    const s = legBerry ? legState : null, b = s?.key ? itemName(s.key) : '', n = s?.id != null ? qName(s) : '';
+    const say = { at: () => t.legAt(n, b, s.ball, s.plain), soon: () => t.legSoon(n, b, s.ball, s.plain), on: () => t.legOn(n, b, s.ball, s.plain),
+      nohelp: () => t.legNoHelp(n), failed: () => t.qEatFailed(b), nobag: () => t.renewNoBag(b), skip: () => t.legSkip }[s?.k];
+    return tog('legberry', legBerry, t.legBerry, t.legBerryTip(keys.map((k) => itemName(k)).join(lang === 'zh' ? '、' : ', '))) + (say ? `<div class="cc-sub">${esc(say())}</div>` : '');
+  }
   function berryCard() {
     const t = T(), B = NS.CONFIG?.BUFF_BERRIES || {}, keys = Object.keys(B).filter(keyLike);
     if (!keys.length) return '';
@@ -16022,7 +16143,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
     const s = renewState, b = s?.key ? esc(itemName(s.key)) : '';
     const note = resting ? t.renewRest : !s ? '' : s.k === 'place' ? t.renewPlace : s.k === 'soon' ? (s.start ? t.keepStart(b) : t.renewSoon(b)) : s.k === 'none' ? t.renewNone(b) : s.k === 'nobag' ? t.renewNoBag(b) : t.renewFailed(b);
     const least = `<div class="cc-poprow"><span title="${esc(t.renewMinTip)}">${t.renewMin}</span><span><input class="cc-num" type="number" min="0" max="${renewMost()}" inputmode="numeric" data-renew-min value="${renewMin}" title="${esc(t.renewMinTip)}"><span class="cc-dim">${t.renewHrs}</span></span></div>`;
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.secBerries}</span>${helpBtn('berries')}</div>${huntBerryHTML()}<div class="cc-sub">${t.keepBerries}</div><div class="cc-renew">${chips}</div>${least}${note ? `<div class="cc-sub">${note}</div>` : ''}</div>`;
+    return `<div class="cc-sec"><div class="cc-label"><span>${t.secBerries}</span>${helpBtn('berries')}</div>${huntBerryHTML()}${legBerryHTML()}<div class="cc-sub">${t.keepBerries}</div><div class="cc-renew">${chips}</div>${least}${note ? `<div class="cc-sub">${note}</div>` : ''}</div>`;
   }
   const partsHTML = (text, icons = '', mark = '') => text.split(' · ').map((x, i, all) => `<span class="cc-part">${i ? '' : mark}${esc(x)}${i < all.length - 1 ? ' ·' : icons}</span>`).join(' ');
   const offParts = (sp, at, note = '') => (at ? partsHTML(`${spotNear(sp)}${note} · ${at}`, phIcon(sp.ph) + condIcons(sp.when))
@@ -17751,6 +17872,7 @@ ${prizes}`;
       });
       if (broke) { status = T().modeFault; statusKind = 'bad'; }
       part('target berry', () => huntTick(mode));
+      part('legend berry', () => legTick(mode));
       part('kept berries', () => renewTick(huntState?.rules ? 'rare' : null));
     }
     render(force === true);

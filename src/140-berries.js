@@ -221,6 +221,50 @@
     huntBerry = on; clearTimeout(huntQueued); huntQueued = null; huntRun = { sig: '', tries: 0 };
     store.set('huntBerry', huntBerry); tick(true);
   }
+  // ---------- The queue's capture berry at a legend ----------
+  // With its switch on (legBerry), the queue's legend is caught by the Ball the strongest capture berry makes hold when
+  // that comes before the one that holds without (burnAim). That berry is kept working all the while the queue fights for
+  // it, in the legend's zone and where it throws its Balls first, so the time away has it too: eaten again with fewer than
+  // the hours set left (renewLeast), as the berries kept going. None at a ✦ or a capture step, whose Balls hold at a fixed
+  // chance. Where Balls are thrown first, only with no link under way: one eaten on the side a link leaves does nothing
+  // on the side it opened (buffOn). The shiny berry's way: by its cell in the game's Consumables box after the usual
+  // 1.5–4 second wait; two tries a time. While another as strong works, none is eaten.
+  function legDue() {
+    const pick = queuePlan().pick;
+    if (!pick || pick.zone == null || pick.raid || pick.cx) return { k: 'skip' };
+    const { ball, plain, key } = burnAim(pick), id = pick.id;
+    if (!key) return { k: 'nohelp', id };
+    const reg = LZ().get(pick.zone).region, on = buffOn('capture', reg), left = berryLeft('capture', reg), due = { key, id, ball, plain };
+    const renew = on?.key === key && left <= renewLeast() && heldCount(key, reg) > 0;
+    if (on && !renew && +on.berry.mult >= +NS.CONFIG.BUFF_BERRIES[key].mult) return { ...due, k: 'on', key: on.key };
+    const r = ownZone(ADV()) ? zoneRun : null, here = r && !r.burn ? !r.cx && !r.raid && r.zone === pick.zone : (r ? burnAims(r, pick) : burnFixOn(pick)) && !NS.Game.S.link;
+    if (!here) return { ...due, k: on ? 'on' : 'at' };
+    return { ...due, k: 'soon', sig: `${key}:${(+NS.Game.S.bossN || 0) + ball}:${renew ? NS.Game.S.buffs.capture.until : 0}` };
+  }
+  function legTick(mode) {
+    legState = null;
+    if (!legBerry || mode !== 'queue' || ADV().paused || catchUpOwed()) return;
+    const due = legDue(), say = (k) => { legState = { ...due, k }; };
+    if (!due.sig) return say(due.k);
+    if (legRun.sig === due.sig && legRun.tries >= BERRY_TRIES) return say('failed');
+    if (!berryCell(due.key)) return say('nobag');
+    say('soon');
+    if (legQueued) return;
+    legQueued = setTimeout(() => {
+      legQueued = null;
+      try {
+        if (!legBerry || !eatsNow() || moveMode() !== 'queue') return;
+        const cell = legDue().sig === due.sig && berryCell(due.key);
+        if (!cell) return;
+        legRun = { sig: due.sig, tries: legRun.sig === due.sig ? legRun.tries + 1 : 1 };
+        cell.click();
+      } catch (err) { fault('legend berry', err); }
+    }, randInt(1500, 4000));
+  }
+  function setLegBerry(on) {
+    legBerry = on; clearTimeout(legQueued); legQueued = null; legRun = { sig: '', tries: 0 };
+    store.set('legBerry', legBerry); tick(true);
+  }
   // ---------- Berries kept working ----------
   // The Hunt tab's lit berries stay working. With none of a family working, its lit berry that does most (its mult; the
   // first lit on a tie) is eaten from the bag; the one working, when lit, is eaten again with fewer than RENEW_LEFT left,
@@ -243,8 +287,10 @@
   // The most hours that can be kept: the game stacks a berry up to BUFF_STACK times its time, and one eaten with more
   // left than all but one of them would add only part of its own
   const renewMost = () => Math.floor(((+NS.CONFIG.BUFF_STACK || 1) - 1) * (+NS.CONFIG.BUFF_MIN || 60) / 60);
+  // The time left on a berry at which another goes in: the hours you set, RENEW_LEFT at the least
+  const renewLeast = () => Math.max(RENEW_LEFT, Math.min(renewMin, renewMost()) * 3600e3);
   function renewDue(skip = null) {
-    const G = NS.Game, B = NS.CONFIG?.BUFF_BERRIES || {}, now = G.time(), fams = new Map(), least = Math.max(RENEW_LEFT, Math.min(renewMin, renewMost()) * 3600e3);
+    const G = NS.Game, B = NS.CONFIG?.BUFF_BERRIES || {}, now = G.time(), fams = new Map(), least = renewLeast();
     for (const key of renewKeys) {
       const fam = B[key]?.family;
       if (fam && fam !== skip && worksHere(fam)) fams.set(fam, [...(fams.get(fam) || []), key]);

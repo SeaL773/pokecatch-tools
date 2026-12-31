@@ -11539,7 +11539,7 @@ function burnGame({ hit = 28, on = true, lose = false, stored = {}, raid = {}, m
   const boot = () => {
     // The raid's own runs, as the game's engine plays them
     g.run(`btRaidPlayer = () => ({ play: async (t, from, n) => Array.from({ length: n }, () => ({ win: ${!lose}, steps: 10 })) })`);
-    g.run(`${source.match(/^ {2}function castBall\(f\) \{\n[\s\S]*?\n {2}\}\n/m)[0]} globalThis.ugHM = (ms) => Math.ceil(ms / 60000) + ' 分'; auto = false; qauto = true; burnFirst = ${on}; queue = [{ id: 145, reg: 'unova' }]; lastSwitch = 0`);
+    g.run(`${source.match(/^ {2}function castBall\(f, from = 0\) \{\n[\s\S]*?\n {2}\}\n/m)[0]} globalThis.ugHM = (ms) => Math.ceil(ms / 60000) + ' 分'; auto = false; qauto = true; burnFirst = ${on}; queue = [{ id: 145, reg: 'unova' }]; lastSwitch = 0`);
   };
   boot();
   // A won fight where the queue is: a Ball thrown there; or a lost one. Both start the run again
@@ -11625,6 +11625,76 @@ test('queue Balls elsewhere: as the tab hides the queue goes in at the legend at
   await burnOut(p); p.fire(); p.run('tick(); qauto = false'); p.document.hidden = true; p.run('onHide()');
   assert.deepEqual(p.moves(), [['raid', 'kanto']]);
 });
+// The capture berries in the bag (held), and Balls that only hold with one: a razz on (razz) or a golden one (gold). A
+// click on a berry's cell eats it for an hour (eats), or is not taken
+function legGame({ hit = 28, razz = 0, gold = 0, held = {}, eats = true, ...o } = {}) {
+  const g = burnGame({ hit, ...o }), clicks = [], bag = { ...held };
+  g.ns.CONFIG.BUFF_BERRIES = { razz: { family: 'capture', mult: 1.25, rank: 1 }, golden: { family: 'capture', mult: 1.5, rank: 2 } };
+  g.ns.Game.fixedRoll = (_, n) => (n === hit ? 0 : n === razz ? 0.34 : n === gold ? 0.36 : 1);
+  Object.assign(g.ns.Game, { itemCount: (k) => bag[k] || 0, withWallet: (_, f) => f(), groupOf: (r) => r });
+  g.state.buffs = {};
+  g.document.querySelector = (sel) => {
+    const k = /^#bag-panel \.bag-cell\[data-k="(\w+)"\]:not\(\.empty\)$/.exec(sel)?.[1];
+    return bag[k] > 0 && !g.nobag ? { click: () => { clicks.push([k, g.state.bossN]); if (eats) { const b = g.state.buffs.capture; bag[k]--; g.state.buffs.capture = { key: k, until: (b?.key === k ? b.until : g.ns.Game.time()) + 3600e3 }; } } } : null;
+  };
+  g.run('legBerry = true');
+  return Object.assign(g, { clicks, bag, leg: () => JSON.parse(g.run('JSON.stringify(legState)')) });
+}
+test('legend berry: the queue throws elsewhere only up to the Ball a berry in the bag makes hold, the berry eaten there and working on in the legend\'s zone', async () => {
+  const g = legGame({ hit: 60, gold: 28, held: { razz: 1, golden: 1 } });
+  await burnOut(g);
+  assert.match(g.frames.at(-1), /^为145先去88团体战刷 25 颗球/);
+  assert.deepEqual([g.leg().k, g.leg().ball, g.leg().plain], ['at', 28, 60]);
+  g.fire(); assert.deepEqual(g.moves(), [['raid', 'kanto']]);
+  g.run('tick()'); assert.equal(g.leg().k, 'soon');
+  g.fire(); assert.deepEqual(g.clicks, [['golden', 0]]);
+  // The berry working, its last one gone from the bag: the same Ball, no other eaten
+  g.win(25); assert.deepEqual([g.leg().k, g.leg().ball], ['on', 3]);
+  assert.match(g.frames.at(-1), /^球刷够了，吃golden后第 3 颗抓到145，换过去$/);
+  g.fire(); assert.deepEqual(g.moves().at(-1), ['zone', 145]);
+  g.run('lastSwitch = 0'); g.win(2); assert.deepEqual([g.leg().k, g.leg().ball], ['on', 1]); assert.equal(g.timers.size, 0); assert.equal(g.clicks.length, 1);
+});
+test('legend berry: the strongest berry held goes in as the queue is in the zone, however little sooner it catches; with hours set to keep, more go in up to them', () => {
+  for (const [o, want] of [[{ razz: 39, gold: 38 }, 'golden'], [{ razz: 20, gold: 10 }, 'golden'], [{ razz: 20, gold: 10, held: { razz: 1 } }, 'razz']]) {
+    const g = legGame({ hit: 40, on: false, held: { razz: 1, golden: 1 }, ...o });
+    g.run('tick()'); g.fire(); assert.deepEqual(g.moves(), [['zone', 145]]);
+    g.run('tick()'); g.fire(); assert.deepEqual(g.clicks, [[want, 0]]);
+  }
+  const g = legGame({ hit: 40, gold: 10, on: false, held: { golden: 9 } });
+  Object.assign(g.ns.CONFIG, { BUFF_MIN: 60, BUFF_STACK: 8 });
+  g.run('renewMin = 3; tick()'); g.fire();
+  for (let i = 0; i < 9; i++) { g.run('tick()'); if (g.timers.size) g.fire(); }
+  assert.equal(g.clicks.length, 4); assert.equal(g.leg().k, 'on');
+});
+test('legend berry: where Balls are thrown first none is eaten with a link under way, but in the legend\'s zone', async () => {
+  const g = legGame({ hit: 60, gold: 28, held: { golden: 1 } });
+  g.state.link = { from: 'unova', to: 'kalos', side: 'unova' }; g.ns.Game.homeKey = (r) => r;
+  await burnOut(g); g.fire(); g.run('tick()'); assert.equal(g.leg().k, 'at'); assert.equal(g.timers.size, 0);
+  g.win(25); g.fire(); g.run('tick()'); g.fire(); assert.deepEqual(g.clicks, [['golden', 25]]);
+});
+test('legend berry: none is eaten with the switch off, when it brings the catch no sooner, with none in the bag, for an Elite ✦, or while one as strong works; one about to run out is eaten again', () => {
+  const at3 = (o, set = '') => { const g = legGame({ hit: 40, gold: 3, on: false, held: { golden: 2 }, ...o }); if (o.buff) g.state.buffs.capture = { key: o.buff[0], until: g.ns.Game.time() + o.buff[1] }; g.run(`${set}; tick()`); g.fire(); g.run('tick()'); if (g.timers.size) g.fire(); return g; };
+  assert.deepEqual(at3({}).clicks, [['golden', 0]]);
+  assert.deepEqual(at3({}, 'legBerry = false').clicks, []);
+  assert.deepEqual(at3({ hit: 3, gold: 9 }).clicks, []);
+  assert.deepEqual(at3({ held: {} }).clicks, []);
+  assert.deepEqual(at3({ buff: ['golden', 1800e3] }).clicks, []);
+  assert.deepEqual(at3({ buff: ['golden', 60e3] }).clicks, [['golden', 0]]);
+  assert.deepEqual(at3({ buff: ['razz', 1800e3] }).clicks, [['golden', 0]]);
+  const cx = legGame({ hit: 40, gold: 3, held: { golden: 2 } });
+  assert.equal(cx.run('burnAim({ id: 145, zone: 145, cx: true }).key'), null);
+  assert.equal(cx.run('burnAim({ id: 145, zone: 145 }).ball'), 3);
+});
+test('legend berry: a click that is not taken is tried twice a Ball, then the queue goes by the Balls without it; none with the bag off the page or the tab hidden', () => {
+  const g = legGame({ hit: 40, gold: 3, on: false, held: { golden: 1 }, eats: false });
+  g.run('tick()'); g.fire();
+  for (let i = 0; i < 4; i++) { g.run('tick()'); if (g.timers.size) g.fire(); }
+  assert.equal(g.clicks.length, 2); g.run('tick()'); assert.equal(g.leg().k, 'failed');
+  g.win(3); assert.deepEqual(g.leg(), { k: 'nohelp', id: 145 }); assert.equal(g.run('burnAim(queuePlan().pick).ball'), 37);
+  const n = legGame({ hit: 40, gold: 3, on: false, held: { golden: 1 } });
+  n.run('tick()'); n.fire(); n.nobag = true; n.run('tick()'); assert.equal(n.leg().k, 'nobag'); assert.equal(n.timers.size, 0);
+  n.nobag = false; n.run('tick()'); n.document.hidden = true; n.fire(); assert.deepEqual(n.clicks, []);
+});
 test('queue Balls elsewhere: a page loaded again in the raid goes on there, up to the same Ball', async () => {
   const g = burnGame();
   await burnOut(g); g.fire(); g.win(5);
@@ -11634,6 +11704,109 @@ test('queue Balls elsewhere: a page loaded again in the raid goes on there, up t
   n.run('zoneRun = JSON.parse(localStorage.getItem("cc-zoneRun")); tick()');
   assert.equal(n.frames.at(-1), '在88团体战刷球 · 还差 20 颗就去抓145');
   n.win(20); n.fire(); assert.deepEqual(n.moves(), [['zone', 145]]);
+});
+// Chapters' fixed encounters beside burnGame's legend, today's raid caught: Snorlax (143) in chapter 0, 10 steps in, and
+// others ([chapter, step, steps]). Ball `snor` holds at Snorlax's own chance, not at a legend's. A run of a chapter
+// has a wild battle, its encounters not caught yet and a trainer; go(won) plays it past the encounter
+function fixGame({ snor = 0, step = {}, others = [], lose = false, ...o } = {}) {
+  const g = burnGame({ raid: { done: true }, ...o }), box = new Set(), G = g.ns.Game, at = { 143: 10 }, CH = g.ns.STORY.CHAPTERS;
+  CH.forEach((c, ch) => { c.name = `Badge ${ch}`; });
+  CH[0].steps.push({ kind: 'static', id: 143, name: 'Route 12', ...step });
+  for (const [ch, s, steps] of others) { CH[ch].steps.push({ kind: 'static', name: 'Lake', ...s }); at[s.id] = steps; }
+  g.adv.gifts = {}; g.ns.CONFIG.CAPTURE_BONUS = 0.6; g.state.team = ['mewtwo', 'f1'];
+  const hit = o.hit ?? 28;
+  Object.assign(G, { DEX: { 143: { captureRate: 25 }, 130: { captureRate: 45 } }, isDup: (w) => box.has(w.id), overRoom: () => false, ownsHere: (id) => box.has(id), fitsFamily: () => false, fixedRoll: (_, n) => (n === hit ? 0 : n === snor ? 0.4 : 1) });
+  const lay = (ch) => { g.adv.nodes = [{ type: 'wild' }, ...(g.empty ? [] : CH[ch].steps.filter((s) => s.kind === 'static' && !box.has(s.id)).map((s) => ({ type: 'static', id: s.id }))), { type: 'trainer' }]; g.adv.node = 0; };
+  Object.assign(g.ns.Screens.adventure, {
+    goChapter: (ch) => { g.calls.push(['go', ch]); Object.assign(g.adv, { zone: null, chapter: ch }); lay(ch); },
+    restartChapter: (ch) => { g.calls.push(['restart', ch]); lay(ch); },
+  });
+  g.run(`{ const own = btPlayer, at = ${JSON.stringify(at)}; btPlayer = (f, ...a) => (f.fix ? { play: async (t, from, n) => Array.from({ length: n }, () => ({ win: ${!lose}, steps: at[f.fix.id] })) } : own(f, ...a)); }`);
+  const go = (won = true) => {
+    const { nodes } = g.adv, i = nodes.findIndex((n) => n.type === 'static');
+    if (won) { g.state.stats.wins++; if (++g.state.bossN === snor) box.add(nodes[i].id); }
+    g.adv.node = i + 1; g.run('tick()');
+  };
+  // One Ball after another there, the run started again after each
+  return Object.assign(g, { box, lay, go, balls: (n) => { for (let i = 0; i < n; i++) { g.run('tick()'); assert.equal(g.timers.size, 0); go(); if (g.timers.size) g.fire(); } } });
+}
+test('queue Balls elsewhere: a chapter\'s fixed encounter not caught yet is a place to throw them at: its chapter is played up to it and started again right after, and with 3 Balls left the queue goes on to the legend', async () => {
+  const g = fixGame();
+  await burnOut(g);
+  // 28 Balls of 31 seconds at the legend, or 25 of 14 (its run started again counted in) and 3 there
+  assert.match(g.frames.at(-1), /^为145先去.+（143）刷 25 颗球，约省 8 分$/);
+  g.fire(); assert.deepEqual(g.moves(), [['go', 0]]);
+  g.run('tick()'); assert.match(g.frames.at(-1), /（143）刷球 · 还差 25 颗就去抓145$/); assert.equal(g.timers.size, 0);
+  assert.match(g.run('burnRowText(145, false)'), /（143）刷球 · 还差 25 颗$/);
+  g.go(); assert.equal(g.timers.size, 1); g.fire(); assert.deepEqual(g.moves().at(-1), ['restart', 0]);
+  g.balls(23); assert.equal(g.moves().length, 25); assert.ok(g.moves().slice(1).every((c) => c[0] === 'restart'));
+  g.run('lastSwitch = 0'); g.go(); assert.match(g.frames.at(-1), /去传说区域抓145/);
+  g.fire(); assert.deepEqual(g.moves().at(-1), ['zone', 145]); assert.equal(g.state.bossN, 25);
+  g.win(2); assert.equal(g.timers.size, 0); assert.match(g.frames.at(-1), /游戏会一直重打到抓到145/);
+});
+test('queue Balls elsewhere: a fixed encounter counts only the Balls up to the one that holds there; caught, the next place comes, a shiny one-off too', async () => {
+  const g = fixGame({ snor: 9, others: [[1, { id: 130, shiny: true, once: 'red', rate: 3 }, 12]] });
+  await burnOut(g);
+  // 9 Balls there, then 16 of 16 seconds at the other: (31 - 14) * 9 + (31 - 16) * 16
+  assert.match(g.frames.at(-1), /（143）刷 9 颗球，约省 7 分$/);
+  g.fire(); g.balls(8); g.run('lastSwitch = 0'); g.run('tick()'); g.go();
+  assert.ok(g.box.has(143)); assert.match(g.frames.at(-1), /^为145先去.+（异色130）刷 16 颗球/);
+  g.fire(); assert.deepEqual(g.moves().at(-1), ['go', 1]);
+  // Its gift handed out, it is no place any more
+  g.adv.gifts.red = true; g.box.add(130); g.lay(1); g.run('lastSwitch = 0; tick()');
+  assert.match(g.frames.at(-1), /去传说区域抓145/);
+});
+test('queue Balls elsewhere: no fixed encounter is a place that is held, that the auto capture lets go or that is off, in the newest chapter or one not reached, over a link, or not there now', async () => {
+  const none = {
+    held: (g) => g.box.add(143), room: (g) => { g.ns.Game.overRoom = () => true; }, off: (g) => { g.adv.capture = { on: false }; },
+    owned: (g) => { g.adv.capture = { on: true, target: 'new' }; g.ns.Game.ownsHere = () => true; },
+    newest: (g) => { g.adv.unlocked = 0; }, link: (g) => { g.ns.STORY.regionOf = (ch) => ({ key: ch ? 'unova' : 'kanto' }); g.ns.STORY.regionUnlocked = () => true; },
+    shut: (g) => { g.ns.STORY.regionOf = (ch) => ({ key: ch ? 'unova' : 'kanto' }); g.ns.STORY.regionUnlocked = (r) => r === 'unova'; g.ns.Game.groupOf = () => 'one'; },
+    night: (g) => { g.ns.STORY.CHAPTERS[0].steps.at(-1).night = true; }, once: (g) => { g.ns.STORY.CHAPTERS[0].steps.at(-1).once = 'x'; g.adv.gifts.x = true; },
+    after: (g) => { g.ns.STORY.CHAPTERS[0].steps.at(-1).after = 'y'; }, spirit: (g) => { g.ns.STORY.CHAPTERS[0].steps.at(-1).spirit = true; }, mega: (g) => { g.ns.STORY.CHAPTERS[0].steps.at(-1).nocatch = true; },
+  };
+  assert.deepEqual(Array.from(fixGame().run('burnFixed().map((f) => f.key)')), ['fix:0:1']);
+  for (const [name, set] of Object.entries(none)) { const g = fixGame(); set(g); assert.deepEqual(Array.from(g.run('burnFixed()')), [], name); }
+  // A place the main team never gets to
+  const weak = fixGame({ lose: true });
+  await burnOut(weak); assert.match(weak.frames.at(-1), /去传说区域抓145/);
+});
+test('queue Balls elsewhere: as the tab hides at a fixed encounter the queue goes in at the legend, between two of its runs too; with the legend out of the queue it is left', async () => {
+  for (const past of [false, true]) {
+    const g = fixGame();
+    await burnOut(g); g.fire(); g.run('tick()');
+    if (past) g.go();
+    g.document.hidden = true; g.run('onHide()'); assert.deepEqual(g.moves().at(-1), ['zone', 145], String(past));
+  }
+  const g = fixGame();
+  await burnOut(g); g.fire(); g.run('tick(); queue = []'); g.document.hidden = true; g.run('onHide()');
+  assert.ok(!g.moves().some((c) => c[0] === 'zone')); assert.equal(g.run('burnRowText(145, false)'), null);
+});
+test('queue Balls elsewhere: a fixed encounter is left for an hour after as many runs without a Ball as bad luck alone would not give, those begun by a defeat counted; one drawn is started again for', async () => {
+  const g = fixGame();
+  await burnOut(g); g.fire(); g.run('tick()');
+  // A defeat: the game lays the chapter out again itself
+  for (let i = 0; i < 4; i++) { g.lay(0); g.run('tick()'); assert.match(g.frames.at(-1), /（143）刷球/); }
+  g.run('lastSwitch = 0'); g.lay(0); g.run('tick()'); assert.match(g.frames.at(-1), /去传说区域抓145/);
+  assert.equal(g.run('burnFixed().length'), 0);
+  // One in four runs has it: those without it are started again at once, 17 at most (0.75 ** 17 < 1%)
+  const c = fixGame({ hit: 60, step: { chance: 0.25 } });
+  await burnOut(c); c.empty = true; c.fire();
+  for (let i = 0; i < 17; i++) { c.run('tick()'); assert.equal(c.timers.size, 1); c.fire(); assert.deepEqual(c.moves().at(-1), ['restart', 0]); }
+  c.run('tick()'); assert.match(c.frames.at(-1), /去传说区域抓145/);
+});
+test('battles: the way to a chapter\'s fixed encounter is played up to it and no further, laid out with it though it waits for the night or is drawn, and the game\'s own steps are left as they were', () => {
+  const g = gymGame({ mons: [{ uid: 'a', id: 11, level: 30 }], need: () => 1, chapter: 2, unlocked: 3 }), A = g.ns.Adventure, { steps } = g.ns.STORY.CHAPTERS[2], { buildChapter } = A;
+  const i = steps.findIndex((s) => s.kind === 'static');
+  Object.assign(steps[i], { night: true, chance: 0.25 });
+  steps.push({ kind: 'trainer', name: 'End', trainer: 'x', team: [], ask: 1e9 });
+  A.buildChapter = (ch) => { const c = g.ns.STORY.CHAPTERS[ch], all = c.steps; c.steps = all.filter((s) => !s.night && !s.chance); try { buildChapter(ch); } finally { c.steps = all; } };
+  const was = JSON.stringify(steps);
+  g.run(`globalThis.fx = { kind: 'gym', key: 'fix:2:${i}', ch: 2, from: 2, reg: 'unova', gym: null, boss: NS.STORY.CHAPTERS[2].steps[${i}], fix: { i: ${i}, id: 81, chance: 0.25 } }`);
+  const run = () => JSON.parse(g.run('JSON.stringify(btTrialRun(fx, JSON.parse(JSON.stringify(NS.Game.S)), 1))'));
+  assert.equal(run().win, true); assert.equal(g.rates.at(-1), 0);
+  steps[i].ask = 1e9; assert.equal(run().win, false); delete steps[i].ask;
+  assert.equal(JSON.stringify(steps), was);
 });
 // The Legendary Mega Raid beside burnGame's legend, today's raid caught: its capture step open, or its ✦ (stage 2), a
 // Ball there taking `steps` and one at the legend `own`, by the team in each; the map's fight call builds the step's zone

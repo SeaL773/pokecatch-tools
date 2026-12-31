@@ -346,6 +346,15 @@
     const names = keys.map((k) => itemName(k)).join(lang === 'zh' ? '、' : ', ');
     return tog('qberry', huntBerry, t.qEat, t.qEatTip(names)) + (say ? `<div class="cc-sub">${say()}</div>` : '');
   }
+  // The queue's capture berry switch for a legend, with the Ball it goes for and what it does now under it
+  function legBerryHTML() {
+    const t = T(), keys = captureBerries().map(([k]) => k);
+    if (!keys.length) return '';
+    const s = legBerry ? legState : null, b = s?.key ? itemName(s.key) : '', n = s?.id != null ? qName(s) : '';
+    const say = { at: () => t.legAt(n, b, s.ball, s.plain), soon: () => t.legSoon(n, b, s.ball, s.plain), on: () => t.legOn(n, b, s.ball, s.plain),
+      nohelp: () => t.legNoHelp(n), failed: () => t.qEatFailed(b), nobag: () => t.renewNoBag(b), skip: () => t.legSkip }[s?.k];
+    return tog('legberry', legBerry, t.legBerry, t.legBerryTip(keys.map((k) => itemName(k)).join(lang === 'zh' ? '、' : ', '))) + (say ? `<div class="cc-sub">${esc(say())}</div>` : '');
+  }
   // The berries: the queue's target berry switch, then a button for each of the game's buff berries, lit while kept
   // working, the one working marked with its time left (its state on hover); under them the hours they are to have left
   // at the least, and what is due
@@ -362,7 +371,7 @@
     const s = renewState, b = s?.key ? esc(itemName(s.key)) : '';
     const note = resting ? t.renewRest : !s ? '' : s.k === 'place' ? t.renewPlace : s.k === 'soon' ? (s.start ? t.keepStart(b) : t.renewSoon(b)) : s.k === 'none' ? t.renewNone(b) : s.k === 'nobag' ? t.renewNoBag(b) : t.renewFailed(b);
     const least = `<div class="cc-poprow"><span title="${esc(t.renewMinTip)}">${t.renewMin}</span><span><input class="cc-num" type="number" min="0" max="${renewMost()}" inputmode="numeric" data-renew-min value="${renewMin}" title="${esc(t.renewMinTip)}"><span class="cc-dim">${t.renewHrs}</span></span></div>`;
-    return `<div class="cc-sec"><div class="cc-label"><span>${t.secBerries}</span>${helpBtn('berries')}</div>${huntBerryHTML()}<div class="cc-sub">${t.keepBerries}</div><div class="cc-renew">${chips}</div>${least}${note ? `<div class="cc-sub">${note}</div>` : ''}</div>`;
+    return `<div class="cc-sec"><div class="cc-label"><span>${t.secBerries}</span>${helpBtn('berries')}</div>${huntBerryHTML()}${legBerryHTML()}<div class="cc-sub">${t.keepBerries}</div><div class="cc-renew">${chips}</div>${least}${note ? `<div class="cc-sub">${note}</div>` : ''}</div>`;
   }
   // A row's line, broken between its parts where each fits on one: a mark before the first, after the last the icons of
   // what it waits for, so every line starts with its words

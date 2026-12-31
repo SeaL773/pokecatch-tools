@@ -234,11 +234,12 @@
     return (z.foe ?? z.id) === f.foe && (btElite(f) ? !!z[f.tier === BT_CHROMA ? 'chroma' : 'mcap'] : !z.elite && !z.mch);
   }
   // Which of the Balls thrown at a card's boss from now on holds (bossBall), each at the game's chance for it: at a
-  // legend's zone and a Legendary Mega Raid by those thrown there before it; a raid's is sure once PITY have been thrown
-  function castBall(f) {
+  // legend's zone and a Legendary Mega Raid by those thrown there before it; a raid's is sure once PITY have been thrown.
+  // from: so many thrown elsewhere first
+  function castBall(f, from = 0) {
     const C = NS.CONFIG, n = f.kind === 'zone' ? legTries(f.foe) : 0;
-    if (f.kind === 'raid') return bossBall(() => C.RAID.CATCH, C.RAID.PITY - f.pity);
-    return bossBall(f.kind === 'zone' ? (k) => legendBall(n + k) : f.kind === 'wbz' ? () => C.WORLDBOSS.CATCH : cxRate(f.id, f.tier === BT_CHROMA));
+    if (f.kind === 'raid') return bossBall(() => C.RAID.CATCH, C.RAID.PITY - f.pity, from);
+    return bossBall(f.kind === 'zone' ? (k) => legendBall(n + k) : f.kind === 'wbz' ? () => C.WORLDBOSS.CATCH : cxRate(f.id, f.tier === BT_CHROMA), Infinity, from);
   }
   // How long a team as worked out (x) takes to that Ball on average, Infinity when it never wins: each win throws one, and
   // a step goes to the next fight
