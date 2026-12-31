@@ -11590,12 +11590,7 @@ test('battles: the week\'s Legendary Mega Raid sits at its capture step until th
   Object.assign(g.ns.CONFIG.MEGA_RAID ||= {}, { PITY: { FROM: 250, STEP: 0.001 } });
   g.state.elite = { 71501: { mc: { tries: 264 }, cx: { tries: 349 } }, 145: { cx: { tries: 900 } } };
   assert.match(rowOf(g, '(x) => x.kind === "mraid"'), /本周传说超级团体战 · 捕获 · 每胜 2\.5% 抓到/);
-  assert.deepEqual(Array.from(g.run('[cxPct(71501), cxPct(71501, false), cxPct(145), cxBalls(145)]')), [11, 2.5, 1, 100]);
-  // The Balls a catch takes on average from there, each further miss a step more
-  const balls = (tries) => { let n = 0, miss = 1; for (let k = tries; miss > 1e-9; k++) { n += miss; miss *= 1 - Math.min(1, 0.01 + Math.max(0, k - 249) * 0.001); } return n; };
-  assert.ok(Math.abs(g.run('cxBalls(71501, false)') - balls(264)) < 1e-3);
-  g.state.elite = { 71501: { mc: { tries: 0 } } };
-  assert.ok(Math.abs(g.run('cxBalls(71501, false)') - balls(0)) < 1e-3 && balls(0) < 100);
+  assert.deepEqual(Array.from(g.run('[cxPct(71501), cxPct(71501, false), cxPct(145)]')), [11, 2.5, 1]);
   delete g.state.elite;
   const res = await battleOf(g, 'mraid');
   assert.deepEqual(Array.from(res.best.uids), ['mewtwo', 'megaA', 'f1', 'f2', 'f3', 'f4']);
@@ -13317,15 +13312,15 @@ test('training: with only what you hold, it finds what the gems are enough for, 
 // each time a run's cache was emptied, with the run its module was given to end and whether on the save itself.
 const titleSource = source.slice(source.indexOf('  // ---------- The title screen:'), source.indexOf('  // ---------- Rendering'));
 function titleGame(ends) {
-  const asked = [], rests = [];
+  const asked = [], rests = [], balls = {};
   let dice = null, line = null;
   const module = (kind) => ({ finish: () => { const S = g.ns.Game.S; rests.push([kind, S[kind].run, S === g.state]); } });
-  const g = game({ more: () => ({ LegendZones: { get: (id) => ({ id, wb: id === 493 }) }, Clock: { sure: true }, Cloud: { checking: false }, Roaming: {}, WEATHER: {}, Raids: {}, FriendLend: { isCopy: (u) => u.startsWith('f:'), friendOf: (uid) => ({ uid }) }, WorldBoss: {}, MegaRaid: { capDone: () => false }, Tower: module('tower'), CandyRun: module('candy'), MegaChapters: { RAIDS: [{ key: 'gyaradosite', mega: 71301 }] } }), globals: {
+  const g = game({ more: () => ({ LegendZones: { get: (id) => ({ id, wb: id === 493 }) }, Clock: { sure: true }, Cloud: { checking: false }, Roaming: {}, WEATHER: {}, Raids: { pity: () => 0 }, FriendLend: { isCopy: (u) => u.startsWith('f:'), friendOf: (uid) => ({ uid }) }, WorldBoss: {}, MegaRaid: { capDone: () => false }, Tower: module('tower'), CandyRun: module('candy'), MegaChapters: { RAIDS: [{ key: 'gyaradosite', mega: 71301 }] } }), globals: {
     port: { away: (adv, from, every, steps, loose) => {
       let goes = 0;
       asked.push({ dice, from, every, steps, loose, ...(adv.tower && !adv.tower.kind ? { record: g.ns.Game.S.tower.best.floor } : {}) });
       // Under the weather of a roaming legend, where a test has them, as that has it
-      return { out: { won: 0, lost: 0, tied: null, ...(ends[dice]?.[g.ns.WEATHER.current?.() || 'own'] ?? ends[dice]) }, run: () => ++goes > 1 };
+      return { out: { won: 28, lost: 0, tied: null, ...(ends[dice]?.[g.ns.WEATHER.current?.() || 'own'] ?? ends[dice]) }, run: () => ++goes > 1 };
     } },
   } });
   const go = { parentElement: { querySelector: () => line }, after: (el) => { line = el; } };
@@ -13336,16 +13331,18 @@ function titleGame(ends) {
   Object.assign(g.ns.Game, {
     activeTeam: () => g.state.team, teamMons: () => g.state.mons, getMon: (u) => g.state.mons.find((m) => m.uid === u),
     awayDice: (x) => x, setDice: (d) => { dice = d; }, setClock: () => {},
+    // The Balls thrown at bosses: balls has the four draws of those that may hold, by the count of all thrown so far
+    fixedRoll: (what, n, i) => { assert.equal(what, 'bosscatch'); return balls[n]?.[i] ?? 0.99; },
     sandbox: (state, fn) => { const real = g.ns.Game.S; g.ns.Game.S = state; try { return fn(); } finally { g.ns.Game.S = real; } },
   });
-  Object.assign(g.ns.CONFIG, { ACTION_MS: 2800, OFFLINE_STEP_MS: 1120, OFFLINE_MAX_MS: 8 * HOUR });
+  Object.assign(g.ns.CONFIG, { ACTION_MS: 2800, OFFLINE_STEP_MS: 1120, OFFLINE_MAX_MS: 8 * HOUR, CAPTURE_MAX: 0.6, LEGENDARY_CAPTURE_RATE: 3, RAID: { CATCH: 0.01, PITY: 150 }, WORLDBOSS: { CATCH: 0.02 }, ELITE: { CHROMA: { CATCH: 0.01 } } });
   g.ns.Adventure.speed = () => 1;
   g.run(`${escSource}
-    const hourText = (at) => String(Math.floor(at / 60000)), spr = () => '', itemSrc = String, BT_TOWER_PIC = 'tower', helpBtn = () => '', morph = (el, html) => { el.html = html; }, hydrate = () => {}, loadNames = () => {}, setInterval = () => 1, clearInterval = () => {};
+    const hourText = (at) => String(Math.floor(at / 60000)), ugHM = (ms) => Math.ceil(ms / 60000) + ' 分', spr = () => '', itemSrc = String, BT_TOWER_PIC = 'tower', helpBtn = () => '', morph = (el, html) => { el.html = html; }, hydrate = () => {}, loadNames = () => {}, setInterval = () => 1, clearInterval = () => {};
     ${titleSource}
     btEngine = () => port;`);
   const say = () => line && [line.className, ...line.html.match(/<(b|small)>.*?<\/\1>/g).map((x) => x.replace(/<[^>]*>/g, ''))];
-  return { g, asked, rests, say, head: () => line.html.match(/<span>(.*?)<\/span>/)[1], async shown() {
+  return { g, asked, rests, balls, say, head: () => line.html.match(/<span>(.*?)<\/span>/)[1], async shown() {
     g.run('decorateTitle()');
     for (let i = 0; i < 5; i++) {
       await new Promise((resolve) => setImmediate(resolve));
@@ -13371,9 +13368,10 @@ test("title: left at a ✦, the line under Continue says from when on the time a
   t.g.ns.Cloud.checking = false;
   // The thousandth step 18 min 40 s after, and 2 s for the start: the minute after that, 3 to 4 of them gone, up to 8
   // hours after it was left; asked for once
-  const [look, news, todo, by, redo] = await t.shown();
-  assert.deepEqual([look, news, by, redo], ['cc-cast cc-wait', `${m + 19} 后进，一定抓到`, `${m + 479} 后不保证`, '嫌久就进一次游戏再退出：随机数换一组，时间重新算，可能更早，也可能更晚']);
-  assert.match(todo, /^还有 1[45] 分 \d+ 秒，提前进就作废$/);
+  // Neither entering before nor once more changes which Ball it is
+  const [look, news, todo, by, set] = await t.shown();
+  assert.deepEqual([look, news, by, set], ['cc-cast cc-wait', `${m + 19} 后进，一定抓到`, `${m + 479} 后不保证`, '第 28 颗球抓到，提前进、重进都不变']);
+  assert.match(todo, /^还有 1[45] 分 \d+ 秒$/);
   await t.shown();
   assert.deepEqual(t.asked, [{ dice: left, from: left, every: 1120, steps: 25715, loose: 0 }]);
   // Entered early and left again, in a tab out of sight: caught at a step long past, which the tab's title tells
@@ -13383,7 +13381,9 @@ test("title: left at a ✦, the line under Continue says from when on the time a
   t.g.document.hidden = false;
   assert.deepEqual(await from(left + 2), ['cc-cast', '算不准什么时候抓到', '644、248、245速度一样，换掉一只才能算']);
   assert.deepEqual(await from(left + 3), ['cc-cast', `${m + 18} 前抓不到`, '之后算不准：248、245、145速度一样，换掉一只才能算']);
-  assert.deepEqual(await from(left + 4), ['cc-cast', '这次离线抓不到', '不用等：进一次游戏再退出，随机数换一组，结果可能不同']);
+  // None in 8 hours: which it is, counted on from those thrown at bosses so far
+  t.g.state.bossN = 40; t.balls[352] = [0.3, 0.3, 0.3, 0.3];
+  assert.deepEqual(await from(left + 4), ['cc-cast', '这次离线抓不到', '第 312 颗球抓到，提前进、重进都不变']);
   // Away longer than the game plays: the last 8 hours, on the dice of the moment left, sure only up to the first turn of
   // the weather or the hour, as the start moves on
   assert.deepEqual(await from(long), ['cc-cast cc-now', '现在进，一定抓到', '再等就不一定了']);
@@ -13447,14 +13447,15 @@ test("title: where a roaming legend still free may bring its weather, drawn only
     g.run('cast = null');
     return [t.asked.length, ...said.filter((s) => !/^还有/.test(s))];
   };
-  const early = (min) => `${m + min} 后进，一定抓到`, by = (min) => `${m + min} 后不保证`, maybe = '游荡神兽可能来改变天气', redo = '嫌久就进一次游戏再退出：随机数换一组，时间重新算，可能更早，也可能更晚';
+  const early = (min) => `${m + min} 后进，一定抓到`, by = (min) => `${m + min} 后不保证`, maybe = '游荡神兽可能来改变天气', redo = '第 28 颗球抓到，提前进、重进都不变';
   const odds = (min, p) => `${m + min} 后进，${p}% 能抓到`, free = (at = {}) => ({ at, caught: [243] });
   // Steps of 1.12 s: the 1000th after 18 min 40 s, the 3000th after 56 min; one chapter in ten
   assert.deepEqual(await say(caught(1000), caught(3000), none, free()), [2, 'cc-cast cc-wait', early(57), odds(19, 90), by(479), redo]);
   assert.deepEqual(await say(caught(3000), caught(1000), none, free()), [2, 'cc-cast cc-wait', early(57), by(479), redo]);
   assert.deepEqual(await say(caught(1000), caught(1000), none, free()), [2, 'cc-cast cc-wait', early(19), by(479), redo]);
   assert.deepEqual(await say(caught(1000), none, none, free()), [2, 'cc-cast cc-wait', odds(19, 90), maybe, by(479), redo]);
-  assert.deepEqual(await say(none, caught(1000), none, free()), [2, 'cc-cast', '这次离线抓不到', maybe, '不用等：进一次游戏再退出，随机数换一组，结果可能不同']);
+  t.balls[312] = [0.3, 0.3, 0.3, 0.3];
+  assert.deepEqual(await say(none, caught(1000), none, free()), [2, 'cc-cast', '这次离线抓不到', maybe, '第 312 颗球抓到，提前进、重进都不变']);
   assert.deepEqual(await say(caught(3), none, none, free()), [2, 'cc-cast cc-now', '现在进，90% 能抓到', maybe, by(479)]);
   // Two free: a sooner catch under one of the weathers counts for the chance too
   assert.deepEqual(await say(caught(1000), caught(500), none, { at: {}, caught: [] }), [3, 'cc-cast cc-wait', odds(19, 90), maybe, by(479), redo]);
@@ -13476,8 +13477,8 @@ test("title: where a roaming legend still free may bring its weather, drawn only
 });
 test("title: the line tells of a legend's zone, Arceus's capture, a raid and a chapter's Mega Raid, whose stone it goes by, each up to when the game shuts it; what the game does not play while away, or has no more to give, has none", async () => {
   const left = Math.floor(Date.now() / MIN) * MIN - 3 * MIN, m = left / MIN, long = left - 10 * HOUR, t = titleGame({ [left]: { end: 'caught', steps: 1000 }, [left + 1]: { end: 'caught', steps: 3 }, [left + 2]: { end: null, steps: 25715 }, [left + 3]: { end: 'shut', steps: 1000 }, [left + 4]: { end: 'shut', steps: 0 }, [long]: { end: 'caught', steps: 25000 } });
-  const { g } = t, at = (adv) => Object.assign(g.adv, { zone: null, event: null, league: null, ...adv }), from = async (last) => { g.state.lastTick = last; const say = await t.shown(); return say && [t.head().replace('离线预测 · ', ''), ...say.slice(1).filter((s) => !/^(还有|嫌久)/.test(s))]; };
-  const again = '不用等：进一次游戏再退出，随机数换一组，结果可能不同';
+  const { g } = t, at = (adv) => Object.assign(g.adv, { zone: null, event: null, league: null, ...adv }), from = async (last) => { g.state.lastTick = last; const say = await t.shown(); return say && [t.head().replace('离线预测 · ', ''), ...say.slice(1).filter((s) => !/^(还有|第 28 颗|打赢第 28 场)/.test(s))]; };
+  const again = '不用等，随时可以进';
   at({ zone: { id: 145, foe: 145 } });
   assert.deepEqual(await from(left), ['145', `${m + 19} 后进，一定抓到`, `${m + 479} 后不保证`]);
   assert.deepEqual(await from(left + 3), ['145', `${m + 18} 关门前抓不到`, again]);
@@ -13524,7 +13525,7 @@ test("title: the line tells of a legend's zone, Arceus's capture, a raid and a c
   assert.deepEqual(await from(left + 1), ['71301', '现在进，一定拿到石头', `${m + 479} 后不保证`]);
   assert.deepEqual(await from(left + 3), ['71301', `${m + 18} 关门前拿不到石头`, again]);
   g.state.mega = { g: { gyaradosite: [1, 0] }, s: {} };
-  assert.deepEqual(await from(left + 2), ['71301', '这次离线拿不到石头', again]);
+  assert.deepEqual(await from(left + 2), ['71301', '这次离线拿不到石头', '第几场拿到石头是定好的，提前进、重进都不变']);
   g.state.mega.s.gyaradosite = [1, 0];
   assert.equal(await from(left), null);
   // A zone caught or still at its riddle, an event that is no raid of the day, a league, a chapter, a raid caught
@@ -13538,7 +13539,7 @@ test("title: the line tells of a legend's zone, Arceus's capture, a raid and a c
 });
 test("title: a Legendary Mega Raid is played up to the end of its day whenever one comes in, so a catch before that stays sure once the day is over; one of a week gone by, or in a week known to be another boss's, is shut", async () => {
   const left = Math.floor(Date.now() / MIN) * MIN - 3 * MIN, m = left / MIN, t = titleGame({ [left]: { end: 'caught', steps: 1000 }, [left + 1]: { end: 'caught', steps: 3 }, [left + 2]: { end: 'shut', steps: 1000 }, [left + 3]: { end: 'shut', steps: 60 } });
-  const { g } = t, from = async (last) => { g.state.lastTick = last; const say = await t.shown(); return [t.head().replace('离线预测 · ', ''), ...say.slice(1).filter((s) => !/^(还有|嫌久)/.test(s))]; };
+  const { g } = t, from = async (last) => { g.state.lastTick = last; const say = await t.shown(); return [t.head().replace('离线预测 · ', ''), ...say.slice(1).filter((s) => !/^(还有|第 28 颗)/.test(s))]; };
   // Its day over a minute after it was left, so that the game names no boss of the week any more
   let boss = null, turn = Infinity;
   g.ns.LegendZones.get = (id) => ({ id, mega: true });
@@ -13548,8 +13549,7 @@ test("title: a Legendary Mega Raid is played up to the end of its day whenever o
     g.adv.zone = zone;
     assert.deepEqual(await from(left), [name, `${m + 19} 后进，一定抓到`, `${m + 479} 后不保证`]);
     assert.deepEqual(await from(left + 1), [name, '现在进，一定抓到', `${m + 479} 后不保证`]);
-    // Come in for new dice while its day lasts; with the day over there is nothing left to roll for
-    assert.deepEqual(await from(left + 2), [name, `${m + 18} 关门前抓不到`, '不用等：进一次游戏再退出，随机数换一组，结果可能不同']);
+    assert.deepEqual(await from(left + 2), [name, `${m + 18} 关门前抓不到`, '不用等，随时可以进']);
     assert.deepEqual(await from(left + 3), [name, `${m + 1} 关门前抓不到`, '不用等，随时可以进']);
   }
   // Nothing is played for one that is shut
@@ -13598,35 +13598,37 @@ const castRowOf = (g, f, r) => {
   const h = g.run(`castRowHTML(${JSON.stringify(f)}, ${JSON.stringify(r)})`), b = h.match(/data-cast-see( disabled)?>(.*?)</);
   return h && [b && (b[1] ? `(${b[2]})` : b[2]), ...h.match(/<span>.*?<\/span>(?=<)/g).map((x) => x.replace(/<[^>]*>/g, ''))];
 };
-test("battles: a ✦'s card says how likely 8 hours away bring the catch with each of its teams and, where the game is at it, has the button that reloads the page for the hour, or what would leave it untold, looked at once for a team; elsewhere the chance alone, on one line; with the title screen up, what stands there", async () => {
+test("battles: a ✦'s card says which Ball catches it and about how long each of its teams takes to that one and, where the game is at it, has the button that reloads the page for the hour, or what would leave it untold, looked at once for a team; elsewhere the Ball alone, on one line; with the title screen up, what stands there", async () => {
   const left = Math.floor(Date.now() / MIN) * MIN - 3 * MIN, ends = { 0: { end: null }, [left]: { end: 'caught', steps: 3 } }, t = titleGame(ends);
   const { g } = t, see = '刷新看时间', how = '刷新后，标题画面写着几点进去一定抓到';
-  g.ns.CONFIG.ELITE = { CHROMA: { CATCH: 0.01 } };
+  // A draw holds under the fourth root of the chance, all four of them: 0.316 of 0.01, 0.4 from 0.0256 on
+  const holds = [0.3, 0.3, 0.3, 0.3], some = [0.4, 0.4, 0.4, 0.4];
+  g.state.bossN = 7;
+  Object.assign(t.balls, { 9: [0.3, 0.3, 0.3, 0.5], 10: some, 37: holds, 40: holds });
   const at = { kind: 'elite', tier: 6, id: 145, foe: 145 };
   const row = (r = null, f = at) => castRowOf(g, f, r);
   const team = (uids, wins, all) => ({ uids, wins, n: 60, all });
-  // 25,714 steps in 8 hours, a fight taking its own and one more, a hundredth of the wins a catch: 1 - 0.99 ** 302.5
-  const sure = { now: team(['a', 'b'], 60, 84), best: team(['a', 'b'], 60, 84) }, odds = '离线 8 小时抓到的机会：95%';
-  assert.deepEqual(row(), [see, how]);
+  // The 30th from here, a win each: 30 fights of 84 steps and one more, 1.12 s a step
+  const sure = { now: team(['a', 'b'], 60, 84), best: team(['a', 'b'], 60, 84) }, ball = '第 30 颗球抓到', odds = `${ball} · 约 48 分`;
+  assert.deepEqual(row(), [see, ball, how]);
   assert.deepEqual(row(sure), [see, odds, how]);
-  assert.deepEqual(row({ now: team(['a', 'b'], 0, 60), best: team(['a', 'c'], 30, 99) }), [see, '离线 8 小时抓到的机会：当前 0% · 最佳 73%', how]);
+  assert.deepEqual(row({ now: team(['a', 'b'], 0, 60), best: team(['a', 'c'], 30, 99) }), [see, `${ball} · 当前 打不赢 · 最佳 约 112 分`, how]);
+  assert.deepEqual(row({ now: team(['a', 'b'], 0, 60), best: team(['a', 'c'], 0, 99) }), [see, `${ball} · 打不赢`, how]);
   assert.deepEqual(t.asked.map((x) => [x.dice, x.every, x.steps]), [[0, 1120, 400]]);
   // The Legendary Mega Raid's capture, and none at an Elite tier
   const cap = { kind: 'mraid', tier: 7, id: 10079, foe: 384 };
   g.adv.zone = { id: 10079, foe: 384, mcap: true };
-  assert.deepEqual(row(null, cap), [see, how]);
-  // Its week over in 2 hours: 1 - 0.99 ** 75.6. The next one, which opens then, has all 8; and none once it is made
-  const shut = Math.floor(Date.now() / MIN) + 120;
+  assert.deepEqual(row(null, cap), [see, ball, how]);
+  // Its week over in half an hour: not by then. The next one opens then; and none once it is made
+  const shut = Math.floor(Date.now() / MIN) + 30;
   g.ns.MegaRaid.weekEnds = () => shut * MIN;
-  assert.deepEqual(row(sure, cap), [see, `离线到 ${shut} 关门抓到的机会：53%`, how]);
+  assert.deepEqual(row(sure, cap), [see, `${odds} · ${shut} 关门前抓不到`, how]);
   assert.deepEqual(row(sure, { ...cap, id: 10080, ahead: true }), [null, odds]);
-  // Each Ball there at its own chance, up once enough have missed: 75.6 from the 251st, and from the 1st as before
+  // Each Ball there at its own chance, up once enough have missed at that step: the third at 0.026 after 265 before it
   g.ns.CONFIG.MEGA_RAID = { PITY: { FROM: 250, STEP: 0.001 } };
   g.ns.LegendZones.get = (id) => ({ id, mega: id === 10079 });
-  let miss = 1;
-  for (let k = 0; k < 75.6; k++) miss *= (1 - (0.011 + k * 0.001)) ** Math.min(1, 75.6 - k);
-  const caps = (tries) => { g.state.elite = { 10079: { mc: { tries }, cx: { tries: 999 } } }; return row(sure, cap)[1].match(/(\d+)%/)[1]; };
-  assert.deepEqual([caps(0), caps(250)], ['53', String(Math.round(100 * (1 - miss)))]);
+  const caps = (tries) => { g.state.elite = { 10079: { mc: { tries }, cx: { tries: 999 } } }; return row(null, cap)[1]; };
+  assert.deepEqual([caps(0), caps(262), caps(263)], [ball, ball, '第 3 颗球抓到']);
   delete g.state.elite;
   g.ns.MegaRaid.capDone = () => true;
   assert.equal(row(sure, cap), '');
@@ -13640,63 +13642,72 @@ test("battles: a ✦'s card says how likely 8 hours away bring the catch with ea
   g.state.mons[0].rank = 5;
   ends[0] = { end: 'tie', tied: [644, 248, 145] };
   const tie = '算不准几点抓到：644、248、145速度一样，换掉一只才能算';
-  assert.deepEqual([row(), row(sure)], [[null, tie], [null, odds, tie]]);
+  assert.deepEqual([row(), row(sure)], [[null, ball, tie], [null, odds, tie]]);
   g.state.lastTick = left;
   await t.shown();
   assert.deepEqual(row(sure), [null, odds, '现在进，一定抓到', `${left / MIN + 479} 后不保证`]);
+  assert.deepEqual(row(), [null, '现在进，一定抓到', `${left / MIN + 479} 后不保证`]);
   // The port off: nothing of the hour
   g.run('btEngine = () => null');
   assert.deepEqual([row(), row(sure)], ['', [null, odds]]);
 });
-test("battles: the cards of a legend's zone, Arceus's capture and a raid have that row too, each by its own Ball, a raid's sure once enough are thrown; a chapter's Mega Raid and a run of the Battle Tower or the Candy Factory only where the game is at them, with the button and no odds", () => {
+test("battles: the cards of a legend's zone, Arceus's capture and a raid have that row too, each by its own Ball, a raid's sure once enough are thrown; a chapter's Mega Raid and a run of the Battle Tower or the Candy Factory only where the game is at them, with the button and no Ball", () => {
   const t = titleGame({ 0: { end: null } }), { g } = t;
-  Object.assign(g.ns.CONFIG, { CAPTURE_MAX: 0.6, LEGENDARY_CAPTURE_RATE: 3, RAID: { CATCH: 0.01, PITY: 150 }, WORLDBOSS: { CATCH: 0.02 } });
   const row = (f, r = null) => castRowOf(g, f, r);
   const at = (adv) => Object.assign(g.adv, { zone: null, event: null, tower: null, ...adv }), team = (wins) => ({ best: { uids: ['a', 'b'], wins, n: 60, all: 84 } });
-  const odds = (p) => `离线 8 小时抓到的机会：${p}%`, how = '刷新后，标题画面写着几点进去一定抓到';
+  // Each with a chance of its own: 0.01 of a raid holds a draw under 0.316, 0.0118 of a legend under 0.329, 0.02 of
+  // Arceus under 0.376. A win a fight unless told, 95.2 s each
+  const ball = (n, fights = n) => `第 ${n} 颗球抓到 · 约 ${Math.ceil(fights * 95.2 / 60)} 分`, how = '刷新后，标题画面写着几点进去一定抓到', put = (n, v) => { t.balls[n] = [v, v, v, v]; };
+  put(20, 0.37); put(40, 0.32); put(80, 0.31);
   let hours = 24;
-  const m = Math.floor(Date.now() / MIN), ends = () => (m + 60 * hours) * MIN, early = (p) => `离线到 ${m + 60 * hours} 关门抓到的机会：${p}%`;
+  const m = Math.floor(Date.now() / MIN), ends = () => (m + 60 * hours) * MIN, early = (n, fights) => `${ball(n, fights)} · ${m + 60 * hours} 关门前抓不到`;
   Object.assign(g.ns.Raids, { dateKey: () => 'd', nextDay: ends, teamKey: (reg) => `raid:${reg}` });
   g.ns.WorldBoss.state = () => ({ phase: 'capture', captureEnd: ends() });
-  // 302.5 fights in 8 hours: 1 - (252/255) ** 302.5, 1 - 0.98 ** 100.8; a raid's 100.8 thrown, 150 of them or 60 to go
   const zone = { kind: 'zone', id: 145, foe: 145 }, wbz = { kind: 'wbz', id: 493, foe: 493 }, raid = { kind: 'raid', reg: 'kalos', date: 'd', pity: 0 };
   at({});
   const roam = { kind: 'roam', id: 244, foe: 244 };
   assert.deepEqual([row(roam), row(roam, team(30))], ['', [null, '离线时碰不到，开着游戏才会遇到']]);
-  assert.deepEqual([row(zone), row(zone, team(60)), row(wbz, team(20)), row(raid, team(20)), row({ ...raid, pity: 90 }, team(20)), row(raid, team(0))],
-    ['', [null, odds(97)], [null, odds(87)], [null, odds(64)], [null, odds(99)], [null, odds(0)]]);
-  // Balls missed before raise the later ones at a legend's zone, by its own foe, over the 100.8 or the 5 thrown; not
-  // Arceus's, though the game counts those too
+  // A raid's own Ball is the 80th, but with 90 thrown there, or 149, the 60th or the next is sure
+  assert.deepEqual([row(zone), row(zone, team(60)), row(wbz, team(20)), row(raid, team(60)), row({ ...raid, pity: 90 }, team(20)), row({ ...raid, pity: 149 }, team(60)), row(raid, team(0))],
+    ['', [null, ball(40)], [null, ball(20, 60)], [null, ball(80)], [null, ball(60, 180)], [null, ball(1)], [null, '第 80 颗球抓到 · 打不赢']]);
+  // Those thrown at bosses since bring it nearer, whichever they were thrown at; past it, the next that holds
+  g.state.bossN = 30;
+  assert.deepEqual([zone, wbz, raid].map((f) => row(f, team(60))[1]), [ball(10), ball(10), ball(50)]);
+  delete g.state.bossN;
+  // Balls missed before raise the later ones at a legend's zone, by its own foe; not Arceus's, though the game counts
+  // those too. The 10th holds from 0.0256 on: after 254 of them, the 264th
   g.ns.CONFIG.LEGEND_PITY = { FROM: 250, STEP: 0.001 };
-  const missed = (n, f, wins) => { g.state.legTries = { [f.foe]: n }; return row(f, team(wins))[1]; };
-  assert.deepEqual([0, 200].map((n) => missed(n, zone, 20)), [odds(70), odds(92)]);
-  assert.deepEqual([0, 249, 250, 400].map((n) => missed(n, zone, 1)), [odds(6), odds(7), odds(7), odds(60)]);
-  assert.deepEqual([missed(400, { ...zone, id: 386, foe: 38601 }, 1), missed(400, wbz, 20)], [odds(60), odds(87)]);
+  put(10, 0.4);
+  const missed = (n, f) => { g.state.legTries = { [f.foe]: n }; return row(f, team(60))[1]; };
+  assert.deepEqual([0, 253, 254, 400].map((n) => missed(n, zone)), [ball(40), ball(20), ball(10), ball(10)]);
+  assert.deepEqual([missed(400, { ...zone, id: 386, foe: 38601 }), missed(400, wbz)], [ball(10), ball(20)]);
   delete g.state.legTries; delete g.ns.CONFIG.LEGEND_PITY;
-  // Shut in 2 hours, a legend's zone with no hours of its own never: 75.6 fights by then, Arceus's won one in three
-  hours = 2;
-  assert.deepEqual([row(zone, team(60)), row(wbz, team(20)), row(raid, team(60)), row({ ...raid, pity: 90 }, team(60))],
-    [[null, odds(97)], [null, early(40)], [null, early(53)], [null, early(99)]]);
+  // Shut in an hour, a legend's zone with no hours of its own never
+  hours = 1;
+  assert.deepEqual([row(zone, team(60)), row(wbz, team(60)), row(wbz, team(20)), row(raid, team(60)), row({ ...raid, pity: 120 }, team(60)), row(raid, team(0))],
+    [[null, ball(40)], [null, ball(20)], [null, early(20, 60)], [null, early(80)], [null, ball(30)], [null, '第 80 颗球抓到 · 打不赢']]);
   assert.equal(row({ ...raid, done: true }, team(60)), '');
-  // A zone with its hours: open for 2 more; then shut for 4, and open for 3 from there on, 113.4 fights
-  let clock = null, open = [-9, 120];
+  // A zone with its hours: open for one more; then shut for 4, and open for 1 or for 3 from there on
+  let clock = null, open = [-9, 60];
   Object.assign(g.ns.Game, { now: () => clock ?? Date.now(), setClock: (at) => { clock = at; } });
   Object.assign(g.ns.LegendZones, { get: (id) => ({ id, ...(id === 249 ? { when: 'day' } : {}) }), shut: () => { const at = g.ns.Game.now() / MIN - m; return at < open[0] || at >= open[1]; } });
   const lugia = { kind: 'zone', id: 249, foe: 249 };
-  assert.deepEqual(row(lugia, team(60)), [null, early(59)]);
+  assert.deepEqual(row(lugia, team(60)), [null, early(40)]);
+  open = [240, 300];
+  assert.deepEqual([row(lugia, team(60)), clock], [[null, `${ball(40)} · ${m + 300} 关门前抓不到`], null]);
   open = [240, 420];
-  assert.deepEqual([row(lugia, team(60)), clock], [[null, `离线到 ${m + 420} 关门抓到的机会：74%`], null]);
+  assert.deepEqual(row(lugia, team(60)), [null, ball(40)]);
   // At the zone, but not at its ✦ or an Elite tier; at the raid, today's of that region
   at({ zone: { id: 145, foe: 145 } });
-  assert.deepEqual([row(zone), row(wbz)], [['刷新看时间', how], '']);
+  assert.deepEqual([row(zone), row(wbz)], [['刷新看时间', '第 40 颗球抓到', how], '']);
   at({ zone: { id: 145, foe: 145, elite: 6, chroma: 1 } });
   assert.equal(row(zone), '');
   at({ event: { raid: true, reg: 'kalos', date: 'd', id: 666 } });
-  assert.deepEqual([row(raid), row({ ...raid, reg: 'johto' }), row({ ...raid, date: 'e' })], [['刷新看时间', how], '', '']);
+  assert.deepEqual([row(raid), row({ ...raid, reg: 'johto' }), row({ ...raid, date: 'e' })], [['刷新看时间', '第 80 颗球抓到', how], '', '']);
   // Looked at once, however long the game has been at it
   const looks = t.asked.length;
   g.adv.event.runMs = 5000;
-  assert.deepEqual([row(raid), t.asked.length], [['刷新看时间', how], looks]);
+  assert.deepEqual([row(raid), t.asked.length], [['刷新看时间', '第 80 颗球抓到', how], looks]);
   // A chapter's Mega Raid, while it has a stone to give
   const mch = { kind: 'mch', id: 9000001, foe: 71301, mch: 'gyaradosite' };
   assert.equal(row(mch, team(60)), '');

@@ -74,7 +74,7 @@ A few features are easy to miss:
 | **Find what to train** | Battles · Custom simulation | Finds the least training that wins the fight, or the one Pokémon whose training helps most; **Stock only** keeps to the gems and Pokéblocks you have |
 | **Move bans** | Battles · a fight worked out | Names the moves worth banning; **Apply bans** sets them, **Put back** undoes it |
 | **Raid reroll** | Battles · Events | Says which shiny raid a reroll of today's draw would give, before you use it |
-| **Offline forecast** | Battles and the title screen | Says when to press **Continue** for a sure catch; pressing it earlier loses it |
+| **Offline forecast** | Battles and the title screen | Says when to press **Continue** for a sure catch, and which Ball catches a boss |
 | **Trades** | The game's Trade screen | Says how and when each offer ends, and a shiny's chance before you post it |
 | **Rainbow Pokéblocks** | The game's Tastes window | Says which one draws the tastes the [PokeCatch Online guide](https://eeeeeeeedison.github.io/pokecatch-online-guide/) recommends |
 | **Rare Candies** | The game's Candy window, with Rare Candies on | Keeps them for the levels that take the most experience; drag the bar to set from which level |

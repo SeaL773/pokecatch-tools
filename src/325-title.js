@@ -5,21 +5,23 @@
   // the time away (Adventure.offline, OFFLINE_MAX_MS of it at most) on dice drawn from the moment it was left (the save's
   // lastTick). By then all of it is settled but how much is played, so it is played here first, in the battle port on a
   // copy of the save (away), and a line under Continue says from when on the catch or the stone is in it, and by when to
-  // enter, or when the run is over and on which floor. Entered before, the game goes on from there on dice of the moment,
-  // and leaving it once more draws anew. Past the longest time away only the last hours of it are played, so its first
-  // step moves on with the clock: the same fights, but each under the weather and the hour of another time. What comes of
-  // it is then sure only when neither turns before it, looked at anew every minute (CAST_LOOSE: for how long what is said
-  // holds). Nothing is sure before the game has set its clock by its server's (Clock.sure; kept: going on from where it
-  // was, with no answer) and, for one signed in, looked whether the save online is the newer one (Cloud.checking). A
-  // roaming legend still free may bring its weather by then, or not, by chance: it is played under each (castSkies), and
-  // sure is what comes of all of them, or else its chance is told (castWeigh). None of the game's own steps is played
-  // here, which would have it forget the time away (simHeld).
+  // enter, or when the run is over and on which floor. Entered before, the game goes on from there on dice of the moment.
+  // They settle how long the fights take and how far a run goes, which leaving once more draws anew, but not which win
+  // brings the catch or the stone: the save counts the Balls thrown at bosses and a raid's tries for its stone, and each
+  // is drawn by its number alone (bossBall; the stones, raidStones). So the line names that Ball. Past the longest time
+  // away only the last hours of it are played, so its first step moves on with the clock: the same fights, but each under
+  // the weather and the hour of another time. What comes of it is then sure only when neither turns before it, looked at
+  // anew every minute (CAST_LOOSE: for how long what is said holds). Nothing is sure before the game has set its clock by
+  // its server's (Clock.sure; kept: going on from where it was, with no answer) and, for one signed in, looked whether
+  // the save online is the newer one (Cloud.checking). A roaming legend still free may bring its weather by then, or not,
+  // by chance: it is played under each (castSkies), and sure is what comes of all of them, or else its chance is told
+  // (castWeigh). None of the game's own steps is played here, which would have it forget the time away (simHeld).
   // cast, while the title screen is up: what it was left at (castAt), what it was played for (key), the moment the game
   // counts from (last), the first step's and how long one takes (from, every), how far from was moved on past the longest
   // time away (late), until when it is to be entered (until), what came of it (out: castSkies, each with its end and the
   // steps to it, null meanwhile; was, a minute ago) and whether the tab was told of the catch (told).
   const CAST_LEAST = 15e3, CAST_SPARE = 2e3;   // a shorter time away is not played at all (Sa); what the start may take
-  const CAST_LONG = 6e5;   // a wait past which the line tells how to have it drawn anew
+  const CAST_LONG = 6e5;   // a wait for a run's end past which the line tells how to have it drawn anew
   const CAST_LOOSE = 12e4;
   const CAST_DRAWS = 400;   // how often the game is asked where the roaming legends go, for the chance of each weather
   let cast = null, castBeat = null;
@@ -30,9 +32,9 @@
   // legend or the boss (id, shiny, star: at its ✦); 'gem', a chapter's Mega Raid while it has a stone left to give; 'run',
   // of the Battle Tower or the Candy Factory (run); 'roam', a roaming legend on the way of the chapter it was left at,
   // which the time away never meets: the game has a wild one in its place then; 'fight', the same left in the middle of
-  // its fight, which the time away ends. ends: when the game shuts it to one coming in (castEnds); shut: it has by now.
-  // Read only: the Tower's module drops a run of a week gone by from the save when asked for it, which the game still
-  // tells of as it plays the time away
+  // its fight, which the time away ends. boss: a catch's fight as its card on Battles has it, for castBall. ends: when the
+  // game shuts it to one coming in (castEnds); shut: it has by now. Read only: the Tower's module drops a run of a week
+  // gone by from the save when asked for it, which the game still tells of as it plays the time away
   function castAt() {
     const { LegendZones: LZ, MegaRaid: MR, Raids: RD, Tower: TW } = NS, S = NS.Game.S, { zone: z, event: v, tower } = S.adv;
     const at = (x) => ({ kind: 'catch', id: null, shiny: false, star: false, run: null, ends: Infinity, shut: false, ...x });
@@ -41,7 +43,7 @@
       if (run === 'candy') return on ? at({ kind: 'run', run }) : null;
       return on?.week === TW.weekKey() ? at({ kind: 'run', run, ends: TW.weekEnds() }) : null;
     }
-    if (v) return v.raid && !v.fete && !S.raids?.done?.[`${v.reg}|${v.date}`] ? at({ id: RD.formOf(v.id, v.reg, v.date), shiny: true, ends: castEnds('raid', v.date) }) : null;
+    if (v) return v.raid && !v.fete && !S.raids?.done?.[`${v.reg}|${v.date}`] ? at({ id: RD.formOf(v.id, v.reg, v.date), shiny: true, boss: { kind: 'raid', pity: RD.pity(v.reg, v.date) || 0 }, ends: castEnds('raid', v.date) }) : null;
     if (!z) {
       const met = S.adv.battle?.roam, id = met || S.adv.nodes.find((n) => n.roamer && !S.roam?.caught?.includes(n.roamer))?.roamer;
       return id ? at({ kind: met ? 'fight' : 'roam', id, shut: true }) : null;
@@ -56,8 +58,9 @@
     if (z.elite && !star && !z.mcap) return null;
     // A Legendary Mega Raid is played up to the end of its day whenever one comes in (since v0.6.311), which the port looks
     // at; shut once another week is on, or when the week's boss is known to be another
-    if (zone.mega) return at({ id, shiny: star, star, shut: MR.weekKey() !== MR.weekKey(S.lastTick) || (!!MR.week() && !MR.isBoss(z.id)) });
-    return at({ id, shiny: star, star, ends: castEnds(z.elite ? 'elite' : zone.wb ? 'wbz' : 'zone', null, z.id, id) });
+    const boss = star || zone.mega ? { kind: zone.mega ? 'mraid' : 'elite', id: z.id, tier: star ? BT_CHROMA : BT_MCAP } : { kind: zone.wb ? 'wbz' : 'zone', foe: id };
+    if (zone.mega) return at({ id, shiny: star, star, boss, shut: MR.weekKey() !== MR.weekKey(S.lastTick) || (!!MR.week() && !MR.isBoss(z.id)) });
+    return at({ id, shiny: star, star, boss, ends: castEnds(z.elite ? 'elite' : zone.wb ? 'wbz' : 'zone', null, z.id, id) });
   }
   // When the game shuts a fight by itself, by the kind its card has (Infinity: never): a raid with its day, one of a day
   // gone by staying as it is; a Legendary Mega Raid with its own day; Arceus, its Elite tiers and its shiny too (since
@@ -167,25 +170,21 @@
     // stands on a line of its own, with why: the game shuts it then, or that is the longest time away. Past that, it is
     // good for the moment only, whenever the game shuts it
     const end = c.from + o.steps * c.every, at = castReady(c, o, since), left = c.late ? 0 : at - now, hours = NS.CONFIG.OFFLINE_MAX_MS / 36e5;
-    const togo = (kind) => t.castLeft(t.castSpan(Math.ceil(left / 1000)), kind), redo = left > CAST_LONG ? [t.castRedo(c.kind)] : [];
+    const togo = t.castLeft(t.castSpan(Math.ceil(left / 1000)));
     if (o.end === 'caught' && at < until) {
       const by = c.late || until === Infinity ? t.castSoon : (until === c.ends ? t.castCloses : t.castBy)(clock(until));
       if (left <= 0) return ['now', t.castNow(c.kind, p), ...also, by];
-      // With a chance to be had sooner, entering before does not lose it all
-      const early = soon ? [togo('run'), soon.at > now ? t.castFrom(whole(soon.at), c.kind, soon.p) : t.castNow(c.kind, soon.p)] : [togo(c.kind)];
-      return ['wait', t.castFrom(whole(at), c.kind, p), ...early, ...also, by, ...redo];
+      const early = soon ? [soon.at > now ? t.castFrom(whole(soon.at), c.kind, soon.p) : t.castNow(c.kind, soon.p)] : [];
+      return ['wait', t.castFrom(whole(at), c.kind, p), togo, ...early, ...also, by, t.castSet(c.kind, o.won)];
     }
-    if (o.end === 'over') return at >= until ? null : left > 0 ? ['wait', t.castEnds(whole(at), o.floor), togo(c.kind), ...also, ...redo] : ['', t.castEnded(o.floor), ...also, t.castGo];
+    if (o.end === 'over') return at >= until ? null : left > 0 ? ['wait', t.castEnds(whole(at), o.floor), togo, ...also, ...(left > CAST_LONG ? [t.castRedo] : [])] : ['', t.castEnded(o.floor), ...also, t.castGo];
     const why = castWhy(o, c.kind);
     if (why) return [...(end - c.from < 6e5 ? ['', t.castNo(c.kind), why] : ['', t.castTill(clock(end), c.kind), t.castThen(why)]), ...also];
     if (o.end === 'shut' && !o.steps) return ['', t.castOver(c.kind), t.castGo];
-    // New dice may bring what these do not, while it is still open to come in and leave again
-    if (o.end === 'shut' || c.ends < end) {
-      const by = Math.min(end, c.ends);
-      return ['', t.castShut(clock(by), c.kind), now < by ? t.castAgain : t.castGo];
-    }
+    if (o.end === 'shut' || c.ends < end) return ['', t.castShut(clock(Math.min(end, c.ends)), c.kind), t.castGo];
     if (o.end === 'turn') return ['', t.castLate(hours), t.castGo];
-    return ['', c.run ? t.castOn(hours, o.floor) : t.castNone(c.kind), ...also, t.castAgain];
+    // New dice may bring a run what these do not
+    return c.run ? ['', t.castOn(hours, o.floor), ...also, t.castAgain] : ['', t.castNone(c.kind), ...also, t.castSet(c.kind, c.boss && castBall(c.boss))];
   }
   // What it was left at, as the line names and shows it: the run's pictures are those of its card on Battles
   const castName = (c) => (c.run ? (c.run === 'candy' ? T().btCandy : T().btTower) : rawName(c.id) + (c.star ? ' ✦' : ''));
@@ -217,9 +216,10 @@
   }
 
   // ---- On the fight's card (Battles), for it to be known of while playing ----
-  // The dice are set the moment the game is left, so while it runs only the chance of a catch can be told, for each of
-  // the card's teams. The hour takes a reload, which a button does where the game is at that fight. What would leave the
-  // hour untold is said here first, while the team can still be changed.
+  // Which Ball holds is known while the game runs too (castBall), and about how long each of the card's teams takes to
+  // it; the dice of the fights before it are set the moment the game is left. So the hour takes a reload, which a button
+  // does where the game is at that fight. What would leave the hour untold is said here first, while the team can still
+  // be changed.
   const CAST_PEEK = 400;   // the steps looked ahead for too many as fast as each other: a fight or two
   let castSeen = null;
   // What the time away brings at a card's fight, as castAt tells it: null where the game does not play it, or by more than
@@ -233,18 +233,16 @@
     if (f.kind === 'mch') return z.mch === f.mch && raidStones(z.mch).length > 0;
     return (z.foe ?? z.id) === f.foe && (btElite(f) ? !!z[f.tier === BT_CHROMA ? 'chroma' : 'mcap'] : !z.elite && !z.mch);
   }
-  // A time away of span with a team as worked out (x): each win throws a Ball, a step goes to the next fight, and a raid's
-  // Ball is sure once PITY have been thrown. At a legend's zone and a Legendary Mega Raid each Ball has its own chance,
-  // by those thrown before it
-  function castOdds(f, x, span) {
-    const C = NS.CONFIG, wins = span / castEvery() / (x.all + 1) * x.wins / x.n;
-    const n = f.kind === 'zone' ? legTries(f.foe) : 0;
-    const ball = f.kind === 'zone' ? (k) => legendBall(n + k) : f.kind === 'raid' ? () => C.RAID.CATCH : f.kind === 'wbz' ? () => C.WORLDBOSS.CATCH : cxRate(f.id, f.tier === BT_CHROMA);
-    let miss = 1;
-    for (let k = 0; k < wins; k++) miss *= (1 - ball(k)) ** Math.min(1, wins - k);
-    const p = f.kind === 'raid' && wins >= C.RAID.PITY - f.pity ? 100 : 100 * (1 - miss);
-    return `<i>${p > 0 && p < 0.5 ? '&lt;1' : Math.min(99, Math.round(p))}%</i>`;
+  // Which of the Balls thrown at a card's boss from now on holds (bossBall), each at the game's chance for it: at a
+  // legend's zone and a Legendary Mega Raid by those thrown there before it; a raid's is sure once PITY have been thrown
+  function castBall(f) {
+    const C = NS.CONFIG, n = f.kind === 'zone' ? legTries(f.foe) : 0;
+    if (f.kind === 'raid') return bossBall(() => C.RAID.CATCH, C.RAID.PITY - f.pity);
+    return bossBall(f.kind === 'zone' ? (k) => legendBall(n + k) : f.kind === 'wbz' ? () => C.WORLDBOSS.CATCH : cxRate(f.id, f.tier === BT_CHROMA));
   }
+  // How long a team as worked out (x) takes to that Ball on average, Infinity when it never wins: each win throws one, and
+  // a step goes to the next fight
+  const castTakes = (x, ball) => (x.wins ? ball * x.n / x.wins * (x.all + 1) * castEvery() : Infinity);
   // From when to when a card's fight can be left to the time away: now, or, shut now, as it next opens (btWhen), up to
   // when the game shuts it (castEnds). A zone with its hours or its moon sends you out as they turn, found by the game's
   // own check on its clock: an hour at a time, then to the minute, looked at once a minute. The next Legendary Mega Raid
@@ -286,19 +284,21 @@
     }
     return castWhy(castSeen.out, kind);
   }
-  // r: the fight worked out, if it is. Its odds are of the longest time away, or up to when the game shuts it where that
-  // is sooner. Where the game is not at it, or the port is off, there is no hour to tell: those odds alone, on one line.
-  // With the title screen up it says what stands there. A stone and a run have no odds to tell, so theirs is there only
-  // where the game is at them. A roaming legend's, once worked out, says that the time away never meets it
+  // r: the fight worked out, if it is. Then which Ball holds, about how long its teams take to it, and when the game shuts
+  // it should that be sooner. Where the game is not at it, or the port is off, there is no hour to tell: that alone, on
+  // one line. With the title screen up it says what stands there. A stone's and a run's is there only where the game is
+  // at them. A roaming legend's, once worked out, says that the time away never meets it
   function castRowHTML(f, r) {
-    const t = T(), kind = castKind(f), on = !!btEngine(), here = on && !!kind && castHere(f), best = kind === 'catch' && r?.best?.n ? r.best : null;
+    const t = T(), kind = castKind(f), on = !!btEngine(), here = on && !!kind && castHere(f), ball = kind === 'catch' && castBall(f), best = ball && r?.best?.n ? r.best : null;
     if (f.kind === 'roam') return r?.best?.n ? `<div class="cc-btcast cc-btone"><span>${t.castOver('roam')}</span></div>` : '';
     if (!here && !best) return '';
     const lines = [], why = here && !cast && kind !== 'run' ? castHalt(kind) : '';
     if (best) {
-      const most = NS.CONFIG.OFFLINE_MAX_MS, [from, end] = castStay(f, r), odds = (x) => castOdds(f, x, Math.min(most, end - from));
-      lines.push(t.castOdds(most / 36e5, best.wins && r.now?.n && r.now.uids.join() !== best.uids.join() ? `<span class="cc-nw">${t.btNow} ${odds(r.now)}</span> · <span class="cc-nw">${t.btBest} ${odds(best)}</span>` : odds(best), end - from < most && hourText(Date.now() + end - NS.Game.time())));
-    }
+      const [from, end] = castStay(f, r), off = end - NS.Game.time(), late = best.wins && castTakes(best, ball) > end - from;
+      const takes = (x, who = '') => `<span class="cc-nw">${who}${x.wins ? t.castAbout(`<i>${esc(ugHM(castTakes(x, ball)))}</i>`) : t.castNever}</span>`;
+      const teams = best.wins && r.now?.n && r.now.uids.join() !== best.uids.join() ? [takes(r.now, `${t.btNow} `), takes(best, `${t.btBest} `)] : [takes(best)];
+      lines.push([t.castBall(ball), ...teams, ...(late ? [t.castShut((off < 24 * HOUR ? hourText : weekdayAt)(Date.now() + off), kind)] : [])].join(' · '));
+    } else if (ball && !cast) lines.push(t.castBall(ball));
     if (!here) return `<div class="cc-btcast cc-btone"${on ? ` title="${esc(t.castHere)}"` : ''}><span>${lines[0]}</span>${helpBtn('cast')}</div>`;
     if (cast) lines.push(...(castSay(cast) || ['', t.castNo(kind)]).slice(1).map((s) => esc(s)));
     else lines.push(esc(why ? t.castHalt(why, kind) : t.castHow(kind)));

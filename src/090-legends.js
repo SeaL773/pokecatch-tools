@@ -187,13 +187,19 @@
     return (more = 0) => pityChance(rate, tries + more, up.FROM + 1, up.STEP);
   }
   const cxPct = (id, shiny = true) => +(100 * cxRate(id, shiny)()).toFixed(2);
-  // The Balls it takes on average
-  function cxBalls(id, shiny = true) {
-    const rate = cxRate(id, shiny);
-    if (rate(Infinity) === rate()) return 1 / rate();
-    let n = 0;
-    for (let k = 0, miss = 1; miss > 1e-6; k++) { n += miss; miss *= 1 - rate(k); }
-    return n;
+  // Which of the Balls thrown at a boss from now on holds (1: the next one). Since v0.6.40 the game draws each by how many
+  // the save has thrown at bosses so far (bossN), those at legend zones, ✦ steps, raids, Arceus and roaming legends all in
+  // one count, and no longer on the dice of the moment: coming in again draws none anew, but one thrown at another boss
+  // meanwhile takes its turn. rate: the chance of a Ball after so many more have missed; sure: the one that always holds,
+  // a raid's Master Ball. No capture berry counted, under which one may hold sooner. null: none of the next BOSS_BALLS
+  const BOSS_BALLS = 5000;
+  function bossBall(rate, sure = Infinity) {
+    const G = NS.Game, thrown = +G.S.bossN || 0;
+    for (let k = 1; k <= BOSS_BALLS; k++) {
+      const hold = rate(k - 1) ** 0.25;
+      if (k >= sure || [0, 1, 2, 3].every((i) => G.fixedRoll('bosscatch', thrown + k, i) < hold)) return k;
+    }
+    return null;
   }
   const cxQueued = (id) => queue.some((e) => e.cx && e.id === id);
   // Its shiny legend, and whether its Elite is open now, asked on a copy as the zone's state is (zoneRead)

@@ -1,8 +1,8 @@
   // ---- Training tried out, on a fight's card ----
   // A figure with its unit small beside it: the digits in the game's font, the words in the panel's
   const tryNum = (text) => esc(text).replace(/\d(?:[\d.,]*\d)?%?/g, (n) => `<i>${n}</i>`);
-  // The time a catch takes on average, one Ball a win, each at the game's chance for it; the wins an hour
-  const tryCatchMs = (f, r) => btRunSecs(tryPer(r)) * 1000 * cxBalls(f.id, f.tier === BT_CHROMA);
+  // The time to the catch on average, one Ball a win up to the one that holds (castBall); the wins an hour
+  const tryCatchMs = (f, r) => btRunSecs(tryPer(r)) * 1000 * castBall(f);
   const tryHourly = (r) => Math.round((36000 / btRunSecs(tryPer(r)))) / 10;
   // How far the runs got, to a tenth of a percent near the end, where little is left to tell by
   const tryFarPct = (r) => (r.far < 0.9 ? Math.round(100 * r.far) : Math.round(1000 * r.far) / 10);
@@ -31,7 +31,7 @@
     const figs = a && !a.wins && !b?.wins ? [win, [t.tryFar, (r) => `${tryFarPct(r)}%`, (r) => r.far, t.tryFarTip]] : [
       win,
       [t.tryTime, secs, (r) => -(r.wins ? r.steps : Infinity)],
-      ...(tryCatches(f) ? [[t.tryCatch, (r) => (r.wins ? ugHM(tryCatchMs(f, r)) : '—'), (r) => -tryPer(r), t.tryCatchTip(cxPct(f.id, f.tier === BT_CHROMA))]]
+      ...(tryCatches(f) ? [[t.tryCatch, (r) => (r.wins ? ugHM(tryCatchMs(f, r)) : '—'), (r) => -tryPer(r), t.tryCatchTip(castBall(f))]]
         : tryAgain(f) ? [[t.tryHour, (r) => t.tryWins(r.wins ? tryHourly(r) : 0), (r) => -tryPer(r)]] : []),
     ];
     // Of the team as it started, the runs won in place of what it had before

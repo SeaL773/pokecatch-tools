@@ -2,8 +2,8 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.21
-// @builds       6.16.21 4e68b45bee
+// @version      6.16.22
+// @builds       6.16.22 4e68b45bee
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,7 +60,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '4e68b45bee';
-  const VERSION = '6.16.21';
+  const VERSION = '6.16.22';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -701,7 +701,7 @@
       btSky: (a) => `按${a}计算`, btSkyFrom: (b, a) => `按${a}计算，从现在的章节进去会是${b}`, btSkyNow: (b, a) => `现在是${b}，胜率是按${a}算的，请重新计算`, btSkyThen: (b, a) => `开放时会是${b}，胜率是按${a}算的，请重新计算`,
       btNear: '差不多', btMainBack: '还原原来的队伍', btMainWas: '原来的队伍',
       tryOpen: '自定义模拟', tryTeam: '出战的队伍', tryAdd: '加一只', tryEdited: '已改',
-      tryWin: '胜率', tryTime: '赢一场', trySecs: (s) => `${s} 秒`, tryCatch: '平均抓到', tryCatchTip: (p) => `每赢一场 ${p}% 抓到，输的场次也算进时间`, tryFar: '平均打到', tryFarTo: (p) => `打到 ${p}%`, tryFarTip: '输的场次平均打到哪：首领的体力，前面还有对战的，打过的几场也算在内', tryHour: '每小时赢', tryWins: (n) => `${n} 场`, tryPerHour: (n) => `每小时 ${n} 场`, tryWas: (v) => `原 ${v}`,
+      tryWin: '胜率', tryTime: '赢一场', trySecs: (s) => `${s} 秒`, tryCatch: '平均抓到', tryCatchTip: (n) => `第 ${n} 颗球抓到，每赢一场扔一颗，输的场次也算进时间`, tryFar: '平均打到', tryFarTo: (p) => `打到 ${p}%`, tryFarTip: '输的场次平均打到哪：首领的体力，前面还有对战的，打过的几场也算在内', tryHour: '每小时赢', tryWins: (n) => `${n} 场`, tryPerHour: (n) => `每小时 ${n} 场`, tryWas: (v) => `原 ${v}`,
       tryRank: '等阶', tryLike: '喜欢', tryHate: '讨厌', tryUp: (s, p) => `${s}\u00a0+${p}%`, tryDn: (s, p) => `${s}\u00a0−${p}%`,
       trySwap: '换人', tryDrop: '移出', tryUndo: '还原', tryReset: '全部还原', tryClear: '清空', tryBack: '返回', trySearch: '搜索名称或编号', tryNew: '盒子里没有', tryNear: '差不多', tryWait: '正在找这一场最强的', tryNoHit: '没有能在这一场加进来的',
       tryFav: '收藏', tryNeu: '没有的', tryType: '属性', tryTypes: '所有属性', trySort: '排序', trySorts: { here: '本场最强', rank: '等阶', stats: '能力', level: '等级', dex: '图鉴编号', recent: '最近' }, tryCount: (n) => `${n} 只`,
@@ -753,16 +753,17 @@
       mktAhead: '今后 24 小时的市场', mktMoods: ['市场冷清', '市场平稳', '市场活跃', '市场火爆'],
       mktTip: (from, to, mood, offers, speed) => `${from}–${to} ${mood}\n适合你的异色交换 ×${offers}，训练家来看你挂的异色 ×${speed}`,
       castRun: (k) => ({ gem: '正在算什么时候能拿到石头…', run: '正在算这一局打到第几层…' }[k] || '正在算什么时候能抓到…'),
-      castFrom: (at, k, p) => `${at} 后进，${p ? `${p}% 能` : '一定'}${k === 'gem' ? '拿到石头' : '抓到'}`, castBy: (at) => `${at} 后不保证`, castCloses: (at) => `${at} 关门，之后抓不到`, castSoon: '再等就不一定了', castLate: (h) => `离开超过 ${h} 小时，算不准`, castLeft: (s, k) => `还有 ${s}${k === 'run' ? '' : '，提前进就作废'}`,
+      castFrom: (at, k, p) => `${at} 后进，${p ? `${p}% 能` : '一定'}${k === 'gem' ? '拿到石头' : '抓到'}`, castBy: (at) => `${at} 后不保证`, castCloses: (at) => `${at} 关门，之后抓不到`, castSoon: '再等就不一定了', castLate: (h) => `离开超过 ${h} 小时，算不准`, castLeft: (s) => `还有 ${s}`,
       castNow: (k, p) => `现在进，${p ? `${p}% 能` : '一定'}${k === 'gem' ? '拿到石头' : '抓到'}`,
       castEnds: (at, n) => `${at} 打完，到第 ${n} 层`, castEnded: (n) => `已经打完，到第 ${n} 层`, castOn: (h, n) => `离线 ${h} 小时还打不完，到第 ${n} 层`,
       castSpan: (s) => (s >= 3600 ? `${Math.floor(s / 3600)} 小时 ${Math.floor(s % 3600 / 60)} 分` : s >= 60 ? `${Math.floor(s / 60)} 分 ${s % 60} 秒` : `${s} 秒`),
       castNone: (k) => (k === 'gem' ? '这次离线拿不到石头' : '这次离线抓不到'), castGo: '不用等，随时可以进', castAgain: '不用等：进一次游戏再退出，随机数换一组，结果可能不同',
-      castRedo: (k) => `嫌久就进一次游戏再退出：随机数换一组，${k === 'run' ? '时间和层数都重新算' : '时间重新算，可能更早，也可能更晚'}`, castRoam: '游荡神兽可能来改变天气', castShut: (at, k) => `${at} 关门前${k === 'gem' ? '拿不到石头' : '抓不到'}`,
+      castSet: (k, n) => `${k === 'gem' ? (n ? `打赢第 ${n} 场拿到石头` : '第几场拿到石头是定好的') : `第 ${n} 颗球抓到`}，提前进、重进都不变`,
+      castRedo: '嫌久就进一次游戏再退出：随机数换一组，时间和层数都重新算', castRoam: '游荡神兽可能来改变天气', castShut: (at, k) => `${at} 关门前${k === 'gem' ? '拿不到石头' : '抓不到'}`,
       castOver: (k) => ({ gem: '已经关门，拿不到石头了', roam: '离线时碰不到，开着游戏才会遇到', fight: '正在打的这场会打完，之后离线碰不到' }[k] || '已经关门，抓不到了'),
       castNo: (k) => ({ gem: '算不准什么时候拿到石头', run: '算不准打到第几层' }[k] || '算不准什么时候抓到'), castTill: (at, k) => `${at} 前${{ gem: '拿不到石头', run: '打不完' }[k] || '抓不到'}`, castThen: (why) => `之后算不准：${why}`,
       castTie: (names, swap) => `${names.join('、')}速度一样，${swap ? '换掉一只才能算' : '谁先动是随机的'}`,
-      castName: '离线预测', castOdds: (h, odds, shut) => `${shut ? `离线到 ${shut} 关门` : `离线 ${h} 小时`}抓到的机会：${odds}`, castSee: (k) => (k === 'run' ? '刷新看结果' : '刷新看时间'), castHere: '你现在不在这一场，进去后才能看时间',
+      castName: '离线预测', castBall: (n) => `第 ${n} 颗球抓到`, castAbout: (time) => `约 ${time}`, castNever: '打不赢', castSee: (k) => (k === 'run' ? '刷新看结果' : '刷新看时间'), castHere: '你现在不在这一场，进去后才能看时间',
       castHow: (k) => ({ gem: '刷新后，标题画面写着几点进去一定拿到石头', run: '刷新后，标题画面写着这一局几点打完、到第几层' }[k] || '刷新后，标题画面写着几点进去一定抓到'), castHalt: (why, k) => `算不准几点${k === 'gem' ? '拿到石头' : '抓到'}：${why}`,
       btCandySub: (type, best) => `今日 ${type}${best ? ` · 记录第 ${best} 层` : ''}`,
       btNoDay: '打开游戏的「活动」页后加载', btRunning: '糖果工厂这一局结束后再计算和应用',
@@ -785,7 +786,7 @@
       btWbNoLeft: '今天的攻击已用完', btWbDmg: (n) => `伤害 ${n}`, btWbTip: (lo, hi, s) => `实际在 ${lo} 到 ${hi} 之间（游戏随机 ±10%）；这支队伍撑 ${s} 秒`,
       btWbGame: '游戏自选', btWbNext: (k) => `第 ${k} 次`, btWbTotal: (k, total) => `今天 ${k} 次合计伤害 ${total}`, btWbGameTotal: (n) => `全按游戏自选是 ${n}`,
       help: {
-        cast: '关掉页面后，游戏会在你回来时补打离开的时间，最多 8 小时，每一场的骰子在你离开那一刻就定好。所以要在那一场里离开，标题画面的「继续」下面才写着几点后进去一定抓到（或拿到石头）、最晚几点，塔和工厂写着这一局几点打完、到第几层；提前进，后面就换成新的骰子。嫌等太久也可以这样换：进一次游戏再退出，时间重新算，可能更早，也可能更晚。\n还没抓到的游荡神兽可能来改变那里的天气，来不来进游戏时才定。所以每种天气都算一遍：都能抓到才写「一定」，否则写机会是多少。\n不在那一场里时，只写抓到的机会；进去后，这里才有「刷新看时间」。',
+        cast: '关掉页面后，游戏会在你回来时补打离开的时间，最多 8 小时。在那一场里离开，标题画面的「继续」下面就写着几点后进去一定抓到（或拿到石头）、最晚几点；塔和工厂写着这一局几点打完、到第几层。\n第几颗球抓到是定好的：每打赢一场首领扔一颗，提前进、重进、换队伍都不会改，打得快只是早点扔到。所有首领（传说、✦、团体战、阿尔宙斯）合在一起数，中间去打别的首领会用掉几颗，要重新看。捕获果子生效时可能更早抓到。章节超级团体战的石头也是定好的，看打赢第几场。塔和工厂不一样：进一次游戏再退出，时间和层数都重新算。\n还没抓到的游荡神兽可能来改变那里的天气，来不来进游戏时才定。所以每种天气都算一遍：都能抓到才写「一定」，否则写机会是多少。\n不在那一场里时，只写第几颗球、大约要多久；进去后，这里才有「刷新看时间」。',
         try: '自己配一支队打这一场：换人、改等阶和口味，看胜率和时间变多少。全在存档副本上算，存档不会改；升阶按练回 Lv.100 算，口味按喂满算。每只下面写着它的伤害占全队多少、攻击命中多少。\n「找最值得练的」：胜率不到 80% 时，从整个 PC 里找练得最少、又能到 80% 的队伍：先把全部宝可梦当成练满（等阶、等级、推荐口味），找出最强的一队，再换上练好的、少升几阶、少喂口味，只要胜率还保得住。到了 80%，就找单独练哪一只提升最大：同样从整个 PC 里挑，练满后换进队里试，写明换下谁，只列提升明显的。需要的宝石和方块都写在下面，低一级的宝石能合成多少也写上。\n「只用手上的材料」：只找现有的宝石和方块够用的练法，能合成的宝石也算。\n不想练哪只，就点它右边的 ×：它照现在的样子算，重新找别的，每一场都这样。名字列在按钮下面，点一下就算回来。',
         route: '每格是一步，下面是步数。金框是目标，绿线是重玩点，星星是野生异色那一场，白框是当前这一步。',
         mons: '点一下设为目标，再点取消；绿点是还没抓到，变淡是已经有了。自动按目标重玩时，走过最后一个目标就重玩本章。',
@@ -1111,7 +1112,7 @@
       btSky: (a) => `Worked out for ${a}`, btSkyFrom: (b, a) => `Worked out for ${a}; going in from here: ${b}`, btSkyNow: (b, a) => `Now ${b}; worked out for ${a}. Work it out again`, btSkyThen: (b, a) => `When it opens: ${b}; worked out for ${a}. Work it out again`,
       btNear: 'About the same', btMainBack: 'Put team back', btMainWas: 'My team before',
       tryOpen: 'Custom simulation', tryTeam: 'The team', tryAdd: 'Add a Pokémon', tryEdited: 'changed',
-      tryWin: 'Chance', tryTime: 'Per win', trySecs: (s) => `${s} s`, tryCatch: 'To a catch', tryCatchTip: (p) => `${p}% to catch per win; the fights lost count in the time too`, tryFar: 'Gets to', tryFarTo: (p) => `gets to ${p}%`, tryFarTip: 'How far the lost runs got: the boss’s HP, and the battles before it where there are any', tryHour: 'An hour', tryWins: (n) => `${n} wins`, tryPerHour: (n) => `${n} an hour`, tryWas: (v) => `was ${v}`,
+      tryWin: 'Chance', tryTime: 'Per win', trySecs: (s) => `${s} s`, tryCatch: 'To a catch', tryCatchTip: (n) => `Ball ${n} catches it, one thrown per win; the fights lost count in the time too`, tryFar: 'Gets to', tryFarTo: (p) => `gets to ${p}%`, tryFarTip: 'How far the lost runs got: the boss’s HP, and the battles before it where there are any', tryHour: 'An hour', tryWins: (n) => `${n} wins`, tryPerHour: (n) => `${n} an hour`, tryWas: (v) => `was ${v}`,
       tryRank: 'Rank', tryLike: 'Likes', tryHate: 'Dislikes', tryUp: (s, p) => `${s}\u00a0+${p}%`, tryDn: (s, p) => `${s}\u00a0−${p}%`,
       trySwap: 'Swap', tryDrop: 'Take out', tryUndo: 'Undo', tryReset: 'Undo all', tryClear: 'Clear', tryBack: 'Back', trySearch: 'Name or number', tryNew: 'not in your box', tryNear: '≈ same', tryWait: 'Finding the strongest here', tryNoHit: 'None that can join this fight',
       tryFav: 'Favorites', tryNeu: 'Missing', tryType: 'Type', tryTypes: 'All types', trySort: 'Sort', trySorts: { here: 'Best', rank: 'Rank', stats: 'Stats', level: 'Level', dex: 'Number', recent: 'Latest' }, tryCount: (n) => `${n} in all`,
@@ -1163,16 +1164,17 @@
       mktAhead: 'The market over the next 24 hours', mktMoods: ['Quiet market', 'Steady market', 'Busy market', 'Market rush'],
       mktTip: (from, to, mood, offers, speed) => `${from}–${to} ${mood}\nShiny trades that suit you ×${offers}, trainers looking at your shiny offers ×${speed}`,
       castRun: (k) => ({ gem: 'Working out when the stone drops…', run: 'Working out how far this run goes…' }[k] || 'Working out when it is caught…'),
-      castFrom: (at, k, p) => `Enter after ${at}: ${p ? `${p}% chance of a` : 'a sure'} ${k === 'gem' ? 'stone' : 'catch'}`, castBy: (at) => `No longer sure after ${at}`, castCloses: (at) => `Closes at ${at}: no catch after that`, castSoon: 'Waiting longer may lose it', castLate: (h) => `Away over ${h} hours: no telling`, castLeft: (s, k) => `${s} to go${k === 'run' ? '' : '; entering earlier loses it'}`,
+      castFrom: (at, k, p) => `Enter after ${at}: ${p ? `${p}% chance of a` : 'a sure'} ${k === 'gem' ? 'stone' : 'catch'}`, castBy: (at) => `No longer sure after ${at}`, castCloses: (at) => `Closes at ${at}: no catch after that`, castSoon: 'Waiting longer may lose it', castLate: (h) => `Away over ${h} hours: no telling`, castLeft: (s) => `${s} to go`,
       castNow: (k, p) => `Enter now: ${p ? `${p}% chance of a` : 'a sure'} ${k === 'gem' ? 'stone' : 'catch'}`,
       castEnds: (at, n) => `Over at ${at}, on floor ${n}`, castEnded: (n) => `Over by now, on floor ${n}`, castOn: (h, n) => `Not over within ${h} hours: floor ${n} by then`,
       castSpan: (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`),
       castNone: (k) => `No ${k === 'gem' ? 'stone' : 'catch'} this time away`, castGo: 'No need to wait', castAgain: 'No need to wait: enter once and leave again for new dice, which may end otherwise',
-      castRedo: (k) => `Too long? Enter once and leave again: new dice, so ${k === 'run' ? 'another hour and floor' : 'another hour, sooner or later'}`, castRoam: 'A roaming legendary may change the weather', castShut: (at, k) => `No ${k === 'gem' ? 'stone' : 'catch'} before it closes at ${at}`,
+      castSet: (k, n) => `${k === 'gem' ? (n ? `Win ${n} drops the stone` : 'Which win drops the stone is set') : `Ball ${n} catches it`}; entering early or again changes nothing`,
+      castRedo: 'Too long? Enter once and leave again: new dice, so another hour and floor', castRoam: 'A roaming legendary may change the weather', castShut: (at, k) => `No ${k === 'gem' ? 'stone' : 'catch'} before it closes at ${at}`,
       castOver: (k) => ({ gem: 'Closed: no stone', roam: 'Never met while the game is shut', fight: 'This fight is played to its end; no other is met while the game is shut' }[k] || 'Closed: no catch'),
       castNo: (k) => ({ gem: 'No telling when the stone drops', run: 'No telling how far this run goes' }[k] || 'No telling when it is caught'), castTill: (at, k) => `${{ gem: 'No stone', run: 'Not over' }[k] || 'No catch'} before ${at}`, castThen: (why) => `Past that there is no telling: ${why}`,
       castTie: (names, swap) => `${names.join(', ')} are equally fast: ${swap ? 'swap one out' : 'who goes first is random'}`,
-      castName: 'Offline forecast', castOdds: (h, odds, shut) => `Offline catch${shut ? `, shuts ${shut}` : ` within ${h} h`}: ${odds}`, castSee: (k) => (k === 'run' ? 'See how far' : 'See when'), castHere: 'You are not in this fight now; go in to see when',
+      castName: 'Offline forecast', castBall: (n) => `Ball ${n} catches it`, castAbout: (time) => `about ${time}`, castNever: 'never wins', castSee: (k) => (k === 'run' ? 'See how far' : 'See when'), castHere: 'You are not in this fight now; go in to see when',
       castHow: (k) => (k === 'run' ? 'Reloads: the title screen says when this run ends, and on which floor' : 'Reloads: the title screen says when to enter'), castHalt: (why, k) => `No telling when ${k === 'gem' ? 'the stone drops' : 'it is caught'}: ${why}`,
       btCandySub: (type, best) => `Today ${type}${best ? ` · record: floor ${best}` : ''}`,
       btNoDay: 'Open the game’s Event page to load it', btRunning: 'Calc and Apply once this Candy Factory run ends',
@@ -1195,7 +1197,7 @@
       btWbNoLeft: 'No attacks left today', btWbDmg: (n) => `${n} damage`, btWbTip: (lo, hi, s) => `${lo} to ${hi} as the game rolls it (±10%); this team holds ${s} s`,
       btWbGame: 'Game’s pick', btWbNext: (k) => `Attack ${k}`, btWbTotal: (k, total) => `Today’s ${k} attacks: ${total} damage`, btWbGameTotal: (n) => `The game’s own picks: ${n}`,
       help: {
-        cast: 'With the page closed, the game plays the time away once you are back, up to 8 hours of it, on dice set the moment you left. So once you have left from the fight itself, the title screen says under Continue from when on entering is a sure catch (or a sure stone), and by when, and, for the Battle Tower and the Candy Factory, when the run ends and on which floor; enter before that and the rest rolls new dice. That is also what to do when the wait is too long: enter once and leave again, and the time is another, sooner or later.\nA roaming legendary still free may change the weather there, which is drawn only as you enter. So each weather is worked out: a catch is called sure when all of them have it, otherwise its chance is told.\nWhile you are not in the fight only the chance is here; See when comes once you are.',
+        cast: 'With the page closed, the game plays the time away once you are back, up to 8 hours of it. Once you have left from the fight itself, the title screen says under Continue from when on entering is a sure catch (or a sure stone), and by when, and, for the Battle Tower and the Candy Factory, when the run ends and on which floor.\nWhich Ball catches it is set: each win over a boss throws one, and entering early, entering again or another team changes nothing; a faster team only gets to it sooner. All bosses (legends, ✦, raids, Arceus) share one count, so fighting another meanwhile uses some up: look again after that. With a capture berry working it may be caught sooner. The stone of a chapter’s Mega Raid is set as well, by the wins. The Battle Tower and the Candy Factory are not: enter once and leave again, and both the hour and the floor are drawn anew.\nA roaming legendary still free may change the weather there, which is drawn only as you enter. So each weather is worked out: a catch is called sure when all of them have it, otherwise its chance is told.\nWhile you are not in the fight only the Ball and about how long it takes are here; See when comes once you are.',
         try: 'Put together your own team for this fight: swap Pokémon, change ranks and tastes, and see what the chance and the time come to. All on a copy of your save, which stays as it is; a rank up counts as levelled back to 100, a taste as fed to the full. Under each Pokémon: its share of the team’s damage, and how many of its attacks hit.\nFind what to train: under 80%, it looks through your whole PC for the team that gets there with the least training. It takes every Pokémon as fully trained (rank, level, best taste), finds the strongest team, then puts in ones trained already and leaves out ranks and tastes for as long as the chance holds. From 80% on, it looks for the one Pokémon whose training helps the most: out of the whole PC too, each fully trained and put in the team, with whom it takes the place of; only those that clearly help are listed. The gems and Pokéblocks each takes are shown, with how many gems you can fuse from the tier below.\nStock only: it finds only training that the gems you hold, fused ones too, and your Pokéblocks are enough for.\nPress × on one you would rather not train: it counts as it is now, in every fight, and what to train is found again. It is listed under the button; press it there to train it again.',
         route: 'Each cell is a step, numbered below. A gold frame is a target, the green line is the replay point, the star is the wild shiny battle and the white frame is where you are.',
         mons: 'Click to target a Pokémon, again to drop it; a green dot is not caught yet, faded means you have it. Replaying on targets, the chapter replays after the last one.',
@@ -3074,12 +3076,14 @@
     return (more = 0) => pityChance(rate, tries + more, up.FROM + 1, up.STEP);
   }
   const cxPct = (id, shiny = true) => +(100 * cxRate(id, shiny)()).toFixed(2);
-  function cxBalls(id, shiny = true) {
-    const rate = cxRate(id, shiny);
-    if (rate(Infinity) === rate()) return 1 / rate();
-    let n = 0;
-    for (let k = 0, miss = 1; miss > 1e-6; k++) { n += miss; miss *= 1 - rate(k); }
-    return n;
+  const BOSS_BALLS = 5000;
+  function bossBall(rate, sure = Infinity) {
+    const G = NS.Game, thrown = +G.S.bossN || 0;
+    for (let k = 1; k <= BOSS_BALLS; k++) {
+      const hold = rate(k - 1) ** 0.25;
+      if (k >= sure || [0, 1, 2, 3].every((i) => G.fixedRoll('bosscatch', thrown + k, i) < hold)) return k;
+    }
+    return null;
   }
   const cxQueued = (id) => queue.some((e) => e.cx && e.id === id);
   function cxFoe(id) { try { const z = LZ().get(id); return (z && zoneRead(() => LZ().eliteFoe(z))) ?? id; } catch { return id; } }
@@ -15293,7 +15297,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
 
 
   const CAST_LEAST = 15e3, CAST_SPARE = 2e3;   // a shorter time away is not played at all (Sa); what the start may take
-  const CAST_LONG = 6e5;   // a wait past which the line tells how to have it drawn anew
+  const CAST_LONG = 6e5;   // a wait for a run's end past which the line tells how to have it drawn anew
   const CAST_LOOSE = 12e4;
   const CAST_DRAWS = 400;   // how often the game is asked where the roaming legends go, for the chance of each weather
   let cast = null, castBeat = null;
@@ -15306,7 +15310,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
       if (run === 'candy') return on ? at({ kind: 'run', run }) : null;
       return on?.week === TW.weekKey() ? at({ kind: 'run', run, ends: TW.weekEnds() }) : null;
     }
-    if (v) return v.raid && !v.fete && !S.raids?.done?.[`${v.reg}|${v.date}`] ? at({ id: RD.formOf(v.id, v.reg, v.date), shiny: true, ends: castEnds('raid', v.date) }) : null;
+    if (v) return v.raid && !v.fete && !S.raids?.done?.[`${v.reg}|${v.date}`] ? at({ id: RD.formOf(v.id, v.reg, v.date), shiny: true, boss: { kind: 'raid', pity: RD.pity(v.reg, v.date) || 0 }, ends: castEnds('raid', v.date) }) : null;
     if (!z) {
       const met = S.adv.battle?.roam, id = met || S.adv.nodes.find((n) => n.roamer && !S.roam?.caught?.includes(n.roamer))?.roamer;
       return id ? at({ kind: met ? 'fight' : 'roam', id, shut: true }) : null;
@@ -15319,8 +15323,9 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
     }
     const star = z.chroma >= 1, id = z.foe ?? z.id;
     if (z.elite && !star && !z.mcap) return null;
-    if (zone.mega) return at({ id, shiny: star, star, shut: MR.weekKey() !== MR.weekKey(S.lastTick) || (!!MR.week() && !MR.isBoss(z.id)) });
-    return at({ id, shiny: star, star, ends: castEnds(z.elite ? 'elite' : zone.wb ? 'wbz' : 'zone', null, z.id, id) });
+    const boss = star || zone.mega ? { kind: zone.mega ? 'mraid' : 'elite', id: z.id, tier: star ? BT_CHROMA : BT_MCAP } : { kind: zone.wb ? 'wbz' : 'zone', foe: id };
+    if (zone.mega) return at({ id, shiny: star, star, boss, shut: MR.weekKey() !== MR.weekKey(S.lastTick) || (!!MR.week() && !MR.isBoss(z.id)) });
+    return at({ id, shiny: star, star, boss, ends: castEnds(z.elite ? 'elite' : zone.wb ? 'wbz' : 'zone', null, z.id, id) });
   }
   function castEnds(kind, date, id, foe) {
     const { LegendZones: LZ, MegaRaid: MR, Raids: RD, Tower: TW, WorldBoss: WB } = NS, wb = kind !== 'raid' && LZ.get(id)?.wb ? WB.state() : null, forms = kind === 'zone' && LZ.get(id)?.forms;
@@ -15400,23 +15405,20 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
     const { o, since, until, p, soon, maybe } = castWeigh(c, now), also = maybe ? [t.castRoam] : [];
     if (o.end === 'failed') return null;
     const end = c.from + o.steps * c.every, at = castReady(c, o, since), left = c.late ? 0 : at - now, hours = NS.CONFIG.OFFLINE_MAX_MS / 36e5;
-    const togo = (kind) => t.castLeft(t.castSpan(Math.ceil(left / 1000)), kind), redo = left > CAST_LONG ? [t.castRedo(c.kind)] : [];
+    const togo = t.castLeft(t.castSpan(Math.ceil(left / 1000)));
     if (o.end === 'caught' && at < until) {
       const by = c.late || until === Infinity ? t.castSoon : (until === c.ends ? t.castCloses : t.castBy)(clock(until));
       if (left <= 0) return ['now', t.castNow(c.kind, p), ...also, by];
-      const early = soon ? [togo('run'), soon.at > now ? t.castFrom(whole(soon.at), c.kind, soon.p) : t.castNow(c.kind, soon.p)] : [togo(c.kind)];
-      return ['wait', t.castFrom(whole(at), c.kind, p), ...early, ...also, by, ...redo];
+      const early = soon ? [soon.at > now ? t.castFrom(whole(soon.at), c.kind, soon.p) : t.castNow(c.kind, soon.p)] : [];
+      return ['wait', t.castFrom(whole(at), c.kind, p), togo, ...early, ...also, by, t.castSet(c.kind, o.won)];
     }
-    if (o.end === 'over') return at >= until ? null : left > 0 ? ['wait', t.castEnds(whole(at), o.floor), togo(c.kind), ...also, ...redo] : ['', t.castEnded(o.floor), ...also, t.castGo];
+    if (o.end === 'over') return at >= until ? null : left > 0 ? ['wait', t.castEnds(whole(at), o.floor), togo, ...also, ...(left > CAST_LONG ? [t.castRedo] : [])] : ['', t.castEnded(o.floor), ...also, t.castGo];
     const why = castWhy(o, c.kind);
     if (why) return [...(end - c.from < 6e5 ? ['', t.castNo(c.kind), why] : ['', t.castTill(clock(end), c.kind), t.castThen(why)]), ...also];
     if (o.end === 'shut' && !o.steps) return ['', t.castOver(c.kind), t.castGo];
-    if (o.end === 'shut' || c.ends < end) {
-      const by = Math.min(end, c.ends);
-      return ['', t.castShut(clock(by), c.kind), now < by ? t.castAgain : t.castGo];
-    }
+    if (o.end === 'shut' || c.ends < end) return ['', t.castShut(clock(Math.min(end, c.ends)), c.kind), t.castGo];
     if (o.end === 'turn') return ['', t.castLate(hours), t.castGo];
-    return ['', c.run ? t.castOn(hours, o.floor) : t.castNone(c.kind), ...also, t.castAgain];
+    return c.run ? ['', t.castOn(hours, o.floor), ...also, t.castAgain] : ['', t.castNone(c.kind), ...also, t.castSet(c.kind, c.boss && castBall(c.boss))];
   }
   const castName = (c) => (c.run ? (c.run === 'candy' ? T().btCandy : T().btTower) : rawName(c.id) + (c.star ? ' ✦' : ''));
   const castPic = (c) => (c.run ? `<img src="${esc(c.run === 'candy' ? itemSrc('rare-candy') : BT_TOWER_PIC)}" width="56" height="${c.run === 'candy' ? 32 : 48}" alt="">` : spr(c.id, 56, 48, c.shiny));
@@ -15456,15 +15458,12 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
     if (f.kind === 'mch') return z.mch === f.mch && raidStones(z.mch).length > 0;
     return (z.foe ?? z.id) === f.foe && (btElite(f) ? !!z[f.tier === BT_CHROMA ? 'chroma' : 'mcap'] : !z.elite && !z.mch);
   }
-  function castOdds(f, x, span) {
-    const C = NS.CONFIG, wins = span / castEvery() / (x.all + 1) * x.wins / x.n;
-    const n = f.kind === 'zone' ? legTries(f.foe) : 0;
-    const ball = f.kind === 'zone' ? (k) => legendBall(n + k) : f.kind === 'raid' ? () => C.RAID.CATCH : f.kind === 'wbz' ? () => C.WORLDBOSS.CATCH : cxRate(f.id, f.tier === BT_CHROMA);
-    let miss = 1;
-    for (let k = 0; k < wins; k++) miss *= (1 - ball(k)) ** Math.min(1, wins - k);
-    const p = f.kind === 'raid' && wins >= C.RAID.PITY - f.pity ? 100 : 100 * (1 - miss);
-    return `<i>${p > 0 && p < 0.5 ? '&lt;1' : Math.min(99, Math.round(p))}%</i>`;
+  function castBall(f) {
+    const C = NS.CONFIG, n = f.kind === 'zone' ? legTries(f.foe) : 0;
+    if (f.kind === 'raid') return bossBall(() => C.RAID.CATCH, C.RAID.PITY - f.pity);
+    return bossBall(f.kind === 'zone' ? (k) => legendBall(n + k) : f.kind === 'wbz' ? () => C.WORLDBOSS.CATCH : cxRate(f.id, f.tier === BT_CHROMA));
   }
+  const castTakes = (x, ball) => (x.wins ? ball * x.n / x.wins * (x.all + 1) * castEvery() : Infinity);
   function castStay(f, r) {
     const G = NS.Game, LZ = NS.LegendZones, now = G.time(), zone = btZone(f) && LZ.get(f.id), minute = Math.floor(now / 6e4);
     if (f.ahead) return [now, Infinity];
@@ -15500,14 +15499,16 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
     return castWhy(castSeen.out, kind);
   }
   function castRowHTML(f, r) {
-    const t = T(), kind = castKind(f), on = !!btEngine(), here = on && !!kind && castHere(f), best = kind === 'catch' && r?.best?.n ? r.best : null;
+    const t = T(), kind = castKind(f), on = !!btEngine(), here = on && !!kind && castHere(f), ball = kind === 'catch' && castBall(f), best = ball && r?.best?.n ? r.best : null;
     if (f.kind === 'roam') return r?.best?.n ? `<div class="cc-btcast cc-btone"><span>${t.castOver('roam')}</span></div>` : '';
     if (!here && !best) return '';
     const lines = [], why = here && !cast && kind !== 'run' ? castHalt(kind) : '';
     if (best) {
-      const most = NS.CONFIG.OFFLINE_MAX_MS, [from, end] = castStay(f, r), odds = (x) => castOdds(f, x, Math.min(most, end - from));
-      lines.push(t.castOdds(most / 36e5, best.wins && r.now?.n && r.now.uids.join() !== best.uids.join() ? `<span class="cc-nw">${t.btNow} ${odds(r.now)}</span> · <span class="cc-nw">${t.btBest} ${odds(best)}</span>` : odds(best), end - from < most && hourText(Date.now() + end - NS.Game.time())));
-    }
+      const [from, end] = castStay(f, r), off = end - NS.Game.time(), late = best.wins && castTakes(best, ball) > end - from;
+      const takes = (x, who = '') => `<span class="cc-nw">${who}${x.wins ? t.castAbout(`<i>${esc(ugHM(castTakes(x, ball)))}</i>`) : t.castNever}</span>`;
+      const teams = best.wins && r.now?.n && r.now.uids.join() !== best.uids.join() ? [takes(r.now, `${t.btNow} `), takes(best, `${t.btBest} `)] : [takes(best)];
+      lines.push([t.castBall(ball), ...teams, ...(late ? [t.castShut((off < 24 * HOUR ? hourText : weekdayAt)(Date.now() + off), kind)] : [])].join(' · '));
+    } else if (ball && !cast) lines.push(t.castBall(ball));
     if (!here) return `<div class="cc-btcast cc-btone"${on ? ` title="${esc(t.castHere)}"` : ''}><span>${lines[0]}</span>${helpBtn('cast')}</div>`;
     if (cast) lines.push(...(castSay(cast) || ['', t.castNo(kind)]).slice(1).map((s) => esc(s)));
     else lines.push(esc(why ? t.castHalt(why, kind) : t.castHow(kind)));
@@ -17181,7 +17182,7 @@ ${prizes}`;
   }
 
   const tryNum = (text) => esc(text).replace(/\d(?:[\d.,]*\d)?%?/g, (n) => `<i>${n}</i>`);
-  const tryCatchMs = (f, r) => btRunSecs(tryPer(r)) * 1000 * cxBalls(f.id, f.tier === BT_CHROMA);
+  const tryCatchMs = (f, r) => btRunSecs(tryPer(r)) * 1000 * castBall(f);
   const tryHourly = (r) => Math.round((36000 / btRunSecs(tryPer(r)))) / 10;
   const tryFarPct = (r) => (r.far < 0.9 ? Math.round(100 * r.far) : Math.round(1000 * r.far) / 10);
   const tryCatches = (f) => f.tier === BT_CHROMA || f.tier === BT_MCAP;
@@ -17201,7 +17202,7 @@ ${prizes}`;
     const figs = a && !a.wins && !b?.wins ? [win, [t.tryFar, (r) => `${tryFarPct(r)}%`, (r) => r.far, t.tryFarTip]] : [
       win,
       [t.tryTime, secs, (r) => -(r.wins ? r.steps : Infinity)],
-      ...(tryCatches(f) ? [[t.tryCatch, (r) => (r.wins ? ugHM(tryCatchMs(f, r)) : '—'), (r) => -tryPer(r), t.tryCatchTip(cxPct(f.id, f.tier === BT_CHROMA))]]
+      ...(tryCatches(f) ? [[t.tryCatch, (r) => (r.wins ? ugHM(tryCatchMs(f, r)) : '—'), (r) => -tryPer(r), t.tryCatchTip(castBall(f))]]
         : tryAgain(f) ? [[t.tryHour, (r) => t.tryWins(r.wins ? tryHourly(r) : 0), (r) => -tryPer(r)]] : []),
     ];
     const note = both && a.n === x.nf && !side ? `<em title="${esc(t.btNear)}">${t.tryNear}</em>` : same && a ? `${a.wins}/${a.n}` : '';
