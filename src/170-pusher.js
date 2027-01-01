@@ -529,6 +529,9 @@
     if (pushGoalCheck() || !pushAuto || pushPend) return;
     pushSync();
     const tb = pushTable(), why = pushBlock(tb);
+    // The background is a pause and not an end: the game stands still till the tab comes back, so waiting for it
+    // is only waiting for the next round. Everything else that stops the drops ends them.
+    if (why === 'hidden') { pushNote = { why }; render(); return; }
     if (why) return pushFail(why);
     if (pushAutoOdds !== tb) {
       const o = pushOdds;
@@ -542,6 +545,11 @@
     if (pushOddsJob?.o.tb === tb && !pushOddsJob.o.done && !pushOddsJob.o.error) return;
     pushArm();
   }
+  // A page that comes back out of the background continues the wait it was holding, with no switching on again
+  function pushVisible() {
+    if (!document.hidden && pushAuto && pushNote?.why === 'hidden') { pushNote = null; pushAutoNext(); render(); }
+  }
+  document.addEventListener('visibilitychange', () => pushVisible());
   function setPushAuto(on) {
     pushCancel(); pushNote = null;
     pushAuto = on; store.set('pushAuto', on);

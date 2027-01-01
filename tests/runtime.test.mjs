@@ -6309,6 +6309,21 @@ test('coin pusher auto drop: at the game’s ×100 the launcher sweeps twice as 
   assert.equal(delay.length, 1);
   assert.ok(delay[0] >= 800 && delay[0] <= 2000, `waits ${delay[0]}`);
 });
+test('coin pusher auto drop: a spell in the background holds the next round, and coming back takes it up again', () => {
+  const p = pusherGame();
+  p.open(); p.frame(30);
+  p.g.run('setPushAuto(true)');
+  p.g.document.hidden = true;
+  p.g.run('pushCancel(); pushAutoNext()');
+  assert.equal(p.g.run('pushNote && pushNote.why'), 'hidden');
+  assert.equal(p.g.run('pushNote && pushNote.auto'), undefined, 'a pause and not a stop');
+  assert.equal(p.g.run('pushAuto'), true);
+  assert.equal(p.g.values.get('cc-pushAuto'), 'true', 'the switch stays on');
+  p.g.document.hidden = false;
+  p.g.run('pushVisible()');
+  assert.equal(p.g.run('pushNote'), null);
+  assert.equal(p.g.timers.size, 1, 'the next round waits again');
+});
 
 // The pusher's panel as the panel draws it (help buttons stubbed, switches as the panel draws them)
 const lineOf = (s) => source.slice(source.indexOf(s), source.indexOf('\n', source.indexOf(s)));

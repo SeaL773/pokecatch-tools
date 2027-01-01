@@ -2,9 +2,9 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.38
-// @builds       6.16.38 8d943327fc
-// @bundles      6.16.38 b24eef4629
+// @version      6.16.39
+// @builds       6.16.39 8d943327fc
+// @bundles      6.16.39 b24eef4629
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -61,7 +61,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '8d943327fc';
-  const VERSION = '6.16.38';
+  const VERSION = '6.16.39';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   const bundleOf = (url) => (url && /^\/bundle\/app\.([0-9a-f]{10})\.js$/.exec(url.pathname)?.[1]) || null;
@@ -677,7 +677,7 @@
       puQty: '每轮投币', puQtyTip: '按一下换一档',
       puKeep: '保留代币', puKeepTip: '代币少于这个数就不再投',
       puSync: '投币口没对上：刷新页面再打开推币机', puStopped: (why) => `自动投币已停止：${why}`, puAutoOdds: '先算完概率再投币', puOddsRest: '其余概率在投币间隙补算',
-      puWhy: { keep: '代币到了保留数', closed: '推币机没打开', hidden: '页面在后台', rules: '还没确认使用须知', lock: '游戏在别的标签页运行',
+      puWhy: { keep: '代币到了保留数', closed: '推币机没打开', hidden: '页面在后台，回到前台自动继续', rules: '还没确认使用须知', lock: '游戏在别的标签页运行',
         gameauto: '游戏自带的自动投币开着', sync: '投币口的位置没对上', error: '出错了', board: '找不到推币机的画面', miss: '没等到投币时机', goal: '目标都拿到了', goalOne: '拿到一个目标，接着推其余目标' },
       puOnTable: '台面上的奖品', puFate: { win: '肯定能拿到', lose: '拿不到了', push: '正在推它', open: '还没定' },
       puNext: '接下来的奖品', puNextIn: (n) => `下一件还要投 ${n} 枚`, puTop: '大奖', puNoTop: (n) => `接下来 ${n} 件里没有大奖`,
@@ -1108,7 +1108,7 @@
       puQty: 'Medals per round', puQtyTip: 'Press to change',
       puKeep: 'Keep coins', puKeepTip: 'No drop that would take your coins below this',
       puSync: 'Out of sync: reload the page, then open the Coin Pusher', puStopped: (why) => `Auto drop stopped: ${why}`, puAutoOdds: 'Dropping once the odds are worked out', puOddsRest: 'The rest worked out between rounds',
-      puWhy: { keep: 'coins down to what you keep', closed: 'the Coin Pusher is not open', hidden: 'the page is in the background', rules: 'the rules are not acknowledged yet', lock: 'the game runs in another tab',
+      puWhy: { keep: 'coins down to what you keep', closed: 'the Coin Pusher is not open', hidden: 'the page is in the background; it continues when you are back', rules: 'the rules are not acknowledged yet', lock: 'the game runs in another tab',
         gameauto: 'the game\'s own auto play is on', sync: 'the launcher position is out of sync', error: 'something went wrong', board: 'the Coin Pusher table is not on the page', miss: 'the medal never came to land on its spot', goal: 'every goal is won', goalOne: 'a goal is won; pushing the others' },
       puOnTable: 'On the table', puFate: { win: 'Sure to be won', lose: 'Lost', push: 'Being pushed', open: 'Not settled yet' },
       puNext: 'Prizes to come', puNextIn: (n) => `next in ${n} medals`, puTop: 'Jackpots', puNoTop: (n) => `none in the next ${n}`,
@@ -5862,6 +5862,7 @@
     if (pushGoalCheck() || !pushAuto || pushPend) return;
     pushSync();
     const tb = pushTable(), why = pushBlock(tb);
+    if (why === 'hidden') { pushNote = { why }; render(); return; }
     if (why) return pushFail(why);
     if (pushAutoOdds !== tb) {
       const o = pushOdds;
@@ -5872,6 +5873,10 @@
     if (pushOddsJob?.o.tb === tb && !pushOddsJob.o.done && !pushOddsJob.o.error) return;
     pushArm();
   }
+  function pushVisible() {
+    if (!document.hidden && pushAuto && pushNote?.why === 'hidden') { pushNote = null; pushAutoNext(); render(); }
+  }
+  document.addEventListener('visibilitychange', () => pushVisible());
   function setPushAuto(on) {
     pushCancel(); pushNote = null;
     pushAuto = on; store.set('pushAuto', on);
