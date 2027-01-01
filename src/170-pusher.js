@@ -489,6 +489,7 @@
     const frame = () => {
       if (pushPend !== round || pushGoalCheck()) return;
       round.raf = 0;
+      awakeNow(); // an aiming frame is out: the keeper clock, if one runs behind this tab, should run full rate
       try {
         const now = pushTable(), no = pushBlock(now);
         if (no === 'hidden') { pushCancel(); pushNote = { why: no }; render(); return; }

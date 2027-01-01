@@ -2,9 +2,9 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.17.0
-// @builds       6.16.42 8d943327fc
-// @bundles      6.16.42 b24eef4629
+// @version      6.18.0
+// @builds       6.18.0 8d943327fc
+// @bundles      6.18.0 b24eef4629
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -61,7 +61,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '8d943327fc';
-  const VERSION = '6.17.0';
+  const VERSION = '6.18.0';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   const bundleOf = (url) => (url && /^\/bundle\/app\.([0-9a-f]{10})\.js$/.exec(url.pathname)?.[1]) || null;
@@ -426,7 +426,9 @@
   let awake = false; // this page runs the keeper: true only when installed below and the switch is on
   let awakeInstalled = false, awakeOff = () => {};
   let awakeAck = (() => { try { return localStorage.getItem('cc-awakeAck') === '1'; } catch { return false; } })();
-  const AWAKE_MS = 20;
+  const AWAKE_MS = 20, AWAKE_IDLE_MS = 200, AWAKE_BUSY_MS = 2500;
+  let awakeBusyAt = -Infinity;
+  function awakeNow() { awakeBusyAt = performance.now(); }
   const awakeWant = () => { try { return localStorage.getItem('cc-awake') === '1'; } catch { return false; } };
   if (awakeWant()) {
     const awakeDisguise = new Map();
@@ -434,6 +436,25 @@
     function awakeToString() { return awakeDisguise.get(this) || realToString.call(this); }
     awakeDisguise.set(awakeToString, 'function toString() { [native code] }');
     Function.prototype.toString = awakeToString;
+    let realHidden = () => { try { return !!document.hidden; } catch { return false; } };
+    try {
+      const proto = typeof Document === 'function' ? Document.prototype : null;
+      const getHidden = proto && Object.getOwnPropertyDescriptor(proto, 'hidden')?.get;
+      const getState = proto && Object.getOwnPropertyDescriptor(proto, 'visibilityState')?.get;
+      if (getHidden && getState) {
+        realHidden = () => { try { return getHidden.call(document); } catch { return false; } };
+        const sayVisible = () => false, sayState = () => 'visible';
+        awakeDisguise.set(sayVisible, 'get hidden() { [native code] }');
+        awakeDisguise.set(sayState, 'get visibilityState() { [native code] }');
+        Object.defineProperty(document, 'hidden', { configurable: true, get: sayVisible });
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: sayState });
+        if (typeof document.hasFocus === 'function') {
+          const sayFocus = () => true;
+          awakeDisguise.set(sayFocus, 'function hasFocus() { [native code] }');
+          document.hasFocus = sayFocus;
+        }
+      }
+    } catch { /* nothing to stand in for: the keeper pumps frames, which is all it can promise */ }
     const realRaf = typeof window.requestAnimationFrame === 'function' ? window.requestAnimationFrame : null;
     const realCancel = typeof window.cancelAnimationFrame === 'function' ? window.cancelAnimationFrame : null;
     const awakePending = new Map();
@@ -449,7 +470,7 @@
     }
     function awakeArm() {
       if (awakeArmed) return;
-      if (!document.hidden && realRaf) { awakeArmed = true; awakeReal = realRaf(awakeFire); return; }
+      if (!realHidden() && realRaf) { awakeArmed = true; awakeReal = realRaf(awakeFire); return; }
       if (awake) awakePump(true);
     }
     if (realRaf) {
@@ -475,9 +496,10 @@
         awakeResume();
         const node = ctx.createScriptProcessor(0, 1, 1);
         node.onaudioprocess = () => {
-          if (!awake || !document.hidden || !awakePending.size || awakeArmed) return;
+          if (!awake || !realHidden() || !awakePending.size || awakeArmed) return;
           const now = performance.now();
-          if (now - awakeLast < AWAKE_MS) return;
+          const gap = now - awakeBusyAt < AWAKE_BUSY_MS ? AWAKE_MS : AWAKE_IDLE_MS;
+          if (now - awakeLast < gap) return;
           awakeFire(now);
         };
         node.connect(ctx.destination);
@@ -495,7 +517,7 @@
     awakeOff = () => awakePump(false);
     if (typeof document !== 'undefined' && document.addEventListener) {
       document.addEventListener('visibilitychange', () => {
-        if (document.hidden) {
+        if (realHidden()) {
           if (awake) { if (awakeReal && realCancel) realCancel(awakeReal); awakeFire(performance.now()); awakePump(true); }
         } else { awakePump(false); if (awakePending.size) awakeArm(); }
       });
@@ -765,7 +787,7 @@
       puSync: '投币口没对上：刷新页面再打开推币机', puStopped: (why) => `自动投币已停止：${why}`, puAutoOdds: '先算完概率再投币', puOddsRest: '其余概率在投币间隙补算',
       puAwake: '保活工具正让后台页面运行，自动投币继续',
       puAwakeOn: '后台保活',
-      awakeRiskT: '后台保活的风险', awakeRisk: '游戏会检查浏览器定时类接口有没有被脚本换掉，已有同类脚本因此失效。开启后本插件接管页面的画面帧，让切走的页面继续运行，并把自己伪装成原生接口：游戏自检显示正常，但服务器是否另有记录无法保证。开启会刷新页面一次；运行期间页面会播放一段几乎听不见的低音，让浏览器认为它"正在放音频"而不冻结后台页面（标签页可能显示喇叭图标），请不要静音该标签页，否则保活会停；关闭后，下一次打开页面就完全恢复原样。如果被游戏发现，你的账号可能会被处罚或封禁，这个风险由你自己承担。耗电会增加，建议只在挂机时开启。', awakeOk: '仍要开启',
+      awakeRiskT: '后台保活的风险', awakeRisk: '游戏会检查浏览器定时类接口有没有被脚本换掉，已有同类脚本因此失效。开启后本插件接管页面的画面帧，让切走的页面继续运行，并把自己伪装成原生接口：游戏自检显示正常，但服务器是否另有记录无法保证。页面还会向游戏汇报"一直在前台"：在线时间正常累计，切回来的"离开"结算不再出现，游戏内的自动战斗等也会真的继续。开启会刷新页面一次；运行期间页面会播放一段几乎听不见的低音，让浏览器认为它"正在放音频"而不冻结后台页面（标签页可能显示喇叭图标），请不要静音该标签页，否则保活会停；关闭后，下一次打开页面就完全恢复原样。如果被游戏发现，你的账号可能会被处罚或封禁，这个风险由你自己承担。耗电会增加，建议只在挂机时开启。', awakeOk: '仍要开启',
       puWhy: { keep: '代币到了保留数', closed: '推币机没打开', hidden: '页面在后台，回到前台自动继续', rules: '还没确认使用须知', lock: '游戏在别的标签页运行',
         gameauto: '游戏自带的自动投币开着', sync: '投币口的位置没对上', error: '出错了', board: '找不到推币机的画面', miss: '没等到投币时机', goal: '目标都拿到了', goalOne: '拿到一个目标，接着推其余目标' },
       puOnTable: '台面上的奖品', puFate: { win: '肯定能拿到', lose: '拿不到了', push: '正在推它', open: '还没定' },
@@ -1199,7 +1221,7 @@
       puSync: 'Out of sync: reload the page, then open the Coin Pusher', puStopped: (why) => `Auto drop stopped: ${why}`, puAutoOdds: 'Dropping once the odds are worked out', puOddsRest: 'The rest worked out between rounds',
       puAwake: 'A keep-alive tool holds the page awake; the drops continue',
       puAwakeOn: 'Keep awake',
-      awakeRiskT: 'The risk of Keep awake', awakeRisk: 'The game checks whether the browser\'s timer APIs were replaced by a script, and page-level keepers have already died of that. With it on, this script takes over the page\'s frames so a hidden tab keeps running, and reports itself as native: the game\'s own check reads all clear, but whether the server keeps a record of its own cannot be promised. Turning it on reloads the page once. While it runs the page plays a barely audible low hum, which is what keeps the browser from freezing a hidden tab; the tab may show a sound icon — do not mute the tab, or the keeper stops. After you switch it off, the next load leaves the page untouched. If the game finds out, your account may be punished or banned; that risk is yours. It costs battery; best left on for idling alone.', awakeOk: 'Turn it on anyway',
+      awakeRiskT: 'The risk of Keep awake', awakeRisk: 'The game checks whether the browser\'s timer APIs were replaced by a script, and page-level keepers have already died of that. With it on, this script takes over the page\'s frames so a hidden tab keeps running, and reports itself as native: the game\'s own check reads all clear, but whether the server keeps a record of its own cannot be promised. The page also tells the game it never left the foreground: play time keeps counting, the “you were away” summary on return goes away, and in-game auto battles truly continue. Turning it on reloads the page once. While it runs the page plays a barely audible low hum, which is what keeps the browser from freezing a hidden tab; the tab may show a sound icon — do not mute the tab, or the keeper stops. After you switch it off, the next load leaves the page untouched. If the game finds out, your account may be punished or banned; that risk is yours. It costs battery; best left on for idling alone.', awakeOk: 'Turn it on anyway',
       puWhy: { keep: 'coins down to what you keep', closed: 'the Coin Pusher is not open', hidden: 'the page is in the background; it continues when you are back', rules: 'the rules are not acknowledged yet', lock: 'the game runs in another tab',
         gameauto: 'the game\'s own auto play is on', sync: 'the launcher position is out of sync', error: 'something went wrong', board: 'the Coin Pusher table is not on the page', miss: 'the medal never came to land on its spot', goal: 'every goal is won', goalOne: 'a goal is won; pushing the others' },
       puOnTable: 'On the table', puFate: { win: 'Sure to be won', lose: 'Lost', push: 'Being pushed', open: 'Not settled yet' },
@@ -5921,6 +5943,7 @@
     const frame = () => {
       if (pushPend !== round || pushGoalCheck()) return;
       round.raf = 0;
+      awakeNow(); // an aiming frame is out: the keeper clock, if one runs behind this tab, should run full rate
       try {
         const now = pushTable(), no = pushBlock(now);
         if (no === 'hidden') { pushCancel(); pushNote = { why: no }; render(); return; }

@@ -5672,6 +5672,7 @@ function game_({ stored, CP, rafs, next }) {
       window: { CoinPusher: CP },
       requestAnimationFrame: (fn) => { const id = next(); rafs.set(id, fn); return id; },
       cancelAnimationFrame: (id) => rafs.delete(id),
+      performance: { now: () => 0 },
       PointerEvent: class { constructor(type, init) { Object.assign(this, init, { type }); } },
     },
   });
@@ -6335,9 +6336,17 @@ test('keep awake: a hidden page runs its queued frames on the audio clock while 
       const values = new Map(Object.entries(stored));
       const own = new Map(); let ownId = 0; let node = null, vis = null, ac = null, touched = false;
       const hums = []; let hum = null;
-      const listeners = {};
+      const listeners = {}; let realH = true;
+      class Page {
+        get hidden() { return realH; }
+        get visibilityState() { return realH ? 'hidden' : 'visible'; }
+        hasFocus() { return !realH; }
+        addEventListener(k, f) { listeners[k] = [...(listeners[k] ?? []), f]; if (k === 'visibilitychange') vis = f; }
+        removeEventListener() {}
+      }
+      const page = new Page();
       const ctx = vm.createContext({
-        document: { hidden: true, addEventListener: (k, f) => { listeners[k] = [...(listeners[k] ?? []), f]; if (k === 'visibilitychange') vis = f; }, removeEventListener() {} },
+        document: page, Document: Page,
       performance: { now: () => ctx.now },
       localStorage: { getItem: (k) => values.get(k) ?? null, setItem: (k, v) => values.set(k, String(v)), removeItem: (k) => values.delete(k) },
         AudioContext: class {
@@ -6353,26 +6362,28 @@ test('keep awake: a hidden page runs its queued frames on the audio clock while 
     ctx.window.cancelAnimationFrame = (id) => own.delete(id);
     vm.runInContext(`${mod}; globalThis.h = {
       raf: (cb) => window.requestAnimationFrame(cb), cancel: (id) => window.cancelAnimationFrame(id),
-      on: () => awakeOn(), set: (v) => setAwake(v), ack: () => awakeAcked(),
+      on: () => awakeOn(), set: (v) => setAwake(v), ack: () => awakeAcked(), busy: () => awakeNow(),
       stringOf: (f) => String(f),
     };`, ctx);
     return {
-      ctx, values,
-      hidden: (v) => { ctx.document.hidden = v; },
+      ctx, values, page,
+      hidden: (v) => { realH = v; },
       h: Object.assign(ctx.h, {
         frame: (ts) => { const due = [...own]; own.clear(); for (const [, f] of due) f(ts); },
+          docGet: (k) => Object.getOwnPropertyDescriptor(page, k)?.get,
           beat: () => node && ac?.state === 'running' && node.onaudioprocess(), ownSize: () => own.size, vis: () => vis(),
           fire: (k) => { touched = true; (listeners[k] ?? []).forEach((f) => f()); },
           hum: () => hum,
         }),
       };
   };
-  const { ctx, h, values, hidden } = mk();
+  const { ctx, h, values, hidden, page } = mk();
   h.fire('pointerdown'); // the player's first touch: Chrome wakes no AudioContext before one
   // What the game's own check sees: a native API in its place (String runs in the vm, where the disguise lives)
   assert.equal(ctx.h.stringOf(ctx.window.requestAnimationFrame), 'function requestAnimationFrame() { [native code] }');
-  // One queued frame per 20 ms of the audio clock, no matter how fast it beats
+  // One queued frame per 20 ms of the audio clock while the pusher is aiming, no matter how fast it beats
   const seen = [];
+  h.busy();
   h.raf((ts) => seen.push(ts)); h.raf((ts) => seen.push(ts));
   ctx.now = 1000; h.beat(); h.beat();
   assert.deepEqual(seen, [1000, 1000], 'both answer the one frame the beat lights');
@@ -6385,12 +6396,22 @@ test('keep awake: a hidden page runs its queued frames on the audio clock while 
   h.cancel(h.raf((ts) => seen.push(ts)));
   ctx.now = 2000; h.beat();
   assert.equal(seen.length, 3, 'the cancelled frame is gone');
+  // Between rounds nobody stamps: the clock idles at a fifth the rate, and one aiming stamp wakes it again
+  h.busy(); ctx.now = 5000;
+  h.raf((ts) => { seen.push(ts); h.raf((t2) => seen.push(t2)); }); h.beat();
+  ctx.now = 5050; h.beat();
+  assert.equal(seen.length, 4, 'idle: fifty ms after a beat, nothing has run');
+  ctx.now = 5220; h.beat();
+  assert.equal(seen.length, 5, 'the idle pace is a fifth of the aiming one');
+  h.raf((ts) => seen.push(ts)); h.busy();
+  ctx.now = 5250; h.beat();
+  assert.equal(seen.length, 6, 'the stamp brings the 20 ms pace back');
   // Off, the hidden page waits for the tab to return: the beats find no queue to light
   h.set(false);
   assert.equal(values.get('cc-awake'), '0');
   h.raf((ts) => seen.push(ts));
   ctx.now = 3000; h.beat();
-  assert.equal(seen.length, 3, 'nothing runs behind the page with the switch off');
+  assert.equal(seen.length, 6, 'nothing runs behind the page with the switch off');
   assert.equal(h.ownSize(), 0, 'and nothing is owed by the browser either');
   // Back to the foreground, the browser's frames answer again — and so they did all along for a fresh request
   hidden(false); h.vis();
@@ -6401,6 +6422,13 @@ test('keep awake: a hidden page runs its queued frames on the audio clock while 
   // oscillator and stops it again when the switch goes off
   assert.equal(h.hum() && h.hum().started, true, 'the pump hums while it runs');
   assert.equal(h.hum().stopped, true, 'off stops the hum');
+  // What the game is told about the tab: with the keeper running the page never left, and the stand-ins
+  // answer as native to anyone who reads them back
+  assert.equal(page.hidden, false, 'the page says it is visible');
+  assert.equal(page.visibilityState, 'visible');
+  assert.equal(page.hasFocus(), true);
+  assert.equal(h.stringOf(h.docGet('hidden')), 'get hidden() { [native code] }');
+  assert.equal(h.stringOf(h.docGet('visibilityState')), 'get visibilityState() { [native code] }');
   // Chrome keeps a fresh page's audio clock stopped until the player touches the page; the wake rides that touch
   const s = mk();
   const woke = [];
@@ -6413,6 +6441,7 @@ test('keep awake: a hidden page runs its queued frames on the audio clock while 
   // A page that never had the switch on: nothing replaced, the browser's own frames throughout
   const q = mk({});
   assert.equal(q.h.on(), false);
+  assert.equal(q.ctx.document.hidden, true, 'a page without the keeper keeps the answer the browser gives');
   assert.doesNotMatch(String(q.ctx.window.requestAnimationFrame), /native code/, 'the page keeps the browser’s own frame call');
   q.hidden(false);
   q.h.raf((ts) => { q.ctx.now = ts; });

@@ -12,9 +12,16 @@
   let awake = false; // this page runs the keeper: true only when installed below and the switch is on
   let awakeInstalled = false, awakeOff = () => {};
   let awakeAck = (() => { try { return localStorage.getItem('cc-awakeAck') === '1'; } catch { return false; } })();
-  // One frame every 20 ms behind the page: the Coin Pusher's sweeps and the game's few timers keep their pace
-  // near enough, and a night of it is a fraction of the battery a lit screen would take.
-  const AWAKE_MS = 20;
+  // Behind the page the keeper keeps the pace the page asked for — up to one frame every 20 ms while the Coin
+  // Pusher is aiming, a fifth of that while nothing moves — and a night of it is a fraction of the battery a
+  // lit screen would take.
+  const AWAKE_MS = 20, AWAKE_IDLE_MS = 200, AWAKE_BUSY_MS = 2500;
+  // A hidden page spends its night redrawing a table that mostly waits. The Coin Pusher says when a round
+  // actually needs its frames (awakeNow, from its aiming loop); between those the clock idles at a fifth
+  // the rate, which settles the coins and feeds the odds just as well — the physics are fixed-step — and
+  // spends a fifth of the battery. A forgotten call dies out after AWAKE_BUSY_MS on its own.
+  let awakeBusyAt = -Infinity;
+  function awakeNow() { awakeBusyAt = performance.now(); }
   const awakeWant = () => { try { return localStorage.getItem('cc-awake') === '1'; } catch { return false; } };
   if (awakeWant()) {
     const awakeDisguise = new Map();
@@ -22,6 +29,31 @@
     function awakeToString() { return awakeDisguise.get(this) || realToString.call(this); }
     awakeDisguise.set(awakeToString, 'function toString() { [native code] }');
     Function.prototype.toString = awakeToString;
+    // The game keeps its own account of being away, and it reads that from document.hidden, not from frames:
+    // behind a hidden page its clock — and the money, spawns and pensions that run on it — stand still no
+    // matter how well the frames pump, and a long absence ends in its offline summary (the 「you were away」
+    // panel). The keeper therefore says the page never left: the visibility getters and hasFocus answer as a
+    // foreground page's, each disguised native the way the frame call is. None of these is one of the six
+    // APIs the game scans; the keeper's own logic keeps asking the browser, on the true state captured here.
+    let realHidden = () => { try { return !!document.hidden; } catch { return false; } };
+    try {
+      const proto = typeof Document === 'function' ? Document.prototype : null;
+      const getHidden = proto && Object.getOwnPropertyDescriptor(proto, 'hidden')?.get;
+      const getState = proto && Object.getOwnPropertyDescriptor(proto, 'visibilityState')?.get;
+      if (getHidden && getState) {
+        realHidden = () => { try { return getHidden.call(document); } catch { return false; } };
+        const sayVisible = () => false, sayState = () => 'visible';
+        awakeDisguise.set(sayVisible, 'get hidden() { [native code] }');
+        awakeDisguise.set(sayState, 'get visibilityState() { [native code] }');
+        Object.defineProperty(document, 'hidden', { configurable: true, get: sayVisible });
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: sayState });
+        if (typeof document.hasFocus === 'function') {
+          const sayFocus = () => true;
+          awakeDisguise.set(sayFocus, 'function hasFocus() { [native code] }');
+          document.hasFocus = sayFocus;
+        }
+      }
+    } catch { /* nothing to stand in for: the keeper pumps frames, which is all it can promise */ }
     const realRaf = typeof window.requestAnimationFrame === 'function' ? window.requestAnimationFrame : null;
     const realCancel = typeof window.cancelAnimationFrame === 'function' ? window.cancelAnimationFrame : null;
     const awakePending = new Map();
@@ -40,7 +72,7 @@
     // page there is no browser frame to wait for, and the audio beats throttle themselves.
     function awakeArm() {
       if (awakeArmed) return;
-      if (!document.hidden && realRaf) { awakeArmed = true; awakeReal = realRaf(awakeFire); return; }
+      if (!realHidden() && realRaf) { awakeArmed = true; awakeReal = realRaf(awakeFire); return; }
       if (awake) awakePump(true);
     }
     // The page's own window, not the manager's stand-in: the game takes its frames from there, and a keeper
@@ -74,9 +106,10 @@
         awakeResume();
         const node = ctx.createScriptProcessor(0, 1, 1);
         node.onaudioprocess = () => {
-          if (!awake || !document.hidden || !awakePending.size || awakeArmed) return;
+          if (!awake || !realHidden() || !awakePending.size || awakeArmed) return;
           const now = performance.now();
-          if (now - awakeLast < AWAKE_MS) return;
+          const gap = now - awakeBusyAt < AWAKE_BUSY_MS ? AWAKE_MS : AWAKE_IDLE_MS;
+          if (now - awakeLast < gap) return;
           awakeFire(now);
         };
         node.connect(ctx.destination);
@@ -94,7 +127,7 @@
     awakeOff = () => awakePump(false);
     if (typeof document !== 'undefined' && document.addEventListener) {
       document.addEventListener('visibilitychange', () => {
-        if (document.hidden) {
+        if (realHidden()) {
           // The frame the browser was about to run before it put the page away never comes: take it back and
           // let the audio clock answer it.
           if (awake) { if (awakeReal && realCancel) realCancel(awakeReal); awakeFire(performance.now()); awakePump(true); }
