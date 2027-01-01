@@ -10,10 +10,12 @@
 // Rainbow Pokéblocks draw (tasteDraws) to the game's own feeding of them.
 //
 //   node tests/parity.mjs [userscript.js] [--secs 90] [--seed 1] [--only zone,tower] [--out result.json]
+//   node tests/parity.mjs --pusher [--secs 160] [--out result.json]
 //
 // The fights are drawn anew each time; --seed draws again those of the run that told it. Exit code 0 when every kind of
 // fight was held and none ended apart. Chrome: the one CHROME names, else the newest headless one in the puppeteer and
 // playwright caches.
+// With --pusher no fight is played: the Coin Pusher is held to a live table instead (see pusherParity).
 import { spawn } from 'node:child_process';
 import { globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -22,8 +24,9 @@ import { fileURLToPath } from 'node:url';
 
 const GAME = 'https://pokecatch-online.app/', NAME = 'cc-userscript.js';
 const argv = process.argv.slice(2), opt = (k) => { const i = argv.indexOf(`--${k}`); return i < 0 ? undefined : argv.splice(i, 2)[1]; };
-const secs = +(opt('secs') ?? 90), seed = +(opt('seed') ?? Math.floor(Math.random() * 1e9)), only = opt('only')?.split(',') ?? null, outPath = opt('out');
-const file = argv[0] ?? fileURLToPath(new URL('../pokecatch-catch-compass.user.js', import.meta.url));
+const pusher = argv.includes('--pusher');
+const secs = +(opt('secs') ?? (pusher ? 160 : 90)), seed = +(opt('seed') ?? Math.floor(Math.random() * 1e9)), only = opt('only')?.split(',') ?? null, outPath = opt('out');
+const file = argv.find((a) => !a.startsWith('-')) ?? fileURLToPath(new URL('../pokecatch-catch-compass.user.js', import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- Played in the page, in the userscript's own scope ----
@@ -498,6 +501,88 @@ async function parityPage({ secs, seed, only }) {
   return { build: window.BUILD, kinds: out };
 }
 
+// ---- The pusher held to a live table (with --pusher) ----
+// The tool follows the game's Coin Pusher medal by medal: its launcher's sweep, the game's own draws, the medal's path
+// to its bin (pushRng). Here that follow is held to the live game in a throwaway page on no one's save: medals the
+// game's own launch button drops must settle where the model says they settled (its fits), none may settle outside it
+// (three of those and the model gives its lock up), and both ways back from a lost lock are held too: a reload of the
+// page (the model re-locks onto the continued table's own start) and a forced loss (the model must rebuild its place
+// from the witnesses the next medals leave). The fights of --pusher are physics, so it runs on the page's real time,
+// with the page's own Game Corner open; the dayfile and dice stubs of the fights above are of no use down there.
+async function pusherParity(page, { secs }) {
+  const ev = (code) => page.ev(`window.__ccIn(${JSON.stringify(code)})`);
+  const problems = [];
+  const run = { drops: 0, fits: 0, miss: 0, losses: 0, reload: null, recover: null };
+  const settle = async () => {
+    for (let i = 0; ; i++) {
+      if (await page.ev('!!(window.__ccIn && window.__ccIn("NS")?.Game?.S)').catch(() => false)) break;
+      if (i > 120) throw new Error('the game did not load with the script on it (pusher run)');
+      await sleep(500);
+    }
+    // headless Chrome shows no compositor frames: the boot splash's fade animation never finishes, and the game
+    // waits on it before it builds its screens — finish it by hand, then clear what an unfinished one leaves
+    for (let i = 0; i < 60; i++) {
+      if (await page.ev('(() => { for (const a of document.getAnimations ? document.getAnimations() : []) { try { a.finish(); } catch { /* gone */ } } return !document.body.classList.contains("titled"); })()')) break;
+      if (i === 59) await page.ev('(() => { document.querySelectorAll(".title-fx,.ti-logo").forEach((e) => e.closest("div")?.remove()); document.body.classList.remove("titled"); return 1; })()');
+      await sleep(500);
+    }
+    await sleep(1000);
+  };
+  const snap = () => ev('(() => { const s = pushRng; return s ? { ok: !!s.ok, miss: s.miss, fits: s.fits, drops: s.drops, rec: !!s.recover } : null; })()');
+  const openTable = async () => {
+    await ev('(() => { NS.Screens.casino.init(); NS.App.show("casino"); return 1; })()');
+    await sleep(800);
+    await ev('(() => { const b = [...document.querySelectorAll("#screen-casino button")].find((x) => /coin pusher/i.test(x.textContent)); b?.click(); return !!b; })()');
+    for (let i = 0; !(await ev('!!(pushTable() && pushBoard())').catch(() => false)); i++) {
+      if (i > 30) return false;
+      await sleep(500);
+    }
+    await ev('(() => { const m = document.querySelector(".modal-root.open"); if (m) [...m.querySelectorAll("button")].pop()?.click(); return 1; })()'); // the rules, read once
+    await ev('(() => { pushWake(); return 1; })()');
+    await sleep(800);
+    return true;
+  };
+  // Launch through the game's own button and watch the model: it counts its own observed medals (drops), its settled
+  // agreements (fits) and its refusals (miss); a step from ok to not-ok is a lock given up. With before named the
+  // watch stops the moment that flag turns true, and says how many medals it took.
+  const watch = async (want, capMs, { before = null } = {}) => {
+    const t0 = Date.now(); let prev = await snap(), got = 0;
+    while (Date.now() - t0 < capMs) {
+      await ev('(() => { const b = document.querySelector(".cs-ulaunch"); if (b) b.click(); return !!b; })()');
+      await sleep(2300);
+      const s = await snap();
+      if (!s) continue;
+      run.miss = Math.max(run.miss, s.miss);
+      if (prev && prev.ok && !s.ok) run.losses++;
+      if (prev) { if (s.drops > prev.drops) { got++; run.drops += s.drops - prev.drops; } run.fits = Math.max(run.fits, s.fits); }
+      prev = s;
+      if ((before && s[before] && got) || got >= want) return { s, got };
+    }
+    return { s: prev, got };
+  };
+  // A fresh save first: the whole story behind it and coins enough, then one clean load to play it all on
+  await settle();
+  await ev('(() => { const NS = window.__ccNS; if (NS.CasinoPushOn?.() !== true) Object.assign(NS.Adventure.ensure(), { unlocked: NS.STORY.CHAPTERS.length - 1 }); NS.Game.addItem("coin", 300000); NS.Game.save(); return 1; })()');
+  await page.ev('location.reload()').catch(() => {}); // the load is on its way: the answer may drown
+  await settle();
+  if (!(await openTable())) { problems.push('pusher: the Game Corner opened on no Coin Pusher table'); return { pusher: run, problems }; }
+  const a = await watch(40, secs * 1000 / 2);
+  if (!a.s?.ok || a.got < 15) problems.push(`pusher: only ${a.got} medals went and the model says ${JSON.stringify(a.s)}`);
+  if (run.miss >= 3 || run.losses) problems.push(`pusher: the model gave up its lock ${run.losses} times over ${run.drops} medals (worst miss ${run.miss})`);
+  // The reload: the table goes on from the save, and the model must find that table's own start in its tape again
+  await page.ev('location.reload()').catch(() => {});
+  await settle();
+  if (!(await openTable())) { problems.push('pusher: the table did not reopen after the reload'); return { pusher: run, problems }; }
+  const b = await watch(12, 60000, { before: 'ok' });
+  run.reload = b.got;
+  if (!b.s?.ok) problems.push(`pusher: after the reload the model stayed unlocked over ${b.got} medals`);
+  // The forced loss: from here the model may only find its place again through what the next medals witness
+  await ev('(() => { pushLose(pushRng); return !!pushRng.recover; })()');
+  const c = await watch(14, 80000, { before: 'ok' });
+  run.recover = c.got;
+  if (!c.s?.ok) problems.push(`pusher: after a forced loss the model did not re-lock within ${c.got} medals`);
+  return { pusher: run, problems };
+}
 // ---- The page it is played in ----
 function findChrome() {
   if (process.env.CHROME) return process.env.CHROME;
@@ -567,12 +652,13 @@ try {
     await sleep(500);
   }
   await sleep(2000);
-  res = await page.ev(`window.__ccIn(${JSON.stringify(`(${parityPage})(${JSON.stringify({ secs, seed, only })})`)})`);
+  res = pusher ? await pusherParity(page, { secs })
+    : await page.ev(`window.__ccIn(${JSON.stringify(`(${parityPage})(${JSON.stringify({ secs, seed, only })})`)})`);
 } catch (e) { res = { error: String(e?.stack ?? e).slice(0, 2000) }; } finally { await page?.close(); }
 const kinds = Object.entries(res.kinds ?? {});
 // A kind none of whose runs could be held says as little as one never played
 const held = (what, k, cases) => (k.apart ? [`${what}: ${k.apart} of ${k.runs} runs ended apart from the game's\n  ${cases.join('\n  ')}`] : k.same ? [] : [`${what}: no run held to the game\n  ${cases.join('\n  ')}`]);
-res.problems = [...(res.error ? [res.error] : []), ...kinds.flatMap(([kind, k]) => [...held(kind, k, k.cases), ...(k.core ? held(`${kind} in the core`, k.core, k.cases) : [])])];
+res.problems = [...(res.error ? [res.error] : []), ...(res.problems ?? []), ...kinds.flatMap(([kind, k]) => [...held(kind, k, k.cases), ...(k.core ? held(`${kind} in the core`, k.core, k.cases) : [])])];
 res.ok = !res.problems.length;
 res.seed = seed;
 res.secs = Math.round((Date.now() - t0) / 1000);
@@ -581,5 +667,6 @@ console.log(`seed ${seed}`);
 // A run that met a speed tie may differ between two runs of the game itself and tells nothing
 for (const [kind, k] of kinds) console.log(`${kind.padEnd(11)}${k.same} of ${k.runs} alike (${k.won} won), ${k.apart} apart; left out: ${k.tied} with a speed tie, ${k.odd} the game played another way once, ${k.unported} the port leaves to the game, ${k.skipped} the game did not play`
   + (k.core ? `\n${''.padEnd(11)}in the core ${k.core.same} of ${k.core.runs} alike, ${k.core.apart} apart; left out: ${k.core.tied} with a speed tie, ${k.core.left} the core leaves to the port` : ''));
+if (res.pusher) console.log(`pusher     ${res.pusher.drops} medals dropped, ${res.pusher.fits} held to the game, worst miss ${res.pusher.miss}, ${res.pusher.losses} locks given up; re-locked ${res.pusher.reload ?? 'never'} medals after a reload, ${res.pusher.recover ?? 'never'} after a forced loss`);
 if (!res.ok) console.error(res.problems.join('\n'));
 process.exit(res.ok ? 0 : 1);
