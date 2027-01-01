@@ -6270,22 +6270,27 @@ test('coin pusher odds: Auto drop leaves alone a prize every run pushed and none
   assert.deepEqual(Array.from(two.g.run('pushSteer(pushTable()).all')), [two.second]);
   assert.match(two.g.run('pushHTML()'), /台面已变，结果仅供参考/);
 });
-test('coin pusher odds: switched on with a prize open, Auto drop works the odds out before its first medal, then leaves alone the prize they found hopeless; odds up to date are kept', () => {
+test('coin pusher odds: switched on with a prize open, the first trial lets Auto drop spend, the rest worked out between its rounds', () => {
   const p = pusherOddsGame('hole');
   p.g.run(`const helpBtn = () => '';\n${pushPanelSource}`);
-  const taps = p.board.events.length;
   p.g.run('setPushAuto(true)');
   assert.equal(p.g.run('!!pushOddsJob'), true);
   assert.match(p.g.run('pushHTML()'), /先算完概率再投币/);
-  for (let i = 0; i < 4096 && p.g.run('!!pushOddsJob'); i++) {
-    assert.ok([...p.g.timers.values()].every((x) => x.ms === 0), 'no round while the odds are worked out');
-    p.g.fire();
-  }
+  for (let i = 0; i < 4096 && p.g.run('pushOdds.done') < 1; i++) p.g.fire();
+  assert.ok([...p.g.timers.values()].some((x) => x.ms >= 1500 && x.ms <= 4000), 'a round armed on the first trial alone');
+  assert.equal(p.g.run('!!pushOddsJob'), true, 'the rest are still worked out');
+  assert.match(p.g.run('pushHTML()'), /补算/);
+  // The rounds and the runs take turns: the odds stand aside while medals fly, and catch up between them
+  for (let i = 0; i < 12288 && p.g.run('!!pushOddsJob'); i++) { p.g.fire(); p.frame(); }
   assert.equal(p.g.run('pushOdds.done === pushOdds.runs && !pushOdds.error'), true);
-  assert.equal(p.board.events.length, taps);
-  assert.doesNotMatch(p.g.run('pushHTML()'), /先算完概率再投币/);
-  // Switched off and on again with those odds up to date: a round at once, the odds not worked out again
-  p.g.run('setPushAuto(false); setPushAuto(true)');
+});
+test('coin pusher odds: Auto drop spends a round at once on odds that are up to date, and leaves alone the prize every run pushed in vain', () => {
+  const p = pusherOddsGame('hole');
+  p.g.run(`const helpBtn = () => '';\n${pushPanelSource}`);
+  assert.equal(p.start(), true);
+  p.finish();
+  const taps = p.board.events.length;
+  p.g.run('setPushAuto(true)');
   assert.equal(p.g.run('!!pushOddsJob'), false);
   const round = [...p.g.timers.values()];
   assert.equal(round.length, 1); assert.ok(round[0].ms >= 1500 && round[0].ms <= 4000);
@@ -6294,6 +6299,15 @@ test('coin pusher odds: switched on with a prize open, Auto drop works the odds 
   for (let i = 0; i < 400 && p.board.events.length === taps; i++) p.frame();
   assert.equal(p.board.events.length, taps + 2);
   p.frame(); assert.ok(Math.abs(p.drops.at(-1).x - 136) <= 3, `lands ${p.drops.at(-1).x}`);
+});
+test('coin pusher auto drop: at the game’s ×100 the launcher sweeps twice as fast, and the wait before a round halves with it', () => {
+  const p = pusherGame();
+  p.open(); p.frame(30);
+  p.qty.textContent = '×100';
+  p.g.run('setPushAuto(true)');
+  const delay = [...p.g.timers.values()].map((x) => x.ms);
+  assert.equal(delay.length, 1);
+  assert.ok(delay[0] >= 800 && delay[0] <= 2000, `waits ${delay[0]}`);
 });
 
 // The pusher's panel as the panel draws it (help buttons stubbed, switches as the panel draws them)

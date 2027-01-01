@@ -463,7 +463,9 @@
   }
   function pushArm() {
     pushNote = null;
-    pushPend = { left: pushQty(), timer: setTimeout(pushAim, randInt(1500, 4000)), raf: 0 };
+    // The game sweeps its launcher faster at ×100: the wait before a round shrinks with the sweep.
+    const [lo, hi] = pushPeriod(pushGameQty()) < 3 ? [800, 2000] : [1500, 4000];
+    pushPend = { left: pushQty(), timer: setTimeout(pushAim, randInt(lo, hi)), raf: 0 };
   }
   function pushAim() {
     const round = pushPend;
@@ -524,7 +526,7 @@
   // open it drops at once; with the draws not followed yet it drops too (its landings find them), and works the odds
   // out before the first round after.
   function pushAutoNext() {
-    if (pushGoalCheck() || !pushAuto || pushPend || pushOddsJob) return;
+    if (pushGoalCheck() || !pushAuto || pushPend) return;
     pushSync();
     const tb = pushTable(), why = pushBlock(tb);
     if (why) return pushFail(why);
@@ -536,6 +538,8 @@
       else if (pushClock?.guess) return pushArm();
       else if (pushOddsStart()) { pushAutoOdds = tb; if (!pushOddsJob) return pushArm(); return; }
     }
+    // The first trial's word decides the round: none starts while the odds wait for their snapshot or work it out.
+    if (pushOddsJob?.o.tb === tb && !pushOddsJob.o.done && !pushOddsJob.o.error) return;
     pushArm();
   }
   function setPushAuto(on) {
@@ -891,6 +895,9 @@
     if (pushOddsJob !== j) return;
     const o = j.o;
     if (pushTable() !== o.tb) { pushOddsCancel(); pushAutoNext(); render(); return; }
+    // The frames a round spends aiming and launching medals are the game's: a starved launch frame drops two medals
+    // at once, and the follower loses the draw tape over it. Waiting between rounds and coins merely falling are idle.
+    if (pushPend?.raf) { j.timer = setTimeout(() => pushOddsSlice(j), 120); return; }
     try {
       if (o.waiting) {
         if (!pushExact(o.tb) || !pushOddsOpen(o.tb).length) { pushOddsCancel(); pushAutoNext(); render(); return; }
@@ -913,6 +920,8 @@
         if (end !== 'done') { o.unresolved++; if (end === 'cap') o.capped++; }
         r.track.forEach((p, i) => { if (p.fate === 'win') o.track[i].wins++; if (r.pushed.has(p.o)) o.track[i].pushed++; });
         j.trial = null; render();
+        // One trial's word is enough to start spending: the rounds go while the rest are worked out between them.
+        if (o.done >= 1 && pushAuto && pushAutoOdds === o.tb) pushAutoNext();
         if (o.done === o.runs) { pushOddsSave(o, j.base.t); pushOddsJob = null; pushAutoNext(); render(); return; }
       } while (pushOddsNow() < until);
       j.timer = setTimeout(() => pushOddsSlice(j), 0);

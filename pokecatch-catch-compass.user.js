@@ -2,9 +2,9 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.37
-// @builds       6.16.37 8d943327fc
-// @bundles      6.16.37 b24eef4629
+// @version      6.16.38
+// @builds       6.16.38 8d943327fc
+// @bundles      6.16.38 b24eef4629
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -61,7 +61,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '8d943327fc';
-  const VERSION = '6.16.37';
+  const VERSION = '6.16.38';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   const bundleOf = (url) => (url && /^\/bundle\/app\.([0-9a-f]{10})\.js$/.exec(url.pathname)?.[1]) || null;
@@ -429,11 +429,14 @@
     const first = WATCH.map(at), keysAtStart = new Set(Object.keys(window));
     const audit = () => {
       const changed = WATCH.filter((path, i) => at(path) !== first[i] || !native(at(path)));
-      const added = Object.keys(window).filter((k) => !keysAtStart.has(k));
-      console.warn(`[cc-audit] ${WATCH.length - changed.length}/${WATCH.length} watched APIs native`
+      const added = Object.keys(window).filter((k) => !keysAtStart.has(k) && k.startsWith('__cc'));
+      const other = Object.keys(window).filter((k) => !keysAtStart.has(k) && !k.startsWith('__cc'));
+      const report = `${WATCH.length - changed.length}/${WATCH.length} watched APIs native`
         + (changed.length ? `: ${changed.join(', ')} replaced` : '')
-        + `; ${added.length} page keys added${added.length ? `: ${added.join(', ')}` : ''}`
-        + `; bundle ${gate.mainBundle ?? 'a kept copy'}${gate.bundleVerified ? '' : ' not yet verified'}`);
+        + `; ${added.length} keys added${added.length ? `: ${added.join(', ')}` : ''}`
+        + (other.length ? `; ${other.length} the page added itself` : '')
+        + `; bundle ${gate.mainBundle ?? 'a kept copy'}${gate.bundleVerified ? '' : ' not yet verified'}`;
+      if (changed.length) console.warn(`[cc-audit] ${report}`); else console.info(`[cc-audit] ${report}`);
       return { changed, added, bundle: gate.mainBundle ?? null, verified: !!gate.bundleVerified };
     };
     Object.defineProperty(window, '__ccAudit', { value: audit, configurable: true });
@@ -673,7 +676,7 @@
       puAuto: '自动投币', puAutoTip: '先算概率，再把台面上的奖品推进奖励口：先推目标，再推大奖',
       puQty: '每轮投币', puQtyTip: '按一下换一档',
       puKeep: '保留代币', puKeepTip: '代币少于这个数就不再投',
-      puSync: '投币口没对上：刷新页面再打开推币机', puStopped: (why) => `自动投币已停止：${why}`, puAutoOdds: '先算完概率再投币',
+      puSync: '投币口没对上：刷新页面再打开推币机', puStopped: (why) => `自动投币已停止：${why}`, puAutoOdds: '先算完概率再投币', puOddsRest: '其余概率在投币间隙补算',
       puWhy: { keep: '代币到了保留数', closed: '推币机没打开', hidden: '页面在后台', rules: '还没确认使用须知', lock: '游戏在别的标签页运行',
         gameauto: '游戏自带的自动投币开着', sync: '投币口的位置没对上', error: '出错了', board: '找不到推币机的画面', miss: '没等到投币时机', goal: '目标都拿到了', goalOne: '拿到一个目标，接着推其余目标' },
       puOnTable: '台面上的奖品', puFate: { win: '肯定能拿到', lose: '拿不到了', push: '正在推它', open: '还没定' },
@@ -1104,7 +1107,7 @@
       puAuto: 'Auto drop', puAutoTip: 'Works out the odds, then pushes prizes on the table into a paying bin: goals first, then jackpots',
       puQty: 'Medals per round', puQtyTip: 'Press to change',
       puKeep: 'Keep coins', puKeepTip: 'No drop that would take your coins below this',
-      puSync: 'Out of sync: reload the page, then open the Coin Pusher', puStopped: (why) => `Auto drop stopped: ${why}`, puAutoOdds: 'Dropping once the odds are worked out',
+      puSync: 'Out of sync: reload the page, then open the Coin Pusher', puStopped: (why) => `Auto drop stopped: ${why}`, puAutoOdds: 'Dropping once the odds are worked out', puOddsRest: 'The rest worked out between rounds',
       puWhy: { keep: 'coins down to what you keep', closed: 'the Coin Pusher is not open', hidden: 'the page is in the background', rules: 'the rules are not acknowledged yet', lock: 'the game runs in another tab',
         gameauto: 'the game\'s own auto play is on', sync: 'the launcher position is out of sync', error: 'something went wrong', board: 'the Coin Pusher table is not on the page', miss: 'the medal never came to land on its spot', goal: 'every goal is won', goalOne: 'a goal is won; pushing the others' },
       puOnTable: 'On the table', puFate: { win: 'Sure to be won', lose: 'Lost', push: 'Being pushed', open: 'Not settled yet' },
@@ -5804,7 +5807,8 @@
   }
   function pushArm() {
     pushNote = null;
-    pushPend = { left: pushQty(), timer: setTimeout(pushAim, randInt(1500, 4000)), raf: 0 };
+    const [lo, hi] = pushPeriod(pushGameQty()) < 3 ? [800, 2000] : [1500, 4000];
+    pushPend = { left: pushQty(), timer: setTimeout(pushAim, randInt(lo, hi)), raf: 0 };
   }
   function pushAim() {
     const round = pushPend;
@@ -5855,7 +5859,7 @@
     render();
   }
   function pushAutoNext() {
-    if (pushGoalCheck() || !pushAuto || pushPend || pushOddsJob) return;
+    if (pushGoalCheck() || !pushAuto || pushPend) return;
     pushSync();
     const tb = pushTable(), why = pushBlock(tb);
     if (why) return pushFail(why);
@@ -5865,6 +5869,7 @@
       else if (pushClock?.guess) return pushArm();
       else if (pushOddsStart()) { pushAutoOdds = tb; if (!pushOddsJob) return pushArm(); return; }
     }
+    if (pushOddsJob?.o.tb === tb && !pushOddsJob.o.done && !pushOddsJob.o.error) return;
     pushArm();
   }
   function setPushAuto(on) {
@@ -6176,6 +6181,7 @@
     if (pushOddsJob !== j) return;
     const o = j.o;
     if (pushTable() !== o.tb) { pushOddsCancel(); pushAutoNext(); render(); return; }
+    if (pushPend?.raf) { j.timer = setTimeout(() => pushOddsSlice(j), 120); return; }
     try {
       if (o.waiting) {
         if (!pushExact(o.tb) || !pushOddsOpen(o.tb).length) { pushOddsCancel(); pushAutoNext(); render(); return; }
@@ -6197,6 +6203,7 @@
         if (end !== 'done') { o.unresolved++; if (end === 'cap') o.capped++; }
         r.track.forEach((p, i) => { if (p.fate === 'win') o.track[i].wins++; if (r.pushed.has(p.o)) o.track[i].pushed++; });
         j.trial = null; render();
+        if (o.done >= 1 && pushAuto && pushAutoOdds === o.tb) pushAutoNext();
         if (o.done === o.runs) { pushOddsSave(o, j.base.t); pushOddsJob = null; pushAutoNext(); render(); return; }
       } while (pushOddsNow() < until);
       j.timer = setTimeout(() => pushOddsSlice(j), 0);
@@ -17049,7 +17056,7 @@ ${lost ? `<div class="cc-sub cc-warn">${t.puSync}</div>` : s || recovering ? '' 
     const back = (k, s) => (s.drops > 0 ? `<div class="cc-kv"><span>${k}</span><b>${t.puBack(big(s.drops), big(s.won), s.paid > 0 ? Math.round((100 * s.won) / s.paid) : 0)}</b></div>` : '');
     const stats = st ? back(t.puAll, st.all) + back(t.puNow, st.now) : '';
     const why = pushNote && t.puWhy[pushNote.why], note = why ? `<div class="cc-sub">${pushNote.auto ? t.puStopped(why) : why}</div>` : '';
-    const wait = pushAuto && pushOddsJob ? `<div class="cc-sub">${t.puAutoOdds}${pushOdds?.runs ? ` · ${pushOdds.done}/${pushOdds.runs}` : ''}</div>` : '';
+    const wait = pushAuto && pushOddsJob ? `<div class="cc-sub">${pushOdds?.done ? t.puOddsRest : t.puAutoOdds}${pushOdds?.runs ? ` · ${pushOdds.done}/${pushOdds.runs}` : ''}</div>` : '';
     const qty = pushQty();
     const round = `<div class="cc-poprow cc-pkeeprow"><span title="${esc(t.puQtyTip)}">${t.puQty}</span><span><button type="button" class="cc-radd cc-pqty" data-push-qty title="${esc(t.puQtyTip)}">×${qty}</button></span></div>`;
     const keep = `<div class="cc-poprow cc-pkeeprow"><span title="${esc(t.puKeepTip)}">${t.puKeep}</span><span><input class="cc-num cc-pkeep" type="number" min="0" step="10" inputmode="numeric" data-push-keep value="${pushKeep}" title="${esc(t.puKeepTip)}"></span></div>`;
