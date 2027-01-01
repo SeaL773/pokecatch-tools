@@ -6332,17 +6332,18 @@ test('coin pusher auto drop: a spell in the background holds the next round, mid
 test('keep awake: a hidden page runs its queued frames on the audio clock while the switch is on, and not without it', () => {
   const mod = source.slice(source.indexOf('// ---------- Background keep-alive'), source.indexOf('// ---------- What the page would report'));
   const mk = (stored = { 'cc-awake': '1' }) => {
-    const values = new Map(Object.entries(stored));
-    const own = new Map(); let ownId = 0; let node = null, vis = null;
-    const ctx = vm.createContext({
-      document: { hidden: true, addEventListener: (k, f) => { if (k === 'visibilitychange') vis = f; } },
+      const values = new Map(Object.entries(stored));
+      const own = new Map(); let ownId = 0; let node = null, vis = null, ac = null, touched = false;
+      const listeners = {};
+      const ctx = vm.createContext({
+        document: { hidden: true, addEventListener: (k, f) => { listeners[k] = [...(listeners[k] ?? []), f]; if (k === 'visibilitychange') vis = f; }, removeEventListener() {} },
       performance: { now: () => ctx.now },
       localStorage: { getItem: (k) => values.get(k) ?? null, setItem: (k, v) => values.set(k, String(v)), removeItem: (k) => values.delete(k) },
-      AudioContext: class {
-        constructor() { this.state = 'suspended'; this.destination = {}; }
-        resume() { return Promise.resolve(); }
-        createScriptProcessor() { return node = { onaudioprocess: null, connect() {}, disconnect() { node = null; } }; }
-      },
+        AudioContext: class {
+          constructor() { this.state = 'suspended'; this.destination = {}; ac = this; }
+          resume() { if (touched) this.state = 'running'; return Promise.resolve(); }
+          createScriptProcessor() { return node = { onaudioprocess: null, connect() {}, disconnect() { node = null; } }; }
+        },
       window: {}, now: 1000,
     });
     ctx.window.requestAnimationFrame = (f) => own.set(++ownId, f);
@@ -6357,11 +6358,13 @@ test('keep awake: a hidden page runs its queued frames on the audio clock while 
       hidden: (v) => { ctx.document.hidden = v; },
       h: Object.assign(ctx.h, {
         frame: (ts) => { const due = [...own]; own.clear(); for (const [, f] of due) f(ts); },
-        beat: () => node && node.onaudioprocess(), ownSize: () => own.size, vis: () => vis(),
-      }),
-    };
+          beat: () => node && ac?.state === 'running' && node.onaudioprocess(), ownSize: () => own.size, vis: () => vis(),
+          fire: (k) => { touched = true; (listeners[k] ?? []).forEach((f) => f()); },
+        }),
+      };
   };
   const { ctx, h, values, hidden } = mk();
+  h.fire('pointerdown'); // the player's first touch: Chrome wakes no AudioContext before one
   // What the game's own check sees: a native API in its place (String runs in the vm, where the disguise lives)
   assert.equal(ctx.h.stringOf(ctx.window.requestAnimationFrame), 'function requestAnimationFrame() { [native code] }');
   // One queued frame per 20 ms of the audio clock, no matter how fast it beats
@@ -6390,6 +6393,15 @@ test('keep awake: a hidden page runs its queued frames on the audio clock while 
   assert.equal(h.ownSize(), 1, 'the wait owed since the switch went off comes home to the browser');
   h.frame(4000);
   assert.deepEqual(seen.slice(-1), [4000]);
+  // Chrome keeps a fresh page's audio clock stopped until the player touches the page; the wake rides that touch
+  const s = mk();
+  const woke = [];
+  s.h.raf((ts) => woke.push(ts));
+  s.ctx.now = 1000; s.h.beat();
+  assert.equal(woke.length, 0, 'a suspended clock beats not at all');
+  s.h.fire('keydown');
+  s.h.beat();
+  assert.equal(woke.length, 1, 'the first key starts it');
   // A page that never had the switch on: nothing replaced, the browser's own frames throughout
   const q = mk({});
   assert.equal(q.h.on(), false);

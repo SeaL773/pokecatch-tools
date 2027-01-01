@@ -55,12 +55,16 @@
     // The audio clock. One silent channel, its processor callback firing every render quantum; the beats the
     // throttle lets through become the page's frames.
     const awakeAudio = { ctx: null, node: null };
+    // Chrome holds a fresh page's AudioContext suspended until the player touches the page, and a switch
+    // turn-on reloads before any touch happens: every pending resume waits for that first gesture.
+    function awakeResume() { const ctx = awakeAudio.ctx; if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); }
     function awakePump(on) {
       if (!on) { try { awakeAudio.node.disconnect(); } catch { /* gone */ } awakeAudio.node = null; return; }
-      if (awakeAudio.node || typeof AudioContext !== 'function') return;
+      if (awakeAudio.node) { awakeResume(); return; }
+      if (typeof AudioContext !== 'function') return;
       try {
         const ctx = awakeAudio.ctx = awakeAudio.ctx || new AudioContext();
-        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        awakeResume();
         const node = ctx.createScriptProcessor(0, 1, 1);
         node.onaudioprocess = () => {
           if (!awake || !document.hidden || !awakePending.size || awakeArmed) return;
@@ -72,13 +76,18 @@
         awakeAudio.node = node;
       } catch { awakeAudio.node = null; } // no audio: the switch works where the browser allows it, and stays honest elsewhere
     }
-    if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        // The frame the browser was about to run before it put the page away never comes: take it back and
-        // let the audio clock answer it.
-        if (awake) { if (awakeReal && realCancel) realCancel(awakeReal); awakeFire(performance.now()); awakePump(true); }
-      } else { awakePump(false); if (awakePending.size) awakeArm(); }
-    });
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          // The frame the browser was about to run before it put the page away never comes: take it back and
+          // let the audio clock answer it.
+          if (awake) { if (awakeReal && realCancel) realCancel(awakeReal); awakeFire(performance.now()); awakePump(true); }
+        } else { awakePump(false); if (awakePending.size) awakeArm(); }
+      });
+      const awakeGesture = () => { awakeResume(); document.removeEventListener('pointerdown', awakeGesture); document.removeEventListener('keydown', awakeGesture); };
+      document.addEventListener('pointerdown', awakeGesture);
+      document.addEventListener('keydown', awakeGesture);
+    }
     awake = true;
   }
   function awakeOn() { return awake; }
