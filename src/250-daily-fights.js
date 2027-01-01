@@ -3,8 +3,8 @@
   // the last one), then fewer out on an expedition, then damage. Each place takes each of the strongest by matchup the
   // game's team rules let in beside the rest (btFits: no pair it keeps apart, as Reshiram and White Kyurem), and the
   // places swap, as the order sets when each strikes and the attack's dice.
-  async function btBlocSearch(f, job) {
-    const BB = NS.BlocBoss, pool = await btPool(f, btFoes(f), job), size = Math.min(btSize(f), pool.length), now = btTeamNow(f);
+  async function btBlocSearch(f, job, use = {}) {
+    const BB = NS.BlocBoss, pool = btHere(await btPool(f, btFoes(f), job), use), size = Math.min(btSize(f), pool.length), now = btTeamNow(f);
     if (!size) return { none: true, at: Date.now() };
     const done = new Map();
     const play = async (team) => {
@@ -178,8 +178,8 @@
   }
   // Today's raid: two of yours, one legendary among them at most, and up to four Pokémon your friends lend, the trainers
   // the game has drawn for it taking the places left, in their order (since v0.6.31). Yours come from the box's strongest
-  // by the game's matchup reckoning against the boss, expeditions included, the borrowed from all your friends can lend
-  // now, each with the stats your friendship adds, as the game gives them; all under the raid's team rules. The team in
+  // by the game's matchup reckoning against the boss (with home, of those in it now), the borrowed from all your friends
+  // can lend now, each with the stats your friendship adds, as the game gives them; all under the raid's rules. The team in
   // place, and the strongest by matchup, with those borrowed already, with the strongest to borrow and with the trainers
   // alone, are played as the best team's search plays them (btTop); then each place of yours takes each candidate
   // (btCands), and each borrowed place too, or is left to the trainers, and the best of those takes over when it does
@@ -188,9 +188,9 @@
   // then fewer borrowed, as the raid uses them up for the day. Last, the team in place and the best are played on 60 runs
   // not used to pick; the best is offered when it wins more of them, or as many in fewer turns. All are played at the
   // moment the search starts, as a best team's are.
-  async function btRaidSearch(f, job) {
+  async function btRaidSearch(f, job, use = {}) {
     const G = NS.Game, C = NS.CONFIG.RAID, FL = NS.FriendLend, foes = btFoes(f), took = btHeld(f), { base, mons, lend, lentTo, saveOf, keyOf, play } = btRaidPlayer(f, job);
-    const pool = await btPool(f, foes, job, [...mons.values()]);
+    const pool = btHere(await btPool(f, foes, job, [...mons.values()]), use);
     if (!pool.length) return { none: true, at: Date.now() };
     const loans = await btPool(f, foes, job, G.sandbox(base, () => f.lend.map((m) => ({ ...m, statMult: NS.FriendGifts.bonus(FL.total(FL.friendOf(m.lent.from))) }))));
     const strong = loans.map((p) => p.mon.uid);
@@ -544,6 +544,11 @@
     btUpd = { at: Date.now(), waits: seen !== build && seen !== reloaded };
     return btUpd.waits;
   }
+  function setBtOut(on) { btOut = on; store.set('btOut', btOut); render(true); }
+  // A fight of the list worked out, its result kept (btRes). Of those in the box now, unless the switch counts those out
+  // on an expedition too (btOut); how many of them the fight would take were left out (left) is told on its card. The
+  // Battle Tower takes them as they are and Arceus none that is out, whatever the switch says. queue: a team the queue
+  // puts in at once, by itself: of those in the box, with none borrowed and no bans
   async function btCompute(key, use = {}) {
     const find = () => { const f = btFights().find((x) => x.key === key); return f && !btOff(f) ? f : null; }, asked = btJob ? null : find();
     if (!asked) return null;
@@ -557,10 +562,11 @@
       const f = find();
       if (!f) return job;
       // Those your friends can lend it are for a team you ask for: the queue borrows none by itself
-      const lend = update || use.home ? [] : btOffers(f);
+      const lend = update || use.queue ? [] : btOffers(f), home = !!use.queue || !btOut;
+      const left = home && f.kind !== 'tower' && f.kind !== 'wb' ? btAwayMons().filter((m) => m && !m.lent && btCan(f, m)).length : 0;
       // Read before the search, which plays them as they are now
       const keys = update || f.kind === 'tower' ? null : new Map([...NS.Game.allMons(), ...btAwayMons(), ...btLent(f), ...lend].map((m) => [m.uid, btMonKey(m)]));
-      const r = update ? { update: true } : await btSearchOf(f)(f, job, { ...use, lend });
+      const r = update ? { update: true } : { ...(await btSearchOf(f)(f, job, { ...use, home, lend })), left };
       if (keys && r.best) { const uids = new Set([r.now, r.best, r.best.ban, r.trained].flatMap((x) => x?.uids || [])); r.keys = new Map([...keys].filter(([u]) => uids.has(u))); }
       btRes[key] = r;
     } catch (e) { if (!job.stop) { fault(`fight ${key}`, e); btRes[key] = { failed: true }; } }

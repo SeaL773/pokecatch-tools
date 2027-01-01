@@ -106,6 +106,8 @@
   // a team its search gives at least raidMin percent of wins
   const clampPct = (v, d) => { const n = Math.round(+v); return Number.isFinite(n) ? Math.max(5, Math.min(95, n)) : d; };
   let raidMin = clampPct(store.get('raidMin', 30), 30);
+  // Whether a best team worked out on request may hold Pokémon out on an expedition (btCompute)
+  let btOut = store.get('btOut', false) === true;
   // Species whose wild shiny the landing steers to, and its switch
   let shinyPicks = new Set(idList(store.get('shinyPicks', [])));
   let shinyAuto = store.get('shinyAuto', false) === true;

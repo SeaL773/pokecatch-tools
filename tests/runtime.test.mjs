@@ -9848,6 +9848,56 @@ test('battles: of two teams doing as well, the one without Pokémon out on an ex
   assert.deepEqual(Array.from(res.best.uids), ['kyurem2', 'f1', 'f2', 'f3', 'f4', 'f5']);
   assert.equal(g.run('btApply("zone:145")'), true);
 });
+// Pokémon sent out of a fake game's box on an expedition
+const sentOut = (g, ...mons) => {
+  g.state.under = { slots: [{ mons, end: Date.now() + 3600000 }] };
+  g.ns.Game.underMons = () => (g.ns.Game.S.under?.slots || []).flatMap((s) => s.mons || []);
+  return g;
+};
+test('battles: Calc leaves out those on an expedition and says how many, so the team can go in now; its switch counts them in; the queue never does', async () => {
+  // Odd runs ask 140 power, the others 100: the box's best makes 110, the Kyurem out with five others 150
+  const quiet = { setInterval: () => 0, clearInterval: () => {} }, KEY = 'zone:145', ROW = `(x) => x.key === "${KEY}"`;
+  const make = () => sentOut(battleGame({ need: (seed) => (seed % 2 ? 140 : 100), mons: [{ uid: 'kyurem2', id: 646, power: 60 }, ...fillers()], globals: quiet }), { uid: 'kyurem', id: 646, power: 100 });
+  const g = make(), res = await computeOf(g, KEY);
+  assert.deepEqual([Array.from(res.best.uids), res.best.wins / res.best.n, res.left], [['kyurem2', 'f1', 'f2', 'f3', 'f4', 'f5'], 0.5, 1]);
+  assert.ok(rowOf(g, ROW).includes('有 1 只在探险，没算进去'));
+  assert.equal(g.run(`btApply("${KEY}")`), true);
+  // Switched on, which the next start keeps
+  g.run('setBtOut(true)');
+  assert.equal(g.run("store.get('btOut', false)"), true);
+  const all = await computeOf(g, KEY);
+  assert.deepEqual([Array.from(all.best.uids), all.best.wins / all.best.n, all.left], [['kyurem', 'f1', 'f2', 'f3', 'f4', 'f5'], 1, 0]);
+  assert.ok(!rowOf(g, ROW).includes('没算进去'));
+  assert.equal(g.run(`btApply("${KEY}")`), false);
+  const own = await computeOf(g, KEY, { queue: true });
+  assert.ok(!own.best.uids.includes('kyurem') && !own.best.ban);
+  // The page has the switch while one is out, or while it is on
+  const page = (out, on) => { const p = make(); if (!out) p.state.under.slots = []; p.run(`btOut = ${on}`); p.run(lineOf('  const tog = ')); return btPageOf(p).includes('data-act="btout"'); };
+  assert.deepEqual([page(true, false), page(false, true), page(false, false)], [true, true, false]);
+  // With all of them out none is left to fight, and the card says why
+  const none = make();
+  none.state.mons.length = 0;
+  assert.deepEqual([(await computeOf(none, KEY)).none, rowOf(none, ROW).includes('有 1 只在探险，没算进去')], [true, true]);
+});
+test('battles: the Pokéblock boss, the Candy Factory, a raid and the gym planner leave out those on an expedition too, unless the switch is on', async () => {
+  const ten = Array.from({ length: 10 }, (_, i) => ({ uid: `b${i + 1}`, id: 101 + i, power: i + 1 })), two = ['a', 'b', 'c'].map((uid, i) => ({ uid, id: 101 + i, power: 60 - 10 * i }));
+  // At the gym the two in the box make 24 and trained 160, with the one out 144 and trained 320
+  const gym = { mons: [{ uid: 'a', id: 10, level: 12 }, { uid: 'b', id: 30, level: 12 }], need: (seed) => (seed % 2 ? 300 : 140) };
+  const kinds = {
+    'bloc:2026-03-01': [() => dailyGame({ mons: ten.map((m) => ({ ...m })) }), { uid: 'out', id: 150, power: 50 }],
+    'candy:2026-03-01': [() => dailyGame({ mons: ten.map((m) => ({ ...m })) }), { uid: 'out', id: 150, power: 50 }],
+    'raid:kanto:2026-12-06': [() => raidGame({ mons: two.map((m) => ({ ...m })), held: [], raids: raidRec() }), { uid: 'out', id: 120, power: 90 }],
+    'gym:2': [() => gymGame({ ...gym, mons: gym.mons.map((m) => ({ ...m })) }), { uid: 'out', id: 50, level: 30 }],
+  };
+  for (const [key, [make, mon]] of Object.entries(kinds)) for (const on of [false, true]) {
+    const g = sentOut(make(), mon);
+    g.run(`var setInterval = () => 0, clearInterval = () => {}; btOut = ${on}`);
+    g.ns.Game.statsOf ||= (m) => ({ hp: m.power });
+    const r = await computeOf(g, key), teams = [r.best, r.trained].filter(Boolean);
+    assert.ok(teams.length > (key === 'gym:2' ? 1 : 0) && teams.every((x) => x.uids.includes('out') === on), `${key}, switch ${on ? 'on' : 'off'}`);
+    assert.equal(r.left, on ? 0 : 1, key);
+  }
+});
 test('battles: of two teams doing as well, the one with the shiny Pokémon: a plain one in the team in place gives way to a shiny one of it as strong, whether the game counts the two one kind or two', async () => {
   // Every run asks 140 power. The team in place, a plain Kyurem with five others, gets there; the shiny Kyurem in the box
   // is as strong, so the box's one of that kind is the shiny one and the plain one in place is not among them
@@ -11423,7 +11473,7 @@ test('battles: where yours lose, the best team takes one of those friends can le
   const g3 = make(() => 140, ['unova']);
   assert.deepEqual(lentIn(await computeOf(g3, 'zone:145')), []);
   const g4 = make(() => 140);
-  await computeOf(g4, 'zone:145', { home: true });
+  await computeOf(g4, 'zone:145', { queue: true });
   assert.deepEqual(lentIn(g4.run('btRes["zone:145"]')), []);
 });
 test('battles: Arceus\'s Elite takes none of those friends can lend, as its page\'s team picker borrows none; the other Elite areas do', () => {

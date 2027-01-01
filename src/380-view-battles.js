@@ -203,6 +203,8 @@
     let body = '', rows = '', folds = '';
     const was = mainBack(f, fights), back = was ? btBackHTML(f.key) : '';
     const quiet = (s) => `<span class="cc-btc">${s}</span>`;
+    // Those out on an expedition the search left out (btCompute)
+    const left = r?.left ? `<div class="cc-btc">${t.btLeft(r.left)}</div>` : '';
     // How far it has got, by the runs it takes for the searches that reckon them, else by the time searches take; the
     // gym planner's by its three parts in turn; never going back when a search finds it has more to play
     if (job) {
@@ -235,7 +237,7 @@
         + (r.later.length ? `<div class="cc-btc"${r.total > r.gameTotal ? ` title="${esc(t.btWbGameTotal(num(r.gameTotal)))}"` : ''}>${esc(t.btWbTotal(r.later.length + 1, num(r.total)))}</div>` : '')
         + (r.stale || btChanged(r, [r.now, r.best]) ? `<div class="cc-btc cc-btlo">${r.stale ? t.btStale : t.btChanged}</div>` : '');
     }
-    else if (r?.none) body = `<div class="cc-btc">${t.btNoMons}</div>`;
+    else if (r?.none) body = `<div class="cc-btc">${t.btNoMons}</div>${left}`;
     else if (r?.shut) body = `<div class="cc-btc">${t.btShut}</div>`;
     else if (r) {
       // The team in place with its chance; then, when another team does better, the best with Apply. With no team
@@ -268,7 +270,7 @@
       const warn = r.stale ? t.btStale : moved ? t.btMoved : btChanged(r, [r.now, (split || !r.now) && r.best, r.best.ban, r.trained]) ? t.btChanged : '';
       // A best team with a friend's Pokémon to borrow (btFindTeam): whose and which, and what the best of yours alone does
       const loan = r.own && r.best.uids.map(btMon).find((m) => m?.lent), alone = r.own && (r.own.wins ? `${Math.round((100 * r.own.wins) / r.own.n)}%` : t.tryFarTo(Math.round(100 * r.own.prog)));
-      const notes = (loan ? `<div class="cc-btc">${esc(t.btLoan(lentBy(loan), rawName(loan.id), alone))}</div>` : '')
+      const notes = (loan ? `<div class="cc-btc">${esc(t.btLoan(lentBy(loan), rawName(loan.id), alone))}</div>` : '') + left
         + (cut.size ? `<div class="cc-btc">${esc(t.btCutLine([...new Set(cut.values())].join(t.btCutSep)))}</div>` : '')
         + (r.when > NS.Game.now() ? `<div class="cc-btc">${t.btAtOpen}</div>` : '') + (r.sky ? btSkyNote(f, r) : '') + (warn ? `<div class="cc-btc cc-btlo">${warn}</div>` : '');
       rows += btBanHTML(f, r);
@@ -466,7 +468,9 @@
     const min = list.some((f) => f.kind === 'mch' || f.kind === 'zone') ? raidMinHTML() : '';
     const label = `<div class="cc-label"><span>${title}</span>${tabs ? '' : helpBtn('battle')}${regs || min ? '' : all}</div>`;
     const bar = regs || min ? `<div class="cc-btbar">${regs || min}${all}</div>${regs && min ? `<div class="cc-btbar">${min}</div>` : ''}` : '';
-    const head = (tabs && (bar || !all) ? '' : label) + bar;
+    // Whether those out on an expedition count, while any are, or to turn it off again
+    const out = btOut || btAwayMons().length ? `<div class="cc-btbar">${tog('btout', btOut, t.btOut, t.btOutTip)}</div>` : '';
+    const head = (tabs && (bar || !all) ? '' : label) + bar + out;
     // Raids not loaded stand as one card, in the place of the first, saying what loads them
     const idle = list.filter((f) => f.kind === 'raid' && !f.ready);
     const card = (f) => (!idle.includes(f) ? btRowHTML(f, fights) : f === idle[0] ? btRaidsIdleHTML(idle.length) : '');

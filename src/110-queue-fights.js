@@ -1,6 +1,6 @@
   // ---------- The queue in a chapter's Mega Raid ----------
   // A queued stone's raid up now: the Battles search works out its best team on a copy of the save, of those in the box
-  // now (btCompute with home, as zoneTeamTick: one out on an expedition cannot go in; one search at a time, so one under
+  // now (btCompute with queue, as zoneTeamTick: one out on an expedition cannot go in; one search at a time, so one under
   // way is waited for). When that team wins at least raidMin percent of the search's fights it goes in as the raid's own
   // team (btApply), and the queue goes into the raid. Else the raid is set aside for as long as it is up, as when its
   // search does not work out or twice finds a team that cannot go in.
@@ -22,7 +22,7 @@
       if (raidGo.tries >= 2) { aside('sim'); return; }
       Object.assign(raidGo, { key: f.key, before: r, tries: raidGo.tries + 1 });
       status = t.raidSim(name);
-      btCompute(f.key, { home: true });
+      btCompute(f.key, { queue: true });
       return;
     }
     if (!r?.best || r.update || r.failed || r.none || r.shut) { aside('sim'); return; }
@@ -78,7 +78,7 @@
   // The zone's own team holds one that cannot go in now (zoneDrops), so the game would go in without it; or it holds
   // none the game would keep (bare), so the game sends the main team, a team in training as like as not. So, as for a
   // chapter's Mega Raid (raidTick), the Battles search works out the zone's best team, of those in the box now that can
-  // go in (btCompute with home: one out on an expedition would be left out as well; one search at a time, so one under
+  // go in (btCompute with queue: one out on an expedition would be left out as well; one search at a time, so one under
   // way is waited for). When that team wins at least raidMin percent of the search's fights it goes in as the zone's
   // team (btApply), the same Pokémon or not, the main team left as it is, and the queue goes in as to any zone. Else the
   // zone is set aside for an hour, as when its search does not work out or twice finds a team that cannot go in; but a
@@ -105,7 +105,7 @@
       cancelQueued();
       Object.assign(zoneGo, { key: f.key, before: r, tries: zoneGo.tries + 1 });
       status = sim;
-      btCompute(f.key, { home: true });
+      btCompute(f.key, { queue: true });
       return true;
     }
     if (!r?.best || r.update || r.failed || r.none || r.shut) return none();
@@ -123,7 +123,7 @@
 
   // ---------- The queue at a ✦ step, or a capture step ----------
   // As for a chapter's Mega Raid (raidTick), the Battles search works out the ✦ fight's best team, at the stage the game
-  // holds, of those in the box now that can go in (btCompute with home, as zoneTeamTick: the zone's own team is the one
+  // holds, of those in the box now that can go in (btCompute with queue, as zoneTeamTick: the zone's own team is the one
   // sent); once a stage's hour. When that team wins at least raidMin percent of the search's fights it goes in as the
   // zone's team (btApply), and the queue goes in (enterCx). Else the step is set aside for the hour, as when its search
   // does not work out or twice finds a team that cannot go in. The Legendary Mega Raid's card goes back to the step the
@@ -153,7 +153,7 @@
       if (cxGo.tries >= 2) return aside('sim');
       Object.assign(cxGo, { key: f.key, before: r, tries: cxGo.tries + 1 });
       status = t.cxSim(name, cap);
-      btCompute(f.key, { home: true });
+      btCompute(f.key, { queue: true });
       return true;
     }
     if (!r?.best || r.update || r.failed || r.none || r.shut) return aside('sim');

@@ -10,7 +10,7 @@
       `PokeCatch Tools ${[VERSION, gfURL && 'Greasy Fork', via].filter(Boolean).join(' · ')}`,
       `Game build ${window.BUILD}${window.BUILD === BUILD ? '' : ` (made for ${BUILD})`} · panel ${lang}, tab ${tab} · window ${innerWidth}x${innerHeight}`,
       navigator.userAgent,
-      `On: ${list([autoMode(), shinyAuto && 'steering', shinyFed() && 'shiny berries', huntBerry && 'target berry', legBerry && 'legend berry', renewKeys.size && `kept berries ${renewKeys.size}`, pushAuto && 'coin drops', eggFeed && 'egg berries'])}`,
+      `On: ${list([autoMode(), shinyAuto && 'steering', shinyFed() && 'shiny berries', huntBerry && 'target berry', legBerry && 'legend berry', btOut && 'battles count expeditions', renewKeys.size && `kept berries ${renewKeys.size}`, pushAuto && 'coin drops', eggFeed && 'egg berries'])}`,
       `Port off: ${list([...Object.keys(btTrialEng).filter((k) => !btTrialEng[k].on), !ugEngOn && 'expedition'])}`,
       `Errors: ${faults.length || 'none'}`,
       ...faults.map((x) => `${at(x.at)} x${x.n} ${x.where}: ${x.what}`),

@@ -1,9 +1,11 @@
-  // Pokémon out on an expedition are the box's too: the search may pick them, the game fields them once collected
+  // Pokémon out on an expedition: the game fields them once collected. A search may pick them too, unless told to keep
+  // to those in the box now (home, btHere), as every search is but those asked for with the switch on (btOut)
   const btAwayMons = () => { try { return NS.Game.underMons() || []; } catch { return []; } };
   const btAwaySlot = (uid) => {
     const G = NS.Game, m = G.getMon(uid);
     return m ? G.godOut?.(m) || null : (G.S.under?.slots || []).find((s) => Array.isArray(s?.mons) && s.mons.some((x) => x?.uid === uid)) || null;
   };
+  const btHere = (pool, use) => (use.home ? pool.filter((p) => !p.out) : pool);
   const btMon = (uid) => NS.Game.getMon(uid) || btAwayMons().find((m) => m?.uid === uid) || null;
   // A friend's Pokémon borrowed for a fight (game v0.6.30), lent on it: in that fight's own team, one at most, until it
   // has won there. The box does not hold it: the game keeps it in S.fl.copies and finds it there by its uid (Game.getMon).
@@ -170,8 +172,8 @@
     // weather between two teams' runs
     const clock = use.after?.clock ?? when ?? G.now(), { mons, play, score } = use.play || btPlayer(f, job, base, null, clock, kept);
     const cost = use.cost || null, costOf = (team) => (cost ? team.reduce((s, u) => s + (cost.get(u) || 0), 0) : 0);
-    // With home, only those in the box now: a team to put in at once (the queue's for a legend zone, zoneTeamTick)
-    const pool = (await btPool(f, btFoes(f), job, box, cost)).filter((p) => !(use.home && p.out)), size = Math.min(btSize(f), pool.length);
+    // With home, only those in the box now: a team to put in at once
+    const pool = btHere(await btPool(f, btFoes(f), job, box, cost), use), size = Math.min(btSize(f), pool.length);
     const now = btTeamNow(f).filter((u) => mons.has(u)), held = btHeld(f).filter((u) => mons.has(u));
     if (!size) return { none: true, at: Date.now() };
     // Filled up to a full team with the strongest that fit the rules, the given ones first while they fit; with home,
@@ -313,7 +315,7 @@
     // the best's own is among them, as the card names the one
     const banHunt = async (team) => {
       const since = btClock(), own = (m) => strList(m.ban), bound = pool.some((p) => !p.mon.lent && own(p.mon).length), held = new Map(), list = [];
-      const open = bound ? await btPool(f, foes, job, [...mons.values()].map((m) => (m.lent ? m : { ...m, ban: [] }))) : pool;
+      const open = bound ? btHere(await btPool(f, foes, job, [...mons.values()].map((m) => (m.lent ? m : { ...m, ban: [] }))), use) : pool;
       for (const p of withAll(open, [team])) {
         const m = mons.get(p.mon.uid), ways = m.lent ? [] : [[], ...btBanWays(foes, m, [])].filter((ban) => !banSame(ban, own(m)));
         if (use.after && m.lent && !team.includes(m.uid)) continue;
@@ -384,13 +386,13 @@
       const teams = mine.map((p) => top.uids.map((x, j) => (j === i ? p.mon.uid : x))).filter((team) => btFits(f, team, box)).slice(0, BT_KEEP);
       for (const team of teams) { const alt = await extra(team); if (level(alt, top)) { top = alt; break; } }
     }
-    // Moves set aside for the best (btBanTry): a fight of btBanFight, played with your box as it is; not for the queue,
-    // which puts teams in without them. Offered, the team shows its chance without them on the same fresh runs as the
-    // one with them, and so does the team in place; the runs shown to begin with stay to compare by (won). On the core
-    // the box is searched with bans first (banHunt), and what it finds, where it wins more of the runs shown, is what
-    // they are worked out from; one winning clearly more with the moves as held is the best itself. Of teams with a
-    // friend's Pokémon (after), only one that has it
-    if (base && !box && !cost && !use.home && (!use.after || lentN(top.uids)) && btBanFight(f) && top.wins <= nf - BT_BAN_LEAST * nf) {
+    // Moves set aside for the best (btBanTry): a fight of btBanFight, played with your box as it is; not for the queue
+    // (queue), which puts teams in without them. Offered, the team shows its chance without them on the same fresh
+    // runs as the one with them, and so does the team in place; the runs shown to begin with stay to compare by (won).
+    // On the core the box is searched with bans first (banHunt), and what it finds, where it wins more of the runs
+    // shown, is what they are worked out from; one winning clearly more with the moves as held is the best itself. Of
+    // teams with a friend's Pokémon (after), only one that has it
+    if (base && !box && !cost && !use.queue && (!use.after || lentN(top.uids)) && btBanFight(f) && top.wins <= nf - BT_BAN_LEAST * nf) {
       const got = quick() ? await banHunt(top.uids) : null, from = got?.wins > top.wins ? got : top;
       if (from === got && !got.bans.size && btClear(got, top)) { const { bans, ...best } = got; top = best; }
       const x = await btBanTry(f, foes, job, base, mons, from, top, nf, clock, kept.laid);

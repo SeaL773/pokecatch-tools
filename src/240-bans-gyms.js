@@ -227,12 +227,12 @@
   // than each other, else those not clearly behind the first are marked about the same. The tries, and the catches
   // played again past the first, stop starting once BT_PLAN_MS have gone.
   const BT_PLAN_TRY = 6, BT_PLAN_CAP = 12000, BT_PLAN_MS = 20000, BT_PLAN_SHOW = 3, BT_PLAN_SURE = 120, BT_PLAN_FRESH = 3000;
-  async function btGymPlan(f, job) {
+  async function btGymPlan(f, job, use = {}) {
     // Every part is played at the moment the plan starts, as its chances are compared (at night some moves hit harder)
     const G = NS.Game, clock = G.now(), part = (k) => { job.part = [k, 3]; job.runs = 0; job.total = 0; };
     part(0);
     const now0 = btPlayer(f, job, JSON.parse(JSON.stringify(G.S)), null, clock);
-    const res = await btSearch(f, job, { cap: BT_PLAN_CAP, play: now0 });
+    const res = await btSearch(f, job, { cap: BT_PLAN_CAP, play: now0, home: use.home });
     if (!res.best) return res;
     part(1);
     const base = JSON.parse(JSON.stringify(G.S)), copy = JSON.parse(JSON.stringify(G.S)), foes = btFoes(f);
@@ -260,7 +260,7 @@
       .map((c) => { const x = { ...c, value: +btParts(c.mon, foes).value || 0, now: nowOf(c.how), chance: chanceOf(c) }; x.rate = rateOf(x); return x; })
       .sort((a, b) => b.now - a.now || b.value - a.value).slice(0, BT_PLAN_TRY);
     const all = [...box, ...opts.flatMap((g) => g.options.map((o) => o.mon)), ...cands.map((c) => c.mon)], player = btPlayer(f, job, base, new Map(all.map((m) => [m.uid, m])), clock);
-    const top = await btSearch(f, job, { box, play: player, cap: BT_PLAN_CAP, sure: true, cost, starts: [res.best.uids], cands: res.best.uids });
+    const top = await btSearch(f, job, { box, play: player, cap: BT_PLAN_CAP, sure: true, cost, starts: [res.best.uids], cands: res.best.uids, home: use.home });
     const out = { ...res, plan: true, cap: f.cap, at: Date.now() };
     if (!top.best) return out;
     // The team in place, and the best now when it wins some (Apply then offered for it), trained as well, by team: the
