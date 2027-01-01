@@ -94,6 +94,11 @@ ${lost ? `<div class="cc-sub cc-warn">${t.puSync}</div>` : s || recovering ? '' 
     }
     const back = (k, s) => (s.drops > 0 ? `<div class="cc-kv"><span>${k}</span><b>${t.puBack(big(s.drops), big(s.won), s.paid > 0 ? Math.round((100 * s.won) / s.paid) : 0)}</b></div>` : '');
     const stats = st ? back(t.puAll, st.all) + back(t.puNow, st.now) : '';
+    // One line for the idle run going on, one for the last one that ended (three days it stays on the card)
+    const dur = (ms) => t.puDur(Math.floor(ms / 36e5), Math.max(1, Math.round((ms % 36e5) / 6e4)));
+    const run = pushRunDone(), last = pushRunLast();
+    const ledger = (run && run.drops > 0 ? `<div class="cc-sub">${t.puRun(dur(run.ms), big(run.drops), big(run.spent), run.items)}</div>` : '')
+      + (last ? `<div class="cc-sub">${t.puRunLast(dur(last.ms), big(last.drops), big(last.spent), last.items || 0)}</div>` : '');
     const why = pushNote && t.puWhy[pushNote.why];
     const note = why ? `<div class="cc-sub">${pushNote.auto ? t.puStopped(why) : why}</div>`
       : document.hidden && !pushAsleep() ? `<div class="cc-sub">${t.puAwake}</div>` : '';
@@ -145,7 +150,7 @@ ${lost ? `<div class="cc-sub cc-warn">${t.puSync}</div>` : s || recovering ? '' 
       prizes = `${onTable}<div class="cc-sec"><div class="cc-label"><span>${t.puNext}</span><span class="cc-meta">${t.puNextIn(big(f.need - f.gauge))}</span></div><div class="cc-grid">${cells}</div>
 ${tops.length || !anyTop ? `<div class="cc-psub">${t.puTop}</div>${tops.length ? tops.join('') : `<div class="cc-empty">${t.puNoTop(PUSH_SCAN)}</div>`}` : ''}</div>`;
     }
-    return `<div class="cc-sec">${body}${stats}</div>
+    return `<div class="cc-sec">${body}${stats}${ledger}</div>
 <div class="cc-sec">${tog('pushauto', pushAuto, t.puAuto, t.puAutoTip)}${round}${keep}${goal}${wait}${note}</div>
 ${prizes}`;
   }

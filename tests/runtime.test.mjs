@@ -6332,7 +6332,7 @@ test('coin pusher auto drop: a spell in the background holds the next round, mid
 });
 test('keep awake: a hidden page runs its queued frames on the audio clock while the switch is on, and not without it', () => {
   const mod = source.slice(source.indexOf('// ---------- Background keep-alive'), source.indexOf('// ---------- What the page would report'));
-  const mk = (stored = { 'cc-awake': '1' }) => {
+  const mk = (stored = { 'cc-awake': '1', 'cc-awakeAck': '2' }) => {
       const values = new Map(Object.entries(stored));
       const own = new Map(); let ownId = 0; let node = null, vis = null, ac = null, touched = false;
       const hums = []; let hum = null;
@@ -6438,6 +6438,16 @@ test('keep awake: a hidden page runs its queued frames on the audio clock while 
   s.h.fire('keydown');
   s.h.beat();
   assert.equal(woke.length, 1, 'the first key starts it');
+  // The consent kept its levels: '1' is frames and hum only — what that note said — until the new one is read
+  const v = mk({ 'cc-awake': '1', 'cc-awakeAck': '1' });
+  const vSeen = [];
+  v.h.fire('pointerdown');
+  v.h.raf((ts) => vSeen.push(ts));
+  v.ctx.now = 1000; v.h.beat();
+  assert.equal(vSeen.length, 1, 'the old consent keeps its frames');
+  assert.equal(v.ctx.document.hidden, true, 'and leaves the answers the tab gives alone');
+  assert.equal(v.ctx.document.hasFocus(), false, 'and focus stays the browsers too');
+  assert.equal(v.h.ack(), false, 'the note will ask this player once more');
   // A page that never had the switch on: nothing replaced, the browser's own frames throughout
   const q = mk({});
   assert.equal(q.h.on(), false);
@@ -6458,6 +6468,32 @@ test('coin pusher auto drop: a keep-alive tool ticking the hidden page keeps the
   assert.equal(p.g.run('pushNote && pushNote.why'), null, 'no wait note: the page is not asleep');
   assert.equal(p.g.timers.size, 1, 'the next round armed behind the hidden page');
   assert.match(p.g.run('pushHTML()'), /保活/);
+});
+test('coin pusher ledger: an auto run keeps its own account on the game counts and hands it to last when it ends', () => {
+  const p = pusherGame();
+  p.g.run(`const helpBtn = () => '';\n${pushPanelSource}`);
+  p.open();
+  p.g.state.casino.n = { push: { coins: 300, paid: 3000, won: 1500 }, items: {} };
+  p.g.state.casino.sess = { push: { items: { 'dragon-scale': 1 } } };
+  p.g.run('setPushAuto(true)');
+  assert.ok(p.g.run('pushRun?.t0 > 0'), 'the night record opens with auto');
+  p.g.state.casino.n.push.coins += 60; p.g.state.casino.n.push.paid += 600;
+  p.g.state.casino.sess.push.items['dragon-scale'] = 3;
+  const r = JSON.parse(p.g.run('JSON.stringify(pushRunDone())'));
+  assert.deepEqual({ drops: r.drops, spent: r.spent, items: r.items }, { drops: 60, spent: 600, items: 2 });
+  assert.match(p.g.run('pushHTML()'), /投币 60 枚 · 花掉 600 · 到手奖品 ×2/);
+  p.g.run('setPushAuto(false)');
+  assert.equal(p.g.run('pushRun'), null, 'the record closes with auto');
+  const last = JSON.parse(p.g.run('JSON.stringify(store.get("pushLast"))'));
+  assert.equal(last.drops, 60, 'the night is kept for the morning');
+  assert.equal(last.items, 2);
+  assert.match(p.g.run('pushHTML()'), /上次挂机/);
+  p.g.run('setPushAuto(true); setPushAuto(false)');
+  assert.equal(JSON.parse(p.g.run('JSON.stringify(store.get("pushLast"))')).drops, 60, 'a run of a few medals is not a night');
+  p.g.run('setPushAuto(true)');
+  p.g.state.casino.n.push.coins = 10;
+  assert.equal(p.g.run('pushRunDone()'), null, 'a tally that restarted is not counted from the old base');
+  p.g.run('setPushAuto(false)');
 });
 
 // The pusher's panel as the panel draws it (help buttons stubbed, switches as the panel draws them)

@@ -243,11 +243,15 @@
     const paintAwake = (on) => { awakeBtn.classList.toggle('cc-on', on); awakeBtn.setAttribute('aria-pressed', on); };
     paintAwake(awakeOn());
     awakeBtn.onclick = () => {
-      if (awakeOn()) { setAwake(false); paintAwake(false); awakeBox.hidden = true; return; }
-      if (awakeAck) { setAwake(true); location.reload(); return; }
+      if (awakeOn()) {
+        // Those who agreed before the page began answering for the tab are asked once about that too
+        if (!awakeAcked() && awakeBox.hidden) { awakeBox.hidden = false; return; }
+        setAwake(false); paintAwake(false); awakeBox.hidden = true; return;
+      }
+      if (awakeAcked()) { setAwake(true); location.reload(); return; }
       awakeBox.hidden = false;
     };
-    awakeBox.querySelector('[data-awakeok]').onclick = () => { awakeAcked(); setAwake(true); location.reload(); };
+    awakeBox.querySelector('[data-awakeok]').onclick = () => { awakeAckSet(); setAwake(true); location.reload(); };
     els.upd.onclick = () => window.open(INSTALL_URL, '_blank', 'noopener');
     els.updNow.onclick = () => { checkUpdate(true); render(); };
     els.report.onclick = async () => showToast(await copyText(reportText()) ? T().reportCopied : T().reportFail);

@@ -466,12 +466,13 @@
   // A drop that cannot go: the automatic drops stop
   function pushFail(why) {
     pushCancel();
-    if (pushAuto) { pushAuto = false; store.set('pushAuto', false); }
+    if (pushAuto) { pushAuto = false; store.set('pushAuto', false); pushRunSet(false); }
     pushNote = { why, auto: true };
     render();
   }
   function pushArm() {
     pushNote = null;
+    pushRunSet(true); // an auto run restored by a reload opens its ledger as soon as the tallies are there
     // The game sweeps its launcher faster at ×100: the wait before a round shrinks with the sweep.
     const [lo, hi] = pushPeriod(pushGameQty()) < 3 ? [800, 2000] : [1500, 4000];
     pushPend = { left: pushQty(), timer: setTimeout(pushAim, randInt(lo, hi)), raf: 0 };
@@ -565,6 +566,7 @@
   function setPushAuto(on) {
     pushCancel(); pushNote = null;
     pushAuto = on; store.set('pushAuto', on);
+    pushRunSet(on);
     if (on) unpause('push');
     pushAutoOdds = null;
     if (on) pushAutoNext();
@@ -616,7 +618,7 @@
     if (pushGoals.length) { pushNote = { why: 'goalOne', auto: false, key: won[0] }; render(); return false; }
     const auto = pushAuto;
     pushCancel();
-    if (pushAuto) { pushAuto = false; store.set('pushAuto', false); }
+    if (pushAuto) { pushAuto = false; store.set('pushAuto', false); pushRunSet(false); }
     pushNote = { why: 'goal', auto, key: won[0] };
     render();
     return true;
@@ -639,6 +641,39 @@
     return { all: s, now: { drops: s.drops - pushFrom.drops, paid: s.paid - pushFrom.paid, won: s.won - pushFrom.won } };
   }
 
+  // The idle ledger: one record per run of Auto drop, kept across loads so a night of it is readable in the
+  // morning. The counts are the game's own pusher tallies read against the run's start, so a reload in the
+  // middle of the night costs nothing; its prize tally belongs to the page's session and re-bases when the
+  // page restarts underneath a running record. A run under 25 medals is noise and never recorded as last.
+  let pushRun = store.get('pushRun') || null;
+  const pushPrizeCount = () => { try { return { ...(NS.Game.S.casino?.sess?.push?.items || {}) }; } catch { return {}; } };
+  function pushRunDone(run = pushRun) {
+    const s = pushStats()?.all;
+    if (!run?.t0 || !s) return null;
+    if (s.drops < run.base.drops) return null; // the game's tallies restarted: this record cannot count them
+    const items = pushPrizeCount(), won = {};
+    for (const [k, n] of Object.entries(items)) {
+      const d = n - (run.items[k] || 0);
+      if (d > 0) won[k] = d; else if (d < 0) run.items[k] = n;
+    }
+    return { ms: Date.now() - run.t0, drops: s.drops - run.base.drops, spent: Math.max(0, s.paid - run.base.paid),
+      items: Object.values(won).reduce((a, b) => a + b, 0) };
+  }
+  function pushRunSet(on) {
+    const s = pushStats()?.all;
+    if (on) {
+      if (s && !pushRun?.t0) { pushRun = { t0: Date.now(), base: s, items: pushPrizeCount() }; store.set('pushRun', pushRun); }
+      return;
+    }
+    if (!pushRun?.t0) return;
+    const r = pushRunDone();
+    pushRun = null; store.set('pushRun', null);
+    if (r && r.drops >= 25) store.set('pushLast', { at: Date.now(), ms: r.ms, drops: r.drops, spent: r.spent, items: r.items });
+  }
+  function pushRunLast() {
+    const l = store.get('pushLast');
+    return l && Date.now() - l.at < 3 * 864e5 ? l : null;
+  }
   // The pusher's prizes. Every SKY.every medals (the table's gauge counts them) the one that fills the gauge brings a
   // prize down from a sky slot: the k-th (S.casino.push.k, from 0) is fixedRoll('pushsky', k, ·)'s, a gem (its tier by
   // GEM_TIERS on roll 1, type on roll 2, a usable type instead on roll 4), a shop stone or evolution item (roll 3). It

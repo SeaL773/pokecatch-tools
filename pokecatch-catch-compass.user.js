@@ -425,7 +425,7 @@
 // ---------- Background keep-alive (awake) ----------
   let awake = false; // this page runs the keeper: true only when installed below and the switch is on
   let awakeInstalled = false, awakeOff = () => {};
-  let awakeAck = (() => { try { return localStorage.getItem('cc-awakeAck') === '1'; } catch { return false; } })();
+  const awakeAckLevel = () => { try { return +(localStorage.getItem('cc-awakeAck') || 0) || 0; } catch { return 0; } };
   const AWAKE_MS = 20, AWAKE_IDLE_MS = 200, AWAKE_BUSY_MS = 2500;
   let awakeBusyAt = -Infinity;
   function awakeNow() { awakeBusyAt = performance.now(); }
@@ -437,7 +437,7 @@
     awakeDisguise.set(awakeToString, 'function toString() { [native code] }');
     Function.prototype.toString = awakeToString;
     let realHidden = () => { try { return !!document.hidden; } catch { return false; } };
-    try {
+    if (awakeAckLevel() >= 2) try {
       const proto = typeof Document === 'function' ? Document.prototype : null;
       const getHidden = proto && Object.getOwnPropertyDescriptor(proto, 'hidden')?.get;
       const getState = proto && Object.getOwnPropertyDescriptor(proto, 'visibilityState')?.get;
@@ -529,7 +529,8 @@
   }
   function awakeOn() { return awake; }
   function setAwake(on) { try { localStorage.setItem('cc-awake', on ? '1' : '0'); } catch { /* stored where it can be */ } awake = awakeInstalled && on; if (!on) awakeOff(); }
-  function awakeAcked() { try { localStorage.setItem('cc-awakeAck', '1'); } catch { /* noted where it can be */ } }
+  function awakeAcked() { return awakeAckLevel() >= 2; }
+  function awakeAckSet() { try { localStorage.setItem('cc-awakeAck', '2'); } catch { /* noted where it can be */ } }
   if (localStorage.getItem('cc-debug') === '1') {
     const WATCH = ['Date', 'Date.now', 'performance.now', 'setTimeout', 'setInterval', 'requestAnimationFrame'];
     const at = (path) => { const [a, b] = path.split('.'); return b ? window[a]?.[b] : window[a]; };
@@ -785,6 +786,9 @@
       puQty: '每轮投币', puQtyTip: '按一下换一档',
       puKeep: '保留代币', puKeepTip: '代币少于这个数就不再投',
       puSync: '投币口没对上：刷新页面再打开推币机', puStopped: (why) => `自动投币已停止：${why}`, puAutoOdds: '先算完概率再投币', puOddsRest: '其余概率在投币间隙补算',
+      puDur: (h, m) => h ? `${h} 小时 ${m} 分` : `${m} 分钟`,
+      puRun: (dur, n, paid, items) => `本次挂机 ${dur} · 投币 ${n} 枚 · 花掉 ${paid}${items ? ` · 到手奖品 ×${items}` : ''}`,
+      puRunLast: (dur, n, paid, items) => `上次挂机 ${dur} · 投币 ${n} 枚 · 花掉 ${paid}${items ? ` · 到手奖品 ×${items}` : ''}`,
       puAwake: '保活工具正让后台页面运行，自动投币继续',
       puAwakeOn: '后台保活',
       awakeRiskT: '后台保活的风险', awakeRisk: '游戏会检查浏览器定时类接口有没有被脚本换掉，已有同类脚本因此失效。开启后本插件接管页面的画面帧，让切走的页面继续运行，并把自己伪装成原生接口：游戏自检显示正常，但服务器是否另有记录无法保证。页面还会向游戏汇报"一直在前台"：在线时间正常累计，切回来的"离开"结算不再出现，游戏内的自动战斗等也会真的继续。开启会刷新页面一次；运行期间页面会播放一段几乎听不见的低音，让浏览器认为它"正在放音频"而不冻结后台页面（标签页可能显示喇叭图标），请不要静音该标签页，否则保活会停；关闭后，下一次打开页面就完全恢复原样。如果被游戏发现，你的账号可能会被处罚或封禁，这个风险由你自己承担。耗电会增加，建议只在挂机时开启。', awakeOk: '仍要开启',
@@ -1219,6 +1223,9 @@
       puQty: 'Medals per round', puQtyTip: 'Press to change',
       puKeep: 'Keep coins', puKeepTip: 'No drop that would take your coins below this',
       puSync: 'Out of sync: reload the page, then open the Coin Pusher', puStopped: (why) => `Auto drop stopped: ${why}`, puAutoOdds: 'Dropping once the odds are worked out', puOddsRest: 'The rest worked out between rounds',
+      puDur: (h, m) => h ? `${h} h ${m} min` : `${m} min`,
+      puRun: (dur, n, paid, items) => `Idle ${dur} so far · ${n} medals · ${paid} coins${items ? ` · ${items} prizes` : ''}`,
+      puRunLast: (dur, n, paid, items) => `Last idle run ${dur} · ${n} medals · ${paid} coins${items ? ` · ${items} prizes` : ''}`,
       puAwake: 'A keep-alive tool holds the page awake; the drops continue',
       puAwakeOn: 'Keep awake',
       awakeRiskT: 'The risk of Keep awake', awakeRisk: 'The game checks whether the browser\'s timer APIs were replaced by a script, and page-level keepers have already died of that. With it on, this script takes over the page\'s frames so a hidden tab keeps running, and reports itself as native: the game\'s own check reads all clear, but whether the server keeps a record of its own cannot be promised. The page also tells the game it never left the foreground: play time keeps counting, the “you were away” summary on return goes away, and in-game auto battles truly continue. Turning it on reloads the page once. While it runs the page plays a barely audible low hum, which is what keeps the browser from freezing a hidden tab; the tab may show a sound icon — do not mute the tab, or the keeper stops. After you switch it off, the next load leaves the page untouched. If the game finds out, your account may be punished or banned; that risk is yours. It costs battery; best left on for idling alone.', awakeOk: 'Turn it on anyway',
@@ -5921,12 +5928,13 @@
   }
   function pushFail(why) {
     pushCancel();
-    if (pushAuto) { pushAuto = false; store.set('pushAuto', false); }
+    if (pushAuto) { pushAuto = false; store.set('pushAuto', false); pushRunSet(false); }
     pushNote = { why, auto: true };
     render();
   }
   function pushArm() {
     pushNote = null;
+    pushRunSet(true); // an auto run restored by a reload opens its ledger as soon as the tallies are there
     const [lo, hi] = pushPeriod(pushGameQty()) < 3 ? [800, 2000] : [1500, 4000];
     pushPend = { left: pushQty(), timer: setTimeout(pushAim, randInt(lo, hi)), raf: 0 };
   }
@@ -6003,6 +6011,7 @@
   function setPushAuto(on) {
     pushCancel(); pushNote = null;
     pushAuto = on; store.set('pushAuto', on);
+    pushRunSet(on);
     if (on) unpause('push');
     pushAutoOdds = null;
     if (on) pushAutoNext();
@@ -6048,7 +6057,7 @@
     if (pushGoals.length) { pushNote = { why: 'goalOne', auto: false, key: won[0] }; render(); return false; }
     const auto = pushAuto;
     pushCancel();
-    if (pushAuto) { pushAuto = false; store.set('pushAuto', false); }
+    if (pushAuto) { pushAuto = false; store.set('pushAuto', false); pushRunSet(false); }
     pushNote = { why: 'goal', auto, key: won[0] };
     render();
     return true;
@@ -6069,6 +6078,35 @@
     return { all: s, now: { drops: s.drops - pushFrom.drops, paid: s.paid - pushFrom.paid, won: s.won - pushFrom.won } };
   }
 
+  let pushRun = store.get('pushRun') || null;
+  const pushPrizeCount = () => { try { return { ...(NS.Game.S.casino?.sess?.push?.items || {}) }; } catch { return {}; } };
+  function pushRunDone(run = pushRun) {
+    const s = pushStats()?.all;
+    if (!run?.t0 || !s) return null;
+    if (s.drops < run.base.drops) return null; // the game's tallies restarted: this record cannot count them
+    const items = pushPrizeCount(), won = {};
+    for (const [k, n] of Object.entries(items)) {
+      const d = n - (run.items[k] || 0);
+      if (d > 0) won[k] = d; else if (d < 0) run.items[k] = n;
+    }
+    return { ms: Date.now() - run.t0, drops: s.drops - run.base.drops, spent: Math.max(0, s.paid - run.base.paid),
+      items: Object.values(won).reduce((a, b) => a + b, 0) };
+  }
+  function pushRunSet(on) {
+    const s = pushStats()?.all;
+    if (on) {
+      if (s && !pushRun?.t0) { pushRun = { t0: Date.now(), base: s, items: pushPrizeCount() }; store.set('pushRun', pushRun); }
+      return;
+    }
+    if (!pushRun?.t0) return;
+    const r = pushRunDone();
+    pushRun = null; store.set('pushRun', null);
+    if (r && r.drops >= 25) store.set('pushLast', { at: Date.now(), ms: r.ms, drops: r.drops, spent: r.spent, items: r.items });
+  }
+  function pushRunLast() {
+    const l = store.get('pushLast');
+    return l && Date.now() - l.at < 3 * 864e5 ? l : null;
+  }
   const PUSH_EVO = ['kings-rock', 'metal-coat', 'dragon-scale', 'prism-scale', 'deep-sea-tooth', 'deep-sea-scale'];
   const PUSH_AHEAD = 12, PUSH_SCAN = 300, PUSH_LIST = 6;
   const pushDef = () => pushCP()?.DEF ?? null;
@@ -15034,11 +15072,14 @@ ipRCY4rGfxERD/EtiNERIREQ+Dal//iWJYREQkRFnLMGOCiKDj/4MeSMQ+kyJEiS+EceSM8hQICH4gg/
     const paintAwake = (on) => { awakeBtn.classList.toggle('cc-on', on); awakeBtn.setAttribute('aria-pressed', on); };
     paintAwake(awakeOn());
     awakeBtn.onclick = () => {
-      if (awakeOn()) { setAwake(false); paintAwake(false); awakeBox.hidden = true; return; }
-      if (awakeAck) { setAwake(true); location.reload(); return; }
+      if (awakeOn()) {
+        if (!awakeAcked() && awakeBox.hidden) { awakeBox.hidden = false; return; }
+        setAwake(false); paintAwake(false); awakeBox.hidden = true; return;
+      }
+      if (awakeAcked()) { setAwake(true); location.reload(); return; }
       awakeBox.hidden = false;
     };
-    awakeBox.querySelector('[data-awakeok]').onclick = () => { awakeAcked(); setAwake(true); location.reload(); };
+    awakeBox.querySelector('[data-awakeok]').onclick = () => { awakeAckSet(); setAwake(true); location.reload(); };
     els.upd.onclick = () => window.open(INSTALL_URL, '_blank', 'noopener');
     els.updNow.onclick = () => { checkUpdate(true); render(); };
     els.report.onclick = async () => showToast(await copyText(reportText()) ? T().reportCopied : T().reportFail);
@@ -17194,6 +17235,10 @@ ${lost ? `<div class="cc-sub cc-warn">${t.puSync}</div>` : s || recovering ? '' 
     }
     const back = (k, s) => (s.drops > 0 ? `<div class="cc-kv"><span>${k}</span><b>${t.puBack(big(s.drops), big(s.won), s.paid > 0 ? Math.round((100 * s.won) / s.paid) : 0)}</b></div>` : '');
     const stats = st ? back(t.puAll, st.all) + back(t.puNow, st.now) : '';
+    const dur = (ms) => t.puDur(Math.floor(ms / 36e5), Math.max(1, Math.round((ms % 36e5) / 6e4)));
+    const run = pushRunDone(), last = pushRunLast();
+    const ledger = (run && run.drops > 0 ? `<div class="cc-sub">${t.puRun(dur(run.ms), big(run.drops), big(run.spent), run.items)}</div>` : '')
+      + (last ? `<div class="cc-sub">${t.puRunLast(dur(last.ms), big(last.drops), big(last.spent), last.items || 0)}</div>` : '');
     const why = pushNote && t.puWhy[pushNote.why];
     const note = why ? `<div class="cc-sub">${pushNote.auto ? t.puStopped(why) : why}</div>`
       : document.hidden && !pushAsleep() ? `<div class="cc-sub">${t.puAwake}</div>` : '';
@@ -17240,7 +17285,7 @@ ${lost ? `<div class="cc-sub cc-warn">${t.puSync}</div>` : s || recovering ? '' 
       prizes = `${onTable}<div class="cc-sec"><div class="cc-label"><span>${t.puNext}</span><span class="cc-meta">${t.puNextIn(big(f.need - f.gauge))}</span></div><div class="cc-grid">${cells}</div>
 ${tops.length || !anyTop ? `<div class="cc-psub">${t.puTop}</div>${tops.length ? tops.join('') : `<div class="cc-empty">${t.puNoTop(PUSH_SCAN)}</div>`}` : ''}</div>`;
     }
-    return `<div class="cc-sec">${body}${stats}</div>
+    return `<div class="cc-sec">${body}${stats}${ledger}</div>
 <div class="cc-sec">${tog('pushauto', pushAuto, t.puAuto, t.puAutoTip)}${round}${keep}${goal}${wait}${note}</div>
 ${prizes}`;
   }

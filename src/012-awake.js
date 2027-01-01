@@ -11,7 +11,10 @@
   // off and the next load hands the page back whole.
   let awake = false; // this page runs the keeper: true only when installed below and the switch is on
   let awakeInstalled = false, awakeOff = () => {};
-  let awakeAck = (() => { try { return localStorage.getItem('cc-awakeAck') === '1'; } catch { return false; } })();
+  // The consent carries a level. '1' says frames and hum, what the note said when the keeper shipped; '2' adds
+  // speaking for the tab itself (the visibility answers), a newer sentence — those who agreed to '1' keep
+  // exactly what they agreed to until the note asks them once more.
+  const awakeAckLevel = () => { try { return +(localStorage.getItem('cc-awakeAck') || 0) || 0; } catch { return 0; } };
   // Behind the page the keeper keeps the pace the page asked for — up to one frame every 20 ms while the Coin
   // Pusher is aiming, a fifth of that while nothing moves — and a night of it is a fraction of the battery a
   // lit screen would take.
@@ -36,7 +39,7 @@
     // foreground page's, each disguised native the way the frame call is. None of these is one of the six
     // APIs the game scans; the keeper's own logic keeps asking the browser, on the true state captured here.
     let realHidden = () => { try { return !!document.hidden; } catch { return false; } };
-    try {
+    if (awakeAckLevel() >= 2) try {
       const proto = typeof Document === 'function' ? Document.prototype : null;
       const getHidden = proto && Object.getOwnPropertyDescriptor(proto, 'hidden')?.get;
       const getState = proto && Object.getOwnPropertyDescriptor(proto, 'visibilityState')?.get;
@@ -143,4 +146,5 @@
   // The switch itself is a mark on the page's record plus a reload: on, so the game takes this script's frames
   // from its first breath; off, so a fresh load leaves the browser's own APIs where the browser put them.
   function setAwake(on) { try { localStorage.setItem('cc-awake', on ? '1' : '0'); } catch { /* stored where it can be */ } awake = awakeInstalled && on; if (!on) awakeOff(); }
-  function awakeAcked() { try { localStorage.setItem('cc-awakeAck', '1'); } catch { /* noted where it can be */ } }
+  function awakeAcked() { return awakeAckLevel() >= 2; }
+  function awakeAckSet() { try { localStorage.setItem('cc-awakeAck', '2'); } catch { /* noted where it can be */ } }
