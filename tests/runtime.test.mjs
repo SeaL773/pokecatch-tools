@@ -5863,7 +5863,6 @@ test('coin pusher: a round of the script\'s own ×N aims each tap, one wait per 
 for (const [name, change, why] of [
   ['coins would go below what it keeps', (p) => { p.ui.coins = 109; }, 'keep'],
   ['the pusher closes', (p) => { p.screen.dataset.tab = 'shop'; }, 'closed'],
-  ['the page goes to the background', (p) => { p.g.document.hidden = true; }, 'hidden'],
   ['the game\'s own auto play is on', (p) => { p.ui.gameAuto = true; }, 'gameauto'],
   ['the game lock is lost', (p) => { p.g.ns.TabLock.lost = true; }, 'lock'],
 ]) test(`coin pusher: auto drop stops when ${name}, while waiting or aiming`, () => {
@@ -6309,20 +6308,107 @@ test('coin pusher auto drop: at the game’s ×100 the launcher sweeps twice as 
   assert.equal(delay.length, 1);
   assert.ok(delay[0] >= 800 && delay[0] <= 2000, `waits ${delay[0]}`);
 });
-test('coin pusher auto drop: a spell in the background holds the next round, and coming back takes it up again', () => {
+test('coin pusher auto drop: a spell in the background holds the next round, mid-wait and mid-aim, and coming back takes it up again', () => {
+  for (const stage of ['wait', 'aim']) {
+    const p = pusherGame();
+    p.open(); p.frame(30);
+    p.g.run('setPushAuto(true)');
+    p.g.document.hidden = true;
+    if (stage === 'wait') p.g.fire(); else p.g.run('pushCancel(); pushAutoNext()');
+    assert.equal(p.g.run('pushNote && pushNote.why'), 'hidden', stage);
+    assert.equal(p.g.run('pushNote && pushNote.auto'), undefined, `${stage}: a pause and not a stop`);
+    assert.equal(p.g.run('pushAuto'), true, stage);
+    assert.equal(p.g.values.get('cc-pushAuto'), 'true', `${stage}: the switch stays on`);
+    assert.equal(p.board.events.length, 0, `${stage}: no medal went in the background`);
+    p.g.document.hidden = false;
+    p.g.run('pushVisible()');
+    assert.equal(p.g.run('pushNote'), null, stage);
+    assert.equal(p.g.timers.size, 1, `${stage}: the next round waits again`);
+    p.g.fire();
+    for (let i = 0; i < 400 && !p.board.events.length; i++) p.frame();
+    assert.equal(p.board.events.length, 2, `${stage}: the wait came back on the foreground`);
+  }
+});
+test('keep awake: a hidden page runs its queued frames on the audio clock while the switch is on, and not without it', () => {
+  const mod = source.slice(source.indexOf('// ---------- Background keep-alive'), source.indexOf('// ---------- What the page would report'));
+  const mk = (stored = { 'cc-awake': '1' }) => {
+    const values = new Map(Object.entries(stored));
+    const own = new Map(); let ownId = 0; let node = null, vis = null;
+    const ctx = vm.createContext({
+      document: { hidden: true, addEventListener: (k, f) => { if (k === 'visibilitychange') vis = f; } },
+      performance: { now: () => ctx.now },
+      localStorage: { getItem: (k) => values.get(k) ?? null, setItem: (k, v) => values.set(k, String(v)), removeItem: (k) => values.delete(k) },
+      AudioContext: class {
+        constructor() { this.state = 'suspended'; this.destination = {}; }
+        resume() { return Promise.resolve(); }
+        createScriptProcessor() { return node = { onaudioprocess: null, connect() {}, disconnect() { node = null; } }; }
+      },
+      window: {}, now: 1000,
+    });
+    ctx.window.requestAnimationFrame = (f) => own.set(++ownId, f);
+    ctx.window.cancelAnimationFrame = (id) => own.delete(id);
+    vm.runInContext(`${mod}; globalThis.h = {
+      raf: (cb) => window.requestAnimationFrame(cb), cancel: (id) => window.cancelAnimationFrame(id),
+      on: () => awakeOn(), set: (v) => setAwake(v), ack: () => awakeAcked(),
+      stringOf: (f) => String(f),
+    };`, ctx);
+    return {
+      ctx, values,
+      hidden: (v) => { ctx.document.hidden = v; },
+      h: Object.assign(ctx.h, {
+        frame: (ts) => { const due = [...own]; own.clear(); for (const [, f] of due) f(ts); },
+        beat: () => node && node.onaudioprocess(), ownSize: () => own.size, vis: () => vis(),
+      }),
+    };
+  };
+  const { ctx, h, values, hidden } = mk();
+  // What the game's own check sees: a native API in its place (String runs in the vm, where the disguise lives)
+  assert.equal(ctx.h.stringOf(ctx.window.requestAnimationFrame), 'function requestAnimationFrame() { [native code] }');
+  // One queued frame per 20 ms of the audio clock, no matter how fast it beats
+  const seen = [];
+  h.raf((ts) => seen.push(ts)); h.raf((ts) => seen.push(ts));
+  ctx.now = 1000; h.beat(); h.beat();
+  assert.deepEqual(seen, [1000, 1000], 'both answer the one frame the beat lights');
+  h.raf((ts) => seen.push(ts));
+  ctx.now = 1010; h.beat();
+  assert.equal(seen.length, 2, 'the next frame is 20 ms off');
+  ctx.now = 1025; h.beat();
+  assert.equal(seen.length, 3);
+  // Cancelled means it does not come
+  h.cancel(h.raf((ts) => seen.push(ts)));
+  ctx.now = 2000; h.beat();
+  assert.equal(seen.length, 3, 'the cancelled frame is gone');
+  // Off, the hidden page waits for the tab to return: the beats find no queue to light
+  h.set(false);
+  assert.equal(values.get('cc-awake'), '0');
+  h.raf((ts) => seen.push(ts));
+  ctx.now = 3000; h.beat();
+  assert.equal(seen.length, 3, 'nothing runs behind the page with the switch off');
+  assert.equal(h.ownSize(), 0, 'and nothing is owed by the browser either');
+  // Back to the foreground, the browser's frames answer again — and so they did all along for a fresh request
+  hidden(false); h.vis();
+  assert.equal(h.ownSize(), 1, 'the wait owed since the switch went off comes home to the browser');
+  h.frame(4000);
+  assert.deepEqual(seen.slice(-1), [4000]);
+  // A page that never had the switch on: nothing replaced, the browser's own frames throughout
+  const q = mk({});
+  assert.equal(q.h.on(), false);
+  assert.doesNotMatch(String(q.ctx.window.requestAnimationFrame), /native code/, 'the page keeps the browser’s own frame call');
+  q.hidden(false);
+  q.h.raf((ts) => { q.ctx.now = ts; });
+  assert.equal(q.h.ownSize(), 1, 'its frames wait with the browser');
+});
+test('coin pusher auto drop: a keep-alive tool ticking the hidden page keeps the rounds coming', () => {
   const p = pusherGame();
+  p.g.run(`const helpBtn = () => '';\n${pushPanelSource}`);
   p.open(); p.frame(30);
   p.g.run('setPushAuto(true)');
   p.g.document.hidden = true;
+  p.frame(2); // frames behind a hidden page are the tool's doing: the game runs there for real
   p.g.run('pushCancel(); pushAutoNext()');
-  assert.equal(p.g.run('pushNote && pushNote.why'), 'hidden');
-  assert.equal(p.g.run('pushNote && pushNote.auto'), undefined, 'a pause and not a stop');
-  assert.equal(p.g.run('pushAuto'), true);
-  assert.equal(p.g.values.get('cc-pushAuto'), 'true', 'the switch stays on');
-  p.g.document.hidden = false;
-  p.g.run('pushVisible()');
-  assert.equal(p.g.run('pushNote'), null);
-  assert.equal(p.g.timers.size, 1, 'the next round waits again');
+  assert.equal(p.g.run('pushNote && pushNote.why'), null, 'no wait note: the page is not asleep');
+  assert.equal(p.g.timers.size, 1, 'the next round armed behind the hidden page');
+  assert.match(p.g.run('pushHTML()'), /保活/);
 });
 
 // The pusher's panel as the panel draws it (help buttons stubbed, switches as the panel draws them)

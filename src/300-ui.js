@@ -57,6 +57,8 @@
   <div class="cc-dim" data-updask hidden></div>
   <div class="cc-poprow" data-updrow hidden><span data-updwhy></span><span><a class="cc-link" href="${INSTALL_URL}" target="_blank" rel="noopener" data-t="updGo"></a><a class="cc-link" target="_blank" rel="noopener" data-updnotes data-t="updNotes"></a></span></div>
   <div class="cc-poprow"><span data-t="setRisk"></span><span><button type="button" class="cc-link" data-riskshow data-t="riskShow"></button></span></div>
+  <div class="cc-poprow"><span data-t="puAwakeOn"></span><span><button type="button" class="cc-tog" data-awake aria-pressed="false"><span class="cc-switch"><i></i></span></button></span></div>
+  <div class="cc-risk" data-awakerisk hidden><b data-t="awakeRiskT"></b><p data-t="awakeRisk"></p><button type="button" class="cc-link" data-awakeok data-t="awakeOk"></button></div>
   <div class="cc-poprow"><span data-t="setReport"></span><span><button type="button" class="cc-link" data-report></button></span></div>
   <div class="cc-poprow"><span data-t="setAuthor"></span><span><a class="cc-link" href="https://github.com/${REPO.split('/')[0]}" target="_blank" rel="noopener">${REPO.split('/')[0]}</a><a class="cc-link" href="https://github.com/${REPO}" target="_blank" rel="noopener" data-t="setStar"></a></span></div>
 </div>
@@ -235,6 +237,17 @@
     panel.querySelectorAll('[data-l]').forEach((b) => (b.onclick = () => {
       lang = b.dataset.l; store.set('lang', lang); render(true);
     }));
+    // Keep awake: a mark plus one reload, on or off — the game takes the page's frames from whichever script
+    // holds them when it loads. The first turn on reads the risk note first, once per save.
+    const awakeBtn = panel.querySelector('[data-awake]'), awakeBox = panel.querySelector('[data-awakerisk]');
+    const paintAwake = (on) => { awakeBtn.classList.toggle('cc-on', on); awakeBtn.setAttribute('aria-pressed', on); };
+    paintAwake(awakeOn());
+    awakeBtn.onclick = () => {
+      if (awakeOn()) { setAwake(false); paintAwake(false); awakeBox.hidden = true; return; }
+      if (awakeAck) { setAwake(true); location.reload(); return; }
+      awakeBox.hidden = false;
+    };
+    awakeBox.querySelector('[data-awakeok]').onclick = () => { awakeAcked(); setAwake(true); location.reload(); };
     els.upd.onclick = () => window.open(INSTALL_URL, '_blank', 'noopener');
     els.updNow.onclick = () => { checkUpdate(true); render(); };
     els.report.onclick = async () => showToast(await copyText(reportText()) ? T().reportCopied : T().reportFail);

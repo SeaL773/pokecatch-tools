@@ -94,7 +94,9 @@ ${lost ? `<div class="cc-sub cc-warn">${t.puSync}</div>` : s || recovering ? '' 
     }
     const back = (k, s) => (s.drops > 0 ? `<div class="cc-kv"><span>${k}</span><b>${t.puBack(big(s.drops), big(s.won), s.paid > 0 ? Math.round((100 * s.won) / s.paid) : 0)}</b></div>` : '');
     const stats = st ? back(t.puAll, st.all) + back(t.puNow, st.now) : '';
-    const why = pushNote && t.puWhy[pushNote.why], note = why ? `<div class="cc-sub">${pushNote.auto ? t.puStopped(why) : why}</div>` : '';
+    const why = pushNote && t.puWhy[pushNote.why];
+    const note = why ? `<div class="cc-sub">${pushNote.auto ? t.puStopped(why) : why}</div>`
+      : document.hidden && !pushAsleep() ? `<div class="cc-sub">${t.puAwake}</div>` : '';
     const wait = pushAuto && pushOddsJob ? `<div class="cc-sub">${pushOdds?.done ? t.puOddsRest : t.puAutoOdds}${pushOdds?.runs ? ` · ${pushOdds.done}/${pushOdds.runs}` : ''}</div>` : '';
     const qty = pushQty();
     const round = `<div class="cc-poprow cc-pkeeprow"><span title="${esc(t.puQtyTip)}">${t.puQty}</span><span><button type="button" class="cc-radd cc-pqty" data-push-qty title="${esc(t.puQtyTip)}">×${qty}</button></span></div>`;

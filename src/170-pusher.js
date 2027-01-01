@@ -334,6 +334,11 @@
   function pushWatch(stamp) {
     pushRaf = 0;
     if (NS?.App?.current !== 'casino') return;
+    if (document.hidden) {
+      pushAwake = Date.now();
+      // The tool came back to life behind the hidden page: the wait it was holding is over.
+      if (pushNote?.why === 'hidden') { pushNote = null; render(); }
+    } else if (pushAwake) { pushAwake = 0; render(); }
     try {
       pushSync();
       if (pushRng && pushTable() === pushRng.tb) pushFollow(pushRng.tb, stamp);
@@ -424,6 +429,10 @@
   // The table Auto drop last worked the odds out for (or found none to work out): on another, or when switched on, it
   // works them out before its next medal (pushAutoNext)
   let pushAutoOdds = null;
+  // The last frame that arrived with the page hidden: rAF does not tick a page the browser has put away, so frames
+  // behind document.hidden mean a keep-alive tool holds the page awake and the game runs there for real.
+  let pushAwake = 0;
+  const pushAsleep = () => document.hidden && Date.now() - pushAwake > 2500;
   let pushTap = null, pushOther = null, pushSending = false;
   // A game launch or a player's tap can get ahead of ours in the game's own queue: the next tap waits as after any drop
   function pushOtherInput() {
@@ -442,7 +451,7 @@
   function pushBlock(tb) {
     if (!rulesAccepted) return 'rules';
     if (!ownsGameLock()) return 'lock';
-    if (document.hidden) return 'hidden';
+    if (pushAsleep()) return 'hidden';
     if (!tb) return 'closed';
     if (pushGameAuto()) return 'gameauto';
     if (!pushClock || pushClock.tb !== tb || pushClock.lost) return 'sync';
@@ -472,6 +481,7 @@
     if (!round) return;
     round.timer = null;
     const tb = pushTable(), why = pushBlock(tb);
+    if (why === 'hidden') { pushCancel(); pushNote = { why }; render(); return; }
     if (why) return pushFail(why);
     const P = tb.P, span = P.W - 2 * (P.R + 2), start = tb.t, sweep = 1 / pushClock.rate, until = start + 2 * sweep;
     const lastDrop = pushRng?.tb === tb ? pushRng.lastDrop : undefined;
@@ -481,6 +491,7 @@
       round.raf = 0;
       try {
         const now = pushTable(), no = pushBlock(now);
+        if (no === 'hidden') { pushCancel(); pushNote = { why: no }; render(); return; }
         if (no || now !== tb) return pushFail(no || 'closed');
         // A medal the game is dropping (a launch of ×N still going) would queue the tap behind it, at another spot
         if (tb.gauge !== gauge) {
