@@ -139,6 +139,13 @@
     }, randInt(1500, 4000));
   }
   const cancelQueued = () => { clearTimeout(queued); queued = null; };
+  // Steering's move with the tab hidden, where none is scheduled: at once, by the calls the others make
+  function moveHidden(ch, mode) {
+    const adv = ADV(), from = adv.chapter;
+    if (!ownsGameLock() || adv.paused || special(adv) || adv.battle?.horde || catchUpOwed() || !moveTo('go', ch)) return;
+    noteHome(from, mode);
+    lastSwitch = Date.now();
+  }
 
   // The moment the game last counted play from (S.lastTick), as last seen here, kept about every minute. A save that has
   // moved away from it by the first look was played without the script (switched off, or in another browser), so what was

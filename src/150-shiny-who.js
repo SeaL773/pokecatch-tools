@@ -70,7 +70,7 @@
   const gameDay = () => { try { return NS.Underground.dayKey(NS.Game.time()); } catch { return ''; } };
   function laterKey(n) {
     const S = NS.Game.S, adv = ADV();
-    const buffs = Object.entries(S.buffs || {}).filter(([, b]) => b?.until > NS.Game.time()).map(([f, b]) => `${f}:${b.key}:${b.side || ''}`).join();
+    const buffs = Object.entries(S.buffs || {}).filter(([, b]) => b?.until > NS.Game.time()).map(([f, b]) => `${f}:${b.key}`).join();
     return [trainerKey(), n, adv.unlocked | 0, curRegion(), buffs, JSON.stringify([S.link, adv.gifts, S.buffs?.roam]), shinyDrawKey(berryMult('dex', curRegion()) > 1), gameDay(), NS.DAYTIME?.season?.()?.key].join('|');
   }
   // Whether battle n's draws ahead are made, so that shinyLater only looks them up

@@ -1,22 +1,22 @@
   // ---------- Berry buffs (game v0.6.1) ----------
-  // The game keeps one buff per family in S.buffs[family] = { key, until, side }, working while `until` is ahead of its
-  // clock, read here on the real clock, so draws made ahead on the game's clock (shinyLater) see those working now, and
-  // drawBoosts tells which still work then. One eaten on the side an unfinished link leaves from (side "from") does
-  // nothing in the region the link opened. A wild draw weighs a species by the berry of the rare family working: one with
-  // `only` keeps that tier alone (Cheri: Common), one with `tier` multiplies that tier (Bluk: Uncommon, Nanab: Rare); and
-  // by the Pokédex berry while the species is not registered in that region's Pokédex. Read only: nothing here eats or
-  // changes a buff.
+  // The game keeps one buff per family in S.buffs[family] = { key, until }, working while `until` is ahead of its clock,
+  // read here on the real clock, so draws made ahead on the game's clock (shinyLater) see those working now, and
+  // drawBoosts tells which still work then. Since v0.6.42 each side of an unfinished link has its own, like its bag: the
+  // other side's wait in the link's stash until you cross. A wild draw weighs a species by the berry of the rare family
+  // working: one with `only` keeps that tier alone (Cheri: Common), one with `tier` multiplies that tier (Bluk: Uncommon,
+  // Nanab: Rare); and by the Pokédex berry while the species is not registered in that region's Pokédex. Read only:
+  // nothing here eats or changes a buff.
   function buffOn(family, reg) {
     try {
-      const G = NS.Game, b = G.S.buffs?.[family], berry = b && NS.CONFIG?.BUFF_BERRIES?.[b.key];
-      if (!berry || !(b.until > G.time())) return null;
-      if (b.side === 'from' && G.S.link && G.homeKey(reg ?? curRegion()) === G.S.link.to) return null;
-      return { key: b.key, berry };
+      const { S } = NS.Game, b = (sideHere(reg) ? S.buffs : S.link.stash?.buffs)?.[family], berry = b && NS.CONFIG?.BUFF_BERRIES?.[b.key];
+      return berry && b.until > NS.Game.time() ? { key: b.key, until: b.until, berry } : null;
     } catch { return null; }
   }
+  // Whether a region is on the side of an unfinished link you are on
+  const sideHere = (reg) => { const L = NS.Game.S.link; return !L || reg == null || (NS.Game.homeKey(reg) === L.to ? 'to' : 'from') === L.side; };
   const berryMult = (family, reg) => { const on = buffOn(family, reg); return on && +on.berry.mult > 1 ? +on.berry.mult : 1; };
   // Time left on a family's buff working in a region (0 when none works there)
-  const berryLeft = (family, reg) => { try { return buffOn(family, reg) ? Math.max(0, NS.Game.S.buffs[family].until - NS.Game.time()) : 0; } catch { return 0; } };
+  const berryLeft = (family, reg) => { const on = buffOn(family, reg); return on ? Math.max(0, on.until - NS.Game.time()) : 0; };
   // Time left on a berry itself working in a region (0 when another of its family works there, or none does)
   const berryKeyLeft = (key, reg) => { const fam = NS.CONFIG?.BUFF_BERRIES?.[key]?.family; return fam && buffOn(fam, reg)?.key === key ? berryLeft(fam, reg) : 0; };
   const homeOf = (reg) => { try { return NS.Game.homeKey(reg) ?? reg; } catch { return reg; } };

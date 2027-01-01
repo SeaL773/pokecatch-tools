@@ -2097,17 +2097,17 @@ test('a step of another chapter is indoors by its own scene, not by the chapter 
   // A step that says so itself, and one with no scene, which the game judges by its background
   assert.deepEqual([at(2, { name: 'Tower', indoor: true }), at(2, { name: 'Hall', bg: 'gym' }), at(2, { name: 'Road' })], [inside, inside, outside]);
 });
-test('weather forecast: kept for the hour, but asked for again once a roaming berry is eaten or its side changes, as it has a chapter\'s Mega Raid stay longer', () => {
+test('weather forecast: kept for the hour, but asked for again once a roaming berry is eaten or left on the other side of a link, as it has a chapter\'s Mega Raid stay longer', () => {
   const g = game(), H = 3600e3, hour = Math.floor(Date.now() / H) * H;
   let asked = 0;
   g.ns.Game.time = () => hour + 60e3;
   // The raid's storm goes on into the next hour only while the berry works there
-  g.ns.WEATHER.hours = () => { asked++; const b = g.state.buffs.roam; return [{ at: hour, key: 'storm' }, { at: hour + H, key: b && !(b.side === 'from' && g.state.link?.side === 'to') ? 'storm' : 'sun' }]; };
+  g.ns.WEATHER.hours = () => { asked++; return [{ at: hour, key: 'storm' }, { at: hour + H, key: g.state.buffs.roam ? 'storm' : 'sun' }]; };
   const next = () => g.run(`stepForecast(0, { kind: 'route', name: 'Cave' })[1].key`);
   assert.deepEqual([next(), next(), asked], ['sun', 'sun', 1]);
-  g.state.buffs.roam = { key: 'rowap', at: hour, until: hour + H, side: 'from' };
+  g.state.buffs.roam = { key: 'rowap', at: hour, until: hour + H };
   assert.deepEqual([next(), next(), asked], ['storm', 'storm', 2]);
-  g.state.link = { side: 'to' };
+  g.state.link = { side: 'to', stash: { buffs: g.state.buffs } }; g.state.buffs = {};
   assert.deepEqual([next(), asked], ['sun', 3]);
 });
 test('queue: the first chapter stays day until it is cleared, so a night entry there gets no time', () => {
@@ -2677,7 +2677,7 @@ function buffGame() {
   Object.assign(g.ns.CONFIG.BUFF_BERRIES, { razz: { family: 'rare', mult: 3, tier: 'rare' }, nanab: { family: 'dex', mult: 2 } });
   g.adv.nodes = [{ type: 'wild', name: 'Grass', species: [1, 2], lv: [20, 20] }];
   for (const id of [1, 2, 3]) g.state.dex[id] = { regs: { unova: true } };
-  const eat = (family, key, ms = 600000, side) => { g.state.buffs[family] = { key, until: now + ms, ...(side ? { side } : {}) }; };
+  const eat = (family, key, ms = 600000) => { g.state.buffs[family] = { key, until: now + ms }; };
   const shares = (ch = 0, node = 'ADV().nodes[0]') => Object.fromEntries(Array.from(g.run(`encounterPool(${node}, ${ch})`), e => [e.id, e.pct]));
   return { ...g, eat, shares, at: t => { now = t; }, now: () => now };
 }
@@ -2725,10 +2725,25 @@ test('buffs: shares are those of the destination region, its split side and its 
   g.state.dex[3] = { regs: { unova: true } };
   near(g.shares(0), { 1: 10, 3: 10 });
   near(g.shares(2), { 1: 20 / 3, 3: 40 / 3 });
-  // A berry eaten on the side the link leaves from does not follow you into the linked region
-  g.state.dex[3] = { regs: {} }; g.eat('dex', 'nanab', 600000, 'from'); g.state.link = { to: 'johto', side: 'from' };
+  // Each side of an unfinished link has its own berries: one eaten on a side does not follow you to the other, either way
+  const link = { to: 'johto', side: 'from', stash: { buffs: {} } };
+  g.state.dex[3] = { regs: {} }; g.state.link = link;
   near(g.shares(0), { 1: 20 / 3, 3: 40 / 3 });
   near(g.shares(2), { 1: 10, 3: 10 });
+  link.side = 'to';
+  near(g.shares(0), { 1: 10, 3: 10 });
+  near(g.shares(2), { 1: 20 / 3, 3: 40 / 3 });
+  // The other side's, still in the stash, work there
+  [g.state.buffs, link.stash.buffs] = [link.stash.buffs, g.state.buffs];
+  near(g.shares(0), { 1: 20 / 3, 3: 40 / 3 });
+  near(g.shares(2), { 1: 10, 3: 10 });
+});
+test('shiny berry: on either side of an unfinished link, one eaten now counts only for the regions of that side', () => {
+  const g = buffGame();
+  const fits = (link) => { g.state.link = link; return Array.from(g.run('["unova", "johto"].map(berryFits)')); };
+  assert.deepEqual(fits(null), [true, true]);
+  assert.deepEqual(fits({ to: 'johto', side: 'from' }), [true, false]);
+  assert.deepEqual(fits({ to: 'johto', side: 'to' }), [false, true]);
 });
 test('buffs: source rates follow a berry within the same minute; phenomena and fixed encounters keep their own odds', () => {
   const g = buffGame();
@@ -3092,8 +3107,8 @@ function huntGame({ tiers = { 1: 'common', 2: 'uncommon', 3: 'rare' }, bag = { c
     const k = /data-k="([\w-]+)"/.exec(sel)?.[1], fam = g.ns.CONFIG.BUFF_BERRIES[k]?.family;
     return fam && bag[k] > 0 ? { click: () => {
       clicks.push(k); bag[k]--;
-      const b = g.state.buffs[fam], on = b?.key === k && b.until > now && !(b.side === 'from' && g.state.link?.side === 'to');
-      g.state.buffs[fam] = { key: k, until: (on ? b.until : now) + 3600e3, side: g.state.link?.side };
+      const b = g.state.buffs[fam], on = b?.key === k && b.until > now;
+      g.state.buffs[fam] = { key: k, until: (on ? b.until : now) + 3600e3 };
     } } : null;
   };
   // The pending click of a switch, as its timer fires
@@ -3306,12 +3321,12 @@ test('pause: with the berry switches alone on, Pause rests them and Resume wakes
   g.run('setRenew("pinap", false); setRenew("bluk", false)');
   assert.deepEqual([g.run('resting'), g.values.has('cc-resting')], [false, false]);
 });
-test('berries kept working: on the side an expedition opened, a berry eaten before it works not, so it is shown out and the lit one goes in afresh', () => {
+test('berries kept working: on the side an expedition opened, a berry eaten on the other works not, so it is shown out and the lit one goes in afresh', () => {
   const g = huntGame({ stored: { 'cc-huntBerry': 'false', 'cc-renew': '["pinap"]' }, bag: { pinap: 2 } });
   g.ns.Game.homeKey = (reg) => reg;
-  g.state.buffs.xp = { key: 'pinap', until: g.now() + 5 * 3600e3, side: 'from' };
-  g.state.link = { from: 'kanto', to: 'unova', side: 'to' };
+  g.state.link = { from: 'kanto', to: 'unova', side: 'to', stash: { buffs: { xp: { key: 'pinap', until: g.now() + 5 * 3600e3 } } } };
   assert.equal(g.run('berryKeyLeft("pinap")'), 0);
+  assert.equal(g.run('berryKeyLeft("pinap", "kanto")'), 5 * 3600e3);
   assert.deepEqual(g.look('renewState'), { k: 'soon', key: 'pinap', start: true });
   g.fireTimer('renewQueued');
   assert.deepEqual(g.clicks, ['pinap']);
@@ -3383,7 +3398,7 @@ test('shiny landing: pioneering a new region, a target shiny only back where the
   g.ns.Screens.adventure.goChapter = (ch) => { go(ch); link.side = ch === 2 ? 'from' : 'to'; };
   g.document.querySelector = (sel) => {
     const k = /data-k="([^"]+)"/.exec(sel)?.[1];
-    return k && bags[link.side][k] > 0 ? { click() { eaten.push(`${k}@${link.side}`); bags[link.side][k]--; g.state.buffs.capture = { key: k, until: Date.now() + 3600000, side: link.side }; } } : null;
+    return k && bags[link.side][k] > 0 ? { click() { eaten.push(`${k}@${link.side}`); bags[link.side][k]--; g.state.buffs.capture = { key: k, until: Date.now() + 3600000 }; } } : null;
   };
   // The berry in Kanto's bag holds the ball there
   const hit = JSON.parse(g.run('JSON.stringify(landOdds({ type: "wild", species: [333] }, 2, 101).hits[0])'));
@@ -3604,6 +3619,12 @@ test('back to the chapter: once steering lets go, a chapter switch, or steering 
   on.run('tick()'); on.fire(); assert.deepEqual(on.calls.at(-1), ['go', 0]);
   // Hidden before going back, the game's loop is pointed at the chapter it goes back to
   const bg = setup({ 'cc-itemAuto': 'true' }); bg.run('onHide()'); assert.deepEqual(bg.adv.loops, [0]);
+  assert.deepEqual(bg.calls.filter((c) => c[0] === 'go'), [['go', 2]]);
+  // In another region the game would not go on to it by itself: gone to at once
+  const far = setup({ 'cc-itemAuto': 'true' }); far.ns.STORY.regionOf = (ch) => ({ key: ch === 2 ? 'johto' : 'unova' });
+  far.run('onHide()'); assert.deepEqual(far.adv.loops, [0]);
+  assert.deepEqual(far.calls.filter((c) => c[0] === 'go'), [['go', 2], ['go', 0]]);
+  assert.equal(far.values.has('cc-landHome'), false);
   for (const [stored, change] of [
     [{ 'cc-itemAuto': 'true' }, g => { g.adv.chapter = 1; }],   // moved by hand
     // Moved by hand after an event, whose loops the game counts with the chapters' runs
@@ -4641,6 +4662,43 @@ test('shiny hold: far off, a held pick passes battles where you set, or leaves y
   // Let go, your loops come back
   g.run('holdShiny(101)');
   assert.deepEqual(g.adv.loops, [2]); assert.equal(g.values.has('cc-parkLoops'), false);
+});
+test('shiny hold: with the tab hidden in a region without the League waited in, its own League loops; with none open there, steering goes to the one waited in, far off only after a while', () => {
+  const make = (wildN = 100, own = false) => {
+    const g = leagueGame(), ST = g.ns.STORY;
+    ST.regionOf = (ch) => ({ key: ch === 3 || ch === 4 ? 'kanto' : 'unova' });
+    if (own) {
+      ST.CHAPTERS.push({ ...ST.CHAPTERS[3], reg: 'unova' });
+      ST.leagueOf = (ch) => (ch === 5 ? [5] : ch === 3 || ch === 4 ? [3, 4] : null);
+      g.adv.unlocked = 5;
+    }
+    g.state.wildN = wildN;
+    g.run('chooseShiny(41, 101); holdShiny(101)');
+    return g;
+  };
+  const hide = (g) => { g.document.hidden = true; g.run('onHide()'); };
+  // Near or far, a League of the region you are in needs no move
+  for (const n of [50, 100]) {
+    const g = make(n, true); hide(g);
+    assert.deepEqual([g.adv.loops, g.goes(), g.timers.size], [['L:unova'], [], 0]);
+  }
+  // Near with none: at once; back, steering holds it there
+  const near = make(); hide(near);
+  assert.deepEqual([near.adv.loops, near.goes(), near.timers.size], [['L'], [['go', 3]], 0]);
+  // Far: a glance at another tab moves nothing
+  const glance = make(50); hide(glance);
+  assert.deepEqual([glance.adv.loops, glance.goes(), glance.timers.size], [['L'], [], 1]);
+  glance.document.hidden = false; glance.fire(); assert.deepEqual(glance.goes(), []);
+  // Hidden for longer it goes, and once back it returns to the chapter you were in
+  const far = make(50); hide(far); far.fire(); assert.deepEqual(far.goes(), [['go', 3]]);
+  far.document.hidden = false; far.run('tick()'); far.fire();
+  assert.deepEqual(far.goes(), [['go', 3], ['go', 0]]); assert.deepEqual(far.adv.loops, [2]);
+  // A horde's battle is not cut short, and a run that lands it is played on
+  const horde = make(); horde.adv.battle = { kind: 'wild', horde: true, enemies: [] }; hide(horde); assert.deepEqual(horde.goes(), []);
+  const lands = leagueGame(); lands.ns.STORY.regionOf = (ch) => ({ key: ch >= 3 ? 'kanto' : 'unova' });
+  lands.setReal(lands.base + 3 * lands.H); lands.run('chooseShiny(41, 101); holdShiny(101)');
+  assert.match(lands.frames.at(-1), /^本轮第 2 步：41/);
+  hide(lands); assert.deepEqual([lands.adv.loops, lands.goes(), lands.timers.size], [['L'], [], 0]);
 });
 test('shiny hold: near, a held pick no place lands now waits in a League the game loops alone until its time, then lands; a plain one gives way', () => {
   const g = leagueGame();
@@ -7056,13 +7114,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  // Turned off, the script touches nothing'));
-  const window = { BUILD: '8d943327fc', get top() { return window; } };
+  const window = { BUILD: '25df107092', get top() { return window; } };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=8d943327fc`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=8d943327fc`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=25df107092`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=25df107092`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -11501,9 +11559,10 @@ test('Mega Raids: since v0.6.33 a raid stays a second hour when a roaming berry 
   // The berry before the one eaten last counts (was), and one with no start is as old as a full stack
   assert.deepEqual(times([-1], { at: t0 - MIN, until: t0 + HOUR, was: [(s0 - 2) * HOUR, s0 * HOUR - 30 * MIN] }), [[-1, 0.5, 1, true]]);
   assert.deepEqual(times([-1], { until: t0 + 10 * MIN }), [[-1, 0.5, 1, true]]);
-  // Eaten on the side an unfinished link left from, it does nothing on the side the link opened
-  assert.deepEqual(times([-1], { until: t0 + 10 * MIN, side: 'from' }, { side: 'to' }), []);
-  assert.deepEqual(times([-1], { until: t0 + 10 * MIN, side: 'from' }, { side: 'from' }), [[-1, 0.5, 1, true]]);
+  // One eaten on the other side of an unfinished link, waiting in its stash, does nothing on this one
+  const roam = { key: 'rowap', until: t0 + 10 * MIN };
+  assert.deepEqual(times([-1], null, { side: 'to', stash: { buffs: { roam } } }), []);
+  assert.deepEqual(times([-1], roam, { side: 'to', stash: { buffs: {} } }), [[-1, 0.5, 1, true]]);
   // Its row on the Battles page
   times([0], { at: t0, until: t0 + HOUR });
   assert.equal(g.run('btFights().find((x) => x.kind === "mch").until'), (s0 + 2) * HOUR);
@@ -13273,7 +13332,7 @@ test('raids: what a reroll of today\'s draw would give, as the game draws it fro
   g.state.trainer = { id: 'me' };
   g.state.dayDraw = { day: date, reg: 'sinnoh', regs, rerolled: null };
   const read = () => { g.run('btRaidMemo = null'); const d = g.run('btRaidDraw()'); return [d.reroll, d.next]; };
-  // Drawn by the game itself (build 8d943327fc, DayFile.raidReroll) for this seed and player
+  // Drawn by the game itself (build 25df107092, DayFile.raidReroll) for this seed and player
   assert.deepEqual(read(), [true, 'unova']);
   // One of the regions the draw was from alone
   g.state.dayDraw.regs = ['sinnoh', 'johto'];

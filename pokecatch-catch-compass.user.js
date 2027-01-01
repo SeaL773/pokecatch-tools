@@ -2,9 +2,9 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.18.0
-// @builds       6.18.0 8d943327fc
-// @bundles      6.18.0 b24eef4629
+// @version      6.18.1
+// @builds       6.18.1 25df107092
+// @bundles      6.18.1 5af94fde34
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,8 +60,8 @@
   const requestAnimationFrame = (fn) => window.requestAnimationFrame(fn), cancelAnimationFrame = (id) => window.cancelAnimationFrame(id);
 
 (function runOnVerifiedBuild(start) {
-  const BUILD = '8d943327fc';
-  const VERSION = '6.18.0';
+  const BUILD = '25df107092';
+  const VERSION = '6.18.1';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   const bundleOf = (url) => (url && /^\/bundle\/app\.([0-9a-f]{10})\.js$/.exec(url.pathname)?.[1]) || null;
@@ -1582,14 +1582,13 @@
   }
   function buffOn(family, reg) {
     try {
-      const G = NS.Game, b = G.S.buffs?.[family], berry = b && NS.CONFIG?.BUFF_BERRIES?.[b.key];
-      if (!berry || !(b.until > G.time())) return null;
-      if (b.side === 'from' && G.S.link && G.homeKey(reg ?? curRegion()) === G.S.link.to) return null;
-      return { key: b.key, berry };
+      const { S } = NS.Game, b = (sideHere(reg) ? S.buffs : S.link.stash?.buffs)?.[family], berry = b && NS.CONFIG?.BUFF_BERRIES?.[b.key];
+      return berry && b.until > NS.Game.time() ? { key: b.key, until: b.until, berry } : null;
     } catch { return null; }
   }
+  const sideHere = (reg) => { const L = NS.Game.S.link; return !L || reg == null || (NS.Game.homeKey(reg) === L.to ? 'to' : 'from') === L.side; };
   const berryMult = (family, reg) => { const on = buffOn(family, reg); return on && +on.berry.mult > 1 ? +on.berry.mult : 1; };
-  const berryLeft = (family, reg) => { try { return buffOn(family, reg) ? Math.max(0, NS.Game.S.buffs[family].until - NS.Game.time()) : 0; } catch { return 0; } };
+  const berryLeft = (family, reg) => { const on = buffOn(family, reg); return on ? Math.max(0, on.until - NS.Game.time()) : 0; };
   const berryKeyLeft = (key, reg) => { const fam = NS.CONFIG?.BUFF_BERRIES?.[key]?.family; return fam && buffOn(fam, reg)?.key === key ? berryLeft(fam, reg) : 0; };
   const homeOf = (reg) => { try { return NS.Game.homeKey(reg) ?? reg; } catch { return reg; } };
   const rareBerry = (reg) => buffOn('rare', reg);
@@ -3104,8 +3103,8 @@
     return k % 2 === 1 || ((r.when === 'rain' || r.when === 'snow') && W.roll(node, slot) === r.when);
   }
   function raidBoosted(slot) {
-    const S = NS.Game.S, C = NS.CONFIG, b = S.buffs?.roam, ms = C.WEATHER.SLOT_MS, from = slot * ms;
-    if (!b || (b.side === 'from' && S.link?.side === 'to')) return false;
+    const C = NS.CONFIG, b = NS.Game.S.buffs?.roam, ms = C.WEATHER.SLOT_MS, from = slot * ms;
+    if (!b) return false;
     return [[b.at ?? b.until - C.BUFF_STACK * C.BUFF_MIN * 60000, b.until], b.was].some((x) => x && x[0] < from + ms && x[1] > from);
   }
   const raidKept = (r, node, slot) => raidBoosted(slot - 1) && !raidOnAt(r, node, slot) && raidOnAt(r, node, slot - 1) && !raidKept(r, node, slot - 2);
@@ -3541,6 +3540,12 @@
     }, randInt(1500, 4000));
   }
   const cancelQueued = () => { clearTimeout(queued); queued = null; };
+  function moveHidden(ch, mode) {
+    const adv = ADV(), from = adv.chapter;
+    if (!ownsGameLock() || adv.paused || special(adv) || adv.battle?.horde || catchUpOwed() || !moveTo('go', ch)) return;
+    noteHome(from, mode);
+    lastSwitch = Date.now();
+  }
 
   const SEEN_MS = 60e3, APART_MS = 5 * 60e3;
   let seen = +store.get('seen', 0) || 0, seenAsked = false;
@@ -4120,7 +4125,7 @@
     } catch (err) { fault('shinyRate', err); return 0; }
   }
   const shinyRate = (reg) => Math.min(1, shinyBase(reg) * berryMult('shiny', reg));
-  const berryFits = (reg) => { try { const L = NS.Game.S.link; return !(L?.side === 'from' && NS.Game.homeKey(reg) === L.to); } catch { return true; } };
+  const berryFits = (reg) => { try { return sideHere(reg); } catch { return true; } };
   const shinyAt = (n, reg, mult = 1) => NS.Game.fixedRoll('wild', n) < Math.min(1, shinyBase(reg) * Math.max(berryMult('shiny', reg), mult > 1 && berryFits(reg) ? mult : 1));
   const shinyBare = (n, reg, mult = 1) => NS.Game.fixedRoll('wild', n) < Math.min(1, shinyBase(reg) * (mult > 1 && berryFits(reg) ? mult : 1));
   function shinyOwned(id) {
@@ -4131,7 +4136,6 @@
       return owned;
     } catch (err) { fault('shinyOwned', err); return false; }
   }
-  const berryKey = (family) => { try { return NS.Game.S.buffs[family].key; } catch { return null; } };
   const topBerry = (family) => Object.entries(NS.CONFIG?.BUFF_BERRIES || {})
     .filter(([, b]) => b?.family === family && +b.mult > 1).sort((a, b) => b[1].mult - a[1].mult)[0] || null;
   const captureBerries = () => Object.entries(NS.CONFIG?.BUFF_BERRIES || {})
@@ -4214,7 +4218,7 @@
       return now ? { n: h.n, plain: true, away: now } : berry ? { n: h.n, plain: false, away: berry } : null;
     };
     return shinyPass.forecast = {
-      w, base, live, top, now: nextShiny(w, Math.min(1, base * mult)), active: mult > 1 ? berryKey('shiny') : null, left: berryLeft('shiny', reg),
+      w, base, live, top, now: nextShiny(w, Math.min(1, base * mult)), active: mult > 1 ? buffOn('shiny', reg)?.key ?? null : null, left: berryLeft('shiny', reg),
       ahead: shinyAhead(w, base, wide, floor),
       away: any > shinyRate(reg) || anyWide > wide ? shinyAhead(w, base, anyWide, floor).map(away).filter(Boolean) : [],
     };
@@ -4507,7 +4511,7 @@
   }
   const PARK_KEY = 'parkLoops';
   let idleWild = store.get('idleWild', null), idleLeague = store.get('idleLeague', null);
-  let holding = null;   // this tick's held shiny: its battle (n), the League's loop key, and whether steering lands it now
+  let holding = null;
   let idling = null;    // this tick's place held in (holdFor)
   const heldAt = (n) => { const c = choiceAt(n); return c?.id && c.hold && !c.auto ? c : null; };
   const pickLater = (n, mult = 1) => { const id = choiceFor(n); return id == null ? null : shinyLater(n, mult).find((x) => x.id === id && (x.ok || x.eat)) || null; };
@@ -4552,6 +4556,12 @@
     if (!b) { if (store.set(PARK_KEY, { who: trainerKey(), loops: [...loops], set: [key] })) setLoops([key]); }
     else if (backupFits(b, loops) && store.set(PARK_KEY, { ...b, set: [key] }) && !setLoops([key])) store.set(PARK_KEY, b);
   }
+  function holdLoops({ league, ch }) {
+    const here = regionOfCh(ADV().chapter), near = regionOfCh(ch) === here;
+    const own = near ? null : leaguesOpen().find((L) => regionOfCh(L[0]) === here);
+    idleLoops(own ? NS.Adventure.loopKey(own[0]) : league);
+    return near || !!own;
+  }
   function releaseLoops() {
     const b = store.get(PARK_KEY, null);
     if (!b || restoring || !ADV()) return;
@@ -4578,7 +4588,7 @@
     if (landRun.n !== plan.n) landRun = { n: plan.n, moves: 0 };
     if (plan.far) {
       const held = !plan.live && heldAt(plan.n), L = held ? holdLeague() : null;
-      if (L) holding = { n: plan.n, league: NS.Adventure.loopKey(L[0]), steer: false };
+      if (L) holding = { n: plan.n, league: NS.Adventure.loopKey(L[0]), ch: L[0], steer: false, far: true };
       const later = L && ![plan.move, plan.later].some((o) => o?.g > 0) ? pickLater(plan.n, plan.mult) : null;
       const then = later ? t.shFarPark(LAND_AHEAD, leagueName(L[0]), fmtAt(later.at))
         : plan.later && plan.later.ch !== adv.chapter ? t.shFarGo(LAND_AHEAD, placeName(plan.later.ch)) : t.shFarAt(LAND_AHEAD);
@@ -4595,10 +4605,10 @@
     const spent = landRun.moves >= LAND_TRIES;
     let a = spent ? { kind: 'none' } : landAct(plan);
     const held = heldAt(plan.n), L = held ? holdLeague() : null, lk = L ? NS.Adventure.loopKey(L[0]) : null;
-    let hold = L && a.kind !== 'none' ? { n: plan.n, league: lk, steer: true } : null;
+    let hold = L && a.kind !== 'none' ? { n: plan.n, league: lk, ch: L[0], steer: true, lands: a.kind === 'here' || a.kind === 'stay' } : null;
     if (a.kind === 'none' && choiceFor(plan.n)) {
       const h = L ? holdFor(plan) : null;
-      if (h) { a = h; hold = { n: plan.n, league: lk, steer: false }; }
+      if (h) { a = h; hold = { n: plan.n, league: lk, ch: L[0], steer: false }; }
       else if (!spent && shinyPicks.size) {
         pickOff = plan.n;
         const alt = landPlan();
@@ -4893,7 +4903,7 @@
     if (on && !renew && +on.berry.mult >= +NS.CONFIG.BUFF_BERRIES[key].mult) return { ...due, k: 'on', key: on.key };
     const r = ownZone(ADV()) ? zoneRun : null, here = r && !r.burn ? !r.cx && !r.raid && r.zone === pick.zone : (r ? burnAims(r, pick) : burnFixOn(pick)) && !NS.Game.S.link;
     if (!here) return { ...due, k: on ? 'on' : 'at' };
-    return { ...due, k: 'soon', sig: `${key}:${(+NS.Game.S.bossN || 0) + ball}:${renew ? NS.Game.S.buffs.capture.until : 0}` };
+    return { ...due, k: 'soon', sig: `${key}:${(+NS.Game.S.bossN || 0) + ball}:${renew ? on.until : 0}` };
   }
   function legTick(mode) {
     legState = null;
@@ -4935,7 +4945,7 @@
     }
     let next = null, lacking = null;
     for (const [fam, keys] of fams) {
-      const cur = buffOn(fam) ? G.S.buffs[fam] : null, left = cur ? cur.until - now : 0;
+      const cur = buffOn(fam), left = cur ? cur.until - now : 0;
       let due = null;
       if (cur) { if (keys.includes(cur.key) && left <= least) due = { key: cur.key, until: cur.until }; }
       else {
@@ -5025,7 +5035,7 @@
   const gameDay = () => { try { return NS.Underground.dayKey(NS.Game.time()); } catch { return ''; } };
   function laterKey(n) {
     const S = NS.Game.S, adv = ADV();
-    const buffs = Object.entries(S.buffs || {}).filter(([, b]) => b?.until > NS.Game.time()).map(([f, b]) => `${f}:${b.key}:${b.side || ''}`).join();
+    const buffs = Object.entries(S.buffs || {}).filter(([, b]) => b?.until > NS.Game.time()).map(([f, b]) => `${f}:${b.key}`).join();
     return [trainerKey(), n, adv.unlocked | 0, curRegion(), buffs, JSON.stringify([S.link, adv.gifts, S.buffs?.roam]), shinyDrawKey(berryMult('dex', curRegion()) > 1), gameDay(), NS.DAYTIME?.season?.()?.key].join('|');
   }
   function laterReady(n, mult) {
@@ -11955,6 +11965,8 @@
   }
 
   const LOOP_KEY = 'loopsBackup';
+  const HIDE_GO = 30000;
+  let hideQueued = null;
   function huntingChapter() {
     const adv = ADV();
     if (!adv || adv.paused || special(adv)) return null;
@@ -11983,17 +11995,28 @@
     return true;
   }
   function onHide() {
-    cancelQueued();
+    cancelQueued(); clearTimeout(hideQueued);
     if (!rulesAccepted || !NS || !ADV() || !ownsGameLock()) return;
     if (burnHide() || store.get(LOOP_KEY, null)) return;
-    if (holding) { try { idleLoops(holding.league); } catch {} return; }
+    if (holding) {
+      const { ch, far, lands } = holding;
+      const go = () => { try { moveHidden(ch, 'shiny'); } catch (err) { fault('held shiny hide', err); } };
+      try {
+        if (holdLoops(holding) || lands) return;
+        if (!far) return go();
+        const from = ADV().chapter;
+        hideQueued = setTimeout(() => { if (document.hidden && ADV()?.chapter === from) go(); }, HIDE_GO);
+      } catch (err) { fault('held shiny hide', err); }
+      return;
+    }
     if (store.get(PARK_KEY, null)) return;
-    let key = null;
-    try { const ch = huntingChapter(); if (ch != null) key = NS.Adventure.loopKey(ch); } catch {}   // a League loops whole, from its first room
+    let ch = null, key = null;
+    try { ch = huntingChapter(); if (ch != null) key = NS.Adventure.loopKey(ch); } catch {}   // a League loops whole, from its first room
     if (key == null) return;
     try {
-      if (store.set(LOOP_KEY, { who: trainerKey(), loops: [...(ADV().loops || [])], set: [key] })) setLoops([key]);
-    } catch {}
+      if (!store.set(LOOP_KEY, { who: trainerKey(), loops: [...(ADV().loops || [])], set: [key] }) || !setLoops([key])) return;
+      if (regionOfCh(ch) !== regionOfCh(ADV().chapter)) moveHidden(ch, 'back');
+    } catch (err) { fault('hide', err); }
   }
   function backupFits(backup, loops) {
     if (Array.isArray(backup)) return loops.length === 1;
@@ -12020,7 +12043,7 @@
     } catch {} finally { restoring = false; }
     tick(true);
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) onHide(); else restoreLoops(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) onHide(); else { clearTimeout(hideQueued); restoreLoops(); } });
 
   function reportText() {
     let via = '';
@@ -15594,7 +15617,7 @@ ipRCY4rGfxERD/EtiNERIREQ+Dal//iWJYREQkRFnLMGOCiKDj/4MeSMQ+kyJEiS+EceSM8hQICH4gg/
     b.classList.toggle('cc-in', inQ);
   }
   function decorateDex() {
-    document.querySelectorAll('.dexcard-modal:not(.pl-modal):not(.mon-modal):not(.cmax-modal) .dexcard').forEach((card) => {
+    document.querySelectorAll('.dexcard-modal:not(.pl-modal):not(.mon-modal):not(.cmax-modal):not(.ev-modal) .dexcard').forEach((card) => {
       const sum = card.querySelector('.dc-head .dc-sum');
       const id = dexIdOf(card);
       if (!sum || !id) return;
@@ -18300,7 +18323,7 @@ ${prizes}`;
       const moves = (where, run) => { if (!broke) try { run(); } catch (err) { fault(where, err); cancelQueued(); broke = true; } };
       if (shinyAuto) moves('steering', () => { try { landTick(); } catch (err) { landing = null; throw err; } });
       if (shinyAuto && !landing) moves('shiny on this run', () => { runShiny = shinyOnRun(); });
-      if (holding && advParked()) part('loops', () => idleLoops(holding.league));
+      if (holding && advParked()) part('loops', () => holdLoops(holding));
       else if (!idling) part('loops', releaseLoops);
       part('shiny berry', berryTick);
       let mode = null;

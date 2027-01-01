@@ -66,8 +66,8 @@
   // species need (catchOdds), the strongest, so whichever of them comes is caught. While a stronger one still works, the
   // game asks before a weaker takes its place (its rank): that one is eaten again when the bag has another, else the
   // weaker waits for it to end (after). Two tries a shiny. For a landing on the other side of an unfinished link it waits
-  // until steering has crossed (onLandSide): the berry counted is in that side's bag, and one eaten on the side the link
-  // leaves from does nothing on the side it opened. None is eaten while the adventure is paused, its hour running on.
+  // until steering has crossed (onLandSide): the berry counted is in that side's bag, and one eaten on a side does
+  // nothing on the other. None is eaten while the adventure is paused, its hour running on.
   const onLandSide = (o) => { const L = NS.Game.S?.link; if (!L || o?.ch == null) return true; try { return NS.Game.groupOf(regionOfCh(o.ch)) === L.side; } catch { return true; } };
   function catchDue(plan, o) {
     const want = plan.live ? plan.ids : plan.goal, mult = (k) => +NS.CONFIG?.BUFF_BERRIES?.[k]?.mult || 0;
@@ -226,8 +226,8 @@
   // that comes before the one that holds without (burnAim). That berry is kept working all the while the queue fights for
   // it, in the legend's zone and where it throws its Balls first, so the time away has it too: eaten again with fewer than
   // the hours set left (renewLeast), as the berries kept going. None at a ✦ or a capture step, whose Balls hold at a fixed
-  // chance. Where Balls are thrown first, only with no link under way: one eaten on the side a link leaves does nothing
-  // on the side it opened (buffOn). The shiny berry's way: by its cell in the game's Consumables box after the usual
+  // chance. Where Balls are thrown first, only with no link under way: one eaten on a side of it does nothing on the
+  // other (buffOn). The shiny berry's way: by its cell in the game's Consumables box after the usual
   // 1.5–4 second wait; two tries a time. While another as strong works, none is eaten.
   function legDue() {
     const pick = queuePlan().pick;
@@ -239,7 +239,7 @@
     if (on && !renew && +on.berry.mult >= +NS.CONFIG.BUFF_BERRIES[key].mult) return { ...due, k: 'on', key: on.key };
     const r = ownZone(ADV()) ? zoneRun : null, here = r && !r.burn ? !r.cx && !r.raid && r.zone === pick.zone : (r ? burnAims(r, pick) : burnFixOn(pick)) && !NS.Game.S.link;
     if (!here) return { ...due, k: on ? 'on' : 'at' };
-    return { ...due, k: 'soon', sig: `${key}:${(+NS.Game.S.bossN || 0) + ball}:${renew ? NS.Game.S.buffs.capture.until : 0}` };
+    return { ...due, k: 'soon', sig: `${key}:${(+NS.Game.S.bossN || 0) + ball}:${renew ? on.until : 0}` };
   }
   function legTick(mode) {
     legState = null;
@@ -297,9 +297,8 @@
     }
     let next = null, lacking = null;
     for (const [fam, keys] of fams) {
-      // The one working here: eaten on the side a link leaves from, it does nothing on the side the link opened, where
-      // the game eats another from scratch
-      const cur = buffOn(fam) ? G.S.buffs[fam] : null, left = cur ? cur.until - now : 0;
+      // The one working here: eaten on the other side of a link, it does nothing here, where the game eats another from scratch
+      const cur = buffOn(fam), left = cur ? cur.until - now : 0;
       let due = null;
       if (cur) { if (keys.includes(cur.key) && left <= least) due = { key: cur.key, until: cur.until }; }
       else {

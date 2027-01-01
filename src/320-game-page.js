@@ -17,7 +17,7 @@
     b.classList.toggle('cc-in', inQ);
   }
   function decorateDex() {
-    document.querySelectorAll('.dexcard-modal:not(.pl-modal):not(.mon-modal):not(.cmax-modal) .dexcard').forEach((card) => {
+    document.querySelectorAll('.dexcard-modal:not(.pl-modal):not(.mon-modal):not(.cmax-modal):not(.ev-modal) .dexcard').forEach((card) => {
       const sum = card.querySelector('.dc-head .dc-sum');
       const id = dexIdOf(card);
       if (!sum || !id) return;

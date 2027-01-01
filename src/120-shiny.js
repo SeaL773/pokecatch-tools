@@ -39,8 +39,8 @@
   }
   const shinyRate = (reg) => Math.min(1, shinyBase(reg) * berryMult('shiny', reg));
   // Whether battle n is shiny in a region at the rate now, or with a shiny berry of `mult` eaten now. As in the game, one
-  // eaten on the side an unfinished link leaves from does nothing once you are on the side the link opened.
-  const berryFits = (reg) => { try { const L = NS.Game.S.link; return !(L?.side === 'from' && NS.Game.homeKey(reg) === L.to); } catch { return true; } };
+  // eaten on a side of an unfinished link does nothing on the other.
+  const berryFits = (reg) => { try { return sideHere(reg); } catch { return true; } };
   const shinyAt = (n, reg, mult = 1) => NS.Game.fixedRoll('wild', n) < Math.min(1, shinyBase(reg) * Math.max(berryMult('shiny', reg), mult > 1 && berryFits(reg) ? mult : 1));
   // Whether battle n is shiny with no shiny berry working, one eaten for it (mult) aside
   const shinyBare = (n, reg, mult = 1) => NS.Game.fixedRoll('wild', n) < Math.min(1, shinyBase(reg) * (mult > 1 && berryFits(reg) ? mult : 1));
@@ -52,7 +52,6 @@
       return owned;
     } catch (err) { fault('shinyOwned', err); return false; }
   }
-  const berryKey = (family) => { try { return NS.Game.S.buffs[family].key; } catch { return null; } };
   // The strongest berry of a family, as [key, berry]
   const topBerry = (family) => Object.entries(NS.CONFIG?.BUFF_BERRIES || {})
     .filter(([, b]) => b?.family === family && +b.mult > 1).sort((a, b) => b[1].mult - a[1].mult)[0] || null;
@@ -157,7 +156,7 @@
       return now ? { n: h.n, plain: true, away: now } : berry ? { n: h.n, plain: false, away: berry } : null;
     };
     return shinyPass.forecast = {
-      w, base, live, top, now: nextShiny(w, Math.min(1, base * mult)), active: mult > 1 ? berryKey('shiny') : null, left: berryLeft('shiny', reg),
+      w, base, live, top, now: nextShiny(w, Math.min(1, base * mult)), active: mult > 1 ? buffOn('shiny', reg)?.key ?? null : null, left: berryLeft('shiny', reg),
       ahead: shinyAhead(w, base, wide, floor),
       away: any > shinyRate(reg) || anyWide > wide ? shinyAhead(w, base, anyWide, floor).map(away).filter(Boolean) : [],
     };

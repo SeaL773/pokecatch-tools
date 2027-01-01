@@ -407,10 +407,10 @@
   }
   // Whether a roaming berry (buff family roam) works at any moment of a slot, as the game reckons it: the one eaten last,
   // from at to until (at missing on one eaten before v0.6.33: as long ago as a full stack lasts), or the one before it
-  // (was); none on the side an unfinished link opened when it was eaten on the other
+  // (was); only one eaten on the side of an unfinished link you are on
   function raidBoosted(slot) {
-    const S = NS.Game.S, C = NS.CONFIG, b = S.buffs?.roam, ms = C.WEATHER.SLOT_MS, from = slot * ms;
-    if (!b || (b.side === 'from' && S.link?.side === 'to')) return false;
+    const C = NS.CONFIG, b = NS.Game.S.buffs?.roam, ms = C.WEATHER.SLOT_MS, from = slot * ms;
+    if (!b) return false;
     return [[b.at ?? b.until - C.BUFF_STACK * C.BUFF_MIN * 60000, b.until], b.was].some((x) => x && x[0] < from + ms && x[1] > from);
   }
   // Whether the berry keeps the raid up through a slot that does not bring it up, after one that does. Since v0.6.40 it

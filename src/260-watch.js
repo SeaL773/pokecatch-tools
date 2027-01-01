@@ -105,8 +105,13 @@
   // ---------- Background mode ----------
   // While the tab is hidden the game pauses its live loop and simulates the time away when you come back,
   // so nothing can replay at the right step. Before the tab hides, point the game's own chapter loop (the ↻
-  // button on the map) at the chapter being hunted, and put your loops back once the catch-up has run.
+  // button on the map) at the chapter being hunted, and put your loops back once the catch-up has run. Since v0.6.42 the
+  // run under way leads on to no looped chapter of another region: one there is gone to itself (moveHidden).
   const LOOP_KEY = 'loopsBackup';
+  // A held shiny still far off is taken to a League in another region only with the tab hidden this long, in ms, so that
+  // a glance at another tab costs no run
+  const HIDE_GO = 30000;
+  let hideQueued = null;
   function huntingChapter() {
     const adv = ADV();
     if (!adv || adv.paused || special(adv)) return null;
@@ -137,20 +142,32 @@
     return true;
   }
   function onHide() {
-    cancelQueued();
+    cancelQueued(); clearTimeout(hideQueued);
     if (!rulesAccepted || !NS || !ADV() || !ownsGameLock()) return;
     // Balls thrown elsewhere for the queue's legend: the time away is left to its own zone, with nothing to loop there
     if (burnHide() || store.get(LOOP_KEY, null)) return;
-    // A held shiny: the game's catch-up, which nothing can steer, plays only the League, where no battle passes; a place
-    // steering holds in otherwise keeps its loop
-    if (holding) { try { idleLoops(holding.league); } catch {} return; }
+    // A held shiny: the game's catch-up, which nothing can steer, plays only a League, where no battle passes, once the
+    // run under way is over; one that leads to none is left for the League, unless it lands the shiny. A place steering
+    // holds in otherwise keeps its loop
+    if (holding) {
+      const { ch, far, lands } = holding;
+      const go = () => { try { moveHidden(ch, 'shiny'); } catch (err) { fault('held shiny hide', err); } };
+      try {
+        if (holdLoops(holding) || lands) return;
+        if (!far) return go();
+        const from = ADV().chapter;
+        hideQueued = setTimeout(() => { if (document.hidden && ADV()?.chapter === from) go(); }, HIDE_GO);
+      } catch (err) { fault('held shiny hide', err); }
+      return;
+    }
     if (store.get(PARK_KEY, null)) return;
-    let key = null;
-    try { const ch = huntingChapter(); if (ch != null) key = NS.Adventure.loopKey(ch); } catch {}   // a League loops whole, from its first room
+    let ch = null, key = null;
+    try { ch = huntingChapter(); if (ch != null) key = NS.Adventure.loopKey(ch); } catch {}   // a League loops whole, from its first room
     if (key == null) return;
     try {
-      if (store.set(LOOP_KEY, { who: trainerKey(), loops: [...(ADV().loops || [])], set: [key] })) setLoops([key]);
-    } catch {}
+      if (!store.set(LOOP_KEY, { who: trainerKey(), loops: [...(ADV().loops || [])], set: [key] }) || !setLoops([key])) return;
+      if (regionOfCh(ch) !== regionOfCh(ADV().chapter)) moveHidden(ch, 'back');
+    } catch (err) { fault('hide', err); }
   }
   // A backup belongs to one trainer and is applied only while the loops are still what the hunt set.
   // Up to v2.7.0 it was a bare list: restore that only while a single hunt loop is still set.
@@ -179,5 +196,5 @@
     } catch {} finally { restoring = false; }
     tick(true);
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) onHide(); else restoreLoops(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) onHide(); else { clearTimeout(hideQueued); restoreLoops(); } });
 

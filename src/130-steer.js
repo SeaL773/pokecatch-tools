@@ -319,12 +319,14 @@
   // rooms hold only trainers and so take no wild number: the one you are in, else the one you set (idleLeague), else the
   // first unlocked (Kanto's). Then it lands the pick as any. A run played to its end takes you on to the next looped
   // chapter or the next one, and a hidden tab is played on by the game's catch-up, which nothing can steer, so meanwhile
-  // the game loops the place held in alone, and the League while the tab is hidden. Your loops are kept (PARK_KEY) and
-  // put back once steering lets go, while they are still what it set; should they change meanwhile, steering takes you
-  // from the League's last room back to its first itself.
+  // the game loops the place held in alone, and a League while the tab is hidden (holdLoops). Your loops are kept
+  // (PARK_KEY) and put back once steering lets go, while they are still what it set; should they change meanwhile,
+  // steering takes you from the League's last room back to its first itself.
   const PARK_KEY = 'parkLoops';
   let idleWild = store.get('idleWild', null), idleLeague = store.get('idleLeague', null);
-  let holding = null;   // this tick's held shiny: its battle (n), the League's loop key, and whether steering lands it now
+  // This tick's held shiny: its battle (n), the League's loop key and first room (ch), whether steering lands it now,
+  // on this run even (lands), and whether it is still further than LAND_AHEAD off (far)
+  let holding = null;
   let idling = null;    // this tick's place held in (holdFor)
   const heldAt = (n) => { const c = choiceAt(n); return c?.id && c.hold && !c.auto ? c : null; };
   // The pick's earliest moment ahead for battle n, its one ball holding or a capture berry eaten for it; else null
@@ -381,6 +383,16 @@
     if (!b) { if (store.set(PARK_KEY, { who: trainerKey(), loops: [...loops], set: [key] })) setLoops([key]); }
     else if (backupFits(b, loops) && store.set(PARK_KEY, { ...b, set: [key] }) && !setLoops([key])) store.set(PARK_KEY, b);
   }
+  // The game plays on with a held shiny and no steering (a hidden tab, another screen with the adventure stopped): a
+  // League loops meanwhile. Since v0.6.42 a chapter the game does not loop leads on only to a looped one of its own
+  // region, else to the next chapter, so that is the region's own League once open, else the one waited in. Tells whether
+  // the run under way leads there.
+  function holdLoops({ league, ch }) {
+    const here = regionOfCh(ADV().chapter), near = regionOfCh(ch) === here;
+    const own = near ? null : leaguesOpen().find((L) => regionOfCh(L[0]) === here);
+    idleLoops(own ? NS.Adventure.loopKey(own[0]) : league);
+    return near || !!own;
+  }
   // Steering holds no place: your loops come back while they are still what it set (backupFits)
   function releaseLoops() {
     const b = store.get(PARK_KEY, null);
@@ -414,7 +426,7 @@
       // A held pick no place lands now waits in the League within LAND_AHEAD, named here with when; far off, battles
       // pass in the chapter set for it, the other modes waiting
       const held = !plan.live && heldAt(plan.n), L = held ? holdLeague() : null;
-      if (L) holding = { n: plan.n, league: NS.Adventure.loopKey(L[0]), steer: false };
+      if (L) holding = { n: plan.n, league: NS.Adventure.loopKey(L[0]), ch: L[0], steer: false, far: true };
       const later = L && ![plan.move, plan.later].some((o) => o?.g > 0) ? pickLater(plan.n, plan.mult) : null;
       const then = later ? t.shFarPark(LAND_AHEAD, leagueName(L[0]), fmtAt(later.at))
         : plan.later && plan.later.ch !== adv.chapter ? t.shFarGo(LAND_AHEAD, placeName(plan.later.ch)) : t.shFarAt(LAND_AHEAD);
@@ -435,10 +447,10 @@
     const spent = landRun.moves >= LAND_TRIES;
     let a = spent ? { kind: 'none' } : landAct(plan);
     const held = heldAt(plan.n), L = held ? holdLeague() : null, lk = L ? NS.Adventure.loopKey(L[0]) : null;
-    let hold = L && a.kind !== 'none' ? { n: plan.n, league: lk, steer: true } : null;
+    let hold = L && a.kind !== 'none' ? { n: plan.n, league: lk, ch: L[0], steer: true, lands: a.kind === 'here' || a.kind === 'stay' } : null;
     if (a.kind === 'none' && choiceFor(plan.n)) {
       const h = L ? holdFor(plan) : null;
-      if (h) { a = h; hold = { n: plan.n, league: lk, steer: false }; }
+      if (h) { a = h; hold = { n: plan.n, league: lk, ch: L[0], steer: false }; }
       else if (!spent && shinyPicks.size) {
         pickOff = plan.n;
         const alt = landPlan();

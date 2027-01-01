@@ -192,9 +192,9 @@
       if (shinyAuto) moves('steering', () => { try { landTick(); } catch (err) { landing = null; throw err; } });
       if (shinyAuto && !landing) moves('shiny on this run', () => { runShiny = shinyOnRun(); });
       // On another screen at a gym yet to be beaten the game stops the adventure and plays the time away once you are
-      // back, which nothing can steer: as for a hidden tab (onHide), a held shiny has the League looped meanwhile.
+      // back, which nothing can steer: as for a hidden tab (onHide), a held shiny has a League looped meanwhile.
       // Otherwise steering holding no place puts your loops back.
-      if (holding && advParked()) part('loops', () => idleLoops(holding.league));
+      if (holding && advParked()) part('loops', () => holdLoops(holding));
       else if (!idling) part('loops', releaseLoops);
       part('shiny berry', berryTick);
       let mode = null;
