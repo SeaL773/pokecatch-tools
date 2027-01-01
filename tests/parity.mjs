@@ -16,6 +16,8 @@
 // fight was held and none ended apart. Chrome: the one CHROME names, else the newest headless one in the puppeteer and
 // playwright caches.
 // With --pusher no fight is played: the Coin Pusher is held to a live table instead (see pusherParity).
+// pokecatch-autodeploy's parts/live.mjs cuts this file by its text (the page it is played in, and its end):
+// change those and run live.mjs once there.
 import { spawn } from 'node:child_process';
 import { globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
