@@ -49,11 +49,17 @@
       try { const s = NS.Game.S.casino?.push?.tb; pushBase = { had: !!s, t: +s?.t || 0, gg: +s?.gg || 0 }; } catch { pushBase = null; }
       return;
     }
-    // A table made before this page's script saw the save has an unknown phase and draws. The launcher starts half a
-    // step past the save's time, give or take a step or so, till a landing tells.
+    // A table made before this page's script saw the save: read the save now (its table is where this one started).
+    // The launcher starts half a step past the save's time, give or take a step or so, till a landing tells — only
+    // when the save was written long before the table's current time the phase may be off by any part of a sweep:
+    // the clock guesses then, and a landing's full-sweep search (pushPhases) tells how far.
     if (pushClock?.tb !== tb) {
       const rate = 1 / pushPeriod(pushGameQty());
-      pushClock = pushBase == null ? { tb, lost: true } : { tb, at: pushBase.t + tb.P.DT / 2, acc: 0, rate, rate0: rate };
+      if (pushBase == null) {
+        try { const s = NS.Game.S.casino?.push?.tb; pushBase = { had: !!s, t: +s?.t || 0, gg: +s?.gg || 0 }; } catch { pushBase = null; }
+      }
+      pushClock = pushBase == null ? { tb, lost: true }
+        : { tb, at: pushBase.t + tb.P.DT / 2, acc: 0, rate, rate0: rate, guess: tb.t - pushBase.t > 2 };
     }
     if (pushRng?.tb !== tb) pushRngStart(tb);
   }
@@ -104,7 +110,7 @@
     return used;
   }
   function pushLose(s) {
-    s.ok = false; s.witness = null; s.checks.length = 0;
+    s.ok = false; s.witness = null; s.checks.length = 0; s.hits = null;
     s.recover = !!(s.gen && pushClock?.tb === s.tb && !pushClock.lost);
   }
   function pushGap(s, frame) {
@@ -118,16 +124,24 @@
       mc: NS.Game.S.casino?.push?.mc || 0, fixed: false, miss: 0, fits: 0, prev: pushRiders(tb) };
     const CP = pushCP(), base = pushBase;
     if (!CP || !base || !Number.isFinite(tb.seed)) return;
-    const next = CP.create(base.had ? { FILL: 0 } : {}, tb.seed).rand(), gen = CP.rng(tb.seed), past = [];
-    for (let k = 0; k < 4096; k++) {
-      const v = gen();
-      if (v !== next) { past.push(v); continue; }
-      past.push(next);
-      Object.assign(s, { tape: { gen, draws: past, start: 0 }, gen: () => pushAt(s, s.ahead++), ahead: k + 1,
-        buf: [next], k, ok: (base.had ? base.gg : 0) === tb.gauge });
-      if (!s.ok) pushLose(s);
-      return;
+    // Whether the table came out of the save or was laid out fresh says which draws its making took. Read late, the
+    // save cannot always tell; the layout that finds the tape's start was the one.
+    for (const had of [base.had, !base.had]) {
+      const next = CP.create(had ? { FILL: 0 } : {}, tb.seed).rand(), gen = CP.rng(tb.seed), past = [];
+      let found = false;
+      for (let k = 0; k < 4096; k++) {
+        const v = gen();
+        if (v !== next) { past.push(v); continue; }
+        past.push(next);
+        Object.assign(s, { tape: { gen, draws: past, start: 0 }, gen: () => pushAt(s, s.ahead++), ahead: k + 1,
+          buf: [next], k, ok: (had ? base.gg : 0) === tb.gauge });
+        found = true;
+        break;
+      }
+      if (found) break;
     }
+    if (s.ok) return;
+    pushLose(s);
   }
   const pushRiders = (tb) => ({ t: tb.t, yp: tb.yp, wall: tb.wallUntil, air: tb.air.map((o) => ({ ...o })) });
   // es() calls path before land/sky/rain, then the game steps the table. Path includes the sky,
@@ -240,10 +254,13 @@
     return Math.abs(p.x - x) < 1e-6 ? p : null;
   }
   function pushFixPhase(s, dv) {
-    pushClock.acc += dv; s.fixed = true;
+    pushClock.acc += dv; pushClock.guess = false; s.fixed = true;
     for (const d of s.pend) d.u += dv;
   }
-  const pushPhases = (s) => s.fixed ? [0] : [-1, 0, 1, 2, 3, 4].map((j) => (0.5 - j) * s.tb.P.DT * pushClock.rate0);
+  // A guessed clock may be off by any part of a sweep: search the whole of it; a clock anchored when the table was
+  // made, only by a few steps' worth of frames
+  const pushPhases = (s) => s.fixed ? [0] : pushClock?.guess ? Array.from({ length: 128 }, (_, i) => i / 128)
+    : [-1, 0, 1, 2, 3, 4].map((j) => (0.5 - j) * s.tb.P.DT * pushClock.rate0);
   function pushCheck(d, o, tb) {
     const s = pushRng, n = Math.round((tb.t - s.prev.t) / tb.P.DT);
     if ((!s.ok && !s.recover) || n < 0 || n > 8 || !Number.isFinite(o.x)) return;
@@ -256,6 +273,12 @@
     const ok = pushPhases(s).filter((dv) => pushFits(s, obs, d.k, dv));
     if (!ok.length) { if (++s.miss >= 3) pushLose(s); return; }
     s.miss = 0;
+    if (ok.length > 1 && pushClock?.guess) {
+      // A guessed sweep may match at more than one phase; the next landing's phases cut the list down
+      s.hits = (s.hits ?? ok).filter((dv) => ok.includes(dv));
+      if (s.hits.length === 1) ok.splice(0, ok.length, s.hits[0]);
+      else { if (!s.hits.length) s.hits = ok; return; }
+    }
     if (ok.length === 1) { pushFixPhase(s, ok[0]); s.fits++; }
   }
   // Rebuild from the second witness through every later drop, those still in flight included. A path's length varies
@@ -508,7 +531,10 @@
     if (pushAutoOdds !== tb) {
       const o = pushOdds;
       if ((o?.tb === tb && !o.error && o.done >= o.runs && !pushOddsStale()) || !pushOddsOpen(tb).length) pushAutoOdds = tb;
-      else if (pushOddsStart()) { pushAutoOdds = tb; return; }
+      // A save read late leaves the launcher guessed: one round's landing finds it, so that round goes without the
+      // odds, which would be worked out on a phase they can't trust (and redone once the landing fixes it)
+      else if (pushClock?.guess) return pushArm();
+      else if (pushOddsStart()) { pushAutoOdds = tb; if (!pushOddsJob) return pushArm(); return; }
     }
     pushArm();
   }
@@ -690,6 +716,37 @@
   // Goals set or won change what Auto drop pushes: odds still being worked out stop; odds worked out stay, out of date
   // (pushOddsStale), still telling which prizes to leave alone
   const pushOddsHalt = () => { if (pushOddsJob) pushOddsCancel(); };
+  // Odds worked out for a table outlive a reload of it: the save's table stands where it did, the same prizes at the
+  // same spots, nothing dropped between. A prize since moved or settled says so by the same 20 px the odds are held
+  // to while you watch (pushOddsStale), and the odds are worked out again.
+  const pushOddsKey = (o) => `${o.item || ''}${o.g ? ':' + o.g : ''}`;
+  function pushOddsLoad(tb, open) {
+    const d = store.get('pushOdds', null), k = +NS.Game.S.casino?.push?.k || 0;
+    if (!d || d.seed !== tb.seed || d.k !== k || d.qty !== pushQty() || d.gameQty !== pushGameQty() ||
+      d.goals !== pushGoals.join('|') || Math.abs(pushOddsDrops() - d.drops) >= 10 || !(d.runs >= 1) || d.done < d.runs) return null;
+    const saved = d.prizes || [];
+    if (saved.length !== open.length) return null;
+    const used = new Set();
+    const track = open.map(({ o }) => {
+      const at = saved.findIndex((s, i) => !used.has(i) && s.k === pushOddsKey(o) && Math.hypot(s.x - o.x, s.y - o.y) < 20);
+      if (at < 0) return null;
+      used.add(at);
+      return { o, x: o.x, y: o.y, wins: +saved[at].w || 0, pushed: +saved[at].p || 0 };
+    });
+    if (track.some((p) => !p)) return null;
+    return { tb, qty: d.qty, gameQty: d.gameQty, goals: d.goals, drops: d.drops, observer: pushRng, fixed: !!pushRng?.fixed,
+      waiting: false, runs: d.runs, cap: 0, frameCap: 0, done: d.runs, capped: d.capped || 0, unresolved: d.unresolved || 0,
+      spent: d.spent || 0, back: d.back || 0, error: false, cached: true, track };
+  }
+  function pushOddsSave(o, t) {
+    try {
+      store.set('pushOdds', { seed: o.tb.seed, t, k: +NS.Game.S.casino?.push?.k || 0, qty: o.qty, gameQty: o.gameQty,
+        goals: o.goals, drops: o.drops, done: o.done, runs: o.runs, capped: o.capped, unresolved: o.unresolved,
+        spent: o.spent, back: o.back,
+        prizes: o.track.map((p) => ({ k: pushOddsKey(p.o), x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10,
+          w: p.wins, p: p.pushed })) });
+    } catch { /* nothing stored: the odds are simply worked out again next time */ }
+  }
   const pushOddsNow = () => globalThis.performance?.now() ?? Date.now();
   const pushOddsPile = (a) => a.map((o) => ({ ...o })); // The model's pieces have only scalar fields.
   // The prizes followed: each with where it stood, the runs that won it and the runs that pushed it
@@ -705,10 +762,13 @@
     return { runs: !bigPile ? (qty === 1 ? 4 : 6) : pieces >= 250 ? 3 : 4,
       cap: qty === 1 ? 64 : 160, frameCap: bigPile ? (pieces >= 250 ? 7000 : 8500) : (qty === 1 ? 12000 : 10000) };
   }
-  function pushOddsStart(random = Math.random) {
+  // The button forces a fresh run; Auto drop takes the store's answer for a table that has not moved
+  function pushOddsStart(random = Math.random, force = false) {
     pushOddsCancel();
     const tb = pushTable(), CP = pushCP(), qty = pushQty(), gameQty = pushGameQty(), open = tb ? pushOddsOpen(tb) : [];
     if (!open.length || !pushOddsReady(tb, gameQty)) return false;
+    const cached = force ? null : pushOddsLoad(tb, open);
+    if (cached) { pushOdds = cached; return true; }
     const o = pushOdds = { tb, qty, gameQty, goals: pushGoals.join('|'), track: pushOddsTrack(open), drops: pushOddsDrops(), observer: pushRng, fixed: pushRng.fixed, waiting: true,
       ...pushOddsRuns(tb, qty),
       done: 0, capped: 0, unresolved: 0, spent: 0, back: 0, error: false };
@@ -853,7 +913,7 @@
         if (end !== 'done') { o.unresolved++; if (end === 'cap') o.capped++; }
         r.track.forEach((p, i) => { if (p.fate === 'win') o.track[i].wins++; if (r.pushed.has(p.o)) o.track[i].pushed++; });
         j.trial = null; render();
-        if (o.done === o.runs) { pushOddsJob = null; pushAutoNext(); render(); return; }
+        if (o.done === o.runs) { pushOddsSave(o, j.base.t); pushOddsJob = null; pushAutoNext(); render(); return; }
       } while (pushOddsNow() < until);
       j.timer = setTimeout(() => pushOddsSlice(j), 0);
     } catch { o.error = true; o.waiting = false; pushOddsJob = null; pushAutoNext(); render(); }

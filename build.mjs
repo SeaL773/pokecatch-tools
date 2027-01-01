@@ -29,7 +29,7 @@ const option = (name) => { const i = process.argv.indexOf(`--${name}`); return i
 
 // The lines a release for another game build changes, each with the part it changes
 const LINES = {
-  version: /^(\/\/ @version +)(\S+)$/m, builds: /^(\/\/ @builds +)(.+)$/m,
+  version: /^(\/\/ @version +)(\S+)$/m, builds: /^(\/\/ @builds +)(.+)$/m, bundles: /^(\/\/ @bundles +)(.+)$/m,
   BUILD: /^( {2}const BUILD = ')([0-9a-f]+)(?=';$)/m, VERSION: /^( {2}const VERSION = ')([\d.]+)(?=';$)/m,
 };
 const read = (text, line) => LINES[line].exec(text)?.[2] ?? fail(`${BOOT} has no ${line} line`);
@@ -38,7 +38,7 @@ const code = (text) => Object.values(LINES).reduce((s, line) => s.replace(line, 
 const git = (...args) => { try { return execFileSync('git', args, { cwd: fileURLToPath(at('.')), encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
 // The userscript as released in a version, or null without its tag here
 const released = (version) => git('show', `v${version}:${NAME}`);
-const VER = /^\d+(\.\d+){1,3}$/, BUILD = /^[0-9a-f]{6,40}$/;
+const VER = /^\d+(\.\d+){1,3}$/, BUILD = /^[0-9a-f]{6,40}$/, BUNDLE = /^[0-9a-f]{10}$/;
 const order = (a, b) => a.localeCompare(b, 'en', { numeric: true });
 
 if (process.argv.includes('--check')) {
@@ -52,22 +52,34 @@ if (process.argv.includes('--check')) {
   const first = low === version ? null : released(low);
   if (first && code(first) !== code(built)) fail(`@builds says the code is the one of ${low}, but it has changed since: run node build.mjs --version ${version}`);
   if (low !== version && !first) console.error(`the tag v${low} is not here, so @builds is not held against it`);
+  const bundlesLine = LINES.bundles.exec(built)?.[2];
+  if (bundlesLine !== undefined) {
+    const [blow, ...bundles] = bundlesLine.split(' ');
+    if (!VER.test(blow) || order(blow, version) > 0 || !bundles.every((b) => BUNDLE.test(b))) {
+      fail(`@bundles is not a version up to ${version}, then main-script hashes`);
+    }
+  }
 } else {
-  const version = option('version'), build = option('build');
+  const version = option('version'), build = option('build'), bundle = option('bundle');
   if (version != null) {
     let boot = readFileSync(at(BOOT), 'utf8');
     if (!VER.test(version)) fail('--version takes a version number, such as 6.13.1');
     if (build != null && !BUILD.test(build)) fail('--build takes a game build, such as 34d9d7d808');
+    if (bundle != null && !BUNDLE.test(bundle)) fail('--bundle takes a main-script hash, such as b24eef4629');
     const now = build ?? read(boot, 'BUILD'), was = read(boot, 'version');
     const tags = (git('tag', '--list', 'v*') ?? '').split('\n').map((t) => t.slice(1)).filter((v) => VER.test(v));
     const last = tags.filter((v) => order(v, version) < 0).sort(order).at(-1);
     if (!last || (was !== version && !tags.includes(was))) fail('the tag of the release before is not here: run git fetch --tags');
     const before = released(last), [low, ...builds] = LINES.builds.exec(before)?.[2].split(' ') ?? [];
+    const [blow, ...bundles] = LINES.bundles.exec(before)?.[2]?.split(' ') ?? [];
     const same = !!low && code(before) === code(assemble());
-    for (const [line, value] of [['version', version], ['VERSION', version], ['BUILD', now],
-      ['builds', same ? [low, ...builds.filter((b) => b !== now), now].join(' ') : `${version} ${now}`]]) boot = write(boot, line, value);
+    if (bundle == null && !same && LINES.bundles.test(boot)) fail('the code changed: --bundle names the main-script hash it is verified on');
+    const lines = [['version', version], ['VERSION', version], ['BUILD', now],
+      ['builds', same ? [low, ...builds.filter((b) => b !== now), now].join(' ') : `${version} ${now}`]];
+    if (bundle != null) lines.push(['bundles', same ? [blow, ...bundles.filter((b) => b !== bundle), bundle].join(' ') : `${version} ${bundle}`]);
+    for (const [line, value] of lines) boot = write(boot, line, value);
     writeFileSync(at(BOOT), boot);
     console.log(`${version} for ${now}: ${same ? `the code is still the one of ${low}, copies since then run on without an update` : 'new code, every copy needs the update'}`);
-  } else if (build != null) fail('--build goes with --version');
+  } else if (build != null || bundle != null) fail('--build and --bundle go with --version');
   writeFileSync(at(NAME), assemble());
 }

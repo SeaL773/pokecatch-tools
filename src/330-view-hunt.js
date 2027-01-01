@@ -42,6 +42,7 @@
       if (h.normalOnly) notes.push(t.howNormalOnly);
       if (h.starter?.length) notes.push(t.howStarter(h.starter.map((id) => rawName(id)).join(' / ')));
       if (h.badge && h.k !== 'drop') notes.push(t.howAfter(tr(h.badge)));
+      if (h.sureShiny) notes.push(t.howShiny);
       if (h.gone) notes.push(t.howGone);
       else if (h.done) notes.push(t.howDone);
       else if (h.blocked) notes.push(t.howBlocked);

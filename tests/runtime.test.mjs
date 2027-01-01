@@ -2508,6 +2508,20 @@ test('Pokédex: consuming one gift keeps another gift and the casino ahead of th
   assert.equal(g.run('howOf(137)[0].k'), 'casino');
   assert.equal(g.run('howOf(137).filter(h => h.done).length'), 2);
 });
+test('Pokédex: a gift or a town trade reads the shiny the game has already decided for its key', () => {
+  const g = game();
+  g.ns.Game.shinyRate = () => 0.01;
+  const rolls = { 'gift|choice': 0.005, 'npc|25>137': 0.5 };
+  g.ns.Game.fixedRoll = (salt, key, i) => { assert.equal(i, 0); return rolls[`${salt}|${key}`] ?? 0.5; };
+  g.ns.STORY.CHAPTERS[0].steps.push({ kind: 'gift', name: 'House', gift: { key: 'choice', choices: [137] } });
+  g.ns.STORY.TOWN_TRADES = { TownA: [[25, 137]] };
+  assert.equal(g.run('howOf(137).find(h => h.k === "gift").sureShiny'), true);
+  assert.equal(g.run('howOf(137).find(h => h.k === "trade").sureShiny'), false);
+  assert.match(g.run('howText(howOf(137).filter(h => h.k === "gift"))'), /注定异色|shiny for good/);
+  assert.doesNotMatch(g.run('howText(howOf(137).filter(h => h.k === "trade"))'), /注定异色|shiny for good/);
+  g.adv.gifts = { choice: 137 };
+  assert.equal(g.run('howOf(137).find(h => h.k === "gift").sureShiny'), false);
+});
 test('Pokédex: all egg, fossil, drop, town trade and daycare alternatives survive the index', () => {
   const g = game();
   for (const ch of [0, 1]) g.ns.STORY.CHAPTERS[ch].steps.push(
@@ -5807,13 +5821,18 @@ test('coin pusher: auto drop waits 1.5–4 s before each round, then taps the ta
   for (let i = 0; i < 400 && !s.board.events.length; i++) s.frame();
   const at = s.board.events[0].t;
   assert.ok(Math.abs(launcherAt(phase(at)) - 136) <= 6, `aim ${launcherAt(phase(at))}`);
-  // A table the script did not see made has an unknown launcher: no drop
+  // A table the script did not see made reads the save at the first look and starts: the sweep begins guessed,
+  // its lands give the launcher back, and from then the drops are aimed
   const q = pusherGame();
   q.g.state.casino = {};
   q.open(5);
   q.g.run('pushClock = null; pushBase = null; pushSync()');
-  q.g.run('setPushAuto(true)');
-  assert.equal(q.g.timers.size, 0); assert.equal(q.g.run('pushNote.why'), 'sync'); assert.equal(q.g.run('pushAuto'), false);
+  q.g.run('setPushAuto(true)'); q.g.fire();
+  for (let i = 0; i < 400 && !q.board.events.length; i++) q.frame();
+  assert.equal(q.board.events.filter((e) => e.type === 'pointerup').length, 1);
+  for (let i = 0; i < 150 && !q.g.run('pushExact(pushTable())'); i++) q.frame();
+  assert.equal(q.g.run('pushExact(pushTable())'), true);
+  assert.equal(q.g.run('pushClock.guess'), false);
 });
 test('coin pusher: a round of the script\'s own ×N aims each tap, one wait per round, the coins kept checked per medal and the game\'s ×N setting the gap', () => {
   // The script's ×10 with the game's ×10 (140 ms apart), its ×5 with the game's ×1 (260 ms apart)
@@ -6082,7 +6101,7 @@ function pusherOddsGame(outcome = 'win', other = null) {
   };
   p.frame(30); p.tap(); p.frame(120); // Mid-stream, after a verified live landing and a clear sky window.
   p.g.run('let oddsClock = 0; globalThis.performance = { now: () => oddsClock += .25 }');
-  const start = () => p.g.run('pushOddsStart(window.CoinPusher.rng(77123))');
+  const start = () => p.g.run('pushOddsStart(window.CoinPusher.rng(77123), true)');
   function finish() {
     for (let i = 0; i < 4096 && p.g.timers.size; i++) p.g.fire();
     assert.equal(p.g.timers.size, 0, 'the simulation finished');
@@ -6133,6 +6152,42 @@ test('coin pusher odds: seeded rounds reproduce the same launches, skies, rain a
   p.qty.textContent = '×1'; assert.equal(p.g.run('pushOddsStale()'), true);
   p.qty.textContent = '×10'; p.g.state.casino.n = { push: { coins: 10 } }; assert.equal(p.g.run('pushOddsStale()'), true);
   p.g.state.casino.n.push.coins = 0; target.y = 205; assert.equal(p.g.run('pushOddsStale()'), true);
+});
+test('coin pusher odds: a reload of a table that has not moved takes its finished odds from the store instead of working them out again', () => {
+  const p = pusherOddsGame();
+  assert.equal(p.start(), true);
+  const first = { ...p.finish() };
+  assert.equal(first.done, 6);
+  assert.equal(JSON.parse(p.g.values.get('cc-pushOdds')).runs, 6);
+  // A reload: no odds in the page, the same table standing where the save left it
+  p.g.run('pushOdds = null; pushOddsJob = null;');
+  assert.equal(p.g.run('pushOddsStart(window.CoinPusher.rng(77123))'), true);
+  assert.equal(p.g.run('!!pushOddsJob'), false, 'nothing worked out again');
+  const o = p.g.run('pushOdds');
+  assert.equal(o.cached, true); assert.equal(o.done, 6); assert.equal(o.runs, 6);
+  assert.deepEqual(Array.from(o.track, (t) => t.wins), [...first.wins]);
+  assert.equal(p.g.run('pushOddsStale()'), false);
+  assert.deepEqual([...p.g.run('pushHopeless(pushTable())')], []);
+  // The button's answer is never the store's: a forced run works out again
+  assert.equal(p.g.run('pushOddsStart(window.CoinPusher.rng(77123), true)'), true);
+  assert.equal(p.g.run('!!pushOddsJob'), true);
+  p.g.run('pushOddsCancel()');
+  // A prize that slid since says the store no longer speaks for this table
+  p.target.y -= 40;
+  p.g.run('pushOdds = null;');
+  assert.equal(p.g.run('pushOddsStart(window.CoinPusher.rng(77123))'), true);
+  assert.equal(p.g.run('!!pushOddsJob'), true, 'worked out again');
+  p.g.run('pushOddsCancel()');
+});
+test('coin pusher auto drop: while the sweep is only guessed, one round goes before the odds to find the launcher', () => {
+  const p = pusherOddsGame(); // a prize open, the draws followed
+  p.g.run('pushClock.guess = true; setPushAuto(true)');
+  assert.equal(p.g.run('!!pushOddsJob'), false, 'no odds on a guessed phase');
+  assert.equal(p.g.run('pushAuto'), true);
+  assert.equal(p.g.timers.size, 1, 'a round armed');
+  p.g.run('pushCancel(); pushClock.guess = false; pushAutoNext()');
+  assert.equal(p.g.run('!!pushOddsJob'), true, 'the odds once the landing told');
+  p.g.run('pushOddsCancel()');
 });
 test('coin pusher odds: counts a non-sky medal toward Alakazite, with separate land and sky delays', () => {
   const p = pusherOddsGame(); p.g.state.casino.push.mc = 3299;
@@ -6859,7 +6914,7 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
   };
   // What the page's own window has: its Math, frozen once the game has run, and the mark of another copy that started. A
   // script beside the page finds it in wrappedJSObject only
-  const page = { Math: ran ? Object.freeze({}) : {}, ...(copy ? { __catchCompass: true } : {}) };
+  const page = { Math: ran ? Object.freeze({}) : {}, ...(copy ? { __pcTools: 'other' } : {}) };
   const own = { BUILD: build, ...(beside ? { Math: {}, wrappedJSObject: page } : page), ...(gecko ? { mozInnerScreenX: 0 } : {}) };
   own.top = framed ? {} : own;
   const ctx = {
@@ -6924,6 +6979,36 @@ function gatePage({ build = MADE_FOR, nodes: first = [], stored = {}, answers = 
 // The same with the game's title screen up, by default under another build than BUILD; loaded again as often as it may be
 // for coming after the game (cc-late)
 const refusedPage = (opts = {}) => gatePage({ build: 'ffffffffff', nodes: [scriptNode(GATE_MAIN)], body: ['launching', 'titled'], tab: { 'cc-late': '3' }, ...opts });
+// The deployment identifier is not a digest of the bundle: a hotfix under the same one, or a rewritten boot.js that
+// sets none, is met by the main script's own content hash — names the header's @bundles, or kept in cc-builds
+test("build check: with no build to read on the page, the main script's own hash carries the start when this file's header names it; an unknown hash refuses as unread; an unseen hash under the checked build starts and says so only to a debug console", async () => {
+  const bundles = (...hashes) => ({ scriptHandler: 'Tampermonkey', scriptMetaStr: `// @bundles      ${THIS} ${hashes.join(' ')}` });
+  const onName = gatePage({ build: null, gm: bundles('0123456789') });
+  onName.add(scriptNode(GATE_MAIN));
+  assert.deepEqual([onName.starts(), onName.notices(), onName.warned], [1, [], []]);
+  assert.equal(onName.kit().bundleVerified, true);
+  const onKeep = gatePage({ build: null, stored: { 'cc-builds': JSON.stringify({ v: THIS, builds: [], bundles: ['0123456789'] }) } });
+  onKeep.add(scriptNode(GATE_MAIN));
+  assert.equal(onKeep.starts(), 1);
+  const off = gatePage({ build: null });
+  off.add(scriptNode(GATE_MAIN));
+  off.runs();
+  await off.advance(3600e3);
+  assert.deepEqual([off.starts(), off.notices().length], [0, 1]);
+  assert.match(off.notices()[0], /读不到游戏的版本|读不到游戏构建/);
+  // The checked build with a hash nobody verified: it starts, and only cc-debug hears
+  const seen = gatePage({ gm: bundles(), stored: { 'cc-debug': '"1"' } });
+  seen.add(scriptNode(GATE_MAIN));
+  assert.deepEqual([seen.starts(), seen.kit().bundleVerified, seen.warned.length], [1, false, 1]);
+  assert.match(seen.warned[0], /0123456789/);
+  const plain = gatePage({ gm: bundles() });
+  plain.add(scriptNode(GATE_MAIN));
+  assert.deepEqual([plain.starts(), plain.warned], [1, []]);
+  // The hash kept beside the builds by a newer header of the same code: verified, no word
+  const kept = gatePage({ gm: bundles(), stored: { 'cc-debug': '"1"', 'cc-builds': JSON.stringify({ v: THIS, builds: [MADE_FOR], bundles: ['0123456789'] }) } });
+  kept.add(scriptNode(GATE_MAIN));
+  assert.deepEqual([kept.starts(), kept.kit().bundleVerified, kept.warned], [1, true, []]);
+});
 test('build check: on another game build the script stays off, and its notice asks its own address on GitHub, as text, whether a version for that build is out: at once, then every 5 minutes; once out it says so, shown again if closed', async () => {
   const BUILD = MADE_FOR, at = GATE_AT;
   const URL0 = 'https://raw.githubusercontent.com/SeaL773/pokecatch-tools/main/pokecatch-catch-compass.user.js';
@@ -6936,7 +7021,7 @@ test('build check: on another game build the script stays off, and its notice as
   assert.deepEqual([p.asks[0].method, p.asks[0].anonymous, p.asks[0].timeout, { ...p.asks[0].headers }], ['GET', true, 20000, { Range: 'bytes=0-8191', 'Cache-Control': 'no-cache' }]);
   assert.deepEqual(p.notices(), ['PokeCatch 工具箱这次没有启动：游戏更新了，这版插件还没适配。新版一般在游戏更新后半小时内发布，这里每 5 分钟查一次，出来了会提示；也可以现在更新插件试试，装好后刷新游戏。×']);
   assert.deepEqual(p.links(), [URL0]);
-  assert.deepEqual(JSON.parse(p.values.get('cc-update')), { ver: THIS, low: THIS, builds: [BUILD], at, ok: true });
+  assert.deepEqual(JSON.parse(p.values.get('cc-update')), { ver: THIS, low: THIS, builds: [BUILD], bundles: [], at, ok: true });
   // Closed, it stays closed while none is out; a failed ask counts as none
   p.close();
   await p.advance(5 * 60000 - 1);
@@ -6949,7 +7034,7 @@ test('build check: on another game build the script stays off, and its notice as
   assert.deepEqual(p.notices(), ['PokeCatch 工具箱新版 v99.0.1 已适配这次游戏更新：更新插件，装好后刷新游戏。×']);
   assert.deepEqual(p.links(), [URL0]);
   assert.equal(p.timers.size, 0);
-  assert.deepEqual(JSON.parse(p.values.get('cc-update')), { ver: '99.0.1', low: '99.0.1', builds: ['ffffffffff'], at: at + 10 * 60000, ok: true });
+  assert.deepEqual(JSON.parse(p.values.get('cc-update')), { ver: '99.0.1', low: '99.0.1', builds: ['ffffffffff'], bundles: [], at: at + 10 * 60000, ok: true });
   assert.equal(p.values.has('cc-builds'), true);   // of the first ask, whose header is this version's own
   await p.advance(60 * 60000);
   assert.equal(p.asks.length, 3);
@@ -7145,7 +7230,7 @@ test('build check: a later version that changed nothing but the build it names l
     p.add(scriptNode(main));
     assert.deepEqual([p.starts(), p.notices(), p.warned, p.timers.size], [1, [], [], 0]);
     assert.deepEqual([p.kit().BUILD, p.kit().VERSION], [MADE_FOR, THIS]);
-    assert.deepEqual(JSON.parse(p.values.get('cc-builds')), { v: THIS, builds: [MADE_FOR, 'ffffffffff'] });
+    assert.deepEqual(JSON.parse(p.values.get('cc-builds')), { v: THIS, builds: [MADE_FOR, 'ffffffffff'], bundles: [] });
   }
   // Too late for this load: off, and the notice asks for no update, only a reload, which starts it without asking
   const slow = gatePage({ build: 'ffffffffff', answers: [same] });
@@ -7176,7 +7261,7 @@ test("build check: of a whole file sent in answer to the ask for its first part,
   const body = `// @version      98.0.0\n// @builds       ${THIS} ffffffffff\n`;
   const p = refusedPage({ answers: [{ status: 200, responseText: `// ==UserScript==\n// @version      99.0.1\n// ==/UserScript==\n${body.repeat(9999)}` }] });
   await p.advance(0);
-  assert.deepEqual(JSON.parse(p.values.get('cc-update')), { ver: '99.0.1', low: '', builds: [], at: GATE_AT, ok: true });
+  assert.deepEqual(JSON.parse(p.values.get('cc-update')), { ver: '99.0.1', low: '', builds: [], bundles: [], at: GATE_AT, ok: true });
   assert.match(p.notices()[0], /这里每 5 分钟查一次/);
 });
 test("build check: started after the game's main script on its build, the notice says how to load the game so that it is in time, on Firefox with Tampermonkey the setting that keeps it late, and the console says why with the version and manager; a build it can't read, the sandbox setting", async () => {
@@ -7312,7 +7397,7 @@ test("boot gate: it runs on the game's own page alone, and reads the page's wind
 test("boot gate: the page's own frames are the ones asked for, even when replaced after the script starts", () => {
   const standIn = {}, p = gatePage({ standIn }), asked = [];
   p.add(scriptNode(GATE_MAIN));
-  assert.deepEqual([p.starts(), p.own.__catchCompass, p.own.__pcTools, '__pcTools' in standIn], [1, true, THIS, false]);
+  assert.deepEqual([p.starts(), p.own.__pcTools, '__pcTools' in standIn, Object.keys(p.own).includes('__pcTools')], [1, THIS, false, false]);
   // Poke'Catch Keep Alive may replace them later
   for (const id of [7, 8]) {
     p.own.requestAnimationFrame = (fn) => { asked.push(fn); return id; };
@@ -7405,7 +7490,7 @@ test("build check: beside the page on Firefox with Violentmonkey, the notice com
   }
   // Another copy: in the page, started after this one; Tampermonkey's, loading the page again from its start, or late,
   // while the game goes on in the old page; or with a notice of its own
-  const inPage = (p) => { p.page.__catchCompass = true; }, asks = (p) => p.session.set('cc-fresh', String(p.now())), tells = (p) => p.says('Tampermonkey');
+  const inPage = (p) => { p.page.__pcTools = 'other'; }, asks = (p) => p.session.set('cc-fresh', String(p.now())), tells = (p) => p.says('Tampermonkey');
   for (const [before, after, shown] of [[inPage, null, 0], [asks, null, 0], [null, asks, 0], [null, tells, 1], [tells, null, 1]]) {
     const p = visit();
     p.add(scriptNode(GATE_MAIN));
@@ -7584,7 +7669,7 @@ test("updates: a copy from GitHub reads the header of the script there at most e
   const same = updatePanel({ answers: [verHead('99.0.1', THIS, MADE_FOR, 'ffffffffff')] });
   same.checkUpdate(true); await same.advance(0);
   assert.deepEqual([same.newVersion(), same.toasts], [null, [`latest ${THIS}`]]);
-  assert.deepEqual(JSON.parse(same.values.get('cc-builds')), { v: THIS, builds: [MADE_FOR, 'ffffffffff'] });
+  assert.deepEqual(JSON.parse(same.values.get('cc-builds')), { v: THIS, builds: [MADE_FOR, 'ffffffffff'], bundles: [] });
 });
 test('team search: the core plays the runs of each team on their own dice, in parts, the page having its turn whenever one is due; stopped in such a turn, it plays no more', async () => {
   const block = source.slice(source.indexOf('  const BT_PART = '), source.indexOf('  // ---- The battle port')), n = 500, dice = Int32Array.from({ length: n * 4 }, (_, i) => i);
@@ -7649,6 +7734,30 @@ test('build: a release takes over the builds of the one before only with the sam
     assert.match(build('--check'), /has changed since/);
     release('1.0.2'); git('tag', '-d', 'v1.0.2');
     assert.match(build('--version', '1.0.3'), /git fetch --tags/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+// A file that names main-script hashes keeps them the way it keeps builds: a code change starts the line afresh and
+// must name the hash it is verified on; a release of the same code adds its hash and keeps the line's version
+test('build: once a release names main-script hashes, a code change has to name one too', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cc-bundles-'));
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const build = (...args) => { try { execFileSync(process.execPath, ['build.mjs', ...args], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] }); return null; } catch (e) { return String(e.stderr); } };
+  const head = () => readFileSync(join(dir, 'pokecatch-catch-compass.user.js'), 'utf8');
+  const line = (key) => new RegExp(`@${key} +(.+)`).exec(head())[1];
+  try {
+    mkdirSync(join(dir, 'src'));
+    copyFileSync(new URL('../build.mjs', import.meta.url), join(dir, 'build.mjs'));
+    writeFileSync(join(dir, 'src/000-boot.js'), "// @version      1.0.0\n// @builds       1.0.0 aaaaaaaaaa\n// @bundles      1.0.0\n  const BUILD = 'aaaaaaaaaa';\n  const VERSION = '1.0.0';\n");
+    writeFileSync(join(dir, 'src/100-part.js'), 'one\n');
+    git('init', '-q'); build(); git('add', '-A'); git('commit', '-qm', '1.0.0'); git('tag', 'v1.0.0');
+    writeFileSync(join(dir, 'src/100-part.js'), 'two\n');
+    assert.match(build('--version', '1.0.1', '--build', 'bbbbbbbbbb'), /--bundle names/);
+    assert.equal(build('--version', '1.0.1', '--build', 'bbbbbbbbbb', '--bundle', '1111111111'), null);
+    assert.deepEqual([line('bundles'), line('builds')], ['1.0.1 1111111111', '1.0.1 bbbbbbbbbb']);
+    git('add', '-A'); git('commit', '-qm', '1.0.1'); git('tag', 'v1.0.1');
+    assert.equal(build('--version', '1.0.2', '--bundle', '2222222222'), null);   // the same code: both lines carry over
+    assert.deepEqual([line('bundles'), line('builds')], ['1.0.1 1111111111 2222222222', '1.0.1 bbbbbbbbbb']);
+    assert.equal(build('--check'), null);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 // Greasy Fork refuses a version whose @name or @description, in any language, runs past 100 or 500 characters, or whose

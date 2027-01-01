@@ -416,7 +416,7 @@
       const casino = e.target.closest('[data-casino]');
       if (casino) { casinoView = oneOf(casino.dataset.casino, ['slots', 'pachi', 'push'], 'slots'); store.set('casinoView', casinoView); render(true); return; }
       if (e.target.closest('[data-push-qty]')) { cyclePushQty(); render(true); return; }
-      if (e.target.closest('[data-push-odds]')) { pushOddsStart(); render(true); return; }
+      if (e.target.closest('[data-push-odds]')) { pushOddsStart(Math.random, true); render(true); return; }
       const pgoal = e.target.closest('[data-push-goal]');
       if (pgoal) { pushGoalToggle(pgoal.dataset.pushGoal); render(true); return; }
       const rb = e.target.closest('[data-renew]');

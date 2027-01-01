@@ -172,6 +172,16 @@
   // Availability is live, not part of the static index: claiming one gift must not hide another source. A source built
   // with its own state (done, locked) keeps it. A boss the save marks beaten (its once) never comes back, so its reward
   // not marked claimed is gone too.
+  // Whether a gift or a town trade stands to bring a shiny: the game rolls when it makes the mon (Adventure's claim,
+  // and Tt for a trade), on the gift's key or the give>get pair, under Game.shinyRate() asked without a region: the
+  // plain rate, no Pokédex bonus, no berry. The dice belongs to the key, so the answer holds until the gift is given
+  // or the deal struck, whoever takes it.
+  function giftShiny(h) {
+    const salt = h.k === 'gift' ? 'gift' : h.k === 'trade' ? 'npc' : null;
+    const key = h.k === 'gift' ? h.once : h.trade;
+    if (!salt || !key || h.done || h.gone) return false;
+    try { return NS.Game.fixedRoll(salt, key, 0) < NS.Game.shinyRate(); } catch { return false; }
+  }
   function howState(h) {
     const adv = ADV(), done = !!(h.done || h.once && adv.gifts?.[h.once] || h.trade && NS.Game.S.npcTrades?.includes(h.trade));
     const gone = !done && !!h.boss && !!adv.gifts?.[h.boss];
@@ -180,7 +190,9 @@
     const blocked = !!h.starter && Number.isInteger(chosen) && !h.starter.includes(chosen);
     const locked = h.locked || h.k === 'later' || h.ch != null && (h.ch > (adv.unlocked | 0) || !regionOpen(regionOfCh(h.ch))) ||
       !!h.regions?.length && !h.regions.some(regionOpen) || !!h.badge && !adv.badges?.includes(h.badge) || !!h.starter && !Number.isInteger(chosen);
-    return { ...h, done: done || gone, gone, blocked, locked: !!locked };
+    const state = { ...h, done: done || gone, gone, blocked, locked: !!locked };
+    state.sureShiny = giftShiny(state);
+    return state;
   }
   // The first chapter you have not reached where a species is wild or a fixed encounter, rebuilt once an hour like the
   // game's own Pokédex list. A fixed encounter that cannot be caught (a chapter's Mega boss, nocatch) is not one. One no

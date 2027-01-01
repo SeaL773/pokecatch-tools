@@ -2,8 +2,9 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.36
-// @builds       6.16.36 8d943327fc
+// @version      6.16.37
+// @builds       6.16.37 8d943327fc
+// @bundles      6.16.37 b24eef4629
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,9 +61,10 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '8d943327fc';
-  const VERSION = '6.16.36';
+  const VERSION = '6.16.37';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
+  const bundleOf = (url) => (url && /^\/bundle\/app\.([0-9a-f]{10})\.js$/.exec(url.pathname)?.[1]) || null;
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
   const MAX_WAIT_MS = 180000;
   const mainURL = (node) => {
@@ -80,7 +82,9 @@
     const rest = [...document.querySelectorAll('link[rel="preload"][as="script"][href]')].filter((link) => !mainURL(link));
     return rest.length > 0 && rest.every((link) => inserted.has(link.href));
   };
-  const refusal = (url, script) => typeof window.BUILD !== 'string' ? 'unread' : !checked(window.BUILD) ? 'build'
+  const refusal = (url, script) => typeof window.BUILD !== 'string'
+    ? !window.wrappedJSObject && url.origin === GAME_ORIGIN && MAIN.test(url.pathname) && !url.hash && checkedBundle(bundleOf(url)) ? null : 'unread'
+    : !checked(window.BUILD) ? 'build'
     : url.origin === GAME_ORIGIN && (url.protocol === 'blob:' ? script : MAIN.test(url.pathname) && !url.hash &&
       (!url.search || (script && url.search === '?r=' + window.BUILD))) ? null : 'url';
   const warn = async (why, url) => {
@@ -99,6 +103,8 @@
   };
   let gfURL = null;
   try { gfURL = /^\/\/ @downloadURL +(https:\/\/(?:update\.)?greasyfork\.org\/\S+\.user\.js)\s*$/m.exec(GM_info.scriptMetaStr)?.[1] || null; } catch {}
+  let ownBundles = [];
+  try { ownBundles = (/^\/\/ @bundles +\S+((?: [0-9a-f]{10})*)\s*$/m.exec(GM_info.scriptMetaStr)?.[1] ?? '').trim().split(/\s+/).filter(Boolean); } catch {}
   let manager = '', who = '';
   try {
     manager = String(GM_info.scriptHandler || '');
@@ -121,6 +127,14 @@
     if (build === BUILD) return true;
     const own = stored('cc-builds');
     return own?.v === VERSION && Array.isArray(own.builds) && own.builds.includes(build);
+  };
+  const checkedBundle = (hash) => {
+    if (!hash) return false;
+    if (ownBundles.includes(hash)) return true;
+    const last = lastAsk();
+    if (sameCode(last) && last.bundles?.includes(hash)) return true;
+    const own = stored('cc-builds');
+    return own?.v === VERSION && Array.isArray(own.bundles) && own.bundles.includes(hash);
   };
   const barred = typeof GM_xmlhttpRequest !== 'function';
   const LEAVE = `${manager} ${INSTALL_URL}`;
@@ -154,10 +168,11 @@
     const { text, quick } = await ask(pressed ? 60000 : 20000);
     const head = text?.slice(0, Math.max(0, text.indexOf('// ==/UserScript=='))) ?? '';
     const line = (key) => (new RegExp(`^// @${key} +(.+?)\\s*$`, 'm').exec(head)?.[1] ?? '').split(/\s+/);
-    const [ver] = line('version'), [low, ...builds] = line('builds'), ok = VER.test(ver), was = lastAsk();
-    const last = { ...(ok ? { ver, low, builds } : { ver: was?.ver, low: was?.low, builds: was?.builds }), at: Date.now(), ok };
+    const [ver] = line('version'), [low, ...builds] = line('builds'), [, ...bundles] = line('bundles');
+    const ok = VER.test(ver), was = lastAsk();
+    const last = { ...(ok ? { ver, low, builds, bundles } : { ver: was?.ver, low: was?.low, builds: was?.builds, bundles: was?.bundles }), at: Date.now(), ok };
     keep('cc-update', last);
-    if (ok && sameCode(last)) keep('cc-builds', { v: VERSION, builds });
+    if (ok && sameCode(last)) keep('cc-builds', { v: VERSION, builds, bundles });
     if (pressed && (quick || (text != null && (await ask(60000)).quick))) keep('cc-mayAsk', LEAVE);
     return last;
   }
@@ -299,7 +314,7 @@
       if (document.querySelector('.cc-stopped')) return true;
       try { if (sessionStorage.getItem('cc-fresh') >= performance.timeOrigin) return true; } catch {}
     }
-    return !!page.__catchCompass;
+    return !!page.__pcTools;
   };
   const LATE_LOADS = 3;
   let caught = false;
@@ -322,17 +337,24 @@
   let settled = false;
   let observer = null;
   let deadline = 0;
+  let mainBundle = null;
   const finish = (why, url) => {
     if (settled) return;
     settled = true;
     if (observer) observer.disconnect();
     clearTimeout(deadline);
-    if (why === null) start({ BUILD, VERSION, gfURL, INSTALL_URL, barred, mayAsk, askNote, newest, lastAsk, newer, inTime }); else if (why !== 'quiet') warn(why, url);
+    if (why !== null) { if (why !== 'quiet') warn(why, url); return; }
+    const bundleVerified = checkedBundle(mainBundle);
+    if (mainBundle && !bundleVerified && stored('cc-debug') === '1') {
+      console.warn(`[PokeCatch Tools / PokeCatch 工具箱${who && ` ${who}`}] 主脚本 ${mainBundle} 还不在核对名单里;功能正常的话请把它记进 @bundles。main script ${mainBundle} is not on the verified list yet.`);
+    }
+    start({ BUILD, VERSION, gfURL, INSTALL_URL, barred, mayAsk, askNote, newest, lastAsk, newer, inTime, mainBundle, bundleVerified });
   };
   const early = [...document.scripts].find(mainURL);
   if (!early && loadedFresh()) return;
   if (early) {
-    if (page.__catchCompass) return;
+    if (page.__pcTools) return;
+    mainBundle = bundleOf(mainURL(early));
     const why = refusal(mainURL(early), true);
     if (why === 'build' || why === 'url') warn(why === 'url' ? 'late' : why);
     else if (why === null && !ran()) { early.addEventListener('load', () => tooLate(null), { once: true }); finish(null); }
@@ -352,7 +374,7 @@
       const why = refusal(url, script) || (script && found ? 'url' : null);
       if (why === 'build' && !script) { askAbout(window.BUILD); continue; }
       if (why) { finish(why, url); return true; }
-      if (script) found = true;
+      if (script) { found = true; mainBundle = bundleOf(url); }
     }
     if (found) finish(null);
     return found;
@@ -376,10 +398,8 @@
   else checkGamePage();
 })(function (gate) {
   const { BUILD, VERSION, gfURL, INSTALL_URL, barred, mayAsk, askNote, newest, lastAsk, newer } = gate;   // from the boot gate
-  if (window.__catchCompass) return;
-  window.__catchCompass = true;
-  window.__pcTools = VERSION;
-  window.__eggQuery = true;
+  if (window.__pcTools) return;
+  Object.defineProperty(window, '__pcTools', { value: VERSION, configurable: true });
   try { localStorage.removeItem('seal-pc-off'); } catch {}
 
   let NS = null, listening = true;
@@ -394,7 +414,7 @@
             NS = result;
             listening = false;
             gate.inTime();
-            if (localStorage.getItem('cc-debug') === '1') window.__ccNS = NS;
+            if (localStorage.getItem('cc-debug') === '1') Object.defineProperty(window, '__ccNS', { value: NS, configurable: true });
           }
         } catch {}
       }
@@ -402,6 +422,23 @@
     },
   });
 
+  if (localStorage.getItem('cc-debug') === '1') {
+    const WATCH = ['Date', 'Date.now', 'performance.now', 'setTimeout', 'setInterval', 'requestAnimationFrame'];
+    const at = (path) => { const [a, b] = path.split('.'); return b ? window[a]?.[b] : window[a]; };
+    const native = (fn) => { try { return /\[native code\]\s*\}\s*$/.test(String(fn)); } catch { return false; } };
+    const first = WATCH.map(at), keysAtStart = new Set(Object.keys(window));
+    const audit = () => {
+      const changed = WATCH.filter((path, i) => at(path) !== first[i] || !native(at(path)));
+      const added = Object.keys(window).filter((k) => !keysAtStart.has(k));
+      console.warn(`[cc-audit] ${WATCH.length - changed.length}/${WATCH.length} watched APIs native`
+        + (changed.length ? `: ${changed.join(', ')} replaced` : '')
+        + `; ${added.length} page keys added${added.length ? `: ${added.join(', ')}` : ''}`
+        + `; bundle ${gate.mainBundle ?? 'a kept copy'}${gate.bundleVerified ? '' : ' not yet verified'}`);
+      return { changed, added, bundle: gate.mainBundle ?? null, verified: !!gate.bundleVerified };
+    };
+    Object.defineProperty(window, '__ccAudit', { value: audit, configurable: true });
+    setTimeout(() => { try { audit(); } catch {} }, 8000);
+  }
   const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
   const TEXT = {
     zh: {
@@ -547,6 +584,7 @@
       howTrade: (p, n) => `交换 · ${p} · 以${n}交换`, howCasino: (c, n) => `${c} · ${n} 代币`,
       howLays: (n) => `培育屋：${n}产的蛋`, howFamily: (n) => `培育屋：${n}一族产的蛋`, howHatch: (n, w) => `培育屋孵化${n}的蛋 · 点孵化时培育屋公园${w}`,
       howHoney: '甜甜蜜树 · 每日更换地点', howDaily: '每日在不同地点出现', howPlate: (p) => `在阿尔宙斯详情页交予${p}（异色的不行）`, howFemale: '有一半是雌性的样子',
+      howShiny: '注定异色',
       howHoneyIn: (w) => `甜甜蜜树 · 每日更换地点 · ${w}时`,
       howBoss: '世界 Boss · 每周五', howUnique: '特殊个体，仅限活动或赠送', howLater: (p) => `${p} · 章节未解锁`,
       howOnce: '仅一次', howChoice: (n) => `${n} 选 1，仅一次`, howRandom: (n) => `随机 ${n} 种之一，仅一次`, howDone: '已领取或使用，无法再次获得',
@@ -977,6 +1015,7 @@
       howTrade: (p, n) => `Trade · ${p} · for your ${n}`, howCasino: (c, n) => `${c} · ${n} coins`,
       howLays: (n) => `Daycare: an egg laid by ${n}`, howFamily: (n) => `Daycare: ${n} family egg`, howHatch: (n, w) => `Hatch a ${n} egg at the daycare · ${w} at the Day-Care Park when you tap to hatch`,
       howHoney: 'Honey trees · a different place each day', howDaily: 'Appears in a different place each day', howPlate: (p) => `Give an Arceus the ${p} · from its page, not a shiny one`, howFemale: 'half of them are female',
+      howShiny: 'shiny for good',
       howHoneyIn: (w) => `Honey trees · a different place each day · in ${w}`,
       howBoss: 'World boss · every Friday', howUnique: 'Unique Pokémon from events or gifts only', howLater: (p) => `${p} · chapter not unlocked yet`,
       howOnce: 'Once only', howChoice: (n) => `Choose one of ${n}, once only`, howRandom: (n) => `One of ${n} at random, once only`, howDone: 'Already claimed or used; no repeat from this source',
@@ -2336,6 +2375,12 @@
     howBranchStamp = howBranchKey();
     return (howCache = map);
   }
+  function giftShiny(h) {
+    const salt = h.k === 'gift' ? 'gift' : h.k === 'trade' ? 'npc' : null;
+    const key = h.k === 'gift' ? h.once : h.trade;
+    if (!salt || !key || h.done || h.gone) return false;
+    try { return NS.Game.fixedRoll(salt, key, 0) < NS.Game.shinyRate(); } catch { return false; }
+  }
   function howState(h) {
     const adv = ADV(), done = !!(h.done || h.once && adv.gifts?.[h.once] || h.trade && NS.Game.S.npcTrades?.includes(h.trade));
     const gone = !done && !!h.boss && !!adv.gifts?.[h.boss];
@@ -2344,7 +2389,9 @@
     const blocked = !!h.starter && Number.isInteger(chosen) && !h.starter.includes(chosen);
     const locked = h.locked || h.k === 'later' || h.ch != null && (h.ch > (adv.unlocked | 0) || !regionOpen(regionOfCh(h.ch))) ||
       !!h.regions?.length && !h.regions.some(regionOpen) || !!h.badge && !adv.badges?.includes(h.badge) || !!h.starter && !Number.isInteger(chosen);
-    return { ...h, done: done || gone, gone, blocked, locked: !!locked };
+    const state = { ...h, done: done || gone, gone, blocked, locked: !!locked };
+    state.sureShiny = giftShiny(state);
+    return state;
   }
   let laterCache = { stamp: '', map: null };
   function laterIndex() {
@@ -5417,7 +5464,11 @@
     }
     if (pushClock?.tb !== tb) {
       const rate = 1 / pushPeriod(pushGameQty());
-      pushClock = pushBase == null ? { tb, lost: true } : { tb, at: pushBase.t + tb.P.DT / 2, acc: 0, rate, rate0: rate };
+      if (pushBase == null) {
+        try { const s = NS.Game.S.casino?.push?.tb; pushBase = { had: !!s, t: +s?.t || 0, gg: +s?.gg || 0 }; } catch { pushBase = null; }
+      }
+      pushClock = pushBase == null ? { tb, lost: true }
+        : { tb, at: pushBase.t + tb.P.DT / 2, acc: 0, rate, rate0: rate, guess: tb.t - pushBase.t > 2 };
     }
     if (pushRng?.tb !== tb) pushRngStart(tb);
   }
@@ -5459,7 +5510,7 @@
     return used;
   }
   function pushLose(s) {
-    s.ok = false; s.witness = null; s.checks.length = 0;
+    s.ok = false; s.witness = null; s.checks.length = 0; s.hits = null;
     s.recover = !!(s.gen && pushClock?.tb === s.tb && !pushClock.lost);
   }
   function pushGap(s, frame) {
@@ -5473,16 +5524,22 @@
       mc: NS.Game.S.casino?.push?.mc || 0, fixed: false, miss: 0, fits: 0, prev: pushRiders(tb) };
     const CP = pushCP(), base = pushBase;
     if (!CP || !base || !Number.isFinite(tb.seed)) return;
-    const next = CP.create(base.had ? { FILL: 0 } : {}, tb.seed).rand(), gen = CP.rng(tb.seed), past = [];
-    for (let k = 0; k < 4096; k++) {
-      const v = gen();
-      if (v !== next) { past.push(v); continue; }
-      past.push(next);
-      Object.assign(s, { tape: { gen, draws: past, start: 0 }, gen: () => pushAt(s, s.ahead++), ahead: k + 1,
-        buf: [next], k, ok: (base.had ? base.gg : 0) === tb.gauge });
-      if (!s.ok) pushLose(s);
-      return;
+    for (const had of [base.had, !base.had]) {
+      const next = CP.create(had ? { FILL: 0 } : {}, tb.seed).rand(), gen = CP.rng(tb.seed), past = [];
+      let found = false;
+      for (let k = 0; k < 4096; k++) {
+        const v = gen();
+        if (v !== next) { past.push(v); continue; }
+        past.push(next);
+        Object.assign(s, { tape: { gen, draws: past, start: 0 }, gen: () => pushAt(s, s.ahead++), ahead: k + 1,
+          buf: [next], k, ok: (had ? base.gg : 0) === tb.gauge });
+        found = true;
+        break;
+      }
+      if (found) break;
     }
+    if (s.ok) return;
+    pushLose(s);
   }
   const pushRiders = (tb) => ({ t: tb.t, yp: tb.yp, wall: tb.wallUntil, air: tb.air.map((o) => ({ ...o })) });
   function pushFollow(tb, stamp) {
@@ -5578,10 +5635,11 @@
     return Math.abs(p.x - x) < 1e-6 ? p : null;
   }
   function pushFixPhase(s, dv) {
-    pushClock.acc += dv; s.fixed = true;
+    pushClock.acc += dv; pushClock.guess = false; s.fixed = true;
     for (const d of s.pend) d.u += dv;
   }
-  const pushPhases = (s) => s.fixed ? [0] : [-1, 0, 1, 2, 3, 4].map((j) => (0.5 - j) * s.tb.P.DT * pushClock.rate0);
+  const pushPhases = (s) => s.fixed ? [0] : pushClock?.guess ? Array.from({ length: 128 }, (_, i) => i / 128)
+    : [-1, 0, 1, 2, 3, 4].map((j) => (0.5 - j) * s.tb.P.DT * pushClock.rate0);
   function pushCheck(d, o, tb) {
     const s = pushRng, n = Math.round((tb.t - s.prev.t) / tb.P.DT);
     if ((!s.ok && !s.recover) || n < 0 || n > 8 || !Number.isFinite(o.x)) return;
@@ -5594,6 +5652,11 @@
     const ok = pushPhases(s).filter((dv) => pushFits(s, obs, d.k, dv));
     if (!ok.length) { if (++s.miss >= 3) pushLose(s); return; }
     s.miss = 0;
+    if (ok.length > 1 && pushClock?.guess) {
+      s.hits = (s.hits ?? ok).filter((dv) => ok.includes(dv));
+      if (s.hits.length === 1) ok.splice(0, ok.length, s.hits[0]);
+      else { if (!s.hits.length) s.hits = ok; return; }
+    }
     if (ok.length === 1) { pushFixPhase(s, ok[0]); s.fits++; }
   }
   function pushRelock(s, d, k, dv) {
@@ -5799,7 +5862,8 @@
     if (pushAutoOdds !== tb) {
       const o = pushOdds;
       if ((o?.tb === tb && !o.error && o.done >= o.runs && !pushOddsStale()) || !pushOddsOpen(tb).length) pushAutoOdds = tb;
-      else if (pushOddsStart()) { pushAutoOdds = tb; return; }
+      else if (pushClock?.guess) return pushArm();
+      else if (pushOddsStart()) { pushAutoOdds = tb; if (!pushOddsJob) return pushArm(); return; }
     }
     pushArm();
   }
@@ -5950,6 +6014,34 @@
     return out;
   }
   const pushOddsHalt = () => { if (pushOddsJob) pushOddsCancel(); };
+  const pushOddsKey = (o) => `${o.item || ''}${o.g ? ':' + o.g : ''}`;
+  function pushOddsLoad(tb, open) {
+    const d = store.get('pushOdds', null), k = +NS.Game.S.casino?.push?.k || 0;
+    if (!d || d.seed !== tb.seed || d.k !== k || d.qty !== pushQty() || d.gameQty !== pushGameQty() ||
+      d.goals !== pushGoals.join('|') || Math.abs(pushOddsDrops() - d.drops) >= 10 || !(d.runs >= 1) || d.done < d.runs) return null;
+    const saved = d.prizes || [];
+    if (saved.length !== open.length) return null;
+    const used = new Set();
+    const track = open.map(({ o }) => {
+      const at = saved.findIndex((s, i) => !used.has(i) && s.k === pushOddsKey(o) && Math.hypot(s.x - o.x, s.y - o.y) < 20);
+      if (at < 0) return null;
+      used.add(at);
+      return { o, x: o.x, y: o.y, wins: +saved[at].w || 0, pushed: +saved[at].p || 0 };
+    });
+    if (track.some((p) => !p)) return null;
+    return { tb, qty: d.qty, gameQty: d.gameQty, goals: d.goals, drops: d.drops, observer: pushRng, fixed: !!pushRng?.fixed,
+      waiting: false, runs: d.runs, cap: 0, frameCap: 0, done: d.runs, capped: d.capped || 0, unresolved: d.unresolved || 0,
+      spent: d.spent || 0, back: d.back || 0, error: false, cached: true, track };
+  }
+  function pushOddsSave(o, t) {
+    try {
+      store.set('pushOdds', { seed: o.tb.seed, t, k: +NS.Game.S.casino?.push?.k || 0, qty: o.qty, gameQty: o.gameQty,
+        goals: o.goals, drops: o.drops, done: o.done, runs: o.runs, capped: o.capped, unresolved: o.unresolved,
+        spent: o.spent, back: o.back,
+        prizes: o.track.map((p) => ({ k: pushOddsKey(p.o), x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10,
+          w: p.wins, p: p.pushed })) });
+    } catch { /* nothing stored: the odds are simply worked out again next time */ }
+  }
   const pushOddsNow = () => globalThis.performance?.now() ?? Date.now();
   const pushOddsPile = (a) => a.map((o) => ({ ...o })); // The model's pieces have only scalar fields.
   const pushOddsTrack = (open) => open.map(({ o }) => ({ o, x: o.x, y: o.y, wins: 0, pushed: 0 }));
@@ -5963,10 +6055,12 @@
     return { runs: !bigPile ? (qty === 1 ? 4 : 6) : pieces >= 250 ? 3 : 4,
       cap: qty === 1 ? 64 : 160, frameCap: bigPile ? (pieces >= 250 ? 7000 : 8500) : (qty === 1 ? 12000 : 10000) };
   }
-  function pushOddsStart(random = Math.random) {
+  function pushOddsStart(random = Math.random, force = false) {
     pushOddsCancel();
     const tb = pushTable(), CP = pushCP(), qty = pushQty(), gameQty = pushGameQty(), open = tb ? pushOddsOpen(tb) : [];
     if (!open.length || !pushOddsReady(tb, gameQty)) return false;
+    const cached = force ? null : pushOddsLoad(tb, open);
+    if (cached) { pushOdds = cached; return true; }
     const o = pushOdds = { tb, qty, gameQty, goals: pushGoals.join('|'), track: pushOddsTrack(open), drops: pushOddsDrops(), observer: pushRng, fixed: pushRng.fixed, waiting: true,
       ...pushOddsRuns(tb, qty),
       done: 0, capped: 0, unresolved: 0, spent: 0, back: 0, error: false };
@@ -6103,7 +6197,7 @@
         if (end !== 'done') { o.unresolved++; if (end === 'cap') o.capped++; }
         r.track.forEach((p, i) => { if (p.fate === 'win') o.track[i].wins++; if (r.pushed.has(p.o)) o.track[i].pushed++; });
         j.trial = null; render();
-        if (o.done === o.runs) { pushOddsJob = null; pushAutoNext(); render(); return; }
+        if (o.done === o.runs) { pushOddsSave(o, j.base.t); pushOddsJob = null; pushAutoNext(); render(); return; }
       } while (pushOddsNow() < until);
       j.timer = setTimeout(() => pushOddsSlice(j), 0);
     } catch { o.error = true; o.waiting = false; pushOddsJob = null; pushAutoNext(); render(); }
@@ -14963,7 +15057,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
       const casino = e.target.closest('[data-casino]');
       if (casino) { casinoView = oneOf(casino.dataset.casino, ['slots', 'pachi', 'push'], 'slots'); store.set('casinoView', casinoView); render(true); return; }
       if (e.target.closest('[data-push-qty]')) { cyclePushQty(); render(true); return; }
-      if (e.target.closest('[data-push-odds]')) { pushOddsStart(); render(true); return; }
+      if (e.target.closest('[data-push-odds]')) { pushOddsStart(Math.random, true); render(true); return; }
       const pgoal = e.target.closest('[data-push-goal]');
       if (pgoal) { pushGoalToggle(pgoal.dataset.pushGoal); render(true); return; }
       const rb = e.target.closest('[data-renew]');
@@ -15994,6 +16088,7 @@ Pg2pf/4liWEREJERZyzBjgoig4/+DHkjEPpMiRIkvhHHkjPIUCAh+IIP7/48sQz/7/5ceSOCiRFP4j+I
       if (h.normalOnly) notes.push(t.howNormalOnly);
       if (h.starter?.length) notes.push(t.howStarter(h.starter.map((id) => rawName(id)).join(' / ')));
       if (h.badge && h.k !== 'drop') notes.push(t.howAfter(tr(h.badge)));
+      if (h.sureShiny) notes.push(t.howShiny);
       if (h.gone) notes.push(t.howGone);
       else if (h.done) notes.push(t.howDone);
       else if (h.blocked) notes.push(t.howBlocked);
@@ -16954,7 +17049,7 @@ ${lost ? `<div class="cc-sub cc-warn">${t.puSync}</div>` : s || recovering ? '' 
     const back = (k, s) => (s.drops > 0 ? `<div class="cc-kv"><span>${k}</span><b>${t.puBack(big(s.drops), big(s.won), s.paid > 0 ? Math.round((100 * s.won) / s.paid) : 0)}</b></div>` : '');
     const stats = st ? back(t.puAll, st.all) + back(t.puNow, st.now) : '';
     const why = pushNote && t.puWhy[pushNote.why], note = why ? `<div class="cc-sub">${pushNote.auto ? t.puStopped(why) : why}</div>` : '';
-    const wait = pushAuto && pushOddsJob ? `<div class="cc-sub">${t.puAutoOdds}</div>` : '';
+    const wait = pushAuto && pushOddsJob ? `<div class="cc-sub">${t.puAutoOdds}${pushOdds?.runs ? ` · ${pushOdds.done}/${pushOdds.runs}` : ''}</div>` : '';
     const qty = pushQty();
     const round = `<div class="cc-poprow cc-pkeeprow"><span title="${esc(t.puQtyTip)}">${t.puQty}</span><span><button type="button" class="cc-radd cc-pqty" data-push-qty title="${esc(t.puQtyTip)}">×${qty}</button></span></div>`;
     const keep = `<div class="cc-poprow cc-pkeeprow"><span title="${esc(t.puKeepTip)}">${t.puKeep}</span><span><input class="cc-num cc-pkeep" type="number" min="0" step="10" inputmode="numeric" data-push-keep value="${pushKeep}" title="${esc(t.puKeepTip)}"></span></div>`;

@@ -2,8 +2,9 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.36
-// @builds       6.16.36 8d943327fc
+// @version      6.16.37
+// @builds       6.16.37 8d943327fc
+// @bundles      6.16.37 b24eef4629
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -69,10 +70,12 @@
   // Keep Alive's copy of it (keptCopy) counts as it. BUILD, the one this version was made for, and URL are deployment
   // identifiers, not a digest of the response bytes.
   const BUILD = '8d943327fc';
-  const VERSION = '6.16.36';
+  const VERSION = '6.16.37';
   // boot.js may use different same-origin bundle names under the same deployment identifier.
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
+  // The content hash a main script's name carries, or null when its name carries none (a blob:)
+  const bundleOf = (url) => (url && /^\/bundle\/app\.([0-9a-f]{10})\.js$/.exec(url.pathname)?.[1]) || null;
   // Nowhere but on the game's own page, as the header says (@match, @noframes): a browser that runs userscripts itself
   // may not go by that
   if (location.origin !== GAME_ORIGIN || window.top !== window) return;
@@ -101,7 +104,11 @@
   // Why a main script is refused, or null for the one checked: the game build boot.js set (window.BUILD, which a script
   // running outside the page can't read), then its address (a blob: one: Keep Alive's copy, which mainURL takes only in
   // the main script's place)
-  const refusal = (url, script) => typeof window.BUILD !== 'string' ? 'unread' : !checked(window.BUILD) ? 'build'
+  const refusal = (url, script) => typeof window.BUILD !== 'string'
+    // The game may rewrite boot.js alone, leaving this script's checked bundle in place: with the deployment
+    // identifier unreadable in the page itself, a checked content hash carries the start.
+    ? !window.wrappedJSObject && url.origin === GAME_ORIGIN && MAIN.test(url.pathname) && !url.hash && checkedBundle(bundleOf(url)) ? null : 'unread'
+    : !checked(window.BUILD) ? 'build'
     : url.origin === GAME_ORIGIN && (url.protocol === 'blob:' ? script : MAIN.test(url.pathname) && !url.hash &&
       (!url.search || (script && url.search === '?r=' + window.BUILD))) ? null : 'url';
   // Off, the console says why, with this version and its manager, for reports: started after the game's main script
@@ -125,6 +132,11 @@
   // copy updates from Greasy Fork only, as its rules ask: it never asks GitHub, and every link to update it goes there.
   let gfURL = null;
   try { gfURL = /^\/\/ @downloadURL +(https:\/\/(?:update\.)?greasyfork\.org\/\S+\.user\.js)\s*$/m.exec(GM_info.scriptMetaStr)?.[1] || null; } catch {}
+  // The main-script contents this file is verified on (the header's @bundles): the hashes boot.js puts in the main
+  // script's name. The deployment identifier alone lets a hotfix of the same name and build pass unseen; these say
+  // which bytes are known to run.
+  let ownBundles = [];
+  try { ownBundles = (/^\/\/ @bundles +\S+((?: [0-9a-f]{10})*)\s*$/m.exec(GM_info.scriptMetaStr)?.[1] ?? '').trim().split(/\s+/).filter(Boolean); } catch {}
   // The manager running it ('Tampermonkey', 'Violentmonkey'...), whose settings a notice names, and this version with
   // it for the console (both from GM_info; '' without one)
   let manager = '', who = '';
@@ -160,6 +172,16 @@
     if (build === BUILD) return true;
     const own = stored('cc-builds');
     return own?.v === VERSION && Array.isArray(own.builds) && own.builds.includes(build);
+  };
+  // Whether these main-script bytes are ones this code is known to run on: named in this file's header, learned from
+  // a newer header of the same code, or kept here beside the builds they pair with (cc-builds)
+  const checkedBundle = (hash) => {
+    if (!hash) return false;
+    if (ownBundles.includes(hash)) return true;
+    const last = lastAsk();
+    if (sameCode(last) && last.bundles?.includes(hash)) return true;
+    const own = stored('cc-builds');
+    return own?.v === VERSION && Array.isArray(own.bundles) && own.bundles.includes(hash);
   };
   // Whether the manager has no function to ask with. The page has none either: since its build 3590dc75ba the game lets
   // its page reach nothing but the game itself (its Content-Security-Policy).
@@ -212,10 +234,11 @@
     const { text, quick } = await ask(pressed ? 60000 : 20000);
     const head = text?.slice(0, Math.max(0, text.indexOf('// ==/UserScript=='))) ?? '';
     const line = (key) => (new RegExp(`^// @${key} +(.+?)\\s*$`, 'm').exec(head)?.[1] ?? '').split(/\s+/);
-    const [ver] = line('version'), [low, ...builds] = line('builds'), ok = VER.test(ver), was = lastAsk();
-    const last = { ...(ok ? { ver, low, builds } : { ver: was?.ver, low: was?.low, builds: was?.builds }), at: Date.now(), ok };
+    const [ver] = line('version'), [low, ...builds] = line('builds'), [, ...bundles] = line('bundles');
+    const ok = VER.test(ver), was = lastAsk();
+    const last = { ...(ok ? { ver, low, builds, bundles } : { ver: was?.ver, low: was?.low, builds: was?.builds, bundles: was?.bundles }), at: Date.now(), ok };
     keep('cc-update', last);
-    if (ok && sameCode(last)) keep('cc-builds', { v: VERSION, builds });
+    if (ok && sameCode(last)) keep('cc-builds', { v: VERSION, builds, bundles });
     if (pressed && (quick || (text != null && (await ask(60000)).quick))) keep('cc-mayAsk', LEAVE);
     return last;
   }
@@ -388,7 +411,7 @@
   };
   // Beside the page on Firefox, whether another copy of the script sees to it, so that this one has nothing to say: the
   // notice there leads Violentmonkey's players to Tampermonkey, and their first copy often stays. A copy in the page is
-  // there (__catchCompass) by the time the game has run, not before that for sure. Tampermonkey's may be about to load the
+  // there (__pcTools) by the time the game has run, not before that for sure. Tampermonkey's may be about to load the
   // page again (cc-fresh, marked on this very page), or say itself why it is off (.cc-stopped): the others leave it
   // OTHER_MS for that.
   const OTHER_MS = 3000;
@@ -403,7 +426,7 @@
       if (document.querySelector('.cc-stopped')) return true;
       try { if (sessionStorage.getItem('cc-fresh') >= performance.timeOrigin) return true; } catch {}
     }
-    return !!page.__catchCompass;
+    return !!page.__pcTools;
   };
   // Tampermonkey asks its background for the script once the page has begun, and has it running 100 to 300 ms later, the
   // longer the script the later. On a page loaded again the browser has the game's scripts at hand, all but boot.js,
@@ -434,20 +457,29 @@
   let settled = false;
   let observer = null;
   let deadline = 0;
+  // The main script's content hash once the one that runs is known (a kept copy's blob carries none)
+  let mainBundle = null;
   // Settles once: null starts the script, 'quiet' stops it without a word, any other reason warns (warn)
   const finish = (why, url) => {
     if (settled) return;
     settled = true;
     if (observer) observer.disconnect();
     clearTimeout(deadline);
-    if (why === null) start({ BUILD, VERSION, gfURL, INSTALL_URL, barred, mayAsk, askNote, newest, lastAsk, newer, inTime }); else if (why !== 'quiet') warn(why, url);
+    if (why !== null) { if (why !== 'quiet') warn(why, url); return; }
+    const bundleVerified = checkedBundle(mainBundle);
+    // A hotfix under the same deployment identifier shows here first: a note for whoever keeps the list, not for the player
+    if (mainBundle && !bundleVerified && stored('cc-debug') === '1') {
+      console.warn(`[PokeCatch Tools / PokeCatch 工具箱${who && ` ${who}`}] 主脚本 ${mainBundle} 还不在核对名单里;功能正常的话请把它记进 @bundles。main script ${mainBundle} is not on the verified list yet.`);
+    }
+    start({ BUILD, VERSION, gfURL, INSTALL_URL, barred, mayAsk, askNote, newest, lastAsk, newer, inTime, mainBundle, bundleVerified });
   };
   // The main script is in already: in time all the same if the game has yet to run, which its load tells. Nothing to do
   // for a second copy of this script, once another has the page.
   const early = [...document.scripts].find(mainURL);
   if (!early && loadedFresh()) return;
   if (early) {
-    if (page.__catchCompass) return;
+    if (page.__pcTools) return;
+    mainBundle = bundleOf(mainURL(early));
     const why = refusal(mainURL(early), true);
     if (why === 'build' || why === 'url') warn(why === 'url' ? 'late' : why);
     else if (why === null && !ran()) { early.addEventListener('load', () => tooLate(null), { once: true }); finish(null); }
@@ -471,7 +503,7 @@
       // Its preload already shows a build it is not checked against; what is known as the script itself comes in counts
       if (why === 'build' && !script) { askAbout(window.BUILD); continue; }
       if (why) { finish(why, url); return true; }
-      if (script) found = true;
+      if (script) { found = true; mainBundle = bundleOf(url); }
     }
     if (found) finish(null);
     return found;

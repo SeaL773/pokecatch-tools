@@ -1,9 +1,8 @@
   const { BUILD, VERSION, gfURL, INSTALL_URL, barred, mayAsk, askNote, newest, lastAsk, newer } = gate;   // from the boot gate
-  if (window.__catchCompass) return;
-  window.__catchCompass = true;
-  // Egg Stargazing, now the Eggs tab, stands down when it sees either flag
-  window.__pcTools = VERSION;
-  window.__eggQuery = true;
+  // One flag for the family: another copy of this script, and Egg Stargazing (now its Eggs tab), stand down when they
+  // see it. It stands non-enumerable: a script walking the page's keys finds nothing to point at.
+  if (window.__pcTools) return;
+  Object.defineProperty(window, '__pcTools', { value: VERSION, configurable: true });
   // Up to 6.7.5 a server tool warning turned the script off for good with this flag. A warning no longer stops it,
   // so a flag left behind goes
   try { localStorage.removeItem('seal-pc-off'); } catch {}
@@ -24,7 +23,7 @@
             NS = result;
             listening = false;
             gate.inTime();
-            if (localStorage.getItem('cc-debug') === '1') window.__ccNS = NS;
+            if (localStorage.getItem('cc-debug') === '1') Object.defineProperty(window, '__ccNS', { value: NS, configurable: true });
           }
         } catch {}
       }
