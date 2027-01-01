@@ -6334,6 +6334,7 @@ test('keep awake: a hidden page runs its queued frames on the audio clock while 
   const mk = (stored = { 'cc-awake': '1' }) => {
       const values = new Map(Object.entries(stored));
       const own = new Map(); let ownId = 0; let node = null, vis = null, ac = null, touched = false;
+      const hums = []; let hum = null;
       const listeners = {};
       const ctx = vm.createContext({
         document: { hidden: true, addEventListener: (k, f) => { listeners[k] = [...(listeners[k] ?? []), f]; if (k === 'visibilitychange') vis = f; }, removeEventListener() {} },
@@ -6343,6 +6344,8 @@ test('keep awake: a hidden page runs its queued frames on the audio clock while 
           constructor() { this.state = 'suspended'; this.destination = {}; ac = this; }
           resume() { if (touched) this.state = 'running'; return Promise.resolve(); }
           createScriptProcessor() { return node = { onaudioprocess: null, connect() {}, disconnect() { node = null; } }; }
+          createGain() { return { gain: { value: 0 }, connect() {}, disconnect() {} }; }
+          createOscillator() { return hums.push(hum = { frequency: {}, started: false, stopped: false, connect() {}, start() { this.started = true; }, stop() { this.stopped = true; } }), hum; }
         },
       window: {}, now: 1000,
     });
@@ -6360,6 +6363,7 @@ test('keep awake: a hidden page runs its queued frames on the audio clock while 
         frame: (ts) => { const due = [...own]; own.clear(); for (const [, f] of due) f(ts); },
           beat: () => node && ac?.state === 'running' && node.onaudioprocess(), ownSize: () => own.size, vis: () => vis(),
           fire: (k) => { touched = true; (listeners[k] ?? []).forEach((f) => f()); },
+          hum: () => hum,
         }),
       };
   };
@@ -6393,6 +6397,10 @@ test('keep awake: a hidden page runs its queued frames on the audio clock while 
   assert.equal(h.ownSize(), 1, 'the wait owed since the switch went off comes home to the browser');
   h.frame(4000);
   assert.deepEqual(seen.slice(-1), [4000]);
+  // The clock hums: a silent stream counts as silent in Chrome's freeze exemptions, so the pump starts an
+  // oscillator and stops it again when the switch goes off
+  assert.equal(h.hum() && h.hum().started, true, 'the pump hums while it runs');
+  assert.equal(h.hum().stopped, true, 'off stops the hum');
   // Chrome keeps a fresh page's audio clock stopped until the player touches the page; the wake rides that touch
   const s = mk();
   const woke = [];
