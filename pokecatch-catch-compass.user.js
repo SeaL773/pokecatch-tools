@@ -2,7 +2,7 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.16.42
+// @version      6.17.0
 // @builds       6.16.42 8d943327fc
 // @bundles      6.16.42 b24eef4629
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
@@ -61,7 +61,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '8d943327fc';
-  const VERSION = '6.16.42';
+  const VERSION = '6.17.0';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   const bundleOf = (url) => (url && /^\/bundle\/app\.([0-9a-f]{10})\.js$/.exec(url.pathname)?.[1]) || null;
