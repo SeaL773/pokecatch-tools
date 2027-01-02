@@ -8919,8 +8919,9 @@ test('underground exact runs: a bay is marked to send now only once each run bef
 });
 test("underground exact runs: a bay with a friend's Pokémon in its three cannot send it once it was borrowed today, nor, since v0.6.312, once three others of that friend's were, as the game holds it back then", async () => {
   // The game's own rule (FriendLend.lock)
-  const used = {}, lock = (m) => (used[m.uid] || Object.keys(used).filter((u) => u.startsWith(`f:${m.lent.from}:`)).length >= 3 ? 'used' : null);
-  const lea = lentMon(300), g = ugTab(ugExactGame([], { FriendLend: { lock } })), { getMon } = g.ns.Game;
+  const used = {}, lock = (m, used) => (used[m.uid] || Object.keys(used).filter((u) => u.startsWith(`f:${m.lent.from}:`)).length >= 3 ? 'used' : null);
+  const isCopy = (u) => u.startsWith('f:'), teamKey = (reg) => `raid:${reg}`;
+  const lea = lentMon(300), g = ugTab(ugExactGame([], { FriendLend: { lock: (m) => lock(m, g.ns.Game.S.fl.used), isCopy }, Raids: { teamKey } })), { getMon } = g.ns.Game;
   g.state.fl = { used, copies: { [lea.uid]: lea } };
   g.ns.Game.getMon = (uid) => getMon(uid) || g.state.fl.copies[uid] || null;
   await ugTeamsOf(g);
@@ -8930,6 +8931,16 @@ test("underground exact runs: a bay with a friend's Pokémon in its three cannot
   const now = () => [Array.from(g.run('ugGoNow(ugState(), ugBays(ugState()), ugLive(ugState()))'), (x) => x.bay), g.run('ugApply(0)'), g.run(`ugOut(ugState(), NS.Game.getMon('${lea.uid}'), ugCandy())`)];
   assert.deepEqual(now(), free);
   assert.deepEqual(Array.from(g.state.eventTeams['under:0']), ['a1', 'a2', lea.uid]);
+  // In the raid being fought, which uses it up only once its boss is caught (since v0.6.422): kept for it until it is left
+  Object.assign(g.state.eventTeams, { 'raid:kanto': ['a1', lea.uid], 'under:0': [] });
+  g.adv.event = { raid: true, reg: 'kanto' };
+  assert.deepEqual(now(), [[], false, g.run('T().ugOutRaid')]);
+  assert.deepEqual([used, g.state.eventTeams['raid:kanto']], [{}, ['a1', lea.uid]]);
+  // Three others of hers in it: hers is the fourth, which that friend lends no more
+  g.state.eventTeams['raid:kanto'] = ['f:u9:m2', 'f:u9:m3', 'f:u9:m4'];
+  assert.deepEqual(now(), held);
+  g.adv.event = null;
+  assert.deepEqual(now(), free);
   // Two others of hers gone today, and three of another friend's: it still can
   for (const u of ['f:u9:m2', 'f:u9:m3', 'f:u8:m1', 'f:u8:m2', 'f:u8:m3']) used[u] = 1;
   assert.deepEqual(now(), free);
@@ -9050,19 +9061,22 @@ test('underground exact runs: a free bay whose team holds a friend\'s Pokémon s
 const ugSandbox = (g) => (state, fn) => { const G = g.ns.Game, was = G.S; G.S = state; try { return fn(); } finally { G.S = was; } };
 // A friend's list, fixed for their day, changes as they first play that day: until then you are offered the day before's
 test('underground day plan: no more of one friend\'s go than that friend still lends today, three a day with those gone counted, though three others are offered since', async () => {
-  for (const gone of [0, 1, 2, 3]) {
+  // raid: those in the raid being fought, counted as gone too, since the game uses them up only once its boss is caught
+  for (const [gone, raid] of [[0, 0], [1, 0], [2, 0], [3, 0], [0, 2], [1, 1]]) {
     const lent = [1, 2, 3].map((i) => ({ uid: `f:u1:m${i}`, id: 900 + i, level: 100, power: 900, lent: { from: 'u1', name: 'Léa#1', u: `m${i}` } }));
     // The game's own rule (FriendLend.lock)
     const lock = (m) => { const { used } = g.ns.Game.S.fl; return used[m.uid] || Object.keys(used).filter((u) => u.startsWith(`f:${m.lent.from}:`)).length >= 3 ? 'used' : null; };
-    const g = ugExactGame([], { FriendLend: { offers: () => lent, lock, hereLock: () => null, regionOk: () => true, lootBonus: () => 0.1 } }), { getMon } = g.ns.Game;
-    const used = Object.fromEntries(Array.from({ length: gone }, (_, i) => [`f:u1:old${i}`, 1]));
+    const g = ugExactGame([], { FriendLend: { offers: () => lent, lock, isCopy: (u) => u.startsWith('f:'), hereLock: () => null, regionOk: () => true, lootBonus: () => 0.1 }, Raids: { teamKey: (reg) => `raid:${reg}` } }), { getMon } = g.ns.Game;
+    const used = Object.fromEntries(Array.from({ length: gone }, (_, i) => [`f:u1:old${i}`, 1])), busy = lent.slice(0, raid).map((m) => m.uid);
+    if (raid) { g.adv.event = { raid: true, reg: 'kanto' }; (g.state.eventTeams ||= {})['raid:kanto'] = ['a1', ...busy]; }
     g.state.fl = { used: { ...used }, copies: {} };
     Object.assign(g.ns.Game, { sandbox: ugSandbox(g), getMon: (u) => getMon(u) || lent.find((m) => m.uid === u) || null });
     // Each of theirs brings nine rare geodes, so that all three runs left today would take one
     g.run(`btEng = { ugSim: (team) => ({ floors: 9, loot: team.flatMap((m) => (m.lent ? Array.from({ length: 9 }, () => [{ k: 'geode', t: 2 }]) : [[{ k: 'money', n: 100 }]])) }) }`);
     g.ns.Underground.simulate = async (team, theme) => g.run('btEng.ugSim')(team, theme);
     const { plan } = await ugTeamsOf(g), runs = [...plan.steps, ...plan.later];
-    assert.deepEqual([runs.length, runs.flatMap((x) => Array.from(x.mons)).filter((m) => m.lent).length], [3, 3 - gone], `${gone} gone today`);
+    const goes = runs.flatMap((x) => Array.from(x.mons)).filter((m) => m.lent).map((m) => m.uid);
+    assert.deepEqual([runs.length, goes.length, goes.filter((u) => busy.includes(u))], [3, 3 - gone - raid, []], `${gone} gone today, ${raid} in a raid`);
     // Counted on a copy: nothing is marked in the save
     assert.deepEqual(g.state.fl.used, used);
   }
@@ -14592,6 +14606,12 @@ test("title: the line tells of a legend's zone, Arceus's capture, a raid and a c
   // Arceus, while its capture lasts
   g.ns.WorldBoss.state = () => ({ phase: 'capture', captureEnd: left + 2 * HOUR });
   at({ zone: { id: 493, foe: 493 } });
+  assert.deepEqual(await from(left + 1), ['493', '现在进，一定抓到', `${m + 120} 关门，之后抓不到`]);
+  // Over by what was last read online, its second shield's fall not read yet (since v0.6.422): nothing said until it is
+  const wb = g.ns.WorldBoss, open = wb.state;
+  Object.assign(wb, { state: () => ({ phase: 'over' }), unread: () => true });
+  assert.equal(await from(left + 1), null);
+  Object.assign(wb, { state: open, unread: () => false });
   assert.deepEqual(await from(left + 1), ['493', '现在进，一定抓到', `${m + 120} 关门，之后抓不到`]);
   // Its shiny, at the ✦ of its Elite tiers, no longer than that
   at({ zone: { id: 493, foe: 49316, elite: 5, chroma: 1 } });

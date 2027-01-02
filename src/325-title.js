@@ -50,6 +50,9 @@
     }
     const zone = LZ.get(z.id);
     if (!zone || z.won || z.riddle) return null;
+    // Arceus's capture is over by what was last read online, but the fall of its second shield, which opens it again, may
+    // not have been read yet: the game reads it as it is continued (since v0.6.422), and no line says it is shut before
+    if (zone.wb && NS.WorldBoss.unread?.()) return null;
     if (z.mch) {
       const left = raidStones(z.mch);
       return left.length ? at({ kind: 'gem', id: z.foe ?? zone.boss, shiny: left[0] }) : null;

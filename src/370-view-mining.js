@@ -84,11 +84,11 @@
     return out;
   }
   // Why one of the teams cannot go now, '' when it can: it left your PC or is lent no more, went today since or was
-  // borrowed elsewhere, or is on a Candy Factory run (the teams take it as it will go once the run ends)
+  // borrowed elsewhere, fights in a raid, or is on a Candy Factory run (the teams take it as it will go once the run ends)
   function ugOut(st, m, candy) {
     const t = T(), mon = NS.Game.getMon(m.uid);
     const rest = ugRest(st, mon);
-    return !mon ? (m.lent ? t.ugOutLent : t.ugOutGone) : st.used[m.uid] ? t.ugOutUsed : rest === 'day' ? t.ugGodUsed : rest ? t.ugGodAway : lentOut(mon) ? t.ugOutLent : candy.has(m.uid) ? t.ugOutCandy : '';
+    return !mon ? (m.lent ? t.ugOutLent : t.ugOutGone) : st.used[m.uid] ? t.ugOutUsed : rest === 'day' ? t.ugGodUsed : rest ? t.ugGodAway : raidLent().includes(m.uid) ? t.ugOutRaid : lentOut(mon) ? t.ugOutLent : candy.has(m.uid) ? t.ugOutCandy : '';
   }
   // A team as tiles: each one's sprite with its rank, beside it the name and under that who lends it, that it leaves the
   // party or the buddy spot (the game takes it out when sent) or is on a Candy Factory run, else its form; faded, who

@@ -12,18 +12,26 @@
   // The search takes it as one of yours while the team holds it, and those you can still borrow are weighed after yours
   // (btFindTeam); a raid takes several, and its search weighs all your friends can lend it now (f.lend, btRaidDays)
   const btLent = (f) => f.lend || btHeld(f).map((u) => NS.Game.getMon(u)).filter((m) => m?.lent);
+  // Your friends' Pokémon in the raid you are fighting. Since v0.6.422 the game uses them up once its boss is caught, no
+  // longer as it starts, and until then still offers them elsewhere; one that goes leaves the raid's team, a trainer
+  // coming in its place at the next try. The panel keeps them for the raid, as gone today
+  const raidLent = () => {
+    const S = NS.Game.S, v = S.adv?.event;
+    return v?.raid && !v.fete ? (S.eventTeams?.[NS.Raids.teamKey(v.reg)] || []).filter((u) => NS.FriendLend.isCopy(u)) : [];
+  };
   // Those your friends can lend you in a region now (list), as the game's team pickers there offer them (FriendLend):
   // with the League of that region and of each one's own won, and none that has won you a point of friendship, caught a
   // raid's boss or left on an expedition today, nor past what one friend lends in a day. When all they offer is shut,
   // why: that region's League ('league'), none left for today ('used') or their own regions' Leagues ('region'). gone:
-  // friends' to count as gone today as well. Asked on a copy of its records, which the module sets up in the save
+  // friends' to count as gone today as well, as those in a raid are (raidLent). Asked on a copy of its records, which the
+  // module sets up in the save
   function lending(reg, gone = []) {
     const G = NS.Game, FL = NS.FriendLend, S = G.S, none = { list: [], shut: null };
     if (!FL?.offers || !FL.hereLock) return none;
     try {
       return G.sandbox({ ...S, fl: JSON.parse(JSON.stringify(S.fl || {})) }, () => {
         const all = FL.offers(), away = !!FL.hereLock(reg);
-        for (const m of gone) G.S.fl.used[m.uid] = 1;
+        for (const u of [...gone.map((m) => m.uid), ...raidLent()]) G.S.fl.used[u] = 1;
         const list = away ? [] : all.filter((m) => !FL.lock(m)).map((m) => ({ ...m }));
         return { list, shut: list.length || !all.length ? null : away ? 'league' : all.some((m) => FL.regionOk?.(m.id)) ? 'used' : 'region' };
       }) || none;

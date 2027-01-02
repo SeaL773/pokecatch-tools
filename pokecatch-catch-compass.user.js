@@ -2,9 +2,9 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.18.6
-// @builds       6.18.6 fee7176d66
-// @bundles      6.18.6 6dc1e3bcd9
+// @version      6.18.7
+// @builds       6.18.7 fee7176d66
+// @bundles      6.18.7 6dc1e3bcd9
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -61,7 +61,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = 'fee7176d66';
-  const VERSION = '6.18.6';
+  const VERSION = '6.18.7';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   const bundleOf = (url) => (url && /^\/bundle\/app\.([0-9a-f]{10})\.js$/.exec(url.pathname)?.[1]) || null;
@@ -823,7 +823,7 @@
       ugPlan: '推荐队伍', ugCalc: '计算', ugRecalc: '重新计算', ugStop: '停止', ugCalcing: (p) => `计算中 ${p}%`,
       ugTeamsNone: '为每个栏位找出要派的队伍',
       ugTeamsStale: '已经过了一天，重新计算一下。', ugPlanFail: '计算失败，请重试。',
-      ugOutCandy: '在糖果工厂里：这趟跑完才能派', ugOutUsed: '今天已经派过', ugOutGone: '已不在电脑里', ugOutLent: '今天不能再借',
+      ugOutCandy: '在糖果工厂里：这趟跑完才能派', ugOutUsed: '今天已经派过', ugOutGone: '已不在电脑里', ugOutLent: '今天不能再借', ugOutRaid: '正在打团体战',
       ugGodUsed: '阿尔宙斯今天已派过', ugGodAway: '阿尔宙斯还没回来',
       ugLendNone: (n) => `好友能借的 ${n} 只${n > 1 ? '都' : ''}没有更好`,
       ugLendShut: { league: '打赢神奥联盟后才能借好友的', used: '好友的今天不能再借了', region: '好友的宝可梦来自你还没打赢联盟的地区，还不能借', port: '这次用的是游戏自己的模拟，算不了好友的' },
@@ -1261,7 +1261,7 @@
       ugPlan: 'Teams', ugCalc: 'Work it out', ugRecalc: 'Again', ugStop: 'Stop', ugCalcing: (p) => `Working it out ${p}%`,
       ugTeamsNone: 'Finds the team each bay sends',
       ugTeamsStale: 'A new day began since: work it out again.', ugPlanFail: 'Could not work it out; try again.',
-      ugOutCandy: 'On a Candy Factory run: can go once it ends', ugOutUsed: 'Already went today', ugOutGone: 'No longer in your PC', ugOutLent: 'Can no longer be borrowed today',
+      ugOutCandy: 'On a Candy Factory run: can go once it ends', ugOutUsed: 'Already went today', ugOutGone: 'No longer in your PC', ugOutLent: 'Can no longer be borrowed today', ugOutRaid: 'In the raid you are fighting',
       ugGodUsed: 'Arceus already went today', ugGodAway: 'Arceus is still away',
       ugLendNone: (n) => `Friends’ Pokémon (${n}) would bring no more`,
       ugLendShut: { league: 'Win the Sinnoh League to borrow friends’ Pokémon here', used: 'Friends’ Pokémon can no longer be borrowed today', region: 'Friends’ Pokémon are from regions whose League you have not won', port: 'Worked out by the game’s own simulation, which cannot weigh friends’ Pokémon' },
@@ -7525,7 +7525,15 @@
     return out;
   }
   const ugPlanOf = (st) => ugLive(st).by;
-  const lentOut = (m) => !!m?.lent && !!NS.Game.sandbox({ ...NS.Game.S, fl: { ...NS.Game.S.fl } }, () => NS.FriendLend.lock(m));
+  const lentOut = (m) => {
+    if (!m?.lent) return false;
+    const { Game: G, FriendLend: FL } = NS, fl = G.S.fl, busy = raidLent();
+    return !!G.sandbox({ ...G.S, fl: { ...fl, used: { ...fl?.used } } }, () => {
+      if (FL.lock(m)) return true;
+      for (const u of busy) G.S.fl.used[u] = 1;
+      return busy.length && FL.lock(m);
+    });
+  };
   function ugStepOk(st, x, wait = false) {
     if (!x.mons) return false;
     const G = NS.Game, candy = wait ? new Set() : ugCandy(), mons = x.mons.map((m) => G.getMon(m.uid));
@@ -8357,13 +8365,17 @@
   const btHere = (pool, use) => (use.home ? pool.filter((p) => !p.out) : pool);
   const btMon = (uid) => NS.Game.getMon(uid) || btAwayMons().find((m) => m?.uid === uid) || null;
   const btLent = (f) => f.lend || btHeld(f).map((u) => NS.Game.getMon(u)).filter((m) => m?.lent);
+  const raidLent = () => {
+    const S = NS.Game.S, v = S.adv?.event;
+    return v?.raid && !v.fete ? (S.eventTeams?.[NS.Raids.teamKey(v.reg)] || []).filter((u) => NS.FriendLend.isCopy(u)) : [];
+  };
   function lending(reg, gone = []) {
     const G = NS.Game, FL = NS.FriendLend, S = G.S, none = { list: [], shut: null };
     if (!FL?.offers || !FL.hereLock) return none;
     try {
       return G.sandbox({ ...S, fl: JSON.parse(JSON.stringify(S.fl || {})) }, () => {
         const all = FL.offers(), away = !!FL.hereLock(reg);
-        for (const m of gone) G.S.fl.used[m.uid] = 1;
+        for (const u of [...gone.map((m) => m.uid), ...raidLent()]) G.S.fl.used[u] = 1;
         const list = away ? [] : all.filter((m) => !FL.lock(m)).map((m) => ({ ...m }));
         return { list, shut: list.length || !all.length ? null : away ? 'league' : all.some((m) => FL.regionOk?.(m.id)) ? 'used' : 'region' };
       }) || none;
@@ -16108,6 +16120,7 @@ ipRCY4rGfxERD/EtiNERIREQ+Dal//iWJYREQkRFnLMGOCiKDj/4MeSMQ+kyJEiS+EceSM8hQICH4gg/
     }
     const zone = LZ.get(z.id);
     if (!zone || z.won || z.riddle) return null;
+    if (zone.wb && NS.WorldBoss.unread?.()) return null;
     if (z.mch) {
       const left = raidStones(z.mch);
       return left.length ? at({ kind: 'gem', id: z.foe ?? zone.boss, shiny: left[0] }) : null;
@@ -17431,7 +17444,7 @@ ${prizes}`;
   function ugOut(st, m, candy) {
     const t = T(), mon = NS.Game.getMon(m.uid);
     const rest = ugRest(st, mon);
-    return !mon ? (m.lent ? t.ugOutLent : t.ugOutGone) : st.used[m.uid] ? t.ugOutUsed : rest === 'day' ? t.ugGodUsed : rest ? t.ugGodAway : lentOut(mon) ? t.ugOutLent : candy.has(m.uid) ? t.ugOutCandy : '';
+    return !mon ? (m.lent ? t.ugOutLent : t.ugOutGone) : st.used[m.uid] ? t.ugOutUsed : rest === 'day' ? t.ugGodUsed : rest ? t.ugGodAway : raidLent().includes(m.uid) ? t.ugOutRaid : lentOut(mon) ? t.ugOutLent : candy.has(m.uid) ? t.ugOutCandy : '';
   }
   function ugTeamHTML(mons, twins, why = null) {
     const t = T(), S = NS.Game.S, party = new Set(S.team || []), buddy = S.buddy?.uid, candy = ugCandy();
