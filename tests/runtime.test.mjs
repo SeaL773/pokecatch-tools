@@ -13476,9 +13476,10 @@ test('Arceus: its second shield is its own fight for each type it takes, with it
   const res = await battleOf(g, 'wb');
   const kinds = Array.from(res.best.uids).map((u) => u.replace(/^t\d$/, 't')).sort().join(' ');
   assert.equal(kinds, 'big t t t t t');
-  assert.ok(res.total > res.gameTotal, `${res.total} > ${res.gameTotal}`);
-  assert.deepEqual([res.now.game, Array.from(res.now.uids)], [true, typed.map((m) => m.uid)]);
-  assert.equal(res.now.dmg, g.ns.WorldBoss.plan(typed, 1, 0.5, s2).dmg);
+  // The game weighs them the same way since v0.6.421, listing those that deal most first
+  assert.deepEqual([res.now.game, Array.from(res.now.uids)], [true, ['t1', 't2', 't3', 't4', 't5', 'big']]);
+  assert.equal(res.now.dmg, g.ns.WorldBoss.plan([...typed.slice(0, 5), plain[0]], 1, 0.5, s2).dmg);
+  assert.equal(res.total, res.gameTotal);
   // Apply marks today's pick on the second shield's record alone, and it is the team in place from then on
   assert.equal(g.run('btApply("wb:4:3:dragon")'), true);
   assert.deepEqual([g.state.wb.pick, g.state.wb.s2.pick, g.state.wb.s2.n], ['4:2', '4:3', 2]);
@@ -13502,6 +13503,28 @@ test('Arceus: its second shield is its own fight for each type it takes, with it
   // Down, it is hit no more
   second = { ...s2, phase: 'capture', fallAt: Date.now() }; caught = true;
   assert.deepEqual(fights(), []);
+});
+test('Arceus: the team the game sends against its second shield itself is told as the game picks it (v0.6.421): of each number of those strong against it, the strongest others beside them, the one that deals most; who attacked today is left out', async () => {
+  const H = 3600e3, s2 = { two: true, phase: 'shield', n: 4, day: 3, boost: 1, type: 'dragon', types: ['dragon', null, null], bars: 3, barsLeft: 3, shieldEnd: Date.now() + 5 * H };
+  const plain = [500, 490, 480, 470, 460, 250, 240].map((power, i) => ({ uid: `p${i + 1}`, id: 200 + i, power })), strong = (...powers) => powers.map((power, i) => ({ uid: `t${i + 1}`, id: 100 + i, power, good: 'dragon' }));
+  const sent = async (mons, used = {}) => {
+    const g = wbGame({ mons, wb: { ed: 4, day: 2, used: {}, n: 3, s2: { ed: 4, day: 3, used, n: 2 } } });
+    Object.assign(g.ns.WorldBoss, { state: () => ({ phase: 'capture', n: 4, captureEnd: Date.now() + 5 * H }), catchable: () => false, second: () => s2 });
+    const { now, best } = await battleOf(g, 'wb');
+    assert.ok(now.game && best.dmg >= now.dmg);
+    return Array.from(now.uids).join(' ');
+  };
+  // None strong against it: the strongest six
+  assert.equal(await sent(plain), 'p1 p2 p3 p4 p5 p6');
+  // One: in, once half as much again is more than the sixth deals (300 to 250, not 240 to 250)
+  assert.equal(await sent([...strong(200), ...plain]), 'p1 p2 p3 p4 p5 t1');
+  assert.equal(await sent([...strong(160), ...plain]), 'p1 p2 p3 p4 p5 p6');
+  // Eight: the strongest six of them where no other deals as much, and only as many as deal more than the others
+  assert.equal(await sent([...strong(450, 440, 430, 420, 410, 400, 390, 380), ...plain]), 't1 t2 t3 t4 t5 t6');
+  assert.equal(await sent([...strong(400, 390, 200, 190, 180, 170, 160, 150), ...plain]), 't1 t2 p1 p2 p3 p4');
+  // Who attacked today rests, whether strong against it or not
+  assert.equal(await sent([...strong(450, 440, 430, 420, 410, 400, 390, 380), ...plain], { t1: 1, t3: 1, p1: 1 }), 't2 t4 t5 t6 t7 t8');
+  assert.equal(await sent([...strong(200), ...plain], { t1: 1, p2: 1 }), 'p1 p3 p4 p5 p6 p7');
 });
 test('Arceus: with every form of it in the box, its second shield takes the place of its capture fight, as on the game\'s page; until that shield is there it can be caught', () => {
   const g = wbGame({ mons: [] }), H = 3600e3;

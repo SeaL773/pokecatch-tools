@@ -298,25 +298,27 @@
   // once a day: first as the game picks each attack's team (the strongest by power not resting, one of each Pokémon,
   // none it keeps apart, no Arceus since v0.6.40), then Pokémon are swapped between the attacks while the day's damage
   // grows, as past the cap a team's power adds less than it would to another; the strongest attack first. Against the
-  // second shield one of a type strong against it deals more (typeMul), by which the game picks, but holds no longer for
-  // it: so the most powerful left out are tried in each place too. The team in place is the one the game sends: the
+  // second shield one of a type strong against it deals more (typeMul) but holds no longer for it: the game tries each
+  // number of those, the strongest of the others beside them, and sends the team that deals most (v0.6.421), and here
+  // the most powerful left out are tried in each place too. The team in place is the one the game sends: the
   // attack's team as held, or the game's own pick, which it puts in when its page opens with none picked today, with one
   // gone, resting or an Arceus in it, or with its own pick for the type before.
   async function btWbSearch(f) {
     const G = NS.Game, WB = NS.WorldBoss, C = NS.CONFIG.WORLDBOSS, S = G.S, { st } = f, boost = st.boost || 1, used = new Set(f.used);
     const box = (S.mons || []).filter((m) => m && !used.has(m.uid) && !G.isArceus(m.id)), pw = new Map(box.map((m) => [m.uid, +WB.power(m) || 0]));
-    const hit = new Map(box.map((m) => [m.uid, pw.get(m.uid) * WB.typeMul(m, st)])), sorted = [...box].sort((a, b) => hit.get(b.uid) - hit.get(a.uid));
+    const mul = new Map(box.map((m) => [m.uid, WB.typeMul(m, st)])), sorted = [...box].sort((a, b) => pw.get(b.uid) - pw.get(a.uid)), hit = (m) => pw.get(m.uid) * mul.get(m.uid);
     const deal = (t, roll) => WB.plan(t, boost, roll, st).dmg, dmg = (t) => (t.length ? deal(t, 0.5) : 0), sum = (ts) => ts.reduce((s, t) => s + dmg(t), 0);
     const ok = (t) => t.every((m, i) => t.slice(0, i).every((x) => G.beingOf(x) !== G.beingOf(m) && !G.teamApart(m, x)));
     const gamePick = (skip) => {
-      const beings = new Set(), team = [];
-      for (const m of sorted) {
-        if (team.length >= C.TEAM) break;
-        const b = G.beingOf(m);
-        if (skip.has(m.uid) || beings.has(b) || team.some((x) => G.teamApart(m, x))) continue;
-        beings.add(b); team.push(m);
+      const free = sorted.filter((m) => !skip.has(m.uid)), good = free.filter((m) => mul.get(m.uid) > 1), rest = free.filter((m) => mul.get(m.uid) === 1);
+      let best = [], top = -1;
+      for (let k = 0; k <= Math.min(C.TEAM, good.length); k++) {
+        const team = [], add = (list, to) => { for (const m of list) { if (team.length >= to) return; if (ok([...team, m])) team.push(m); } };
+        add(good, k); add(rest, C.TEAM); add(good, C.TEAM);
+        const d = dmg(team);
+        if (d > top) { top = d; best = team; }
       }
-      return team;
+      return best.sort((a, b) => hit(b) - hit(a));
     };
     const game = [], taken = new Set();
     for (let k = 0; k < f.left; k++) { const t = gamePick(taken); if (!t.length) break; t.forEach((m) => taken.add(m.uid)); game.push(t); }
