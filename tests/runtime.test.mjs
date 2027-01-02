@@ -13534,6 +13534,23 @@ test('Arceus: once its shield is down its capture fight is worked out as the gam
   caught = true;
   assert.equal(g.run('btFights().some((x) => x.kind === "wbz" || x.kind === "wb")'), false);
 });
+test('Arceus: once both its shields are down its Elite fight stands on the Events tab too, to be worked out there, with how long it stays open; its shiny caught as well, the line with the next edition does', () => {
+  const H = 3600e3, st = { phase: 'capture', n: 4, captureEnd: Date.now() + 46 * H, next: Date.now() + 90 * H, second: { types: ['fire', 'water', 'grass'], fallAt: 1 } };
+  const g = battleGame({ mons: fillers(), need: () => 1, mods: () => ({
+    WorldBoss: { open: () => true, state: () => st, second: () => null, caught: () => true, catchable: () => false, trio: (s) => s.second.types },
+    CandyRun: { TEAM_KEY: 'candy', unlocked: () => true, today: () => null },
+  }) });
+  const LZ = g.ns.LegendZones, zone = { id: 493, wb: true, region: 'unova', level: 100 };
+  Object.assign(LZ, { get: (id) => (id === 493 ? zone : LZ.ZONES[0]), eliteShown: (z) => z.wb, wbNormal: () => true });
+  g.run('btView = "raid"');
+  const calc = /data-bt-calc="elite:493:1:4:fire-water-grass"/, page = btPageOf(g);
+  assert.match(page, calc);
+  assert.match(page, /火 \/ 水 \/ 草 · 还开放/);
+  assert.doesNotMatch(page, /两面护盾都已倒下/);
+  Object.assign(LZ, { eliteBest: () => 5, chromaStage: () => 3 });
+  assert.match(btPageOf(g), /这一期已抓到 · 下一期/);
+  assert.doesNotMatch(btPageOf(g), /data-bt-calc="elite:493/);
+});
 test('Arceus: with no fight to work out, the Events page still shows it as the game does, with the next edition: caught this edition, the capture over, the shield held, or the first edition once the game shows it; nothing while it can be fought or before the game knows of an edition', () => {
   const g = wbGame({ mons: [] });
   g.run(`${g.run('typeof esc') === 'function' ? '' : escSource}\nconst nameOf = (id) => String(id), spr = () => '', sprRank = () => '', doneHTML = (s) => s, num = String, ugHM = () => '1:00';\n${btRowSource}`);

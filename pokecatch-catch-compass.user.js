@@ -2,9 +2,9 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.18.3
-// @builds       6.18.2 25df107092 7f173c6f82
-// @bundles      6.18.2 5af94fde34
+// @version      6.18.4
+// @builds       6.18.4 7f173c6f82
+// @bundles      6.18.4 f69a4c4cb9
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -61,7 +61,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '7f173c6f82';
-  const VERSION = '6.18.3';
+  const VERSION = '6.18.4';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   const bundleOf = (url) => (url && /^\/bundle\/app\.([0-9a-f]{10})\.js$/.exec(url.pathname)?.[1]) || null;
@@ -955,7 +955,7 @@
       btRaidNoAllies: '在游戏里打开一次这场团体战',
       btRaidWon: (w, n, turns) => `${n} 场赢 ${w} 场，平均 ${turns} 回合打倒首领`, btRaidBusy: '正在打这场团体战，离开后再应用',
       btWbDay: (d, n) => `护盾第 ${d}/${n} 天`, btWbBoost: (x) => `×${x}`, btWbLeft: (n) => `今天剩 ${n} 次`, btWbCap: (left) => `还能抓 ${left}`, btWbLocks: '第二面护盾已出现，抓到阿尔宙斯后才能攻击',
-      btWbTwo: '第二面护盾', btWbBar: (k, n) => `第 ${k}/${n} 条`, btWbHit: (left) => `还能打 ${left}`, btWbElite: (left) => `两面护盾都已倒下 · 精英还开放 ${left}`,
+      btWbTwo: '第二面护盾', btWbBar: (k, n) => `第 ${k}/${n} 条`, btWbHit: (left) => `还能打 ${left}`, btWbElite: (left) => `两面护盾都已倒下 · 精英还开放 ${left}`, btWbOpen: (left) => `还开放 ${left}`,
       btWbCaught: (w) => `这一期已抓到 · 下一期 ${w}`, btWbOver: (w) => `捕获已结束 · 下一期 ${w}`, btWbGone: (w) => `护盾撑住了 · 下一期 ${w}`, btWbSoon: (w) => `${w} 开始`,
       btWbNoLeft: '今天的攻击已用完', btWbDmg: (n) => `伤害 ${n}`, btWbTip: (lo, hi, s) => `实际在 ${lo} 到 ${hi} 之间（游戏随机 ±10%）；这支队伍撑 ${s} 秒`,
       btWbGame: '游戏自选', btWbNext: (k) => `第 ${k} 次`, btWbTotal: (k, total) => `今天 ${k} 次合计伤害 ${total}`, btWbGameTotal: (n) => `全按游戏自选是 ${n}`,
@@ -1392,7 +1392,7 @@
       btRaidNoAllies: 'Open this raid in the game once',
       btRaidWon: (w, n, turns) => `Won ${w} of ${n}, the boss down in ${turns} turns on average`, btRaidBusy: 'This raid is under way; apply once you leave it',
       btWbDay: (d, n) => `shield day ${d}/${n}`, btWbBoost: (x) => `×${x}`, btWbLeft: (n) => `${n} left today`, btWbCap: (left) => `catchable for ${left}`, btWbLocks: 'Second shield up: catch Arceus to attack it',
-      btWbTwo: '2nd shield', btWbBar: (k, n) => `bar ${k}/${n}`, btWbHit: (left) => `${left} left to hit it`, btWbElite: (left) => `both shields down · Elite open ${left}`,
+      btWbTwo: '2nd shield', btWbBar: (k, n) => `bar ${k}/${n}`, btWbHit: (left) => `${left} left to hit it`, btWbElite: (left) => `both shields down · Elite open ${left}`, btWbOpen: (left) => `open ${left}`,
       btWbCaught: (w) => `caught this edition · next edition ${w}`, btWbOver: (w) => `capture over · next edition ${w}`, btWbGone: (w) => `the shield held · next edition ${w}`, btWbSoon: (w) => `starts ${w}`,
       btWbNoLeft: 'No attacks left today', btWbDmg: (n) => `${n} damage`, btWbTip: (lo, hi, s) => `${lo} to ${hi} as the game rolls it (±10%); this team holds ${s} s`,
       btWbGame: 'Game’s pick', btWbNext: (k) => `Attack ${k}`, btWbTotal: (k, total) => `Today’s ${k} attacks: ${total} damage`, btWbGameTotal: (n) => `The game’s own picks: ${n}`,
@@ -7860,7 +7860,7 @@
           const z = LZ.get(493);
           if (z?.wb && LZ.eliteShown(z) && LZ.wbNormal()) {
             const tier = btTierOf(z), chroma = tier === BT_CHROMA ? 2 : 0, trio = WB.trio(st), foe = chroma ? LZ.chromaFoe(z) : LZ.eliteFoe(z);
-            if (tier) list.push({ kind: 'elite', key: `elite:${z.id}:${btTierKey(tier, chroma)}:${st.n}:${trio?.join('-') || foe}`, id: z.id, reg: z.region, foe, tier, chroma, ed: st.n, trio, team: `zone:${z.id}` });
+            if (tier) list.push({ kind: 'elite', key: `elite:${z.id}:${btTierKey(tier, chroma)}:${st.n}:${trio?.join('-') || foe}`, id: z.id, reg: z.region, foe, tier, chroma, ed: st.n, ends: st.captureEnd, trio, team: `zone:${z.id}` });
           }
         }
         for (const z of [...LZ.ZONES, ...(LZ.ROAM_ZONES || [])]) {
@@ -17733,6 +17733,7 @@ ${prizes}`;
         : f.kind === 'mraid' ? `${f.ahead ? t.btMegaNext(weekdayAt(f.at)) : t.btMegaWeek} · ${tier()}`
         : f.kind === 'elite' ? (f.shut ? `${when()} · ` : '') + tier() : f.state === 'open' ? t.btOpenNow : f.state === 'sealed' ? t.btSealed : when();
       if (f.trio) sub += ` · ${f.trio.map((k) => esc(t.typeNames[k] || k)).join(' / ')}`;
+      if (f.ends) sub += ` · ${t.btWbOpen(ugHM(f.ends - gameNow()))}`;
     } else if (f.kind === 'roam') {
       stay = roamStay(f.at);
       icon = f.foe; name = nameOf(f.foe);
@@ -17960,6 +17961,7 @@ ${prizes}`;
     const view = views.includes(btView) ? btView : views[0], job = btJob ? fights.find((f) => f.key === btJob.key) : null;
     const seg = (cls, attr, items, sel) => `<div class="cc-seg cc-wide cc-turns${cls}" role="group">${items.map(([k, label, busy]) => `<button type="button" ${attr}="${esc(k)}"${k === sel ? ' class="cc-sel"' : ''} aria-pressed="${k === sel}"${busy ? ' data-busy' : ''}>${label}</button>`).join('')}</div>`;
     let list = fights.filter((f) => kindOf(f) === view), regs = '';
+    if (view === 'raid') list.unshift(...fights.filter((f) => f.kind === 'elite' && f.ends));
     if (view === 'zone' || view === 'elite') {
       const order = (NS.STORY.REGIONS || []).map((r) => r.key), rank = (k) => (order.includes(k) ? order.indexOf(k) : order.length);
       const keys = [...new Set(list.map((f) => f.reg))].sort((a, b) => rank(a) - rank(b));
@@ -17986,7 +17988,7 @@ ${prizes}`;
     const head = (tabs && (bar || !all) ? '' : label) + bar + out;
     const idle = list.filter((f) => f.kind === 'raid' && !f.ready);
     const card = (f) => (!idle.includes(f) ? btRowHTML(f, fights) : f === idle[0] ? btRaidsIdleHTML(idle.length) : '');
-    const wbIdle = view === 'raid' && !list.some((f) => f.kind === 'wb' || f.kind === 'wbz') ? btWbIdleHTML() : '';
+    const wbIdle = view === 'raid' && !list.some((f) => f.kind === 'wb' || f.kind === 'wbz' || f.kind === 'elite') ? btWbIdleHTML() : '';
     return `${tabs}<div class="cc-sec">${head}${loops ? `<div class="cc-btc">${t.btLoopAny}</div>` : ''}${was}${view === 'raid' ? btDrawHTML(draw) : ''}${wbIdle}${list.map(card).join('')}</div>`;
   }
 

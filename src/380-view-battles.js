@@ -117,6 +117,8 @@
         : f.kind === 'mraid' ? `${f.ahead ? t.btMegaNext(weekdayAt(f.at)) : t.btMegaWeek} · ${tier()}`
         : f.kind === 'elite' ? (f.shut ? `${when()} · ` : '') + tier() : f.state === 'open' ? t.btOpenNow : f.state === 'sealed' ? t.btSealed : when();
       if (f.trio) sub += ` · ${f.trio.map((k) => esc(t.typeNames[k] || k)).join(' / ')}`;
+      // Arceus's Elite tiers close with its edition
+      if (f.ends) sub += ` · ${t.btWbOpen(ugHM(f.ends - gameNow()))}`;
     } else if (f.kind === 'roam') {
       // A roaming legend: the chapter it is in, on hover how long it stays there too
       stay = roamStay(f.at);
@@ -405,7 +407,7 @@
   // or the shield held, each with when the next edition starts, or the first edition to come once the game shows it;
   // the capture time left should its capture fight be missing. Caught (or with every form of it, which counts as much
   // once the second shield is there), with its second shield down, how long its Elite tiers stay open, until its shiny
-  // is caught too. Nothing while the game knows of no edition.
+  // is caught too, should its Elite fight be missing. Nothing while the game knows of no edition.
   function btWbIdleHTML() {
     const t = T(), WB = NS.WorldBoss, LZ = NS.LegendZones, S = NS.Game.S;
     let st, caught = false;
@@ -424,7 +426,8 @@
   // The Battles page: tabs for the kinds of fight (the game's Event page as one, the chapters' Mega Raids as one, the
   // roaming legends after the legend zones) and, for legends and Elite legends, for the regions in the game's order,
   // then the fights of the tab picked. A tab holding the fight being worked out carries a dot, as the others wait.
-  // Today's draw heads the Events tab, there with it alone before the game has drawn. A chapter's Mega Raid is left out
+  // Today's draw heads the Events tab, there with it alone before the game has drawn. Once both its shields are down
+  // Arceus's Elite fight stands on the Events tab too, in its place there. A chapter's Mega Raid is left out
   // once you have found each kind of its stone, unless it is being worked out; the bans set for its team are then offered
   // to put back on their own, where no card left offers them.
   const raidDone = (f) => f.kind === 'mch' && !raidStones(f.mch).length && btJob?.key !== f.key;
@@ -438,6 +441,7 @@
     const view = views.includes(btView) ? btView : views[0], job = btJob ? fights.find((f) => f.key === btJob.key) : null;
     const seg = (cls, attr, items, sel) => `<div class="cc-seg cc-wide cc-turns${cls}" role="group">${items.map(([k, label, busy]) => `<button type="button" ${attr}="${esc(k)}"${k === sel ? ' class="cc-sel"' : ''} aria-pressed="${k === sel}"${busy ? ' data-busy' : ''}>${label}</button>`).join('')}</div>`;
     let list = fights.filter((f) => kindOf(f) === view), regs = '';
+    if (view === 'raid') list.unshift(...fights.filter((f) => f.kind === 'elite' && f.ends));
     if (view === 'zone' || view === 'elite') {
       // The region picked last, else the one you are in, else the first
       const order = (NS.STORY.REGIONS || []).map((r) => r.key), rank = (k) => (order.includes(k) ? order.indexOf(k) : order.length);
@@ -475,7 +479,7 @@
     const idle = list.filter((f) => f.kind === 'raid' && !f.ready);
     const card = (f) => (!idle.includes(f) ? btRowHTML(f, fights) : f === idle[0] ? btRaidsIdleHTML(idle.length) : '');
     // Arceus keeps its place after the draw when it has no fight to work out
-    const wbIdle = view === 'raid' && !list.some((f) => f.kind === 'wb' || f.kind === 'wbz') ? btWbIdleHTML() : '';
+    const wbIdle = view === 'raid' && !list.some((f) => f.kind === 'wb' || f.kind === 'wbz' || f.kind === 'elite') ? btWbIdleHTML() : '';
     return `${tabs}<div class="cc-sec">${head}${loops ? `<div class="cc-btc">${t.btLoopAny}</div>` : ''}${was}${view === 'raid' ? btDrawHTML(draw) : ''}${wbIdle}${list.map(card).join('')}</div>`;
   }
 

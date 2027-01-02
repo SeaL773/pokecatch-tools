@@ -114,7 +114,7 @@
           const z = LZ.get(493);
           if (z?.wb && LZ.eliteShown(z) && LZ.wbNormal()) {
             const tier = btTierOf(z), chroma = tier === BT_CHROMA ? 2 : 0, trio = WB.trio(st), foe = chroma ? LZ.chromaFoe(z) : LZ.eliteFoe(z);
-            if (tier) list.push({ kind: 'elite', key: `elite:${z.id}:${btTierKey(tier, chroma)}:${st.n}:${trio?.join('-') || foe}`, id: z.id, reg: z.region, foe, tier, chroma, ed: st.n, trio, team: `zone:${z.id}` });
+            if (tier) list.push({ kind: 'elite', key: `elite:${z.id}:${btTierKey(tier, chroma)}:${st.n}:${trio?.join('-') || foe}`, id: z.id, reg: z.region, foe, tier, chroma, ed: st.n, ends: st.captureEnd, trio, team: `zone:${z.id}` });
           }
         }
         for (const z of [...LZ.ZONES, ...(LZ.ROAM_ZONES || [])]) {
