@@ -1,9 +1,9 @@
   // ---------- The queue in a chapter's Mega Raid ----------
   // A queued stone's raid up now: the Battles search works out its best team on a copy of the save, of those in the box
-  // now (btCompute with queue, as zoneTeamTick: one out on an expedition cannot go in; one search at a time, so one under
-  // way is waited for). When that team wins at least raidMin percent of the search's fights it goes in as the raid's own
-  // team (btApply), and the queue goes into the raid. Else the raid is set aside for as long as it is up, as when its
-  // search does not work out or twice finds a team that cannot go in.
+  // now and, where yours lose, one a friend can lend (btCompute with queue, as zoneTeamTick: one out on an expedition
+  // cannot go in; one search at a time, so one under way is waited for). When that team wins at least raidMin percent of
+  // the search's fights it goes in as the raid's own team (btApply), and the queue goes into the raid. Else the raid is
+  // set aside for as long as it is up, as when its search does not work out or twice finds a team that cannot go in.
   let raidGo = null;   // { gem, ep, key, before, tries, p }: the raid being made ready, known by its first slot (raidSlot)
   function raidTick(pick) {
     const t = T(), gem = pick.raid, name = qName(pick);

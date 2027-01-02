@@ -51,7 +51,7 @@
     } else {
       // The queue's Pokémon and its stones are counted apart, as the hunt tab lists them
       const left = pendingQueue().filter((e) => !e.gem === !gem).length, name = qName({ id, gem, shiny, cx, cap });
-      msg = gem ? (left ? T().qGotStone(name, left) : T().qGotStoneAll(name)) : left ? T().qGot(name, left) : T().qGotAll(name, loopsHere() ? T().qStayLoop : T().qBackFront);
+      msg = gem ? (left ? T().qGotStone(name, left) : T().qGotStoneAll(name)) : left ? T().qGot(name, left) : T().qGotAll(name, idlePlace().say.replace(T().qPushFront, T().qBackFront));
     }
     announce(msg);
   }
@@ -163,8 +163,13 @@
     if (store.get(PARK_KEY, null)) return;
     let ch = null, key = null;
     try { ch = huntingChapter(); if (ch != null) key = NS.Adventure.loopKey(ch); } catch {}   // a League loops whole, from its first room
-    if (key == null) return;
     try {
+      if (key == null) {
+        // A queue with nothing to hunt, not yet in the chapter you loop (idlePlace): there at once
+        const at = moveMode() === 'queue' && ADV().capture?.on !== false && !queuePlan().pick && !queuePlan(true).pick && idlePlace();
+        if (at?.loop) moveHidden(at.ch, 'queue');
+        return;
+      }
       if (!store.set(LOOP_KEY, { who: trainerKey(), loops: [...(ADV().loops || [])], set: [key] }) || !setLoops([key])) return;
       if (regionOfCh(ch) !== regionOfCh(ADV().chapter)) moveHidden(ch, 'back');
     } catch (err) { fault('hide', err); }

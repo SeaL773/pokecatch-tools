@@ -58,7 +58,7 @@
   // region's trainers, who take the places left, the first time; a region whose trainers the game has not drawn in your
   // save yet, or would draw again as it opens (since v0.6.24 for another boss, or with another stat than its trainers'
   // BOT_STATS), waits for you to open it there, as trainers drawn on a copy would not be yours. Kept a few seconds, the
-  // list being drawn on each refresh.
+  // list being drawn on each refresh, and not past the next Ball thrown at a boss.
   // With the game drawing one raid a day, today's draw as well (btRaidDraw): the raids it can fall on, one for each
   // region whose League you have beaten (the game's lane, those it marks won), each with its boss as fought today; the
   // region drawn once the game has drawn it; whether a reroll is left, where it would land (btRerollTo), or was used.
@@ -81,7 +81,7 @@
   function btRaidDays() {
     const G = NS.Game, RD = NS.Raids, C = NS.CONFIG.RAID, S = G.S, R = S.raids;
     if (!RD?.regions || !C || !(S.adv?.badges?.includes(C.UNLOCK) || R?.ignoreLock)) return [];
-    if (btRaidMemo?.S === S && Math.abs(Date.now() - btRaidMemo.at) < 5000) return btRaidMemo.list;
+    if (btRaidMemo?.S === S && btRaidMemo.thrown === S.bossN && Math.abs(Date.now() - btRaidMemo.at) < 5000) return btRaidMemo.list;
     let list = [], draw = null;
     try {
       list = G.sandbox(JSON.parse(JSON.stringify(S)), () => {
@@ -105,7 +105,7 @@
         });
       }) || [];
     } catch {}
-    btRaidMemo = { S, at: Date.now(), list, draw };
+    btRaidMemo = { S, at: Date.now(), thrown: S.bossN, list, draw };
     return list;
   }
   const btRaidDraw = () => (btRaidDays(), btRaidMemo?.S === NS.Game.S ? btRaidMemo.draw : null);
@@ -567,7 +567,7 @@
   // A fight of the list worked out, its result kept (btRes). Of those in the box now, unless the switch counts those out
   // on an expedition too (btOut); how many of them the fight would take were left out (left) is told on its card. The
   // Battle Tower takes them as they are and Arceus none that is out, whatever the switch says. queue: a team the queue
-  // puts in at once, by itself: of those in the box, with none borrowed and no bans
+  // puts in at once, by itself: of those in the box, with no bans, and with none borrowed but at a chapter's Mega Raid
   async function btCompute(key, use = {}) {
     const find = () => { const f = btFights().find((x) => x.key === key); return f && !btOff(f) ? f : null; }, asked = btJob ? null : find();
     if (!asked) return null;
@@ -580,8 +580,9 @@
       // The fight as it is once its search can start: gone or shut in that wait, it has no result
       const f = find();
       if (!f) return job;
-      // Those your friends can lend it are for a team you ask for: the queue borrows none by itself
-      const lend = update || use.queue ? [] : btOffers(f), home = !!use.queue || !btOut;
+      // Those your friends can lend it are for a team you ask for, as a win or a catch uses them up for the day. At a
+      // chapter's Mega Raid none does, however often it is won: there the queue borrows by itself too
+      const lend = update || (use.queue && f.kind !== 'mch') ? [] : btOffers(f), home = !!use.queue || !btOut;
       const left = home && f.kind !== 'tower' && f.kind !== 'wb' ? btAwayMons().filter((m) => m && !m.lent && btCan(f, m)).length : 0;
       // Read before the search, which plays them as they are now
       const keys = update || f.kind === 'tower' ? null : new Map([...NS.Game.allMons(), ...btAwayMons(), ...btLent(f), ...lend].map((m) => [m.uid, btMonKey(m)]));

@@ -32,7 +32,7 @@
   // legend or the boss (id, shiny, star: at its ✦); 'gem', a chapter's Mega Raid while it has a stone left to give; 'run',
   // of the Battle Tower or the Candy Factory (run); 'roam', a roaming legend on the way of the chapter it was left at,
   // which the time away never meets: the game has a wild one in its place then; 'fight', the same left in the middle of
-  // its fight, which the time away ends. boss: a catch's fight as its card on Battles has it, for castBall. ends: when the
+  // its fight, which the time away ends. boss: a catch's fight as its card on Battles has it, for castSet. ends: when the
   // game shuts it to one coming in (castEnds); shut: it has by now. Read only: the Tower's module drops a run of a week
   // gone by from the save when asked for it, which the game still tells of as it plays the time away
   function castAt() {
@@ -43,7 +43,7 @@
       if (run === 'candy') return on ? at({ kind: 'run', run }) : null;
       return on?.week === TW.weekKey() ? at({ kind: 'run', run, ends: TW.weekEnds() }) : null;
     }
-    if (v) return v.raid && !v.fete && !S.raids?.done?.[`${v.reg}|${v.date}`] ? at({ id: RD.formOf(v.id, v.reg, v.date), shiny: true, boss: { kind: 'raid', pity: RD.pity(v.reg, v.date) || 0 }, ends: castEnds('raid', v.date) }) : null;
+    if (v) return v.raid && !v.fete && !S.raids?.done?.[`${v.reg}|${v.date}`] ? at({ id: RD.formOf(v.id, v.reg, v.date), shiny: true, boss: { kind: 'raid', reg: v.reg, pity: RD.pity(v.reg, v.date) || 0 }, ends: castEnds('raid', v.date) }) : null;
     if (!z) {
       const met = S.adv.battle?.roam, id = met || S.adv.nodes.find((n) => n.roamer && !S.roam?.caught?.includes(n.roamer))?.roamer;
       return id ? at({ kind: met ? 'fight' : 'roam', id, shut: true }) : null;
@@ -61,7 +61,7 @@
     if (z.elite && !star && !z.mcap) return null;
     // A Legendary Mega Raid is played up to the end of its day whenever one comes in (since v0.6.311), which the port looks
     // at; shut once another week is on, or when the week's boss is known to be another
-    const boss = star || zone.mega ? { kind: zone.mega ? 'mraid' : 'elite', id: z.id, tier: star ? BT_CHROMA : BT_MCAP } : { kind: zone.wb ? 'wbz' : 'zone', foe: id };
+    const boss = star || zone.mega ? { kind: zone.mega ? 'mraid' : 'elite', id: z.id, tier: star ? BT_CHROMA : BT_MCAP } : { kind: zone.wb ? 'wbz' : 'zone', reg: zone.region, foe: id };
     if (zone.mega) return at({ id, shiny: star, star, boss, shut: MR.weekKey() !== MR.weekKey(S.lastTick) || (!!MR.week() && !MR.isBoss(z.id)) });
     return at({ id, shiny: star, star, boss, ends: castEnds(z.elite ? 'elite' : zone.wb ? 'wbz' : 'zone', null, z.id, id) });
   }
@@ -162,6 +162,12 @@
     const o = sure ? all.reduce((a, b) => (b.steps > a.steps ? b : a)) : top, p = Math.min(99, Math.round(100 * all.reduce((sum, x) => sum + (got(x) && x.steps <= top.steps ? x.p : 0), 0)));
     return { o, since, until: c.until, p: !sure && got(top) ? p : 0, soon: castReady(c, o, since) - at > 6e4 ? { at, p } : null, maybe: !sure && all.length > 1 };
   }
+  // Which Ball the catch comes with (n), and that entering early or again changes nothing. Where a capture berry brings it
+  // forward that holds only while the berry works, which may be up by then: the Ball with it and the one without
+  function castSet(c, n) {
+    const t = T(), key = c.boss && NS.Game.S.buffs?.capture?.key, bare = key && castBall(c.boss, 0, true), on = key && Math.min(n ?? Infinity, castBall(c.boss) ?? Infinity);
+    return key && on < (bare ?? Infinity) ? t.castBallOn(itemName(key), on, bare) : t.castSet(c.kind, n);
+  }
   // The line's look, and what it says: the news, then what to do about it
   function castSay(c) {
     // The game counts on its own clock; the hours said are the device's
@@ -178,7 +184,7 @@
       const by = c.late || until === Infinity ? t.castSoon : (until === c.ends ? t.castCloses : t.castBy)(clock(until));
       if (left <= 0) return ['now', t.castNow(c.kind, p), ...also, by];
       const early = soon ? [soon.at > now ? t.castFrom(whole(soon.at), c.kind, soon.p) : t.castNow(c.kind, soon.p)] : [];
-      return ['wait', t.castFrom(whole(at), c.kind, p), togo, ...early, ...also, by, t.castSet(c.kind, o.won)];
+      return ['wait', t.castFrom(whole(at), c.kind, p), togo, ...early, ...also, by, castSet(c, o.won)];
     }
     if (o.end === 'over') return at >= until ? null : left > 0 ? ['wait', t.castEnds(whole(at), o.floor), togo, ...also, ...(left > CAST_LONG ? [t.castRedo] : [])] : ['', t.castEnded(o.floor), ...also, t.castGo];
     const why = castWhy(o, c.kind);
@@ -187,7 +193,7 @@
     if (o.end === 'shut' || c.ends < end) return ['', t.castShut(clock(Math.min(end, c.ends)), c.kind), t.castGo];
     if (o.end === 'turn') return ['', t.castLate(hours), t.castGo];
     // New dice may bring a run what these do not
-    return c.run ? ['', t.castOn(hours, o.floor), ...also, t.castAgain] : ['', t.castNone(c.kind), ...also, t.castSet(c.kind, c.boss && castBall(c.boss))];
+    return c.run ? ['', t.castOn(hours, o.floor), ...also, t.castAgain] : ['', t.castNone(c.kind), ...also, castSet(c, c.boss && castBall(c.boss))];
   }
   // What it was left at, as the line names and shows it: the run's pictures are those of its card on Battles
   const castName = (c) => (c.run ? (c.run === 'candy' ? T().btCandy : T().btTower) : rawName(c.id) + (c.star ? ' ✦' : ''));
@@ -238,11 +244,17 @@
   }
   // Which of the Balls thrown at a card's boss from now on holds (bossBall), each at the game's chance for it: at a
   // legend's zone and a Legendary Mega Raid by those thrown there before it; a raid's is sure once PITY have been thrown.
-  // from: so many thrown elsewhere first
-  function castBall(f, from = 0) {
-    const C = NS.CONFIG, n = f.kind === 'zone' ? legTries(f.foe) : 0;
-    if (f.kind === 'raid') return bossBall(() => C.RAID.CATCH, C.RAID.PITY - f.pity, from);
-    return bossBall(f.kind === 'zone' ? (k) => legendBall(n + k) : f.kind === 'wbz' ? () => C.WORLDBOSS.CATCH : cxRate(f.id, f.tier === BT_CHROMA), Infinity, from);
+  // A capture berry working there lifts a raid's chance and a zone's, and no other (bare: as without it). from: so many
+  // thrown elsewhere first
+  function castBall(f, from = 0, bare = false) {
+    const C = NS.CONFIG, n = f.kind === 'zone' ? legTries(f.foe) : 0, up = bare ? 1 : berryMult('capture', f.reg);
+    if (f.kind === 'raid') return bossBall(() => C.RAID.CATCH * up, C.RAID.PITY - f.pity, from);
+    return bossBall(f.kind === 'zone' ? (k) => legendBall(n + k) * up : f.kind === 'wbz' ? () => C.WORLDBOSS.CATCH : cxRate(f.id, f.tier === BT_CHROMA), Infinity, from);
+  }
+  // The same as the card says it: with a capture berry that makes it an earlier one, the one without too
+  function castBallText(f, ball) {
+    const on = buffOn('capture', f.reg), bare = on ? castBall(f, 0, true) : ball;
+    return ball === bare ? T().castBall(ball) : T().castBallOn(itemName(on.key), ball, bare);
   }
   // How long a team as worked out (x) takes to that Ball on average, Infinity when it never wins: each win throws one, and
   // a step goes to the next fight
@@ -301,8 +313,8 @@
       const [from, end] = castStay(f, r), off = end - NS.Game.time(), late = best.wins && castTakes(best, ball) > end - from;
       const takes = (x, who = '') => `<span class="cc-nw">${who}${x.wins ? t.castAbout(`<i>${esc(ugHM(castTakes(x, ball)))}</i>`) : t.castNever}</span>`;
       const teams = best.wins && r.now?.n && r.now.uids.join() !== best.uids.join() ? [takes(r.now, `${t.btNow} `), takes(best, `${t.btBest} `)] : [takes(best)];
-      lines.push([t.castBall(ball), ...teams, ...(late ? [t.castShut((off < 24 * HOUR ? hourText : weekdayAt)(Date.now() + off), kind)] : [])].join(' · '));
-    } else if (ball && !cast) lines.push(t.castBall(ball));
+      lines.push([esc(castBallText(f, ball)), ...teams, ...(late ? [t.castShut((off < 24 * HOUR ? hourText : weekdayAt)(Date.now() + off), kind)] : [])].join(' · '));
+    } else if (ball && !cast) lines.push(esc(castBallText(f, ball)));
     if (!here) return `<div class="cc-btcast cc-btone"${on ? ` title="${esc(t.castHere)}"` : ''}><span>${lines[0]}</span>${helpBtn('cast')}</div>`;
     if (cast) lines.push(...(castSay(cast) || ['', t.castNo(kind)]).slice(1).map((s) => esc(s)));
     else lines.push(esc(why ? t.castHalt(why, kind) : t.castHow(kind)));

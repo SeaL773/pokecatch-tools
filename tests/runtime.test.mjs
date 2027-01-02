@@ -826,6 +826,42 @@ test('queue: with nothing catchable for now, a chapter you set the game\'s loop 
   // Only another chapter looped: the newest chapter is pushed
   g.adv.loops = [2]; g.run('tick()'); g.fire(); assert.deepEqual(g.calls, [['go', 2]]);
 });
+test('queue: with nothing catchable for now, it goes on to the next chapter you loop, whatever its region, once the run of the newest chapter under way is over, or at once as the tab hides', () => {
+  // Kanto holds chapters 0 and 1, Johto 2 to 4, the newest; Hoenn's, 5, is not open. The only entry has been caught
+  const make = (loops, chapter, league = false) => {
+    const g = regionGame([{ id: 1, reg: 'kanto' }]), ST = g.ns.STORY;
+    while (ST.CHAPTERS.length < 6) ST.CHAPTERS.push({ steps: [{ ...ST.CHAPTERS[0].steps[0] }] });
+    if (league) { for (const ch of [2, 3]) Object.assign(ST.CHAPTERS[ch], { league: true, reg: 'johto' }); ST.leagueOf = (ch) => (ST.CHAPTERS[ch]?.league ? [2, 3] : null); }
+    ST.regionOf = (ch) => ({ key: ch < 2 ? 'kanto' : ch < 5 ? 'johto' : 'hoenn' });
+    Object.assign(g.adv, { chapter, unlocked: 5, loops });
+    g.catchMon(1, 'kanto'); g.run('checkCatch(); lastSwitch = 0; tick()');
+    return g;
+  };
+  // From the newest chapter to another region's; the first behind the one you are in, round to the first; a League from
+  // its first room; the newest one with none looped or only one not open
+  for (const [loops, chapter, to, league] of [[[0], 4, 0], [[0, 3], 1, 3], [[0, 3], 4, 0], [['L:johto'], 1, 2, true], [[], 1, 4], [[5], 1, 4]]) {
+    const g = make(loops, chapter, league), loop = to !== 4, what = JSON.stringify([loops, chapter]);
+    assert.match(g.frames.at(-1), loop ? /队列都抓完了，去开着循环的/ : /队列都抓完了，推最新章节中/, what);
+    assert.match(g.run('notice'), loop ? /^抓到了1！队列都抓完了，去开着循环的/ : /^抓到了1！队列都抓完了，回去推最新章节$/, what);
+    g.fire(); assert.deepEqual(g.calls, [['go', to]], what);
+    g.run('lastSwitch = 0; tick()'); assert.equal(g.timers.size, 0, what);
+    assert.match(g.frames.at(-1), loop ? /这一章开着循环，留在这里/ : /推最新章节中/, what);
+    assert.deepEqual(g.adv.loops, loops, what);
+  }
+  // A run of the newest chapter begun before the move leaves is played out, and the next one is left
+  const g = make([0], 4);
+  g.adv.node = 1; g.fire(); assert.deepEqual(g.calls, []);
+  g.run('tick()'); assert.equal(g.timers.size, 0); assert.match(g.frames.at(-1), /这一轮打完去开着循环的/);
+  Object.assign(g.adv, { nodes: [{ ...g.adv.nodes[0] }], node: 0 });
+  g.run('tick()'); g.adv.node = 1; g.fire(); assert.deepEqual(g.calls, [['go', 0]]);
+  // The loops you set count, not the one of a hunt whose backup is not put back yet
+  const h = make([1], 1);
+  h.run('store.set(LOOP_KEY, { who: trainerKey(), loops: [0], set: [1] })'); assert.equal(h.run('idlePlace().ch'), 0);
+  // The tab hidden before the move: there at once, your loops as they are; with none set the game goes on as it does, and
+  // with its auto capture off the queue moves nothing
+  const hide = (loops, more = {}) => { const g = make(loops, 4); Object.assign(g.adv, more); g.document.hidden = true; g.run('onHide()'); assert.equal(g.timers.size, 0); assert.deepEqual(g.adv.loops, loops); return g.calls; };
+  assert.deepEqual([hide([0]), hide([]), hide([0], { capture: { on: false } })], [[['go', 0]], [], []]);
+});
 
 // Chapter choice: zonePool gives each step's shares through `rates`
 const rateGame = (queue) => {
@@ -11358,7 +11394,7 @@ test('chapter preview: the next chapters list the species met there first, gifts
 // loss sends the team back to the raid's step to try again. What must never be called (the leaderboard's and the
 // cloud's) is counted, and the first step played is kept. With trainer, the game's trainer challenge as well: Korrina's
 // shiny Mega Lucario at the Tower of Mastery, in any weather (a raid with a trainer and no `when`).
-function megaGame({ mons, need, shinyBoss = false, zoneTeams = {}, trainer = false, globals = {} }) {
+function megaGame({ mons, need, shinyBoss = false, zoneTeams = {}, trainer = false, lend = null, globals = {} }) {
   const live = { raid: true, week: true, held: true, cap: true, next: null, opens: null, fought: null, won: [], banned: [], seen: [] };
   const chapterZone = { id: 9070801, mch: 'slowbronite', zone: 'Route 12-13', boss: 70801, region: 'kanto', weather: 'rain', level: 100 };
   const towerZone = { id: 9074481, mch: 'lucarionite', zone: 'Tour Maîtrise', boss: 74481, region: 'kalos', level: 100 };
@@ -11368,6 +11404,7 @@ function megaGame({ mons, need, shinyBoss = false, zoneTeams = {}, trainer = fal
   const records = () => ((G.S.mega ||= { g: {}, s: {} }).r ||= {});
   const onDay = () => live.week || (live.opens != null && G.now() >= live.opens);
   const g = battleGame({ need, mons, globals, mods: () => ({
+    ...(lend && { FriendLend: friendLend(lend) }),
     MegaChapters: {
       RAIDS: [{ key: 'slowbronite', mega: 70801, reg: 'kanto', at: ['Route 12-13'], when: 'rain' }, ...(trainer ? [lucario] : [])],
       active: (key) => (key === 'slowbronite' || (trainer && key === 'lucarionite')) && live.raid,
@@ -11509,8 +11546,8 @@ test('battles: bans set for a Mega Raid left out are offered back once, even on 
 // EVENT, counted back from one as the game does), its step rains this hour, and its battles roll from the table given
 // (rolls: battle n -> [boss, drop]; any other neither shiny nor dropping). The map's fight call goes into the raid's zone.
 const HOUR = 3600000;
-function chapterRaidGame({ mons, need = () => 140, on = [0], rolls = {}, trainer = false } = {}) {
-  const { g, live } = megaGame({ need, mons, trainer, globals: { setInterval: () => 0, clearInterval: () => {} } });
+function chapterRaidGame({ mons, need = () => 140, on = [0], rolls = {}, trainer = false, lend = null } = {}) {
+  const { g, live } = megaGame({ need, mons, trainer, lend, globals: { setInterval: () => 0, clearInterval: () => {} } });
   const G = g.ns.Game, t0 = Math.floor(Date.UTC(2026, 11, 8, 10) / HOUR) * HOUR + HOUR / 2, s0 = t0 / HOUR - 0.5;
   Object.assign(G, { time: () => t0, regionDone: () => true, fixedRoll: (key, n, k = 0) => rolls[key]?.[n]?.[k] ?? 0.5 });
   g.ns.STORY.regionUnlocked = () => true;
@@ -11852,13 +11889,18 @@ test('battles: a friend\'s Pokémon borrowed for another fight is not put in a z
 });
 // The friends' side of a fight: what they offer to lend (FriendLend), those borrowed today locked, and the regions whose
 // League is not won lending none; found by their uid as the game finds them, borrowed or only offered
-function lendGame(need, offers, shut = []) {
-  const used = {}, g = battleGame({ mons: fillers(), need, zoneTeam: ['f1'], globals: { setInterval: () => 0, clearInterval: () => {} }, mods: () => ({ FriendLend: {
-    isCopy: (u) => String(u).startsWith('f:'), offers: () => offers, lock: (m) => (used[m.uid] ? 'used' : null), hereLock: (reg) => (shut.includes(reg) ? 'shut' : null) } }) });
-  const { getMon } = g.ns.Game, find = (u) => getMon(u) || offers.find((m) => m.uid === u) || null;
+function friendLend({ offers, used = {}, shut = [] }) {
+  return { isCopy: (u) => String(u).startsWith('f:'), offers: () => offers, lock: (m) => (used[m.uid] ? 'used' : null), hereLock: (reg) => (shut.includes(reg) ? 'shut' : null) };
+}
+function lentTo(g, { offers, used = {} }) {
+  const { getMon } = g.ns.Game;
   g.state.fl = { used, copies: {} };
-  g.ns.Game.getMon = find;
+  g.ns.Game.getMon = (u) => getMon(u) || offers.find((m) => m.uid === u) || null;
   return Object.assign(g, { used });
+}
+function lendGame(need, offers, shut = []) {
+  const lend = { offers, used: {}, shut };
+  return lentTo(battleGame({ mons: fillers(), need, zoneTeam: ['f1'], globals: { setInterval: () => 0, clearInterval: () => {} }, mods: () => ({ FriendLend: friendLend(lend) }) }), lend);
 }
 const lentOne = (i, power, id = 380 + i) => ({ ...lentMon(power, id), uid: `f:u${i}:m1`, lent: { from: `u${i}`, name: `Léa${i}#1`, u: 'm1' } });
 test('battles: where yours lose, the best team takes one of those friends can lend, never two, said on the card with what yours do alone; Apply borrows it; the queue, a region not won and one used today take none', async () => {
@@ -11883,6 +11925,20 @@ test('battles: where yours lose, the best team takes one of those friends can le
   const g4 = make(() => 140);
   await computeOf(g4, 'zone:145', { queue: true });
   assert.deepEqual(lentIn(g4.run('btRes["zone:145"]')), []);
+});
+test('queue Mega Raid: where yours win too rarely the queue borrows the one a friend can lend that does, as no win there uses it up; with that one used today the raid is set aside', async () => {
+  // The boss asks 140: six of the box make 60, the one lent with five of them 150
+  for (const used of [false, true]) {
+    const lend = { offers: [lentOne(1, 100)], used: used ? { 'f:u1:m1': 1 } : {} }, { g, live } = chapterRaidGame({ mons: fillers(), lend, rolls: { 'mraid:slowbronite': { 1: [0.5, 0.01] } } });
+    lentTo(g, lend);
+    g.run('enqueueStone("slowbronite"); auto = false; qauto = true; tick()');
+    await searched(g);
+    g.run('tick()');
+    assert.match(g.frames.at(-1), used ? /最佳队伍胜率 0%，低于 30%，这次不打/ : /最佳队伍胜率 100%，已换上，前往超级团体战/);
+    assert.equal(!!g.state.eventTeams['zone:9070801']?.includes('f:u1:m1'), !used);
+    if (!used) { g.fire(); assert.deepEqual(g.calls.at(-1), ['zone', 9070801]); }
+    assert.deepEqual(live.banned, []);
+  }
 });
 test('battles: Arceus\'s Elite takes none of those friends can lend, as its page\'s team picker borrows none; the other Elite areas do', () => {
   const g = lendGame(() => 140, [lentOne(1, 100)]), offered = (f) => Array.from(g.run(`btOffers(${JSON.stringify(f)})`), (m) => m.uid);
@@ -12132,7 +12188,7 @@ function burnGame({ hit = 28, on = true, lose = false, stored = {}, raid = {}, m
   const day = '2026-12-06', R = { done: false, ...raid };
   const g = battleGame({ mons: cxBox(), need: () => 100, pace, zoneTeam: ['mewtwo', 'f1'], mods: () => ({
     Raids: {
-      dateKey: () => day, ready: () => true, regions: () => [{ key: 'kanto' }], bossOn: () => 88, teamKey: (r) => `raid:${r}`, done: () => R.done, tried: () => 0, pity: () => 0,
+      dateKey: () => day, ready: () => true, regions: () => [{ key: 'kanto' }], bossOn: () => 88, teamKey: (r) => `raid:${r}`, done: () => R.done, tried: () => 0, pity: () => R.pity | 0,
       mine: () => g.state.eventTeams['raid:kanto'] || [], lentOf: () => [], block: () => (R.done ? 'done' : (g.ns.Game.S.eventTeams['raid:kanto'] || []).length ? null : 'team'),
     }, FriendLend: { offers: () => [], lock: () => null }, ...more,
   }) });
@@ -12151,7 +12207,7 @@ function burnGame({ hit = 28, on = true, lose = false, stored = {}, raid = {}, m
   const boot = () => {
     // The raid's own runs, as the game's engine plays them
     g.run(`btRaidPlayer = () => ({ play: async (t, from, n) => Array.from({ length: n }, () => ({ win: ${!lose}, steps: 10 })) })`);
-    g.run(`${source.match(/^ {2}function castBall\(f, from = 0\) \{\n[\s\S]*?\n {2}\}\n/m)[0]} globalThis.ugHM = (ms) => Math.ceil(ms / 60000) + ' 分'; auto = false; qauto = true; burnFirst = ${on}; queue = [{ id: 145, reg: 'unova' }]; lastSwitch = 0`);
+    g.run(`${source.match(/^ {2}function castBall\(f, from = 0, bare = false\) \{\n[\s\S]*?\n {2}\}\n/m)[0]} globalThis.ugHM = (ms) => Math.ceil(ms / 60000) + ' 分'; auto = false; qauto = true; burnFirst = ${on}; queue = [{ id: 145, reg: 'unova' }]; lastSwitch = 0`);
   };
   boot();
   // A won fight where the queue is: a Ball thrown there; or a lost one. Both start the run again
@@ -12171,6 +12227,12 @@ async function burnOut(g) {
   g.run('tick()'); assert.match(g.frames.at(-1), /正在算去哪里扔球最快/); assert.deepEqual(g.moves(), []);
   await burnTimed(g);
 }
+test('battles: today\'s raids, kept a few seconds, are read again at once after a Ball thrown at a boss', () => {
+  const g = burnGame(), missed = () => g.run('btRaidDays()[0].pity');
+  assert.equal(missed(), 0);
+  g.R.pity = 1; assert.equal(missed(), 0);
+  g.state.bossN++; assert.equal(missed(), 1);
+});
 test('queue Balls elsewhere: with the legend\'s Ball far off the queue goes to today\'s raid, and with 3 Balls left up to that one on to the legend\'s zone, back out to neither', async () => {
   const g = burnGame();
   await burnOut(g);
@@ -12293,6 +12355,9 @@ test('legend berry: none is eaten with the switch off, when it brings the catch 
   assert.deepEqual(at3({ buff: ['golden', 1800e3] }).clicks, []);
   assert.deepEqual(at3({ buff: ['golden', 60e3] }).clicks, [['golden', 0]]);
   assert.deepEqual(at3({ buff: ['razz', 1800e3] }).clicks, [['golden', 0]]);
+  // With the switch off one working already still counts, those in the bag do not
+  const off = (buff) => { const g = at3({ buff }, 'legBerry = false'); assert.deepEqual(g.clicks, []); return g.run('burnAim(queuePlan().pick).ball'); };
+  assert.deepEqual([off(['golden', 1800e3]), off()], [3, 40]);
   const cx = legGame({ hit: 40, gold: 3, held: { golden: 2 } });
   assert.equal(cx.run('burnAim({ id: 145, zone: 145, cx: true }).key'), null);
   assert.equal(cx.run('burnAim({ id: 145, zone: 145 }).ball'), 3);
@@ -14596,6 +14661,17 @@ test("title: the line tells of a legend's zone, Arceus's capture, a raid and a c
   at({ zone: { id: 145, foe: 145 } });
   assert.deepEqual(await from(left), ['145', `${m + 19} 后进，一定抓到`, `${m + 479} 后不保证`]);
   assert.deepEqual(await from(left + 3), ['145', `${m + 18} 关门前抓不到`, again]);
+  // Caught by the 28th Ball thanks to a capture berry, which may be worn off for one who enters early: the Ball without it
+  // is told too, in place of that entering early changes nothing; with none caught, by the berry as it works now
+  const draw = (n, v) => { t.balls[n] = [v, v, v, v]; }, which = async (last) => { g.state.lastTick = last; return (await t.shown()).at(-1); };
+  g.ns.CONFIG.BUFF_BERRIES = { razz: { family: 'capture', mult: 1.25, rank: 1 } };
+  draw(28, 0.34); draw(40, 0.32);
+  for (const [ms, none] of [[HOUR, 'razz生效时第 28 颗球抓到，没有它第 40 颗'], [-1, '第 40 颗球抓到，提前进、重进都不变']]) {
+    g.state.buffs = { capture: { key: 'razz', until: Date.now() + ms } };
+    assert.deepEqual([await which(left), await which(left + 2)], ['razz生效时第 28 颗球抓到，没有它第 40 颗', none]);
+  }
+  g.state.buffs = {}; draw(28, 0.32);
+  assert.equal(await which(left), '第 28 颗球抓到，提前进、重进都不变');
   // A zone of forms, up to its week's turn, when the game draws another; the first form stays until it is caught
   g.ns.LegendZones.get = (id) => ({ id, wb: id === 493, ...(id === 386 ? { forms: [386, 38601] } : {}) });
   g.ns.Tower.weekEnds = () => left + 2 * HOUR;
@@ -14802,6 +14878,16 @@ test("battles: the cards of a legend's zone, Arceus's capture and a raid have th
   assert.deepEqual([0, 253, 254, 400].map((n) => missed(n, zone)), [ball(40), ball(20), ball(10), ball(10)]);
   assert.deepEqual([missed(400, { ...zone, id: 386, foe: 38601 }), missed(400, wbz)], [ball(10), ball(20)]);
   delete g.state.legTries; delete g.ns.CONFIG.LEGEND_PITY;
+  // A capture berry working brings a raid's Ball and a legend's zone's forward, and Arceus's not: 0.0125 holds a draw
+  // under 0.334, as the 40th's is, 0.0147 one under 0.348. The one without it is told too; one worn off changes nothing
+  put(35, 0.34);
+  g.ns.CONFIG.BUFF_BERRIES = { razz: { family: 'capture', mult: 1.25, rank: 1 } };
+  const berry = (ms) => { g.state.buffs = { capture: { key: 'razz', until: Date.now() + ms } }; }, sooner = (n, bare) => ball(n).replace('第', 'razz生效时第').replace('抓到', `抓到，没有它第 ${bare} 颗`);
+  berry(HOUR);
+  assert.deepEqual([zone, raid, wbz, { ...raid, pity: 110 }].map((f) => row(f, team(60))[1]), [sooner(35, 40), sooner(40, 80), ball(20), ball(40)]);
+  berry(-1);
+  assert.deepEqual([zone, raid].map((f) => row(f, team(60))[1]), [ball(40), ball(80)]);
+  g.state.buffs = {}; delete t.balls[35];
   // Shut in an hour, a legend's zone with no hours of its own never
   hours = 1;
   assert.deepEqual([row(zone, team(60)), row(wbz, team(60)), row(wbz, team(20)), row(raid, team(60)), row({ ...raid, pity: 120 }, team(60)), row(raid, team(0))],

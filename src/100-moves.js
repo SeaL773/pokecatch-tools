@@ -285,6 +285,20 @@
     if (!adv || store.get(LOOP_KEY, null)) return false;
     try { return (adv.loops || []).includes(NS.Adventure.loopKey ? NS.Adventure.loopKey(adv.chapter) : adv.chapter); } catch { return false; }
   }
+  // The loops you set, also while a hidden tab's hunt or steering has the game loop another place (LOOP_KEY, PARK_KEY)
+  const yourLoops = (adv) => { const b = store.get(LOOP_KEY, null) || store.get(PARK_KEY, null); return (b && loopList(Array.isArray(b) ? b : b.loops)) || adv.loops || []; };
+  // Where the queue waits with nothing to be had now, and how that is said: in the chapter you are in while you loop it;
+  // else in the next one you loop (loop), in the game's own order (the first behind this one, else the first of them; a
+  // League from its first room); with none looped, in the newest chapter, but for a League. Since v0.6.42 a run leads on
+  // to no looped chapter of another region, so the queue goes there itself.
+  function idlePlace(adv = ADV()) {
+    const A = NS.Adventure, { CHAPTERS } = NS.STORY, loops = yourLoops(adv), front = frontierChapter();
+    if (loops.includes(A.loopKey(adv.chapter))) return { ch: adv.chapter, say: T().qStayLoop };
+    const first = (key) => (typeof key === 'string' ? CHAPTERS.findIndex((c, i) => c?.league && A.loopKey(i) === key) : key);
+    const chs = loops.map(first).filter((ch) => ch >= 0 && ch <= (adv.unlocked | 0) && regionOpen(regionOfCh(ch))).sort((a, b) => a - b), ch = chs.find((x) => x > adv.chapter) ?? chs[0];
+    if (ch == null) return { ch: CHAPTERS[front]?.league ? adv.chapter : front, say: T().qPushFront };
+    return { ch, loop: true, say: ch === front ? T().qPushFront : T().qGoLoop(placeName(ch)) };
+  }
   // The queue's Pokémon, or (stones) its Mega Stones while one comes first: a chapter where one is met or drops, a
   // legend zone, or a chapter's Mega Raid (raidTick). A run is played out for the queue's targets there of both kinds.
   function queueTick(stones = false) {
@@ -302,19 +316,20 @@
       if ((zi?.drops.length || zi?.bare) && zoneTeamTick(plan.pick, !zi.drops.length)) return;
     }
     if (!plan.pick) queueEmpty = null;
-    const frontier = frontierChapter();
-    if (adv.chapter !== frontier || !plan.pick || plan.pick.ch === adv.chapter) frontWait = null;
+    const frontier = frontierChapter(), idle = plan.pick ? null : idlePlace(adv);
+    if (adv.chapter !== frontier || (idle || plan.pick).ch === adv.chapter) frontWait = null;
     // With the game's auto capture off, only roamers and legend zones can still be caught
     if (!plan.pick && !stones && adv.capture?.on === false) return waitOn(T().qCaptureOff);
     if (!plan.pick && stones) { cancelQueued(); return; }   // the stones have let go (stoneDue)
     if (!plan.pick) {
-      // Nothing to be had now: push the newest chapter, in whichever region, and name the entry due next. A chapter you
-      // set the game's loop on is kept instead: the game replays it until the queue has something again.
+      // Nothing to be had now: wait where idlePlace says until the queue has something again, and name the entry due
+      // next. The newest chapter's run in progress is played out first, as for a hunt elsewhere.
       const left = pendingQueue().length, next = left ? [soonest(plan), soonest(queuePlan(true))].filter(Boolean).sort((a, b) => a.at - b.at)[0] : null;
-      const stay = loopsHere(adv), where = stay ? T().qStayLoop : T().qPushFront;
+      const plays = (a) => a.chapter === frontierChapter() && midRun(a) && frontGoes(a), goes = idle.ch !== adv.chapter, wait = goes && plays(adv);
+      const where = wait ? T().qThenLoop(placeName(idle.ch)) : idle.say;
       status = !left ? T().qAllDone(where) : next ? T().qIdleNext(qName(next), dayAt(next.at), where) : T().qIdle(where);
-      if (!stay && adv.chapter !== frontier && !NS.STORY.CHAPTERS[frontier]?.league && Math.abs(Date.now() - lastSwitch) > 15000) schedule('go', frontier, () =>
-        frontierChapter() === frontier && !loopsHere() && !queuePlan().pick && !queuePlan(true).pick);
+      if (wait) { cancelQueued(); frontWait = { ch: adv.chapter, nodes: adv.nodes }; return; }
+      if (goes && Math.abs(Date.now() - lastSwitch) > 15000) schedule('go', idle.ch, () => { const a = ADV(); return idlePlace(a).ch === idle.ch && !plays(a) && !queuePlan().pick && !queuePlan(true).pick; });
       return;
     }
     const { id, reg, ch, zone } = plan.pick;

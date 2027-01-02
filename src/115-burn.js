@@ -11,8 +11,8 @@
   // the red Gyarados…) are not: one still to be caught is a place too (burnFixed), its chapter run with the main team up
   // to it and started again right after. Which Ball it is goes by the aim's own chance, as if none more were thrown at it
   // before (a legend's goes up only by those that missed at itself, a raid's sure one only by the raid's). A capture
-  // berry lifts a legend's chance, not a step's, so an earlier Ball may hold: with the queue eating one for it
-  // (legBerry), that Ball is the one the queue throws up to (burnAim).
+  // berry lifts a legend's chance, not a step's, so an earlier Ball may hold: with one working, or the queue eating one
+  // for it (legBerry), that Ball is the one the queue throws up to (burnAim).
   // How long a Ball takes at each is worked out once its team is in, on BURN_RUNS runs of the fight as it is (burnTime);
   // the queue goes only where that saves BURN_WORTH seconds. Its aim's team is made ready before it leaves for there
   // (zoneTeamTick, cxTeamTick), so the way back is one move.
@@ -36,15 +36,15 @@
   const burnAims = (run, pick) => pick?.zone != null && !pick.raid && pick.id === run.burn.id && !!pick.cx === run.burn.cx && !!pick.cap === !!run.burn.cap;
   const burnOn = () => !!zoneRun?.burn && ownZone(ADV());
   // How many Balls are left up to the one that catches the aim (ball; 1: the next one), null with none ahead; and the
-  // capture berry it takes (key), the strongest working or in the bag there, null when that brings the catch no sooner.
-  // plain: the Balls with no berry
+  // capture berry it takes (key), the strongest working there or, with the queue eating one (legBerry), in the bag, null
+  // when that brings the catch no sooner. plain: the Balls with no berry
   function burnAim(pick) {
     const z = LZ()?.get(pick.zone);
     if (!z) return { ball: null, plain: null, key: null };
     const rate = pick.cx ? cxRate(pick.zone, !pick.cap)() : legendBall(legTries(zoneFoe(z) ?? z.id)), plain = bossBall(() => rate);
     let ball = plain, key = null;
-    if (legBerry && !pick.cx && !z.wb) {
-      const on = buffOn('capture', z.region)?.key, top = captureBerries().findLast(([k]) => k === on || heldCount(k, z.region) > 0);
+    if (!pick.cx && !z.wb) {
+      const on = buffOn('capture', z.region)?.key, top = captureBerries().findLast(([k]) => k === on || (legBerry && heldCount(k, z.region) > 0));
       const sooner = top && bossBall(() => rate * top[1].mult);
       if (sooner && !(plain <= sooner && plain)) { ball = sooner; key = top[0]; }
     }

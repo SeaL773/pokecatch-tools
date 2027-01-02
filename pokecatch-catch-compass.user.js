@@ -2,9 +2,9 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.18.7
-// @builds       6.18.7 fee7176d66
-// @bundles      6.18.7 6dc1e3bcd9
+// @version      6.18.8
+// @builds       6.18.8 fee7176d66
+// @bundles      6.18.8 6dc1e3bcd9
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -61,7 +61,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = 'fee7176d66';
-  const VERSION = '6.18.7';
+  const VERSION = '6.18.8';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   const bundleOf = (url) => (url && /^\/bundle\/app\.([0-9a-f]{10})\.js$/.exec(url.pathname)?.[1]) || null;
@@ -608,7 +608,7 @@
       legNoHelp: (n) => `背包里没有能让${n}提前抓到的果子，不吃`, legSkip: '现在追的不是传说区域里的传说，不吃',
       qEatNoHelp: '这里没有果子能让目标更常出现', qEatFailed: (b) => `使用${b}失败，不再尝试`, qEatWait: '到了追捕的章节再吃', qEatSkip: '这个目标不受果子影响',
       qIdle: (w) => `队列里暂时没有能抓的，${w}`, qIdleNext: (n, at, w) => `${n}预计 ${at} 起能抓；${w}`, qAllDone: (w) => `队列都抓完了，${w}`,
-      qPushFront: '推最新章节中', qBackFront: '回去推最新章节', qStayLoop: '这一章开着循环，留在这里',
+      qPushFront: '推最新章节中', qBackFront: '回去推最新章节', qStayLoop: '这一章开着循环，留在这里', qGoLoop: (ch) => `去开着循环的${ch}`, qThenLoop: (ch) => `这一轮打完去开着循环的${ch}`,
       qCaptureOff: '游戏的自动捕捉没开，抓不到', qGot: (n, k) => `抓到了${n}！队列还剩 ${k} 只`,
       qGotAll: (n, w) => `抓到了${n}！队列都抓完了，${w}`,
       qFarm: (n, c) => `正在刷${n} · ${c}`, qFarmNow: (c) => `可刷 · ${c}`, qFarmActive: (c) => `刷取中 · ${c}`, qDropLeft: (about) => [about ? '再赢约' : '再赢', '场就掉'],
@@ -938,7 +938,7 @@
       castOver: (k) => ({ gem: '已经关门，拿不到石头了', roam: '离线时碰不到，开着游戏才会遇到', fight: '正在打的这场会打完，之后离线碰不到' }[k] || '已经关门，抓不到了'),
       castNo: (k) => ({ gem: '算不准什么时候拿到石头', run: '算不准打到第几层' }[k] || '算不准什么时候抓到'), castTill: (at, k) => `${at} 前${{ gem: '拿不到石头', run: '打不完' }[k] || '抓不到'}`, castThen: (why) => `之后算不准：${why}`,
       castTie: (names, swap) => `${names.join('、')}速度一样，${swap ? '换掉一只才能算' : '谁先动是随机的'}`,
-      castName: '离线预测', castBall: (n) => `第 ${n} 颗球抓到`, castAbout: (time) => `约 ${time}`, castNever: '打不赢', castSee: (k) => (k === 'run' ? '刷新看结果' : '刷新看时间'), castHere: '你现在不在这一场，进去后才能看时间',
+      castName: '离线预测', castBall: (n) => `第 ${n} 颗球抓到`, castBallOn: (b, n, m) => `${b}生效时第 ${n} 颗球抓到，没有它${m ? `第 ${m} 颗` : '更久'}`, castAbout: (time) => `约 ${time}`, castNever: '打不赢', castSee: (k) => (k === 'run' ? '刷新看结果' : '刷新看时间'), castHere: '你现在不在这一场，进去后才能看时间',
       castHow: (k) => ({ gem: '刷新后，标题画面写着几点进去一定拿到石头', run: '刷新后，标题画面写着这一局几点打完、到第几层' }[k] || '刷新后，标题画面写着几点进去一定抓到'), castHalt: (why, k) => `算不准几点${k === 'gem' ? '拿到石头' : '抓到'}：${why}`,
       btCandySub: (type, best) => `今日 ${type}${best ? ` · 记录第 ${best} 层` : ''}`,
       btNoDay: '打开游戏的「活动」页后加载', btRunning: '糖果工厂这一局结束后再计算和应用',
@@ -961,13 +961,13 @@
       btWbNoLeft: '今天的攻击已用完', btWbDmg: (n) => `伤害 ${n}`, btWbTip: (lo, hi, s) => `实际在 ${lo} 到 ${hi} 之间（游戏随机 ±10%）；这支队伍撑 ${s} 秒`,
       btWbGame: '游戏自选', btWbNext: (k) => `第 ${k} 次`, btWbTotal: (k, total) => `今天 ${k} 次合计伤害 ${total}`, btWbGameTotal: (n) => `全按游戏自选是 ${n}`,
       help: {
-        cast: '关掉页面后，游戏会在你回来时补打离开的时间，最多 8 小时。在那一场里离开，标题画面的「继续」下面就写着几点后进去一定抓到（或拿到石头）、最晚几点；塔和工厂写着这一局几点打完、到第几层。\n第几颗球抓到是定好的：每打赢一场首领扔一颗，提前进、重进、换队伍都不会改，打得快只是早点扔到。所有首领（传说、✦、团体战、阿尔宙斯）合在一起数，中间去打别的首领会用掉几颗，要重新看。捕获果子生效时可能更早抓到。章节超级团体战的石头也是定好的，看打赢第几场。塔和工厂不一样：进一次游戏再退出，时间和层数都重新算。\n还没抓到的游荡神兽可能来改变那里的天气，来不来进游戏时才定。所以每种天气都算一遍：都能抓到才写「一定」，否则写机会是多少。\n不在那一场里时，只写第几颗球、大约要多久；进去后，这里才有「刷新看时间」。',
+        cast: '关掉页面后，游戏会在你回来时补打离开的时间，最多 8 小时。在那一场里离开，标题画面的「继续」下面就写着几点后进去一定抓到（或拿到石头）、最晚几点；塔和工厂写着这一局几点打完、到第几层。\n第几颗球抓到是定好的：每打赢一场首领扔一颗，提前进、重进、换队伍都不会改，打得快只是早点扔到。所有首领（传说、✦、团体战、阿尔宙斯）合在一起数，中间去打别的首领会用掉几颗，要重新看。捕获果子生效时，团体战和传说区域的首领可能更早抓到，这时两个数都写出来。章节超级团体战的石头也是定好的，看打赢第几场。塔和工厂不一样：进一次游戏再退出，时间和层数都重新算。\n还没抓到的游荡神兽可能来改变那里的天气，来不来进游戏时才定。所以每种天气都算一遍：都能抓到才写「一定」，否则写机会是多少。\n不在那一场里时，只写第几颗球、大约要多久；进去后，这里才有「刷新看时间」。',
         try: '自己配一支队打这一场：换人、改等阶和口味，看胜率和时间变多少。全在存档副本上算，存档不会改；升阶按练回 Lv.100 算，口味按喂满算。每只下面写着它的伤害占全队多少、攻击命中多少。\n「找最值得练的」：胜率不到 80% 时，从整个 PC 里找练得最少、又能到 80% 的队伍：先把全部宝可梦当成练满（等阶、等级、推荐口味），找出最强的一队，再换上练好的、少升几阶、少喂口味，只要胜率还保得住。到了 80%，就找单独练哪一只提升最大：同样从整个 PC 里挑，练满后换进队里试，写明换下谁，只列提升明显的。需要的宝石和方块都写在下面，低一级的宝石能合成多少也写上。\n「只用手上的材料」：只找现有的宝石和方块够用的练法，能合成的宝石也算。\n不想练哪只，就点它右边的 ×：它照现在的样子算，重新找别的，每一场都这样。名字列在按钮下面，点一下就算回来。',
         route: '每格是一步，下面是步数。金框是目标，绿线是重玩点，星星是野生异色那一场，白框是当前这一步。',
         mons: '点一下设为目标，再点取消；绿点是还没抓到，变淡是已经有了。自动按目标重玩时，走过最后一个目标就重玩本章。',
         drops: '从开始挂这一章（或清零）起拿到的，按游戏自己的计数。商店买的道具和喂糖得到的经验不算；培育屋支援位上的宝可梦和每日心愿带来的也不算；地下的收获不算在这里（在别的设备上领取的分不出来），看「地下」页的挖矿记录。',
         auto: '重玩本章：满足所选条件后重开本章，重玩前多走的步数在设置里调。\n追捕队列：按队列顺序跨章节去抓宝可梦、拿超级石。',
-        queue: '从上往下追，拖把手调整顺序，「排序」按地点重排。抓到一只，那一项就完成了。对战页「传说」的每一行和「精英 ✦」那一行也能加入：传说等它的区域开放就进去抓；精英 ✦ 换上胜率最高的队伍反复打，直到抓到异色。每周的传说超级团体战和阿尔宙斯也一样，捕获战和 ✦ 都能加入，开放时才打。\n抓传说前先去别处刷球：第几颗球能抓到是定好的，所有首领合在一起数。打开后，队列先去扔得最快的地方，只剩 3 颗左右时换回来抓。能去的有两类，都要还没抓到：一类是当天的团体战、传说超级团体战、阿尔宙斯、别的已开放的传说区域和精英 ✦，要先配好队伍；另一类是章节里固定出现的宝可梦，比如卡比兽、洛托姆和愤怒之湖的红色暴鲤龙，用主队打，扔完球就重开那一章。普通野生宝可梦的球另外数，不算；算下来省不到 3 分钟就直接去抓。团体战队伍里跟好友借的宝可梦，进去一次当天就用掉了。',
+        queue: '从上往下追，拖把手调整顺序，「排序」按地点重排。抓到一只，那一项就完成了。暂时没有能抓的，就去你在地图上开了循环的章节；没开循环，就推最新章节。对战页「传说」的每一行和「精英 ✦」那一行也能加入：传说等它的区域开放就进去抓；精英 ✦ 换上胜率最高的队伍反复打，直到抓到异色。每周的传说超级团体战和阿尔宙斯也一样，捕获战和 ✦ 都能加入，开放时才打。\n抓传说前先去别处刷球：第几颗球能抓到是定好的，所有首领合在一起数。打开后，队列先去扔得最快的地方，只剩 3 颗左右时换回来抓。能去的有两类，都要还没抓到：一类是当天的团体战、传说超级团体战、阿尔宙斯、别的已开放的传说区域和精英 ✦，要先配好队伍；另一类是章节里固定出现的宝可梦，比如卡比兽、洛托姆和愤怒之湖的红色暴鲤龙，用主队打，扔完球就重开那一章。普通野生宝可梦的球另外数，不算；算下来省不到 3 分钟就直接去抓。团体战队伍里跟好友借的宝可梦，抓到首领后当天就不能再借。',
         berries: '按目标稀有度吃果子：队列追捕时，吃最能让目标出现的那颗。\n抓传说时自动吃捕获果子：哪一颗球能抓到是定好的，捕获果子能让更早的一颗抓到。能提前时，追这只传说期间一直保持背包里最强的那种生效，去别处刷球时也是，球数按提前的那颗算；不能提前就不吃。要停在冒险页面才能吃。想离线时也有效，把「剩余时间至少保持」填大一些。精英 ✦ 和各种捕获战不受果子影响。\n保持生效：点亮的果子快用完时再吃一颗。\n剩余时间至少保持：填了小时数，就一直补到不低于它，离线时也照样生效。游戏最多叠到 8 小时，所以最多填 7。',
         roam: '打败地区冠军后出现，过一阵会换地方；离线时碰不到，开着游戏才会遇到。加入队列就会去追；打赢它的胜率和最佳队伍在「对战」的「传说」里算。',
         dex: '已收录：得到过的种类，有其他形态（Mega 除外）也算，和游戏侧栏的图鉴数一致。\n已拥有：现在还留着的，有其他形态（Mega 除外）也算，和游戏图鉴页一致。\n缺的才能加入队列；靠升级进化得到的，会改为抓它的低阶。已有它的低阶、它自己野外又遇不到的，没有 + 按钮，进化那只就行。赠送、化石、交换等只列出来。点一行看全部获取途径。\n绿色的球是现在有，灰色的球是得到过、现在没有了。点 + 加入队列，再点一次移除。右边的数字是平均打多少场野生战斗遇到一次。\n勾选「形态」会把其他形态也列出来，但它们不单独计数；超级进化开放、卡洛斯解锁后，Mega 排在本体后面，和游戏图鉴一样。\n彩粉蝶每种花纹在图鉴里各占一格，勾选「形态」才全部列出，不勾时那一行是花园花纹。野生遇到和粉蝶蛹进化出的花纹看你所在的地区：遇到第一只彩粉蝶时设备的时区，每 30 天最多换一次；进化抽到已有的花纹时，改为本地区的下一种，都有了才暂停。其他花纹只能交换获得。',
@@ -988,7 +988,7 @@
         ugGeode: '每档晶洞按已开数量决定下一颗宝石。宝石的属性取自已通关地区的图鉴，还没通关时看已开放的地区。培育屋送的晶洞也算在持有量里。金框表示升档，蓝框表示还会掉超级进化石。亮着的是现在就能开的。',
         ugLog: '每次派遣走了哪几层、几点出发、带回多少晶洞，点「+N」看队伍的名字和其他东西；日期下面是这一天的合计。至尊晶洞开出的超级石算在打开的那天。较早的记录只有晶洞。',
         ugPlan: '用照搬游戏代码的模拟（不存档）为每个栏位的下一条通道找出要派的队伍，同一只宝可梦不会派两次。灰色的现在派不出去，鼠标移上去看原因。\n每一次掉什么由编号定好，所以派哪几个栏位、按什么顺序派也一起挑好了：按编号顺序派，并用「应用」设好队伍顺序和出发层，结果才准。\n还会把今天剩下的每一次都排上：一轮派完，等所有栏位都回来再派下一轮，那时每条通道都已知道，重新计算就能挑出最合适的搭配。后面几轮的通道出发时才抽，先各按一条最可能的通道留好队伍，层数按每条通道的机会估算（晶洞按宝石的碎片标价算，不按分解所得算，传说和至尊另加），强队留给能多拿的那一次。\n每队最多带 1 只好友能借的，下面写着好友的名字：还是优先用自己的，能多带回一个晶洞以上才借。点「应用」才会借，派出后它当天不能再借。',
-        battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍；在地下探险的默认不算，打开「算上探险中的」才算；队伍里有向好友借的宝可梦，也算在内。传说区域、精英、超级团体战和精英联盟，自己的赢不满时还会看好友现在能借的 1 只：明显更好才用，点「应用」才会借。团体战还会从好友能借给你的宝可梦里挑最多 4 只，空位由训练家补上；抓到首领后，借来的当天就不能再借。「应用」像在游戏里选队一样换上它，道馆和游荡神兽换的是主队伍，点「还原原来的队伍」就换回来。有了结果后，名字旁的圆箭头是重新计算。胜率上面是赢的局数和模拟的局数，下面是赢一场的用时（按现在的游戏速度；团体战是打倒首领的回合数），胜率一样时选赢得更快的；写着「差不多」的，不比现在的队伍明显更好。「当前」是游戏现在会派上场的队伍，变灰的按规则不能上。一局都赢不了时，还会写出打得最远的一队，点「怎么练」就找练哪几只能赢。天气和昼夜会影响伤害，卡片上写着胜率按哪种算，变了会提示重新计算。传说区域的天气跟着你进去时所在的章节走；没进去时，按点「计算」那一刻所在的章节算。章节的超级团体战只列出还有超级石没拿到的。传说超级团体战在游戏预告下一场后就会列出，按开放时计算；卡片上可以点选要算的阶（捕获、精英 I 到 V、✦），打过的带 ✓。还没抓到的游荡神兽也列在「传说」里：在它现在所在的章节、它带来的天气下，队伍满血时遇到它来算，路上的对战不算在内。传说区域、章节的超级团体战和阿尔宙斯的捕获战要反复打：首领的血量不随上场的数量变，每只宝可梦都要轮流出手，弱的那只只会拖慢，所以推荐的队伍可能不满 6 只。打过的图也一样，挑又稳又快的队伍：全部打通后，「开荒」列出三张适合挂机的图，进入任意一张图后也会列出那张图。传说区域、游荡神兽、精英和超级团体战还会给队里每只试不同的招式：只留能让对手中毒、灼伤、睡着等的，只留最强的一招，不用变化招式，或解开你以前设的禁用；明显更好、另测几百场仍然更好才列出，胜率按另测的算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。对战塔会试让等阶 II 及以下的宝可梦攻击招式只用能让对手中毒或灼伤的，同样的局数平均高 1 层以上才列出；对战塔每一局按开始时的禁用打到底，所以新的一局开始前「应用禁用」，开始后就可以「还原禁用」。追捕队列换队时不设禁用。',
+        battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍；在地下探险的默认不算，打开「算上探险中的」才算；队伍里有向好友借的宝可梦，也算在内。传说区域、精英、超级团体战和精英联盟，自己的赢不满时还会看好友现在能借的 1 只：明显更好才用，点「应用」才会借。追捕队列只在章节的超级团体战里自己去借，在那里打赢不算用掉。团体战还会从好友能借给你的宝可梦里挑最多 4 只，空位由训练家补上；抓到首领后，借来的当天就不能再借。「应用」像在游戏里选队一样换上它，道馆和游荡神兽换的是主队伍，点「还原原来的队伍」就换回来。有了结果后，名字旁的圆箭头是重新计算。胜率上面是赢的局数和模拟的局数，下面是赢一场的用时（按现在的游戏速度；团体战是打倒首领的回合数），胜率一样时选赢得更快的；写着「差不多」的，不比现在的队伍明显更好。「当前」是游戏现在会派上场的队伍，变灰的按规则不能上。一局都赢不了时，还会写出打得最远的一队，点「怎么练」就找练哪几只能赢。天气和昼夜会影响伤害，卡片上写着胜率按哪种算，变了会提示重新计算。传说区域的天气跟着你进去时所在的章节走；没进去时，按点「计算」那一刻所在的章节算。章节的超级团体战只列出还有超级石没拿到的。传说超级团体战在游戏预告下一场后就会列出，按开放时计算；卡片上可以点选要算的阶（捕获、精英 I 到 V、✦），打过的带 ✓。还没抓到的游荡神兽也列在「传说」里：在它现在所在的章节、它带来的天气下，队伍满血时遇到它来算，路上的对战不算在内。传说区域、章节的超级团体战和阿尔宙斯的捕获战要反复打：首领的血量不随上场的数量变，每只宝可梦都要轮流出手，弱的那只只会拖慢，所以推荐的队伍可能不满 6 只。打过的图也一样，挑又稳又快的队伍：全部打通后，「开荒」列出三张适合挂机的图，进入任意一张图后也会列出那张图。传说区域、游荡神兽、精英和超级团体战还会给队里每只试不同的招式：只留能让对手中毒、灼伤、睡着等的，只留最强的一招，不用变化招式，或解开你以前设的禁用；明显更好、另测几百场仍然更好才列出，胜率按另测的算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。对战塔会试让等阶 II 及以下的宝可梦攻击招式只用能让对手中毒或灼伤的，同样的局数平均高 1 层以上才列出；对战塔每一局按开始时的禁用打到底，所以新的一局开始前「应用禁用」，开始后就可以「还原禁用」。追捕队列换队时不设禁用。',
       },
     },
     en: {
@@ -1046,7 +1046,7 @@
       legNoHelp: (n) => `no berry in the bag catches ${n} sooner; none eaten`, legSkip: 'the queue is not at a legend of a legendary zone now; none eaten',
       qEatNoHelp: 'no berry brings the target more often here', qEatFailed: (b) => `eating a ${b} did not work; not trying again`, qEatWait: 'eats once in the hunted chapter', qEatSkip: 'berries do not change how this target comes',
       qIdle: (w) => `Nothing to catch now, ${w}`, qIdleNext: (n, at, w) => `Next ${n}, ${at}; ${w}`, qAllDone: (w) => `Queue done, ${w}`,
-      qPushFront: 'on the newest chapter', qBackFront: 'back to the newest chapter', qStayLoop: 'looping this chapter',
+      qPushFront: 'on the newest chapter', qBackFront: 'back to the newest chapter', qStayLoop: 'looping this chapter', qGoLoop: (ch) => `going to ${ch}, set to loop`, qThenLoop: (ch) => `finishing this run, then ${ch}, set to loop`,
       qCaptureOff: "The game's auto capture is off, so nothing gets caught", qGot: (n, k) => `Caught ${n}! ${k} left in the queue`,
       qGotAll: (n, w) => `Caught ${n}! Queue done, ${w}`,
       qFarm: (n, c) => `Farming the ${n} · ${c}`, qFarmNow: (c) => `Drops now · ${c}`, qFarmActive: (c) => `Farming · ${c}`, qDropLeft: (about) => [about ? 'about' : '', 'more wins'],
@@ -1376,7 +1376,7 @@
       castOver: (k) => ({ gem: 'Closed: no stone', roam: 'Never met while the game is shut', fight: 'This fight is played to its end; no other is met while the game is shut' }[k] || 'Closed: no catch'),
       castNo: (k) => ({ gem: 'No telling when the stone drops', run: 'No telling how far this run goes' }[k] || 'No telling when it is caught'), castTill: (at, k) => `${{ gem: 'No stone', run: 'Not over' }[k] || 'No catch'} before ${at}`, castThen: (why) => `Past that there is no telling: ${why}`,
       castTie: (names, swap) => `${names.join(', ')} are equally fast: ${swap ? 'swap one out' : 'who goes first is random'}`,
-      castName: 'Offline forecast', castBall: (n) => `Ball ${n} catches it`, castAbout: (time) => `about ${time}`, castNever: 'never wins', castSee: (k) => (k === 'run' ? 'See how far' : 'See when'), castHere: 'You are not in this fight now; go in to see when',
+      castName: 'Offline forecast', castBall: (n) => `Ball ${n} catches it`, castBallOn: (b, n, m) => `Ball ${n} catches it while the ${b} works, ${m ? `Ball ${m}` : 'a far later one'} without`, castAbout: (time) => `about ${time}`, castNever: 'never wins', castSee: (k) => (k === 'run' ? 'See how far' : 'See when'), castHere: 'You are not in this fight now; go in to see when',
       castHow: (k) => (k === 'run' ? 'Reloads: the title screen says when this run ends, and on which floor' : 'Reloads: the title screen says when to enter'), castHalt: (why, k) => `No telling when ${k === 'gem' ? 'the stone drops' : 'it is caught'}: ${why}`,
       btCandySub: (type, best) => `Today ${type}${best ? ` · record: floor ${best}` : ''}`,
       btNoDay: 'Open the game’s Event page to load it', btRunning: 'Calc and Apply once this Candy Factory run ends',
@@ -1399,13 +1399,13 @@
       btWbNoLeft: 'No attacks left today', btWbDmg: (n) => `${n} damage`, btWbTip: (lo, hi, s) => `${lo} to ${hi} as the game rolls it (±10%); this team holds ${s} s`,
       btWbGame: 'Game’s pick', btWbNext: (k) => `Attack ${k}`, btWbTotal: (k, total) => `Today’s ${k} attacks: ${total} damage`, btWbGameTotal: (n) => `The game’s own picks: ${n}`,
       help: {
-        cast: 'With the page closed, the game plays the time away once you are back, up to 8 hours of it. Once you have left from the fight itself, the title screen says under Continue from when on entering is a sure catch (or a sure stone), and by when, and, for the Battle Tower and the Candy Factory, when the run ends and on which floor.\nWhich Ball catches it is set: each win over a boss throws one, and entering early, entering again or another team changes nothing; a faster team only gets to it sooner. All bosses (legends, ✦, raids, Arceus) share one count, so fighting another meanwhile uses some up: look again after that. With a capture berry working it may be caught sooner. The stone of a chapter’s Mega Raid is set as well, by the wins. The Battle Tower and the Candy Factory are not: enter once and leave again, and both the hour and the floor are drawn anew.\nA roaming legendary still free may change the weather there, which is drawn only as you enter. So each weather is worked out: a catch is called sure when all of them have it, otherwise its chance is told.\nWhile you are not in the fight only the Ball and about how long it takes are here; See when comes once you are.',
+        cast: 'With the page closed, the game plays the time away once you are back, up to 8 hours of it. Once you have left from the fight itself, the title screen says under Continue from when on entering is a sure catch (or a sure stone), and by when, and, for the Battle Tower and the Candy Factory, when the run ends and on which floor.\nWhich Ball catches it is set: each win over a boss throws one, and entering early, entering again or another team changes nothing; a faster team only gets to it sooner. All bosses (legends, ✦, raids, Arceus) share one count, so fighting another meanwhile uses some up: look again after that. With a capture berry working, the boss of a raid or a legend’s zone may be caught sooner: then both Balls are told. The stone of a chapter’s Mega Raid is set as well, by the wins. The Battle Tower and the Candy Factory are not: enter once and leave again, and both the hour and the floor are drawn anew.\nA roaming legendary still free may change the weather there, which is drawn only as you enter. So each weather is worked out: a catch is called sure when all of them have it, otherwise its chance is told.\nWhile you are not in the fight only the Ball and about how long it takes are here; See when comes once you are.',
         try: 'Put together your own team for this fight: swap Pokémon, change ranks and tastes, and see what the chance and the time come to. All on a copy of your save, which stays as it is; a rank up counts as levelled back to 100, a taste as fed to the full. Under each Pokémon: its share of the team’s damage, and how many of its attacks hit.\nFind what to train: under 80%, it looks through your whole PC for the team that gets there with the least training. It takes every Pokémon as fully trained (rank, level, best taste), finds the strongest team, then puts in ones trained already and leaves out ranks and tastes for as long as the chance holds. From 80% on, it looks for the one Pokémon whose training helps the most: out of the whole PC too, each fully trained and put in the team, with whom it takes the place of; only those that clearly help are listed. The gems and Pokéblocks each takes are shown, with how many gems you can fuse from the tier below.\nStock only: it finds only training that the gems you hold, fused ones too, and your Pokéblocks are enough for.\nPress × on one you would rather not train: it counts as it is now, in every fight, and what to train is found again. It is listed under the button; press it there to train it again.',
         route: 'Each cell is a step, numbered below. A gold frame is a target, the green line is the replay point, the star is the wild shiny battle and the white frame is where you are.',
         mons: 'Click to target a Pokémon, again to drop it; a green dot is not caught yet, faded means you have it. Replaying on targets, the chapter replays after the last one.',
         drops: 'What you’ve gained since this chapter started here (or since Reset), by the game’s own counters. Shop items and EXP from candies don’t count, nor what the daycare’s supports or the daily wish bring, nor what the Underground brings, unless collected on another device: see the Mining record (Mining tab).',
         auto: 'Replay chapter restarts this chapter once the chosen condition is met; set the extra steps before a replay in Settings.\nHunt queue works through the queue in order across chapters, Pokémon and Mega Stones alike.',
-        queue: 'Hunted top to bottom; drag a handle to reorder, or Sort by place. Once one is caught, its entry is done. A Legends row or an Elite ✦ row on Battles can be queued too: a legend is hunted once its zone opens; at Elite ✦ the queue puts in the best team and fights until the shiny is caught. The weekly Legendary Mega Raid and Arceus work the same way, for the capture and the ✦, while they are open.\nThrow Balls elsewhere before a legend: which Ball catches is already set, counted over all bosses together. With this on, the queue throws where that goes fastest and comes back with about 3 Balls to go. It uses what you have yet to catch: today’s raid, the Legendary Mega Raid, Arceus and other open legendary zones or Elite ✦, each with a team set; and the fixed Pokémon of the chapters, such as Snorlax, Rotom or the red Gyarados at the Lake of Rage, fought with your main team, the chapter started again after each Ball. Balls at ordinary wild Pokémon are counted apart and do not help; if that saves under 3 minutes it goes straight to the legend. Pokémon friends lend to your raid team are used up for the day once you go in.',
+        queue: 'Hunted top to bottom; drag a handle to reorder, or Sort by place. Once one is caught, its entry is done. With nothing to catch for now, it goes to a chapter you set to loop on the map, or to the newest one with none set. A Legends row or an Elite ✦ row on Battles can be queued too: a legend is hunted once its zone opens; at Elite ✦ the queue puts in the best team and fights until the shiny is caught. The weekly Legendary Mega Raid and Arceus work the same way, for the capture and the ✦, while they are open.\nThrow Balls elsewhere before a legend: which Ball catches is already set, counted over all bosses together. With this on, the queue throws where that goes fastest and comes back with about 3 Balls to go. It uses what you have yet to catch: today’s raid, the Legendary Mega Raid, Arceus and other open legendary zones or Elite ✦, each with a team set; and the fixed Pokémon of the chapters, such as Snorlax, Rotom or the red Gyarados at the Lake of Rage, fought with your main team, the chapter started again after each Ball. Balls at ordinary wild Pokémon are counted apart and do not help; if that saves under 3 minutes it goes straight to the legend. Pokémon friends lend to your raid team are used up for the day once its boss is caught.',
         berries: 'Rarity berry: while the queue hunts, eats the berry that brings its target most often.\nCapture berry for a legend: which Ball catches is already set, and a capture berry can make an earlier one hold. When it does, the strongest in your bag is kept on while the queue goes for that legend, also where it throws Balls first, and those count up to that Ball; else none is eaten. It is eaten on the Adventure screen. For it to last while you are away, raise Keep at least. Elite ✦ and the capture fights do not change with berries.\nKeep on: lit berries get another before they run out.\nKeep at least: with a number of hours set, they are topped up to have that much left, which goes on while you are away. The game stacks 8 hours at most, so 7 is the most to set.',
         roam: 'They appear after a region’s Champion is beaten and move every so often; none is met while the game is shut. Queue one to chase it. Battles, under Legends, works out your odds against each and the best team.',
         dex: 'Registered: species you have ever had, in any form but a Mega, as the game’s sidebar counts them.\nOwned: those you still keep, in any form but a Mega, as the game’s Pokédex counts them.\nOnly missing species can be queued; one you get by levelling up queues its lower form. One a lower form you hold evolves into, never met in the wild itself, has no + button: evolve that one. Gifts, fossils and trades are listed only. Click a row for every source.\nA green ball marks one you own, a grey ball one you had and no longer own. + adds one to the queue; press again to remove it. The number on the right: how many wild battles it takes on average to meet one.\nForms lists the other forms too, which never count as entries of their own; once Mega Evolution is open and Kalos unlocked, each Mega sits right after its species, as in the game’s Pokédex.\nEach Vivillon pattern has its own Pokédex entry; tick Forms to list them all, otherwise its row is the Meadow Pattern. The patterns met wild or evolved from Spewpa depend on your part of the world: your device’s time zone at your first Vivillon, which can change only once every 30 days. A Spewpa that draws a pattern you already own evolves into the next one of your part of the world, and waits only once you own them all. The others come by trade only.',
@@ -1426,7 +1426,7 @@
         ugGeode: 'Each tier’s opening count fixes its next gems. Types come from the Pokédex of regions you’ve beaten, or open regions until then. Geodes from the Daycare count too. Gold: a higher tier. Blue: a Mega Stone too. Bright: what you can open now.',
         ugLog: 'The floors each expedition went, when it left and the geodes it brought back (+N shows its team’s names and the rest), with the day’s total under the date. A Mega Stone from a Supreme Geode counts on the day you open it. Older runs only have their geodes.',
         ugPlan: 'Uses a port of the game’s own simulation (nothing saved) to find the team each bay sends to its next tunnel, no Pokémon going twice. Faded ones cannot go now: hover for why.\nWhat a run brings is fixed by its number, so it also picks which bays send and in what order: send in the numbered order, with Apply setting the team order and start floor, for these results.\nIt also plans every run left today, round by round: once a round is sent, wait till every bay is back before sending the next, so every tunnel is known by then and working it out again finds the best match. The later rounds’ tunnels are drawn as the bays leave, so until then each run’s team is set for one of the likeliest, its floors an estimate over every tunnel it may draw (each geode counts by its gem’s price in shards, not what breaking it gives, with extra for legendary and Supreme ones), a strong team waiting for the run it brings the most on.\nA team may take one your friends can lend, the friend’s name under it: your own come first, and it goes only where it brings a geode more. It is borrowed only once you press Apply, and cannot be borrowed again that day once sent.',
-        battle: 'Calc simulates the fight on a copy of your save and finds the best team in your PC, with a friend’s Pokémon the team has borrowed. Those out on an expedition are left out unless Count those on expeditions is on. In a legend zone, Elite, Mega Raid or Elite League your own do not win every time, it also weighs one your friends can lend now: used only where it clearly does better, and borrowed only once you press Apply. For a raid it also picks up to 4 of those your friends can lend, trainers taking the places left; once its boss is caught, the borrowed are used up for the day. Apply puts it in as the game’s team picker does; for a gym or a roaming legendary, as your main team, and Put team back undoes that. Once there is a result, the round arrow beside the name works it out again. Above each chance are the runs won and played; under it, the time a win takes (at the game speed set; for a raid, the turns to bring the boss down). Of teams winning as often the faster is picked; About the same marks one not clearly better than the team you have. Now is the team the game sends in now, those its rules leave out greyed. When no team wins a run, the one that gets furthest is shown as Closest, and Train looks for which of yours to train to win. Weather and night change some damage: a card says which its chance was worked out for, and when that has changed. A legend’s zone has the weather of the chapter you go in from; until you are in it, it is worked out for the chapter you are in as you press the button. A chapter’s Mega Raid is listed until you have both its Mega Stones. The Legendary Mega Raid is listed once the game names the next one, worked out as when it opens; its card picks the step to work out (Capture, Elite I to V, ✦), those beaten ticked. The roaming legendaries still free are under Legends too: each met by a team at full health in the chapter it is in, in the weather it brings, the fights on the way there left out. Legend zones, the chapters’ Mega Raids and Arceus’s capture fight are played again and again: the boss has the same health however many come and each Pokémon takes its turn, so a much weaker one only slows the win, and the best team may be short of six. A chapter beaten already goes the same way, the surest and fastest team picked: with everything beaten, Gyms lists three to play again and again, and any other once you enter it. For legend zones, roaming legendaries, Elite and Mega Raids it also tries other moves on each Pokémon of the team (only those that can poison, burn, put to sleep and so on, only its strongest one, no status moves, or the bans it has lifted) and lists them when they clearly help and still do on hundreds of other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). For the Battle Tower it tries cutting the damaging moves of Pokémon of rank II or below to those that can poison or burn, listed when the same runs go a floor higher on average; a Tower run keeps the bans its Pokémon held as it started, to its end, so Apply bans before a run starts, and once it has you can Put back. The hunt queue puts teams in without bans.',
+        battle: 'Calc simulates the fight on a copy of your save and finds the best team in your PC, with a friend’s Pokémon the team has borrowed. Those out on an expedition are left out unless Count those on expeditions is on. In a legend zone, Elite, Mega Raid or Elite League your own do not win every time, it also weighs one your friends can lend now: used only where it clearly does better, and borrowed only once you press Apply. The hunt queue borrows one by itself only at a chapter’s Mega Raid, where winning does not use it up. For a raid it also picks up to 4 of those your friends can lend, trainers taking the places left; once its boss is caught, the borrowed are used up for the day. Apply puts it in as the game’s team picker does; for a gym or a roaming legendary, as your main team, and Put team back undoes that. Once there is a result, the round arrow beside the name works it out again. Above each chance are the runs won and played; under it, the time a win takes (at the game speed set; for a raid, the turns to bring the boss down). Of teams winning as often the faster is picked; About the same marks one not clearly better than the team you have. Now is the team the game sends in now, those its rules leave out greyed. When no team wins a run, the one that gets furthest is shown as Closest, and Train looks for which of yours to train to win. Weather and night change some damage: a card says which its chance was worked out for, and when that has changed. A legend’s zone has the weather of the chapter you go in from; until you are in it, it is worked out for the chapter you are in as you press the button. A chapter’s Mega Raid is listed until you have both its Mega Stones. The Legendary Mega Raid is listed once the game names the next one, worked out as when it opens; its card picks the step to work out (Capture, Elite I to V, ✦), those beaten ticked. The roaming legendaries still free are under Legends too: each met by a team at full health in the chapter it is in, in the weather it brings, the fights on the way there left out. Legend zones, the chapters’ Mega Raids and Arceus’s capture fight are played again and again: the boss has the same health however many come and each Pokémon takes its turn, so a much weaker one only slows the win, and the best team may be short of six. A chapter beaten already goes the same way, the surest and fastest team picked: with everything beaten, Gyms lists three to play again and again, and any other once you enter it. For legend zones, roaming legendaries, Elite and Mega Raids it also tries other moves on each Pokémon of the team (only those that can poison, burn, put to sleep and so on, only its strongest one, no status moves, or the bans it has lifted) and lists them when they clearly help and still do on hundreds of other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). For the Battle Tower it tries cutting the damaging moves of Pokémon of rank II or below to those that can poison or burn, listed when the same runs go a floor higher on average; a Tower run keeps the bans its Pokémon held as it started, to its end, so Apply bans before a run starts, and once it has you can Put back. The hunt queue puts teams in without bans.',
       },
     },
   };
@@ -3663,6 +3663,15 @@
     if (!adv || store.get(LOOP_KEY, null)) return false;
     try { return (adv.loops || []).includes(NS.Adventure.loopKey ? NS.Adventure.loopKey(adv.chapter) : adv.chapter); } catch { return false; }
   }
+  const yourLoops = (adv) => { const b = store.get(LOOP_KEY, null) || store.get(PARK_KEY, null); return (b && loopList(Array.isArray(b) ? b : b.loops)) || adv.loops || []; };
+  function idlePlace(adv = ADV()) {
+    const A = NS.Adventure, { CHAPTERS } = NS.STORY, loops = yourLoops(adv), front = frontierChapter();
+    if (loops.includes(A.loopKey(adv.chapter))) return { ch: adv.chapter, say: T().qStayLoop };
+    const first = (key) => (typeof key === 'string' ? CHAPTERS.findIndex((c, i) => c?.league && A.loopKey(i) === key) : key);
+    const chs = loops.map(first).filter((ch) => ch >= 0 && ch <= (adv.unlocked | 0) && regionOpen(regionOfCh(ch))).sort((a, b) => a - b), ch = chs.find((x) => x > adv.chapter) ?? chs[0];
+    if (ch == null) return { ch: CHAPTERS[front]?.league ? adv.chapter : front, say: T().qPushFront };
+    return { ch, loop: true, say: ch === front ? T().qPushFront : T().qGoLoop(placeName(ch)) };
+  }
   function queueTick(stones = false) {
     const adv = ADV();
     if (!stones && !qauto) return;
@@ -3678,16 +3687,17 @@
       if ((zi?.drops.length || zi?.bare) && zoneTeamTick(plan.pick, !zi.drops.length)) return;
     }
     if (!plan.pick) queueEmpty = null;
-    const frontier = frontierChapter();
-    if (adv.chapter !== frontier || !plan.pick || plan.pick.ch === adv.chapter) frontWait = null;
+    const frontier = frontierChapter(), idle = plan.pick ? null : idlePlace(adv);
+    if (adv.chapter !== frontier || (idle || plan.pick).ch === adv.chapter) frontWait = null;
     if (!plan.pick && !stones && adv.capture?.on === false) return waitOn(T().qCaptureOff);
     if (!plan.pick && stones) { cancelQueued(); return; }   // the stones have let go (stoneDue)
     if (!plan.pick) {
       const left = pendingQueue().length, next = left ? [soonest(plan), soonest(queuePlan(true))].filter(Boolean).sort((a, b) => a.at - b.at)[0] : null;
-      const stay = loopsHere(adv), where = stay ? T().qStayLoop : T().qPushFront;
+      const plays = (a) => a.chapter === frontierChapter() && midRun(a) && frontGoes(a), goes = idle.ch !== adv.chapter, wait = goes && plays(adv);
+      const where = wait ? T().qThenLoop(placeName(idle.ch)) : idle.say;
       status = !left ? T().qAllDone(where) : next ? T().qIdleNext(qName(next), dayAt(next.at), where) : T().qIdle(where);
-      if (!stay && adv.chapter !== frontier && !NS.STORY.CHAPTERS[frontier]?.league && Math.abs(Date.now() - lastSwitch) > 15000) schedule('go', frontier, () =>
-        frontierChapter() === frontier && !loopsHere() && !queuePlan().pick && !queuePlan(true).pick);
+      if (wait) { cancelQueued(); frontWait = { ch: adv.chapter, nodes: adv.nodes }; return; }
+      if (goes && Math.abs(Date.now() - lastSwitch) > 15000) schedule('go', idle.ch, () => { const a = ADV(); return idlePlace(a).ch === idle.ch && !plays(a) && !queuePlan().pick && !queuePlan(true).pick; });
       return;
     }
     const { id, reg, ch, zone } = plan.pick;
@@ -3936,8 +3946,8 @@
     if (!z) return { ball: null, plain: null, key: null };
     const rate = pick.cx ? cxRate(pick.zone, !pick.cap)() : legendBall(legTries(zoneFoe(z) ?? z.id)), plain = bossBall(() => rate);
     let ball = plain, key = null;
-    if (legBerry && !pick.cx && !z.wb) {
-      const on = buffOn('capture', z.region)?.key, top = captureBerries().findLast(([k]) => k === on || heldCount(k, z.region) > 0);
+    if (!pick.cx && !z.wb) {
+      const on = buffOn('capture', z.region)?.key, top = captureBerries().findLast(([k]) => k === on || (legBerry && heldCount(k, z.region) > 0));
       const sooner = top && bossBall(() => rate * top[1].mult);
       if (sooner && !(plain <= sooner && plain)) { ball = sooner; key = top[0]; }
     }
@@ -11089,7 +11099,7 @@
   function btRaidDays() {
     const G = NS.Game, RD = NS.Raids, C = NS.CONFIG.RAID, S = G.S, R = S.raids;
     if (!RD?.regions || !C || !(S.adv?.badges?.includes(C.UNLOCK) || R?.ignoreLock)) return [];
-    if (btRaidMemo?.S === S && Math.abs(Date.now() - btRaidMemo.at) < 5000) return btRaidMemo.list;
+    if (btRaidMemo?.S === S && btRaidMemo.thrown === S.bossN && Math.abs(Date.now() - btRaidMemo.at) < 5000) return btRaidMemo.list;
     let list = [], draw = null;
     try {
       list = G.sandbox(JSON.parse(JSON.stringify(S)), () => {
@@ -11113,7 +11123,7 @@
         });
       }) || [];
     } catch {}
-    btRaidMemo = { S, at: Date.now(), list, draw };
+    btRaidMemo = { S, at: Date.now(), thrown: S.bossN, list, draw };
     return list;
   }
   const btRaidDraw = () => (btRaidDays(), btRaidMemo?.S === NS.Game.S ? btRaidMemo.draw : null);
@@ -11457,7 +11467,7 @@
       await simWait(job);   // the tab may have been hidden while it asked
       const f = find();
       if (!f) return job;
-      const lend = update || use.queue ? [] : btOffers(f), home = !!use.queue || !btOut;
+      const lend = update || (use.queue && f.kind !== 'mch') ? [] : btOffers(f), home = !!use.queue || !btOut;
       const left = home && f.kind !== 'tower' && f.kind !== 'wb' ? btAwayMons().filter((m) => m && !m.lent && btCan(f, m)).length : 0;
       const keys = update || f.kind === 'tower' ? null : new Map([...NS.Game.allMons(), ...btAwayMons(), ...btLent(f), ...lend].map((m) => [m.uid, btMonKey(m)]));
       const r = update ? { update: true } : { ...(await btSearchOf(f)(f, job, { ...use, home, lend })), left };
@@ -11974,7 +11984,7 @@
       else if (auto) { auto = false; store.set('auto', false); if (away) setHome(homeRoom(landHome.to) === landHome.ch ? null : { ...landHome, sw: null }); }
     } else {
       const left = pendingQueue().filter((e) => !e.gem === !gem).length, name = qName({ id, gem, shiny, cx, cap });
-      msg = gem ? (left ? T().qGotStone(name, left) : T().qGotStoneAll(name)) : left ? T().qGot(name, left) : T().qGotAll(name, loopsHere() ? T().qStayLoop : T().qBackFront);
+      msg = gem ? (left ? T().qGotStone(name, left) : T().qGotStoneAll(name)) : left ? T().qGot(name, left) : T().qGotAll(name, idlePlace().say.replace(T().qPushFront, T().qBackFront));
     }
     announce(msg);
   }
@@ -12069,8 +12079,12 @@
     if (store.get(PARK_KEY, null)) return;
     let ch = null, key = null;
     try { ch = huntingChapter(); if (ch != null) key = NS.Adventure.loopKey(ch); } catch {}   // a League loops whole, from its first room
-    if (key == null) return;
     try {
+      if (key == null) {
+        const at = moveMode() === 'queue' && ADV().capture?.on !== false && !queuePlan().pick && !queuePlan(true).pick && idlePlace();
+        if (at?.loop) moveHidden(at.ch, 'queue');
+        return;
+      }
       if (!store.set(LOOP_KEY, { who: trainerKey(), loops: [...(ADV().loops || [])], set: [key] }) || !setLoops([key])) return;
       if (regionOfCh(ch) !== regionOfCh(ADV().chapter)) moveHidden(ch, 'back');
     } catch (err) { fault('hide', err); }
@@ -16113,7 +16127,7 @@ ipRCY4rGfxERD/EtiNERIREQ+Dal//iWJYREQkRFnLMGOCiKDj/4MeSMQ+kyJEiS+EceSM8hQICH4gg/
       if (run === 'candy') return on ? at({ kind: 'run', run }) : null;
       return on?.week === TW.weekKey() ? at({ kind: 'run', run, ends: TW.weekEnds() }) : null;
     }
-    if (v) return v.raid && !v.fete && !S.raids?.done?.[`${v.reg}|${v.date}`] ? at({ id: RD.formOf(v.id, v.reg, v.date), shiny: true, boss: { kind: 'raid', pity: RD.pity(v.reg, v.date) || 0 }, ends: castEnds('raid', v.date) }) : null;
+    if (v) return v.raid && !v.fete && !S.raids?.done?.[`${v.reg}|${v.date}`] ? at({ id: RD.formOf(v.id, v.reg, v.date), shiny: true, boss: { kind: 'raid', reg: v.reg, pity: RD.pity(v.reg, v.date) || 0 }, ends: castEnds('raid', v.date) }) : null;
     if (!z) {
       const met = S.adv.battle?.roam, id = met || S.adv.nodes.find((n) => n.roamer && !S.roam?.caught?.includes(n.roamer))?.roamer;
       return id ? at({ kind: met ? 'fight' : 'roam', id, shut: true }) : null;
@@ -16127,7 +16141,7 @@ ipRCY4rGfxERD/EtiNERIREQ+Dal//iWJYREQkRFnLMGOCiKDj/4MeSMQ+kyJEiS+EceSM8hQICH4gg/
     }
     const star = z.chroma >= 1, id = z.foe ?? z.id;
     if (z.elite && !star && !z.mcap) return null;
-    const boss = star || zone.mega ? { kind: zone.mega ? 'mraid' : 'elite', id: z.id, tier: star ? BT_CHROMA : BT_MCAP } : { kind: zone.wb ? 'wbz' : 'zone', foe: id };
+    const boss = star || zone.mega ? { kind: zone.mega ? 'mraid' : 'elite', id: z.id, tier: star ? BT_CHROMA : BT_MCAP } : { kind: zone.wb ? 'wbz' : 'zone', reg: zone.region, foe: id };
     if (zone.mega) return at({ id, shiny: star, star, boss, shut: MR.weekKey() !== MR.weekKey(S.lastTick) || (!!MR.week() && !MR.isBoss(z.id)) });
     return at({ id, shiny: star, star, boss, ends: castEnds(z.elite ? 'elite' : zone.wb ? 'wbz' : 'zone', null, z.id, id) });
   }
@@ -16203,6 +16217,10 @@ ipRCY4rGfxERD/EtiNERIREQ+Dal//iWJYREQkRFnLMGOCiKDj/4MeSMQ+kyJEiS+EceSM8hQICH4gg/
     const o = sure ? all.reduce((a, b) => (b.steps > a.steps ? b : a)) : top, p = Math.min(99, Math.round(100 * all.reduce((sum, x) => sum + (got(x) && x.steps <= top.steps ? x.p : 0), 0)));
     return { o, since, until: c.until, p: !sure && got(top) ? p : 0, soon: castReady(c, o, since) - at > 6e4 ? { at, p } : null, maybe: !sure && all.length > 1 };
   }
+  function castSet(c, n) {
+    const t = T(), key = c.boss && NS.Game.S.buffs?.capture?.key, bare = key && castBall(c.boss, 0, true), on = key && Math.min(n ?? Infinity, castBall(c.boss) ?? Infinity);
+    return key && on < (bare ?? Infinity) ? t.castBallOn(itemName(key), on, bare) : t.castSet(c.kind, n);
+  }
   function castSay(c) {
     const t = T(), now = NS.Game.time(), clock = (at) => hourText(Date.now() + at - now), whole = (at) => hourText(Math.ceil((Date.now() + at - now) / 6e4) * 6e4);
     if (!(c.out || c.was) || NS.Cloud?.checking || !(NS.Clock.sure || NS.Clock.kept)) return ['', t.castRun(c.kind)];
@@ -16214,7 +16232,7 @@ ipRCY4rGfxERD/EtiNERIREQ+Dal//iWJYREQkRFnLMGOCiKDj/4MeSMQ+kyJEiS+EceSM8hQICH4gg/
       const by = c.late || until === Infinity ? t.castSoon : (until === c.ends ? t.castCloses : t.castBy)(clock(until));
       if (left <= 0) return ['now', t.castNow(c.kind, p), ...also, by];
       const early = soon ? [soon.at > now ? t.castFrom(whole(soon.at), c.kind, soon.p) : t.castNow(c.kind, soon.p)] : [];
-      return ['wait', t.castFrom(whole(at), c.kind, p), togo, ...early, ...also, by, t.castSet(c.kind, o.won)];
+      return ['wait', t.castFrom(whole(at), c.kind, p), togo, ...early, ...also, by, castSet(c, o.won)];
     }
     if (o.end === 'over') return at >= until ? null : left > 0 ? ['wait', t.castEnds(whole(at), o.floor), togo, ...also, ...(left > CAST_LONG ? [t.castRedo] : [])] : ['', t.castEnded(o.floor), ...also, t.castGo];
     const why = castWhy(o, c.kind);
@@ -16222,7 +16240,7 @@ ipRCY4rGfxERD/EtiNERIREQ+Dal//iWJYREQkRFnLMGOCiKDj/4MeSMQ+kyJEiS+EceSM8hQICH4gg/
     if (o.end === 'shut' && !o.steps) return ['', t.castOver(c.kind), t.castGo];
     if (o.end === 'shut' || c.ends < end) return ['', t.castShut(clock(Math.min(end, c.ends)), c.kind), t.castGo];
     if (o.end === 'turn') return ['', t.castLate(hours), t.castGo];
-    return c.run ? ['', t.castOn(hours, o.floor), ...also, t.castAgain] : ['', t.castNone(c.kind), ...also, t.castSet(c.kind, c.boss && castBall(c.boss))];
+    return c.run ? ['', t.castOn(hours, o.floor), ...also, t.castAgain] : ['', t.castNone(c.kind), ...also, castSet(c, c.boss && castBall(c.boss))];
   }
   const castName = (c) => (c.run ? (c.run === 'candy' ? T().btCandy : T().btTower) : rawName(c.id) + (c.star ? ' ✦' : ''));
   const castPic = (c) => (c.run ? `<img src="${esc(c.run === 'candy' ? itemSrc('rare-candy') : BT_TOWER_PIC)}" width="56" height="${c.run === 'candy' ? 32 : 48}" alt="">` : spr(c.id, 56, 48, c.shiny));
@@ -16262,10 +16280,14 @@ ipRCY4rGfxERD/EtiNERIREQ+Dal//iWJYREQkRFnLMGOCiKDj/4MeSMQ+kyJEiS+EceSM8hQICH4gg/
     if (f.kind === 'mch') return z.mch === f.mch && raidStones(z.mch).length > 0;
     return (z.foe ?? z.id) === f.foe && (btElite(f) ? !!z[f.tier === BT_CHROMA ? 'chroma' : 'mcap'] : !z.elite && !z.mch);
   }
-  function castBall(f, from = 0) {
-    const C = NS.CONFIG, n = f.kind === 'zone' ? legTries(f.foe) : 0;
-    if (f.kind === 'raid') return bossBall(() => C.RAID.CATCH, C.RAID.PITY - f.pity, from);
-    return bossBall(f.kind === 'zone' ? (k) => legendBall(n + k) : f.kind === 'wbz' ? () => C.WORLDBOSS.CATCH : cxRate(f.id, f.tier === BT_CHROMA), Infinity, from);
+  function castBall(f, from = 0, bare = false) {
+    const C = NS.CONFIG, n = f.kind === 'zone' ? legTries(f.foe) : 0, up = bare ? 1 : berryMult('capture', f.reg);
+    if (f.kind === 'raid') return bossBall(() => C.RAID.CATCH * up, C.RAID.PITY - f.pity, from);
+    return bossBall(f.kind === 'zone' ? (k) => legendBall(n + k) * up : f.kind === 'wbz' ? () => C.WORLDBOSS.CATCH : cxRate(f.id, f.tier === BT_CHROMA), Infinity, from);
+  }
+  function castBallText(f, ball) {
+    const on = buffOn('capture', f.reg), bare = on ? castBall(f, 0, true) : ball;
+    return ball === bare ? T().castBall(ball) : T().castBallOn(itemName(on.key), ball, bare);
   }
   const castTakes = (x, ball) => (x.wins ? ball * x.n / x.wins * (x.all + 1) * castEvery() : Infinity);
   function castStay(f, r) {
@@ -16311,8 +16333,8 @@ ipRCY4rGfxERD/EtiNERIREQ+Dal//iWJYREQkRFnLMGOCiKDj/4MeSMQ+kyJEiS+EceSM8hQICH4gg/
       const [from, end] = castStay(f, r), off = end - NS.Game.time(), late = best.wins && castTakes(best, ball) > end - from;
       const takes = (x, who = '') => `<span class="cc-nw">${who}${x.wins ? t.castAbout(`<i>${esc(ugHM(castTakes(x, ball)))}</i>`) : t.castNever}</span>`;
       const teams = best.wins && r.now?.n && r.now.uids.join() !== best.uids.join() ? [takes(r.now, `${t.btNow} `), takes(best, `${t.btBest} `)] : [takes(best)];
-      lines.push([t.castBall(ball), ...teams, ...(late ? [t.castShut((off < 24 * HOUR ? hourText : weekdayAt)(Date.now() + off), kind)] : [])].join(' · '));
-    } else if (ball && !cast) lines.push(t.castBall(ball));
+      lines.push([esc(castBallText(f, ball)), ...teams, ...(late ? [t.castShut((off < 24 * HOUR ? hourText : weekdayAt)(Date.now() + off), kind)] : [])].join(' · '));
+    } else if (ball && !cast) lines.push(esc(castBallText(f, ball)));
     if (!here) return `<div class="cc-btcast cc-btone"${on ? ` title="${esc(t.castHere)}"` : ''}><span>${lines[0]}</span>${helpBtn('cast')}</div>`;
     if (cast) lines.push(...(castSay(cast) || ['', t.castNo(kind)]).slice(1).map((s) => esc(s)));
     else lines.push(esc(why ? t.castHalt(why, kind) : t.castHow(kind)));
