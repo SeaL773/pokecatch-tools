@@ -2,9 +2,9 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.18.1
-// @builds       6.18.1 25df107092
-// @bundles      6.18.1 5af94fde34
+// @version      6.18.2
+// @builds       6.18.2 25df107092
+// @bundles      6.18.2 5af94fde34
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -61,7 +61,7 @@
 
 (function runOnVerifiedBuild(start) {
   const BUILD = '25df107092';
-  const VERSION = '6.18.1';
+  const VERSION = '6.18.2';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   const bundleOf = (url) => (url && /^\/bundle\/app\.([0-9a-f]{10})\.js$/.exec(url.pathname)?.[1]) || null;
@@ -8427,6 +8427,20 @@
     return w > l && w - l >= 2 * Math.sqrt(w + l);
   }
   const btNear = (a, b) => !!a?.won && !!b?.won && !btClear(a, b) && !(a.won.every((x) => x === 1) && b.won.every((x) => x === 1) && (a.steps ?? a.turns) < (b.steps ?? b.turns) * BT_FASTER);
+  async function btOptimiser(state, job, make) {
+    const G = NS.Game;
+    try {
+      const search = G.sandbox(state, make);
+      for (let at = null; search; ) {
+        if (job.stop) throw new Error('stopped');
+        G.sandbox(state, () => { at = search.next(); });
+        if (at.done) return at.value?.team?.length ? { uids: at.value.team.map((m) => m.uid), odds: at.value.odds } : null;
+        if (btDue()) await btYield();
+      }
+    } catch (e) { if (job.stop) throw e; fault('optimiser', e); }
+    return null;
+  }
+  const btRoadBest = (state, job, pool, ground) => btOptimiser(state, job, () => NS.RoadSearch?.search({ ground: ground(NS.RoadSearch), mons: pool.map((p) => p.mon), guests: [], free: true, cap: Infinity, tier: 0, ms: BT_MS }));
   async function btTop(teams, measure, before, screen, confirm, more = null) {
     const order = (a, b) => (before(a, b) ? -1 : before(b, a) ? 1 : 0), few = [];
     for (const team of teams) few.push({ team, ...(await measure(team, 0, screen)) });
@@ -8534,9 +8548,9 @@
     const hunt = async (list, teams, by, farmed, late) => {
       await btYield();
       const names = list.map((p) => p.name), at = new Map(names.map((u, i) => [u, i])), firsts = new Map(), who = list.map((p, i) => firsts.get(p.mon.uid) ?? (firsts.set(p.mon.uid, i), i));
-      const stats = btStats(list, f), apart = new Map(), less = list.map((p) => (p.mon.lent ? BT_HUNT.lent : 0) + (p.out ? BT_HUNT.out : 0));
+      const stats = btStats(list, f), apart = new Map(), less = list.map((p) => (p.mon.lent ? BT_HUNT.lent : 0) + (p.out ? BT_HUNT.out : 0)), bans = who.some((w, i) => w !== i);
       const field = (k) => btField({
-        nodes: by.core().course.nodes, less: (t) => t.reduce((s, i) => s + less[i], 0),
+        nodes: by.core().course.nodes, less: (t) => t.reduce((s, i) => s + less[i], 0), who: bans ? who : null,
         legal: (x, y) => {
           const a = Math.min(who[x], who[y]), b = Math.max(who[x], who[y]), k = a * list.length + b;
           return a !== b && (apart.get(k) ?? apart.set(k, btFits(f, [list[a].mon.uid, list[b].mon.uid], [list[a].mon, list[b].mon])).get(k));
@@ -8546,7 +8560,7 @@
       try {
         const t = await btHunt(field, {
           units: btSeq(0, list.length), size, starts: teams.map((team) => team.map((u) => at.get(u))), legend: list.map((p) => p.legend), value: list.map((p) => p.value), stat: list.map((p) => stats.get(p.mon.uid) || 0),
-          farmed, thrift: false, late, tell: (left) => { job.total = job.runs + left + finals(null); },
+          first: bans ? BT_HUNT.bans : BT_HUNT.first, farmed, thrift: false, late, tell: (left) => { job.total = job.runs + left + finals(null); },
         });
         return t.map((i) => names[i]);
       } catch (e) { if (job.stop || quick()) throw e; return null; }
@@ -8575,7 +8589,11 @@
       if (team && btFits(f, team, box)) { job.total = job.runs + finals(team); top = await final(team); if (!(await play.sure(team, 1000))) top = null; }
       if (!quick()) nf = BT_FINAL;
     }
-    if (!top) { const team = await climb(); job.total = job.runs + finals(team); top = await final(team); }
+    if (!top) {
+      const tip = candy && base && !box && !cost ? await btRoadBest(base, job, pool, (RS) => RS.candy(f.day.type)) : null, team = tip && btFits(f, tip.uids) ? tip.uids : await climb();
+      job.total = job.runs + finals(team);
+      top = await final(team);
+    }
     let cur = now.length && !box && !use.after ? { ...(await final(now)), held } : null;
     const worthOf = (r) => (!r.wins ? r.prog - 2 : btFarmed(f) ? r.wins / r.n / r.all : (r.wins / r.n) * (1 - BT_HUNT.pace * Math.log(r.all)));
     const beats = (a, b) => (quick() ? worthOf(a) > worthOf(b) : candy ? a.floor > b.floor : a.wins > b.wins || (a.wins > 0 && a.wins === b.wins && a.steps < b.steps * BT_FASTER) || (!a.wins && !b.wins && a.prog > b.prog));
@@ -8720,12 +8738,12 @@
     return { mons, play, score };
   }
   const BT_HUNT = {
-    looks: 2, last: 1500, first: 4, few: 12, keep: 30, asks: 3, leads: 3, cuts: [[60, 4], [16, 24], [6, 96], [2, 400]], rounds: 16, pairs: [20, 8], ends: [4, [[2, 800], [1, 1600]]],
+    looks: 2, last: 1500, first: 4, few: 12, bans: 8, same: [2, 6], keep: 30, asks: 3, leads: 3, cuts: [[60, 4], [16, 24], [6, 96], [2, 400]], rounds: 16, pairs: [20, 8], ends: [4, [[2, 800], [1, 1600]]],
     up: 0.066, down: 0.09, pace: 0.005, lent: 0.01, out: 0.004, cost: 0.01,
   };
   const BT_HUNT_SURE = 96, BT_HUNT_AT = 10000;
   const BT_CORE_FINAL = 500, BT_LEVEL = 0.01;
-  function btField({ nodes, legal, room = null, less, play }) {
+  function btField({ nodes, legal, room = null, less, play, who = null }) {
     const { up, down } = BT_HUNT, seen = new Map(), swap = (t, i, u) => t.map((x, j) => (j === i ? u : x));
     const takes = (t, i, u) => t.every((x, j) => x !== u && (j === i || legal(x, u))) && (!room || room(i < 0 ? [...t, u] : swap(t, i, u)));
     const at = (t) => {
@@ -8748,14 +8766,21 @@
       }
     };
     const rate = async (t, units, val, one, lone, way = (i, u) => (takes(t, i, u) ? u : null)) => {
-      const tries = [], per = new Map(), cost = t.map(() => 0), worth = new Map(), mean = (list, of) => (list.length ? list.reduce((s, q) => s + of(q), 0) / list.length : 0);
+      const per = new Map(), cost = t.map(() => 0), worth = new Map(), mean = (list, of) => (list.length ? list.reduce((s, q) => s + of(q), 0) / list.length : 0);
       for (const u of units) {
         const list = [];
         for (const i of t.keys()) { const v = way(i, u); if (v != null) list.push({ i, u, x: at(swap(t, i, v)) }); }
-        if (list.length) { per.set(u, list); worth.set(u, 0); tries.push(...list); }
+        if (list.length) per.set(u, list);
       }
-      await more([...per.values()].filter((l) => l.length === 1).map((l) => l[0].x), lone);
-      await more(tries.map((q) => q.x), one);
+      const runs = async (n, m) => { await more([...per.values()].filter((l) => l.length === 1).map((l) => l[0].x), m); await more([...per.values()].flat().map((q) => q.x), n); };
+      if (who) {
+        await runs(...BT_HUNT.same);
+        const met = new Set();
+        for (const [u, list] of per) { const k = [who[u], ...list.map(({ i, x }) => `${i}:${x.s}:${x.edge}:${x.steps}`)].join(); if (met.has(k)) per.delete(u); else met.add(k); }
+      }
+      await runs(one, lone);
+      const tries = [...per.values()].flat();
+      for (const u of per.keys()) worth.set(u, 0);
       for (let k = 0; k < 6; k++) {
         for (const [u, list] of per) worth.set(u, mean(list, (q) => val(q.x) - cost[q.i]));
         for (const i of t.keys()) cost[i] = mean(tries.filter((q) => q.i === i), (q) => val(q.x) - worth.get(q.u));
@@ -8764,8 +8789,8 @@
     };
     return { seen, swap, takes, at, more, rate };
   }
-  async function btHunt(field, { units, kin = null, size, starts, legend, value, stat, tax = 1, farmed, thrift, late, tell }) {
-    const { looks, first, few, keep, asks, leads, cuts, rounds, pairs, ends, pace } = BT_HUNT, last = cuts[cuts.length - 1][1];
+  async function btHunt(field, { units, kin = null, size, starts, legend, value, stat, tax = 1, first = BT_HUNT.first, farmed, thrift, late, tell }) {
+    const { looks, few, keep, asks, leads, cuts, rounds, pairs, ends, pace } = BT_HUNT, last = cuts[cuts.length - 1][1];
     let lost = false, par = 1;
     const val = (x) => {
       const wins = x.n < BT_HUNT_SURE ? 0 : Math.min(1, Math.max(0.5, x.n / 1000)), v = (wins * x.w + (1 - wins) * x.s + (lost ? 1 : 0.02) * x.far) / x.n, time = x.steps / x.n;
@@ -11007,7 +11032,8 @@
       return team;
     };
     let best = null;
-    for (const t of [now, fill(now), fill([]), fill(now, true)]) if (t.length) { const x = await play(t); if (better(x, best)) best = x; }
+    const tip = await btRoadBest({ ...NS.Game.S }, job, pool, (RS) => RS.bloc(f.day));
+    for (const t of [now, fill(now), fill([]), fill(now, true), fill(tip?.uids || [])]) if (t.length) { const x = await play(t); if (better(x, best)) best = x; }
     const t0 = btClock(), short = btCands(pool, 24, new Map(pool.map((p) => [p.mon.uid, p.value])));
     search: for (let pass = 0; pass < 6; pass++) {
       let moved = false;
@@ -11128,6 +11154,7 @@
     };
     return { base, mons, lend, lentTo, saveOf, keyOf, play };
   }
+  const BT_RAID_LEVEL = 0.02;
   async function btRaidSearch(f, job, use = {}) {
     const G = NS.Game, C = NS.CONFIG.RAID, FL = NS.FriendLend, foes = btFoes(f), took = btHeld(f), { base, mons, lend, lentTo, saveOf, keyOf, play } = btRaidPlayer(f, job);
     const pool = btHere(await btPool(f, foes, job, [...mons.values()]), use);
@@ -11152,16 +11179,25 @@
       for (const u of lent) if (t.lent.length < C.LENT && fits({ mine: t.mine, lent: [...t.lent, u] })) t.lent.push(u);
       return t;
     };
-    const own = took.filter((u) => mons.has(u)), held = took.filter((u) => lend.has(u)), cur = own.length ? { mine: own, lent: held } : null, starts = [];
-    for (const t of [cur, fill(own, [...held, ...strong]), fill([], [...held, ...strong]), fill([], strong), fill([], strong, true), fill([], [])]) {
+    const own = took.filter((u) => mons.has(u)), held = took.filter((u) => lend.has(u)), cur = own.length ? { mine: own, lent: held } : null, tips = [], starts = [];
+    for (let k = 0; k <= Math.min(C.LENT, lend.size); k++) {
+      const got = await btOptimiser(all, job, () => NS.FightSearch?.search({
+        arena: NS.FightSim.arena({ raid: f.reg, id: f.form ?? f.boss }), mons: [...pool.map((p) => p.mon), ...(k ? f.lend.map(NS.Raids.asAlly) : [])], size: NS.CONFIG.TEAM_SIZE,
+        fixed: NS.Raids.bots(f.reg).flatMap((d) => d.mons).slice(0, C.LENT - k), free: true, cap: C.LEGENDS, tier: 0, side: (m) => (lend.has(m.uid) ? 1 : 0), most: [C.MINE, k], ms: BT_MS,
+      }));
+      if (!got?.uids.some((u) => mons.has(u))) break;
+      tips.push({ odds: got.odds, team: fill(got.uids.filter((u) => mons.has(u)), got.uids.filter((u) => lend.has(u))) });
+    }
+    const most = Math.max(...tips.map((x) => x.odds)), near = tips.filter((x) => x.odds >= most - BT_RAID_LEVEL).map((x) => x.team);
+    for (const t of near.length ? near : [cur, fill(own, [...held, ...strong]), fill([], [...held, ...strong]), fill([], strong), fill([], strong, true), fill([], [])]) {
       if (t?.mine.length && !starts.some((s) => keyOf(s) === keyOf(t))) starts.push(t);
     }
     const cands = btCands(pool, BT_CANDS, btStats(pool, f)), loan = btCands(loans, BT_CANDS, btStats(loans, f)), t0 = btClock(), round = (k) => k * BT_SCREEN + Math.min(BT_KEEP, k) * BT_CONFIRM;
     const finals = (t) => (cur && !(t && keyOf(t) === keyOf(cur)) ? 2 : 1) * BT_FINAL;
-    job.total = job.runs + round(starts.length) + 2 * round(C.MINE * cands.length + C.LENT * loan.length) + finals(null);
+    job.total = job.runs + round(starts.length) + (near.length ? 0 : 2 * round(C.MINE * cands.length + C.LENT * loan.length)) + finals(null);
     let best = await btTop(starts, score, better, BT_SCREEN, BT_CONFIRM);
     const swaps = (list, size, us) => us.filter((u) => !list.includes(u)).flatMap((u) => Array.from({ length: Math.min(size, list.length + 1) }, (_, i) => { const next = [...list]; next[i] = u; return next; }));
-    for (let r = 0; r < BT_ROUNDS && btClock() - t0 < BT_CAP; r++) {
+    for (let r = 0; r < BT_ROUNDS && (!near.length || best.s === 1) && btClock() - t0 < BT_CAP; r++) {
       const { mine, lent } = best.team;
       const next = [...swaps(mine, C.MINE, cands).map((us) => ({ mine: us, lent })), ...[...swaps(lent, C.LENT, loan), ...lent.map((u) => lent.filter((x) => x !== u))].map((us) => ({ mine, lent: us }))].filter(fits);
       job.total = job.runs + round(next.length) * (r + 1 < BT_ROUNDS ? 2 : 1) + finals(null);

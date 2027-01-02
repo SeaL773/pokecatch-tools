@@ -8,6 +8,9 @@
   //   looks, last: how often it is searched, each time on dice of its own, as the few runs a good Pokémon is tried on can
   //     go against it once but seldom twice, and the runs the teams found are then told apart on
   //   first, few: the runs of each Pokémon in each place of the best, and of one that only one place takes
+  //   bans, same: first where a Pokémon is there with other bans too, and the runs before it (and before few) after which
+  //     those of its ways that played the very same are down to the first: most bans change nothing in a fight, and as
+  //     many alike would take the places of the few that do
   //   keep, asks: how many of them go on, and how often at most that is asked, as the best changes: from the second time
   //     on without the half that did worse the first time, where more than 4 keep are left
   //   leads: how many of the best teams are swapped on, side by side
@@ -17,7 +20,7 @@
   //   pace: what the time a run takes weighs in a fight won once
   //   lent, out, cost: what a friend's Pokémon has to bring to go in, one out, and the one taking the most training
   const BT_HUNT = {
-    looks: 2, last: 1500, first: 4, few: 12, keep: 30, asks: 3, leads: 3, cuts: [[60, 4], [16, 24], [6, 96], [2, 400]], rounds: 16, pairs: [20, 8], ends: [4, [[2, 800], [1, 1600]]],
+    looks: 2, last: 1500, first: 4, few: 12, bans: 8, same: [2, 6], keep: 30, asks: 3, leads: 3, cuts: [[60, 4], [16, 24], [6, 96], [2, 400]], rounds: 16, pairs: [20, 8], ends: [4, [[2, 800], [1, 1600]]],
     up: 0.066, down: 0.09, pace: 0.005, lent: 0.01, out: 0.004, cost: 0.01,
   };
   // The runs it plays are apart from any other's: from BT_HUNT_AT on, each search as many further
@@ -27,8 +30,9 @@
   // The teams a search plays, each known by its Pokémon whatever their order (at), with what its runs came to so far:
   // how many (n), what they are worth (s), those won (w), how far they got (far), the health left at their ends, or below
   // none the way left (edge), the steps they took, and what taking the team costs (less). play plays teams on n runs from
-  // one on; more, each of some up to m runs. legal tells which two may go together, room whether a whole team may
-  function btField({ nodes, legal, room = null, less, play }) {
+  // one on; more, each of some up to m runs. legal tells which two may go together, room whether a whole team may; who,
+  // where units are ways to ban a Pokémon's moves, which Pokémon each is
+  function btField({ nodes, legal, room = null, less, play, who = null }) {
     const { up, down } = BT_HUNT, seen = new Map(), swap = (t, i, u) => t.map((x, j) => (j === i ? u : x));
     const takes = (t, i, u) => t.every((x, j) => x !== u && (j === i || legal(x, u))) && (!room || room(i < 0 ? [...t, u] : swap(t, i, u)));
     const at = (t) => {
@@ -52,16 +56,24 @@
     };
     // What each of some brings a team, the best first: the team with each in each place (by val, on one runs), evened out
     // by what the place costs whoever takes it. One that only one place takes (a legend, most often), on lone runs, is
-    // rated by what that place costs too. way: the unit one goes in a place as, null where it does not
+    // rated by what that place costs too. way: the unit one goes in a place as, null where it does not. With who, those of
+    // one Pokémon that play the very same go on as the first of them
     const rate = async (t, units, val, one, lone, way = (i, u) => (takes(t, i, u) ? u : null)) => {
-      const tries = [], per = new Map(), cost = t.map(() => 0), worth = new Map(), mean = (list, of) => (list.length ? list.reduce((s, q) => s + of(q), 0) / list.length : 0);
+      const per = new Map(), cost = t.map(() => 0), worth = new Map(), mean = (list, of) => (list.length ? list.reduce((s, q) => s + of(q), 0) / list.length : 0);
       for (const u of units) {
         const list = [];
         for (const i of t.keys()) { const v = way(i, u); if (v != null) list.push({ i, u, x: at(swap(t, i, v)) }); }
-        if (list.length) { per.set(u, list); worth.set(u, 0); tries.push(...list); }
+        if (list.length) per.set(u, list);
       }
-      await more([...per.values()].filter((l) => l.length === 1).map((l) => l[0].x), lone);
-      await more(tries.map((q) => q.x), one);
+      const runs = async (n, m) => { await more([...per.values()].filter((l) => l.length === 1).map((l) => l[0].x), m); await more([...per.values()].flat().map((q) => q.x), n); };
+      if (who) {
+        await runs(...BT_HUNT.same);
+        const met = new Set();
+        for (const [u, list] of per) { const k = [who[u], ...list.map(({ i, x }) => `${i}:${x.s}:${x.edge}:${x.steps}`)].join(); if (met.has(k)) per.delete(u); else met.add(k); }
+      }
+      await runs(one, lone);
+      const tries = [...per.values()].flat();
+      for (const u of per.keys()) worth.set(u, 0);
       for (let k = 0; k < 6; k++) {
         for (const [u, list] of per) worth.set(u, mean(list, (q) => val(q.x) - cost[q.i]));
         for (const i of t.keys()) cost[i] = mean(tries.filter((q) => q.i === i), (q) => val(q.x) - worth.get(q.u));
@@ -80,9 +92,9 @@
   // team. field: the teams played on the dice of the k-th search (btField); tax: what the cost of a team weighs; late: no
   // more rounds; tell: about how many runs are left. Where a team is held to a stock all of it shares (its field's room),
   // kin gives the ways to train the Pokémon of a unit, the least first: each goes in a place as the fullest of them there
-  // is enough for.
-  async function btHunt(field, { units, kin = null, size, starts, legend, value, stat, tax = 1, farmed, thrift, late, tell }) {
-    const { looks, first, few, keep, asks, leads, cuts, rounds, pairs, ends, pace } = BT_HUNT, last = cuts[cuts.length - 1][1];
+  // is enough for. first: as in BT_HUNT.
+  async function btHunt(field, { units, kin = null, size, starts, legend, value, stat, tax = 1, first = BT_HUNT.first, farmed, thrift, late, tell }) {
+    const { looks, few, keep, asks, leads, cuts, rounds, pairs, ends, pace } = BT_HUNT, last = cuts[cuts.length - 1][1];
     // What a team is worth: its runs, a little for how far they get, all of it while none wins (lost), less the time they
     // take, in a fight won again and again as much as the wins (par: the steps of a run of the team it starts from), and
     // what its Pokémon cost

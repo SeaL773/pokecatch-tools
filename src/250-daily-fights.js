@@ -1,6 +1,7 @@
   // The Pokéblock boss: the game settles its attack from the day and the team in order (BlocBoss.plan, which its attack
   // plays), so a team is worked out once, exactly. Ranked by how far the boss is taken (bars emptied, then the share of
-  // the last one), then fewer out on an expedition, then damage. Each place takes each of the strongest by matchup the
+  // the last one), then fewer out on an expedition, then damage. From the team in place, the strongest and the one the
+  // game's Optimiser gives, the best on average (btRoadBest), each place takes each of the strongest by matchup the
   // game's team rules let in beside the rest (btFits: no pair it keeps apart, as Reshiram and White Kyurem), and the
   // places swap, as the order sets when each strikes and the attack's dice.
   async function btBlocSearch(f, job, use = {}) {
@@ -27,7 +28,8 @@
       return team;
     };
     let best = null;
-    for (const t of [now, fill(now), fill([]), fill(now, true)]) if (t.length) { const x = await play(t); if (better(x, best)) best = x; }
+    const tip = await btRoadBest({ ...NS.Game.S }, job, pool, (RS) => RS.bloc(f.day));
+    for (const t of [now, fill(now), fill([]), fill(now, true), fill(tip?.uids || [])]) if (t.length) { const x = await play(t); if (better(x, best)) best = x; }
     const t0 = btClock(), short = btCands(pool, 24, new Map(pool.map((p) => [p.mon.uid, p.value])));
     search: for (let pass = 0; pass < 6; pass++) {
       let moved = false;
@@ -179,15 +181,21 @@
   // Today's raid: two of yours, one legendary among them at most, and up to four Pokémon your friends lend, the trainers
   // the game has drawn for it taking the places left, in their order (since v0.6.31). Yours come from the box's strongest
   // by the game's matchup reckoning against the boss (with home, of those in it now), the borrowed from all your friends
-  // can lend now, each with the stats your friendship adds, as the game gives them; all under the raid's rules. The team in
-  // place, and the strongest by matchup, with those borrowed already, with the strongest to borrow and with the trainers
-  // alone, are played as the best team's search plays them (btTop); then each place of yours takes each candidate
-  // (btCands), and each borrowed place too, or is left to the trainers, and the best of those takes over when it does
-  // better: more runs won, then the boss down in fewer turns (each loop of a raid throws one ball, so a faster team
-  // throws more), then fewer out on an expedition, then more friends (a catch brings a point of friendship with each),
-  // then fewer borrowed, as the raid uses them up for the day. Last, the team in place and the best are played on 60 runs
-  // not used to pick; the best is offered when it wins more of them, or as many in fewer turns. All are played at the
-  // moment the search starts, as a best team's are.
+  // can lend now, each with the stats your friendship adds, as the game gives them; all under the raid's rules. It starts
+  // from the team the game's Optimiser gives (btOptimiser), which tells teams apart on far more runs than are played here.
+  // That is asked for each number of borrowed ones: its own team page has it fill as many places with them as it can,
+  // though the trainers left out for them are often stronger. Of those the teams within BT_RAID_LEVEL of the one winning
+  // most there are played as the best team's search plays its own (btTop), and the best of them stands unless it wins
+  // every run, where a faster one is looked for: picked on the few runs here, a worse one would take over by luck. Where
+  // the Optimiser gives none, the team in place and the strongest by matchup, with those borrowed already, with the
+  // strongest to borrow and with the trainers alone, are what it starts from, and it goes on from the best in any case:
+  // each place of yours takes each candidate (btCands), and each borrowed place too, or is left to the trainers, and the
+  // best of those takes over when it does better: more runs won, then the boss down in fewer turns (each loop of a raid
+  // throws one ball, so a faster team throws more), then fewer out on an expedition, then more friends (a catch brings a
+  // point of friendship with each), then fewer borrowed, as the raid uses them up for the day. Last, the team in place and
+  // the best are played on 60 runs not used to pick; the best is offered when it wins more of them, or as many in fewer
+  // turns. All are played at the moment the search starts, as a best team's are.
+  const BT_RAID_LEVEL = 0.02;
   async function btRaidSearch(f, job, use = {}) {
     const G = NS.Game, C = NS.CONFIG.RAID, FL = NS.FriendLend, foes = btFoes(f), took = btHeld(f), { base, mons, lend, lentTo, saveOf, keyOf, play } = btRaidPlayer(f, job);
     const pool = btHere(await btPool(f, foes, job, [...mons.values()]), use);
@@ -215,18 +223,27 @@
       for (const u of lent) if (t.lent.length < C.LENT && fits({ mine: t.mine, lent: [...t.lent, u] })) t.lent.push(u);
       return t;
     };
-    const own = took.filter((u) => mons.has(u)), held = took.filter((u) => lend.has(u)), cur = own.length ? { mine: own, lent: held } : null, starts = [];
-    for (const t of [cur, fill(own, [...held, ...strong]), fill([], [...held, ...strong]), fill([], strong), fill([], strong, true), fill([], [])]) {
+    const own = took.filter((u) => mons.has(u)), held = took.filter((u) => lend.has(u)), cur = own.length ? { mine: own, lent: held } : null, tips = [], starts = [];
+    for (let k = 0; k <= Math.min(C.LENT, lend.size); k++) {
+      const got = await btOptimiser(all, job, () => NS.FightSearch?.search({
+        arena: NS.FightSim.arena({ raid: f.reg, id: f.form ?? f.boss }), mons: [...pool.map((p) => p.mon), ...(k ? f.lend.map(NS.Raids.asAlly) : [])], size: NS.CONFIG.TEAM_SIZE,
+        fixed: NS.Raids.bots(f.reg).flatMap((d) => d.mons).slice(0, C.LENT - k), free: true, cap: C.LEGENDS, tier: 0, side: (m) => (lend.has(m.uid) ? 1 : 0), most: [C.MINE, k], ms: BT_MS,
+      }));
+      if (!got?.uids.some((u) => mons.has(u))) break;
+      tips.push({ odds: got.odds, team: fill(got.uids.filter((u) => mons.has(u)), got.uids.filter((u) => lend.has(u))) });
+    }
+    const most = Math.max(...tips.map((x) => x.odds)), near = tips.filter((x) => x.odds >= most - BT_RAID_LEVEL).map((x) => x.team);
+    for (const t of near.length ? near : [cur, fill(own, [...held, ...strong]), fill([], [...held, ...strong]), fill([], strong), fill([], strong, true), fill([], [])]) {
       if (t?.mine.length && !starts.some((s) => keyOf(s) === keyOf(t))) starts.push(t);
     }
     const cands = btCands(pool, BT_CANDS, btStats(pool, f)), loan = btCands(loans, BT_CANDS, btStats(loans, f)), t0 = btClock(), round = (k) => k * BT_SCREEN + Math.min(BT_KEEP, k) * BT_CONFIRM;
     const finals = (t) => (cur && !(t && keyOf(t) === keyOf(cur)) ? 2 : 1) * BT_FINAL;
     // The runs this takes, about, for the progress shown, reckoned as the best team's search does
-    job.total = job.runs + round(starts.length) + 2 * round(C.MINE * cands.length + C.LENT * loan.length) + finals(null);
+    job.total = job.runs + round(starts.length) + (near.length ? 0 : 2 * round(C.MINE * cands.length + C.LENT * loan.length)) + finals(null);
     let best = await btTop(starts, score, better, BT_SCREEN, BT_CONFIRM);
     // A list with each of its places, and the next free one, taken by each candidate
     const swaps = (list, size, us) => us.filter((u) => !list.includes(u)).flatMap((u) => Array.from({ length: Math.min(size, list.length + 1) }, (_, i) => { const next = [...list]; next[i] = u; return next; }));
-    for (let r = 0; r < BT_ROUNDS && btClock() - t0 < BT_CAP; r++) {
+    for (let r = 0; r < BT_ROUNDS && (!near.length || best.s === 1) && btClock() - t0 < BT_CAP; r++) {
       const { mine, lent } = best.team;
       const next = [...swaps(mine, C.MINE, cands).map((us) => ({ mine: us, lent })), ...[...swaps(lent, C.LENT, loan), ...lent.map((u) => lent.filter((x) => x !== u))].map((us) => ({ mine, lent: us }))].filter(fits);
       job.total = job.runs + round(next.length) * (r + 1 < BT_ROUNDS ? 2 : 1) + finals(null);

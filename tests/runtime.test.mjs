@@ -9836,6 +9836,17 @@ test('battles: what bans change for a Pokémon is told as the shorter of the mov
   assert.equal(say([], ['toxic', 'slash']), '解禁攻击招式；解禁变化招式');
   assert.equal(say(['toxic'], ['toxic']), '');
 });
+test('battles: in a search with bans those of a Pokémon that change nothing in the fight count once, as the first of them, and never for another Pokémon playing alike', async () => {
+  const g = game();
+  // Each unit in the one place of a team: the health it wins with
+  g.run(`globalThis.rated = (who) => btField({
+    nodes: 1, legal: () => true, less: () => 0, who,
+    play: async (teams, from, n) => teams.map(([u]) => Array.from({ length: n }, () => ({ win: true, left: [0.5, 0.5, 0.6, 0.2, 0.2, 0.5][u], prog: 1, steps: 10 }))),
+  }).rate([6], [0, 1, 2, 3, 4, 5], (x) => x.s / x.n, 8, 12)`);
+  const left = async (who) => Array.from(await g.run(`rated(${JSON.stringify(who)})`), ([u]) => u).sort();
+  assert.deepEqual(await left([0, 0, 0, 3, 3, 5]), [0, 2, 3, 5]);
+  assert.deepEqual(await left(null), [0, 1, 2, 3, 4, 5]);
+});
 test('battles: the runs a search tells it takes are those it plays, whether a cut of moves is kept, kept and not offered, or none is, and with one of yours taking the place of a borrowed one', async () => {
   // Whether bans are offered, and the runs told less those played
   const ends = async (g) => {
@@ -12692,7 +12703,7 @@ test('battles: an Elite League is listed at its next tier and played as the game
 // down a step and reaches a floor set by the team's power and the run's seed. The module reads the run's Pokémon from a
 // cache, made anew by a new run and emptied by finish only when there is a run, as the game's. Pokémon with id 999 come
 // from across a link, which neither mode lets in.
-function dailyGame({ mons, teams = {}, played = false }) {
+function dailyGame({ mons, teams = {}, played = false, road = null }) {
   let cache = null;
   const own = () => (cache ||= (G.S.candy.run?.mons || []));
   const day = { day: '2026-03-01', boss: 143, taste: 'atk', type: 'fire' }, days = [];
@@ -12703,6 +12714,7 @@ function dailyGame({ mons, teams = {}, played = false }) {
     return { step, pct: Math.max(0, 1 - (dmg - 100 * step) / 100), dmg, items: { 'taste-spicy': step } };
   };
   const g = game({ more: () => ({
+    ...(road && { RoadSearch: road }),
     LegendZones: { ZONES: [], ROAM_ZONES: [], leagueOpen: () => false, leagueBest: () => 0 },
     BlocBoss: { TEAM_KEY: 'bloc', unlocked: () => true, today: () => day, allowed: (m) => m.id !== 999, stepsOf: () => STEPS, plan },
     CandyRun: { TEAM_KEY: 'candy', unlocked: () => true, today: () => day, allowed: (m) => m.id !== 999, poolOf: () => [{ id: 4 }], finish: () => { if (G.S.candy.run) { G.S.candy.run = null; cache = null; } } },
@@ -12782,6 +12794,23 @@ test('battles: Candy Factory runs start fresh from floor 1 even after today\'s, 
   g.state.candy.run = null;
   assert.equal(g.run('btApply("candy:2026-03-01")'), true);
   assert.deepEqual(Array.from(g.state.eventTeams.candy), Array.from(res.best.uids));
+});
+test("battles: a Candy Factory team is the one the game's Optimiser finds, asked on a copy of the save; where that fails, or its team breaks the rules, it is searched for here", async () => {
+  const search = async (find) => {
+    const mons = [...Array.from({ length: 8 }, (_, i) => ({ uid: `c${i + 1}`, id: 201 + i, power: 10 * (i + 1) })), { uid: 'm1', id: 70001, power: 1 }, { uid: 'm2', id: 70002, power: 1 }];
+    const copies = [], g = dailyGame({ mons, road: { candy: (type) => type, search: function* ({ ground, mons: box }) {
+      copies.push(g.ns.Game.S !== g.state);
+      yield;
+      return { team: find(ground).map((u) => box.find((m) => m.uid === u)) };
+    } } });
+    const { best } = await battleOf(g, 'candy');
+    assert.ok(copies.length && copies.every(Boolean));
+    return [Array.from(best.uids).sort().join(' '), g.run('faults.length')];
+  };
+  const own = 'c3 c4 c5 c6 c7 c8';
+  assert.deepEqual(await search((type) => (type === 'fire' ? ['c1', 'c2', 'c5', 'c6', 'c7', 'c8'] : [])), ['c1 c2 c5 c6 c7 c8', 0]);
+  assert.deepEqual(await search(() => { throw new Error('changed'); }), [own, 1]);
+  assert.deepEqual(await search(() => ['m1', 'm2', 'c5', 'c6', 'c7', 'c8']), [own, 0]);
 });
 test('battles: the Candy Factory\'s port playing as the game does stays on, each part of a run checked read from its own run; one playing apart is turned off and the floors shown stay the game\'s', async () => {
   const search = async (port) => {
@@ -13216,6 +13245,29 @@ test('raids: your best two with the best your friends can lend, the faster of tw
   assert.deepEqual(g.emits, [true]);
   assert.deepEqual(Array.from(g.state.eventTeams['raid:kanto']), Array.from(res.best.uids));
   assert.ok(g.calls.some((c) => c[0] === 'save'));
+});
+test("raids: the game's Optimiser is asked for each number of borrowed Pokémon, on a copy of the save, so friends' weaker than the trainers never take their places and stronger ones do", async () => {
+  // Your two (30 each) with four trainers (25 each) win every run, and with four of Ash's 5 none; with four of his 50
+  // they win them sooner
+  const asked = [], search = async (power) => {
+    const g = raidGame({ mons: ['a', 'b'].map((uid, i) => ({ uid, id: 101 + i, power: 30 })), held: ['a', 'b'], friends: [lender('ash', 'Ash', 200, Array(4).fill(power))], raids: raidRec(25, 25, 25, 25, 25, 25), more: {
+      FightSim: { arena: (x) => x },
+      // As the game's: as many borrowed as it may take, whatever they are worth
+      FightSearch: { search: function* ({ mons, fixed, side, most }) {
+        asked.push([most[1], fixed.length, g.ns.Game.S !== g.state]);
+        yield;
+        const team = [0, 1].flatMap((s) => mons.filter((m) => side(m) === s).slice(0, most[s])), sum = [...team, ...fixed].reduce((s, m) => s + m.power, 0);
+        return { team, odds: [400, 500, 600].filter((hp) => 4 * sum >= hp).length / 3 };
+      } },
+    } });
+    Object.assign(g.ns.Raids, { bots: (r) => g.ns.Game.S.raids.bots[r], asAlly: ({ lent, ...m }) => ({ ...m, bot: true }) });
+    return (await battleOf(g, 'raid')).best;
+  };
+  const weak = await search(5);
+  assert.deepEqual(asked, [[0, 4, true], [1, 3, true], [2, 2, true], [3, 1, true], [4, 0, true]]);
+  assert.deepEqual([Array.from(weak.uids), weak.wins], [['a', 'b'], 60]);
+  const strong = await search(50);
+  assert.deepEqual([lentIn(strong.uids).length, strong.wins], [4, 60]);
 });
 test('raids: one legendary of yours at most, one Mega and one of each Pokémon across yours and the borrowed; a borrowed one adding nothing is left out', async () => {
   // Without the rules the strongest would be both legendaries with the borrowed Mega, or your legendary and your Mega

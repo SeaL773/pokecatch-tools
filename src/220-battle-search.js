@@ -124,6 +124,25 @@
   // A best team about the same as the one in place: not clearly better on the runs shown. Not one winning every run as
   // the team in place does, only faster: that is what it is offered for, and the times show it
   const btNear = (a, b) => !!a?.won && !!b?.won && !btClear(a, b) && !(a.won.every((x) => x === 1) && b.won.every((x) => x === 1) && (a.steps ?? a.turns) < (b.steps ?? b.turns) * BT_FASTER);
+  // The best team of a raid, the Candy Factory or the Pokéblock boss by the game's own Optimiser, which since v0.6.42
+  // plays fast fights of its own, a hundred times as many as the port can: its uids and its chance to win there (odds; a
+  // run over many fights has none), or null where the game has none or it fails. make gives its search, which goes on
+  // step by step (a generator): made and stepped on a copy of the save (state), the page having its turn in between.
+  async function btOptimiser(state, job, make) {
+    const G = NS.Game;
+    try {
+      const search = G.sandbox(state, make);
+      for (let at = null; search; ) {
+        if (job.stop) throw new Error('stopped');
+        G.sandbox(state, () => { at = search.next(); });
+        if (at.done) return at.value?.team?.length ? { uids: at.value.team.map((m) => m.uid), odds: at.value.odds } : null;
+        if (btDue()) await btYield();
+      }
+    } catch (e) { if (job.stop) throw e; fault('optimiser', e); }
+    return null;
+  }
+  // The same of a run over many fights, the Candy Factory's (candy) or the Pokéblock boss's attack (bloc)
+  const btRoadBest = (state, job, pool, ground) => btOptimiser(state, job, () => NS.RoadSearch?.search({ ground: ground(NS.RoadSearch), mons: pool.map((p) => p.mon), guests: [], free: true, cap: Infinity, tier: 0, ms: BT_MS }));
   // Of some teams, the BT_KEEP doing best on the first runs played on more (from run 100 on, apart from those and from
   // the runs shown): the best there, as a search reckons it (measure plays a team on some runs, before tells whether
   // one does better than another). A team doing well on a few runs by luck seldom keeps it up on more. more, handed the
@@ -138,8 +157,9 @@
   }
   // The best team. The one in place (filled up with the strongest that fit when short of a full one), the game's
   // Optimiser pick, the strongest by matchup and the strongest in the box alone are where it starts from. A fight the
-  // core plays has the whole box tried (hunt: btHunt); any other, a gym, a daily mode or one the core is off for, goes on
-  // by swaps of the strongest (climb). Last, the team in place and the best are played on runs not used to pick, the
+  // core plays has the whole box tried (hunt: btHunt); the Candy Factory takes the team of the game's Optimiser
+  // (btRoadBest); any other, a gym, a daily mode or one the core is off for, goes on by swaps of the strongest (climb),
+  // as the Candy Factory does without that. Last, the team in place and the best are played on runs not used to pick, the
   // chances shown (BT_CORE_FINAL of them by the core, else BT_FINAL); the best must do better there to be shown: win
   // more, or as many faster, or, when neither wins any, come closer. The core's are held to the game's own steps once
   // more on the best (play.sure): apart, the search is done again without it.
@@ -290,9 +310,9 @@
       // The fight was laid out just now (btArena), some tens of ms in one go
       await btYield();
       const names = list.map((p) => p.name), at = new Map(names.map((u, i) => [u, i])), firsts = new Map(), who = list.map((p, i) => firsts.get(p.mon.uid) ?? (firsts.set(p.mon.uid, i), i));
-      const stats = btStats(list, f), apart = new Map(), less = list.map((p) => (p.mon.lent ? BT_HUNT.lent : 0) + (p.out ? BT_HUNT.out : 0));
+      const stats = btStats(list, f), apart = new Map(), less = list.map((p) => (p.mon.lent ? BT_HUNT.lent : 0) + (p.out ? BT_HUNT.out : 0)), bans = who.some((w, i) => w !== i);
       const field = (k) => btField({
-        nodes: by.core().course.nodes, less: (t) => t.reduce((s, i) => s + less[i], 0),
+        nodes: by.core().course.nodes, less: (t) => t.reduce((s, i) => s + less[i], 0), who: bans ? who : null,
         // Asked of a box of the two alone, as the game looks each of a team up in its box again and again
         legal: (x, y) => {
           const a = Math.min(who[x], who[y]), b = Math.max(who[x], who[y]), k = a * list.length + b;
@@ -303,7 +323,7 @@
       try {
         const t = await btHunt(field, {
           units: btSeq(0, list.length), size, starts: teams.map((team) => team.map((u) => at.get(u))), legend: list.map((p) => p.legend), value: list.map((p) => p.value), stat: list.map((p) => stats.get(p.mon.uid) || 0),
-          farmed, thrift: false, late, tell: (left) => { job.total = job.runs + left + finals(null); },
+          first: bans ? BT_HUNT.bans : BT_HUNT.first, farmed, thrift: false, late, tell: (left) => { job.total = job.runs + left + finals(null); },
         });
         return t.map((i) => names[i]);
       } catch (e) { if (job.stop || quick()) throw e; return null; }
@@ -339,7 +359,11 @@
       if (team && btFits(f, team, box)) { job.total = job.runs + finals(team); top = await final(team); if (!(await play.sure(team, 1000))) top = null; }
       if (!quick()) nf = BT_FINAL;
     }
-    if (!top) { const team = await climb(); job.total = job.runs + finals(team); top = await final(team); }
+    if (!top) {
+      const tip = candy && base && !box && !cost ? await btRoadBest(base, job, pool, (RS) => RS.candy(f.day.type)) : null, team = tip && btFits(f, tip.uids) ? tip.uids : await climb();
+      job.total = job.runs + finals(team);
+      top = await final(team);
+    }
     // The team in place keeps the team held, as the game shows it, which its rules may cut down
     let cur = now.length && !box && !use.after ? { ...(await final(now)), held } : null;
     // The best must win more of these runs than the team in place, or as many faster; when neither wins any, come
