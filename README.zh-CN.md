@@ -160,7 +160,7 @@
 
 ## 许可证
 
-[MIT](LICENSE) © 2026 [SeaL773](https://github.com/SeaL773)
+[MIT](LICENSE) © 2026-2027 [SeaL773](https://github.com/SeaL773)
 
 可以使用、修改、转发或出售本脚本。任何副本和改版都必须保留版权和许可证声明，也请注明原作者并附上本仓库链接。
 

@@ -9,7 +9,7 @@
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
 // @author       SeaL773
-// @copyright    2026, SeaL773 (https://github.com/SeaL773)
+// @copyright    2026-2027, SeaL773 (https://github.com/SeaL773)
 // @match        https://pokecatch-online.app/*
 // @icon         https://pokecatch-online.app/assets/items/poke-ball.png
 // @grant        GM_xmlhttpRequest
@@ -32,7 +32,7 @@
 //
 // MIT License
 //
-// Copyright (c) 2026 SeaL773
+// Copyright (c) 2026-2027 SeaL773
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal

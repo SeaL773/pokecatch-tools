@@ -160,7 +160,7 @@ The source is in `src/`; `node build.mjs` puts the files together, in the order 
 
 ## License
 
-[MIT](LICENSE) © 2026 [SeaL773](https://github.com/SeaL773)
+[MIT](LICENSE) © 2026-2027 [SeaL773](https://github.com/SeaL773)
 
 You may use, modify, share or sell PokeCatch Tools. Every copy and every modified version must keep the copyright and license notice; please also credit the original author with a link to this repository.
 

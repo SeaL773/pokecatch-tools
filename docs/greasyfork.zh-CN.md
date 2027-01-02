@@ -122,6 +122,6 @@ iPhone 和 iPad：请用 [Gear](https://apps.apple.com/app/id1458962238)，它�
 
 ## 许可证
 
-[MIT](https://github.com/SeaL773/pokecatch-tools/blob/main/LICENSE) © 2026 [SeaL773](https://github.com/SeaL773)。可以使用、修改、转发或出售本脚本。任何副本和改版都必须保留版权和许可证声明，也请注明原作者并附上[原仓库](https://github.com/SeaL773/pokecatch-tools)链接。
+[MIT](https://github.com/SeaL773/pokecatch-tools/blob/main/LICENSE) © 2026-2027 [SeaL773](https://github.com/SeaL773)。可以使用、修改、转发或出售本脚本。任何副本和改版都必须保留版权和许可证声明，也请注明原作者并附上[原仓库](https://github.com/SeaL773/pokecatch-tools)链接。
 
 作者 SeaL773。与 Poke'Catch、任天堂、Game Freak 及 The Pokémon Company 无关。

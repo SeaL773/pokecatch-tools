@@ -122,6 +122,6 @@ Every move waits a random 1.5–4 seconds and uses the game's own controls.
 
 ## License
 
-[MIT](https://github.com/SeaL773/pokecatch-tools/blob/main/LICENSE) © 2026 [SeaL773](https://github.com/SeaL773). You may use, modify, share or sell PokeCatch Tools. Every copy and every modified version must keep the copyright and license notice; please also credit the original author with a link to [the repository](https://github.com/SeaL773/pokecatch-tools).
+[MIT](https://github.com/SeaL773/pokecatch-tools/blob/main/LICENSE) © 2026-2027 [SeaL773](https://github.com/SeaL773). You may use, modify, share or sell PokeCatch Tools. Every copy and every modified version must keep the copyright and license notice; please also credit the original author with a link to [the repository](https://github.com/SeaL773/pokecatch-tools).
 
 Made by SeaL773. Not affiliated with Poke'Catch, Nintendo, Game Freak, or The Pokémon Company.
