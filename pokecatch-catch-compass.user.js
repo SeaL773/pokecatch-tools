@@ -2,9 +2,9 @@
 // @name         PokeCatch Tools
 // @name:zh-CN   PokeCatch 工具箱
 // @namespace    seal.pokecatch.catchcompass
-// @version      6.18.5
-// @builds       6.18.5 7f173c6f82
-// @bundles      6.18.5 f69a4c4cb9
+// @version      6.18.6
+// @builds       6.18.6 fee7176d66
+// @bundles      6.18.6 6dc1e3bcd9
 // @description  Poke'Catch toolbox: what each chapter lets you catch, every Pokémon and Mega Stone with its sources, a hunting queue that replays on its own, the next wild shiny and steering it, the next daycare eggs, Game Corner slots, pachinko and Coin Pusher prizes ahead, Underground teams and the next geode gems, your odds in legend, Elite, gym and Mega Raid fights with the best team and moves worth banning, and today's raid, Arceus, the Pokéblock boss, the Candy Factory and the Battle Tower worked out.
 // @description:zh-CN  Poke'Catch 工具箱：本章能抓什么、挂图拿到了什么、完整图鉴和全部超级石的获取途径、自动跑图的捕捉队列、下一只野生异色和卡异色、培育屋接下来的蛋、游戏城老虎机结果、弹珠台中间洞的奖品预测、推币机接下来的奖品和推奖品的投币位置、地下通道每个栏位该派的队伍、挖矿记录和晶洞接下来开出的宝石、传说/精英/道馆/超级团体战的胜率、PC 里的最佳队伍和值得禁用的招式，以及今日团体战（连同同伴）、阿尔宙斯、宝可方块首领、糖果工厂和对战塔的模拟。
 // @license      MIT
@@ -60,8 +60,8 @@
   const requestAnimationFrame = (fn) => window.requestAnimationFrame(fn), cancelAnimationFrame = (id) => window.cancelAnimationFrame(id);
 
 (function runOnVerifiedBuild(start) {
-  const BUILD = '7f173c6f82';
-  const VERSION = '6.18.5';
+  const BUILD = 'fee7176d66';
+  const VERSION = '6.18.6';
   const MAIN = /^\/bundle\/app\.[0-9a-f]{10}\.js$/;
   const GAME_ORIGIN = 'https://pokecatch-online.app';
   const bundleOf = (url) => (url && /^\/bundle\/app\.([0-9a-f]{10})\.js$/.exec(url.pathname)?.[1]) || null;
@@ -719,6 +719,7 @@
       howCells: (a, n, k) => `收集基格尔德细胞：拥有${a}后，在卡洛斯打倒野生宝可梦有时掉落 · ${n}/${k}`,
       howVivHere: (n, p, tier) => `你所在地区的花纹 · 野生遇到或由${n}进化时，${p} 抽到这种（${tier}）`, howVivAway: '其他地区的花纹 · 只能交换获得', vivTiers: ['常见', '少见', '稀有'],
       howVivLocal: (n, list) => `你所在地区的花纹，野生遇到或由${n}进化时：${list}`, vivShare: (l, p) => `${l.join('、')} ${l.length > 1 ? '各 ' : ''}${p}`, vivBase: '花园花纹',
+      howVivGift: (p, sure, n) => `好友礼物 · 每份 ${p} 开出，第 ${sure} 份必得（已开 ${n} 份）`, howVivSet: (need, have) => `集齐其他 ${need} 种花纹后送（已有 ${have} 种）`,
       howRaidForm: (n) => `异色团体战（活动页）· 当天首领是${n}时`,
       howTrim: (like, hate) => `多丽米亚的造型随口味变化 · 最喜欢的口味：${like} · 讨厌的口味：${hate}`,
       howSpiky: (a, p) => `培育屋：${a}产下的皮丘蛋 · ${p}% 几率 · 同色只能有一只，再孵出的转为经验`, howHorde: '总是成群出现（一次 5 只）', howFlip: '升级后把它的卡片倒过来',
@@ -987,7 +988,7 @@
         ugGeode: '每档晶洞按已开数量决定下一颗宝石。宝石的属性取自已通关地区的图鉴，还没通关时看已开放的地区。培育屋送的晶洞也算在持有量里。金框表示升档，蓝框表示还会掉超级进化石。亮着的是现在就能开的。',
         ugLog: '每次派遣走了哪几层、几点出发、带回多少晶洞，点「+N」看队伍的名字和其他东西；日期下面是这一天的合计。至尊晶洞开出的超级石算在打开的那天。较早的记录只有晶洞。',
         ugPlan: '用照搬游戏代码的模拟（不存档）为每个栏位的下一条通道找出要派的队伍，同一只宝可梦不会派两次。灰色的现在派不出去，鼠标移上去看原因。\n每一次掉什么由编号定好，所以派哪几个栏位、按什么顺序派也一起挑好了：按编号顺序派，并用「应用」设好队伍顺序和出发层，结果才准。\n还会把今天剩下的每一次都排上：一轮派完，等所有栏位都回来再派下一轮，那时每条通道都已知道，重新计算就能挑出最合适的搭配。后面几轮的通道出发时才抽，先各按一条最可能的通道留好队伍，层数按每条通道的机会估算（晶洞按宝石的碎片标价算，不按分解所得算，传说和至尊另加），强队留给能多拿的那一次。\n每队最多带 1 只好友能借的，下面写着好友的名字：还是优先用自己的，能多带回一个晶洞以上才借。点「应用」才会借，派出后它当天不能再借。',
-        battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍；在地下探险的默认不算，打开「算上探险中的」才算；队伍里有向好友借的宝可梦，也算在内。传说区域、精英、超级团体战和精英联盟，自己的赢不满时还会看好友现在能借的 1 只：明显更好才用，点「应用」才会借。团体战还会从好友能借给你的宝可梦里挑最多 4 只，空位由训练家补上；借来的一开打，当天就不能再借。「应用」像在游戏里选队一样换上它，道馆和游荡神兽换的是主队伍，点「还原原来的队伍」就换回来。有了结果后，名字旁的圆箭头是重新计算。胜率上面是赢的局数和模拟的局数，下面是赢一场的用时（按现在的游戏速度；团体战是打倒首领的回合数），胜率一样时选赢得更快的；写着「差不多」的，不比现在的队伍明显更好。「当前」是游戏现在会派上场的队伍，变灰的按规则不能上。一局都赢不了时，还会写出打得最远的一队，点「怎么练」就找练哪几只能赢。天气和昼夜会影响伤害，卡片上写着胜率按哪种算，变了会提示重新计算。传说区域的天气跟着你进去时所在的章节走；没进去时，按点「计算」那一刻所在的章节算。章节的超级团体战只列出还有超级石没拿到的。传说超级团体战在游戏预告下一场后就会列出，按开放时计算；卡片上可以点选要算的阶（捕获、精英 I 到 V、✦），打过的带 ✓。还没抓到的游荡神兽也列在「传说」里：在它现在所在的章节、它带来的天气下，队伍满血时遇到它来算，路上的对战不算在内。传说区域、章节的超级团体战和阿尔宙斯的捕获战要反复打：首领的血量不随上场的数量变，每只宝可梦都要轮流出手，弱的那只只会拖慢，所以推荐的队伍可能不满 6 只。打过的图也一样，挑又稳又快的队伍：全部打通后，「开荒」列出三张适合挂机的图，进入任意一张图后也会列出那张图。传说区域、游荡神兽、精英和超级团体战还会给队里每只试不同的招式：只留能让对手中毒、灼伤、睡着等的，只留最强的一招，不用变化招式，或解开你以前设的禁用；明显更好、另测几百场仍然更好才列出，胜率按另测的算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。对战塔会试让等阶 II 及以下的宝可梦攻击招式只用能让对手中毒或灼伤的，同样的局数平均高 1 层以上才列出；对战塔每一局按开始时的禁用打到底，所以新的一局开始前「应用禁用」，开始后就可以「还原禁用」。追捕队列换队时不设禁用。',
+        battle: '「计算」在存档副本上模拟这场对战，找出 PC 里胜率最高的队伍；在地下探险的默认不算，打开「算上探险中的」才算；队伍里有向好友借的宝可梦，也算在内。传说区域、精英、超级团体战和精英联盟，自己的赢不满时还会看好友现在能借的 1 只：明显更好才用，点「应用」才会借。团体战还会从好友能借给你的宝可梦里挑最多 4 只，空位由训练家补上；抓到首领后，借来的当天就不能再借。「应用」像在游戏里选队一样换上它，道馆和游荡神兽换的是主队伍，点「还原原来的队伍」就换回来。有了结果后，名字旁的圆箭头是重新计算。胜率上面是赢的局数和模拟的局数，下面是赢一场的用时（按现在的游戏速度；团体战是打倒首领的回合数），胜率一样时选赢得更快的；写着「差不多」的，不比现在的队伍明显更好。「当前」是游戏现在会派上场的队伍，变灰的按规则不能上。一局都赢不了时，还会写出打得最远的一队，点「怎么练」就找练哪几只能赢。天气和昼夜会影响伤害，卡片上写着胜率按哪种算，变了会提示重新计算。传说区域的天气跟着你进去时所在的章节走；没进去时，按点「计算」那一刻所在的章节算。章节的超级团体战只列出还有超级石没拿到的。传说超级团体战在游戏预告下一场后就会列出，按开放时计算；卡片上可以点选要算的阶（捕获、精英 I 到 V、✦），打过的带 ✓。还没抓到的游荡神兽也列在「传说」里：在它现在所在的章节、它带来的天气下，队伍满血时遇到它来算，路上的对战不算在内。传说区域、章节的超级团体战和阿尔宙斯的捕获战要反复打：首领的血量不随上场的数量变，每只宝可梦都要轮流出手，弱的那只只会拖慢，所以推荐的队伍可能不满 6 只。打过的图也一样，挑又稳又快的队伍：全部打通后，「开荒」列出三张适合挂机的图，进入任意一张图后也会列出那张图。传说区域、游荡神兽、精英和超级团体战还会给队里每只试不同的招式：只留能让对手中毒、灼伤、睡着等的，只留最强的一招，不用变化招式，或解开你以前设的禁用；明显更好、另测几百场仍然更好才列出，胜率按另测的算。「应用禁用」换上队伍并设一次禁用，和在招式界面手动设一样；之后它们在所有对战里都不用这些招式，工具不会再自动改动，「还原禁用」改回原来的设置（之后手动改过的不动）。对战塔会试让等阶 II 及以下的宝可梦攻击招式只用能让对手中毒或灼伤的，同样的局数平均高 1 层以上才列出；对战塔每一局按开始时的禁用打到底，所以新的一局开始前「应用禁用」，开始后就可以「还原禁用」。追捕队列换队时不设禁用。',
       },
     },
     en: {
@@ -1156,6 +1157,7 @@
       howCells: (a, n, k) => `Zygarde Cells: once you own ${a}, a wild Pokémon beaten in Kalos sometimes leaves one · ${n}/${k}`,
       howVivHere: (n, p, tier) => `Pattern of your part of the world · drawn for ${p} of those met wild or evolved from ${n} (${tier})`, howVivAway: 'Pattern of another part of the world · by trade only', vivTiers: ['Common', 'Uncommon', 'Rare'],
       howVivLocal: (n, list) => `Patterns of your part of the world, met wild or evolved from ${n}: ${list}`, vivShare: (l, p) => `${l.join(', ')} ${p}${l.length > 1 ? ' each' : ''}`, vivBase: 'Meadow Pattern',
+      howVivGift: (p, sure, n) => `Friends’ gifts · ${p} each, for sure in number ${sure} (${n} opened)`, howVivSet: (need, have) => `Given once you have had the other ${need} patterns (${have} so far)`,
       howRaidForm: (n) => `Shiny raid (Event tab) · on a day ${n} is the boss`,
       howTrim: (like, hate) => `Furfrou’s trim follows its tastes · favorite flavor: ${like} · disliked flavor: ${hate}`,
       howSpiky: (a, p) => `Daycare: a Pichu egg laid by ${a} · ${p}% chance · one of each colour only; another hatches as XP`, howHorde: 'Always comes as a Horde (5 at once)', howFlip: 'then turn its card upside down',
@@ -1424,7 +1426,7 @@
         ugGeode: 'Each tier’s opening count fixes its next gems. Types come from the Pokédex of regions you’ve beaten, or open regions until then. Geodes from the Daycare count too. Gold: a higher tier. Blue: a Mega Stone too. Bright: what you can open now.',
         ugLog: 'The floors each expedition went, when it left and the geodes it brought back (+N shows its team’s names and the rest), with the day’s total under the date. A Mega Stone from a Supreme Geode counts on the day you open it. Older runs only have their geodes.',
         ugPlan: 'Uses a port of the game’s own simulation (nothing saved) to find the team each bay sends to its next tunnel, no Pokémon going twice. Faded ones cannot go now: hover for why.\nWhat a run brings is fixed by its number, so it also picks which bays send and in what order: send in the numbered order, with Apply setting the team order and start floor, for these results.\nIt also plans every run left today, round by round: once a round is sent, wait till every bay is back before sending the next, so every tunnel is known by then and working it out again finds the best match. The later rounds’ tunnels are drawn as the bays leave, so until then each run’s team is set for one of the likeliest, its floors an estimate over every tunnel it may draw (each geode counts by its gem’s price in shards, not what breaking it gives, with extra for legendary and Supreme ones), a strong team waiting for the run it brings the most on.\nA team may take one your friends can lend, the friend’s name under it: your own come first, and it goes only where it brings a geode more. It is borrowed only once you press Apply, and cannot be borrowed again that day once sent.',
-        battle: 'Calc simulates the fight on a copy of your save and finds the best team in your PC, with a friend’s Pokémon the team has borrowed. Those out on an expedition are left out unless Count those on expeditions is on. In a legend zone, Elite, Mega Raid or Elite League your own do not win every time, it also weighs one your friends can lend now: used only where it clearly does better, and borrowed only once you press Apply. For a raid it also picks up to 4 of those your friends can lend, trainers taking the places left; once the raid starts, the borrowed are used up for the day. Apply puts it in as the game’s team picker does; for a gym or a roaming legendary, as your main team, and Put team back undoes that. Once there is a result, the round arrow beside the name works it out again. Above each chance are the runs won and played; under it, the time a win takes (at the game speed set; for a raid, the turns to bring the boss down). Of teams winning as often the faster is picked; About the same marks one not clearly better than the team you have. Now is the team the game sends in now, those its rules leave out greyed. When no team wins a run, the one that gets furthest is shown as Closest, and Train looks for which of yours to train to win. Weather and night change some damage: a card says which its chance was worked out for, and when that has changed. A legend’s zone has the weather of the chapter you go in from; until you are in it, it is worked out for the chapter you are in as you press the button. A chapter’s Mega Raid is listed until you have both its Mega Stones. The Legendary Mega Raid is listed once the game names the next one, worked out as when it opens; its card picks the step to work out (Capture, Elite I to V, ✦), those beaten ticked. The roaming legendaries still free are under Legends too: each met by a team at full health in the chapter it is in, in the weather it brings, the fights on the way there left out. Legend zones, the chapters’ Mega Raids and Arceus’s capture fight are played again and again: the boss has the same health however many come and each Pokémon takes its turn, so a much weaker one only slows the win, and the best team may be short of six. A chapter beaten already goes the same way, the surest and fastest team picked: with everything beaten, Gyms lists three to play again and again, and any other once you enter it. For legend zones, roaming legendaries, Elite and Mega Raids it also tries other moves on each Pokémon of the team (only those that can poison, burn, put to sleep and so on, only its strongest one, no status moves, or the bans it has lifted) and lists them when they clearly help and still do on hundreds of other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). For the Battle Tower it tries cutting the damaging moves of Pokémon of rank II or below to those that can poison or burn, listed when the same runs go a floor higher on average; a Tower run keeps the bans its Pokémon held as it started, to its end, so Apply bans before a run starts, and once it has you can Put back. The hunt queue puts teams in without bans.',
+        battle: 'Calc simulates the fight on a copy of your save and finds the best team in your PC, with a friend’s Pokémon the team has borrowed. Those out on an expedition are left out unless Count those on expeditions is on. In a legend zone, Elite, Mega Raid or Elite League your own do not win every time, it also weighs one your friends can lend now: used only where it clearly does better, and borrowed only once you press Apply. For a raid it also picks up to 4 of those your friends can lend, trainers taking the places left; once its boss is caught, the borrowed are used up for the day. Apply puts it in as the game’s team picker does; for a gym or a roaming legendary, as your main team, and Put team back undoes that. Once there is a result, the round arrow beside the name works it out again. Above each chance are the runs won and played; under it, the time a win takes (at the game speed set; for a raid, the turns to bring the boss down). Of teams winning as often the faster is picked; About the same marks one not clearly better than the team you have. Now is the team the game sends in now, those its rules leave out greyed. When no team wins a run, the one that gets furthest is shown as Closest, and Train looks for which of yours to train to win. Weather and night change some damage: a card says which its chance was worked out for, and when that has changed. A legend’s zone has the weather of the chapter you go in from; until you are in it, it is worked out for the chapter you are in as you press the button. A chapter’s Mega Raid is listed until you have both its Mega Stones. The Legendary Mega Raid is listed once the game names the next one, worked out as when it opens; its card picks the step to work out (Capture, Elite I to V, ✦), those beaten ticked. The roaming legendaries still free are under Legends too: each met by a team at full health in the chapter it is in, in the weather it brings, the fights on the way there left out. Legend zones, the chapters’ Mega Raids and Arceus’s capture fight are played again and again: the boss has the same health however many come and each Pokémon takes its turn, so a much weaker one only slows the win, and the best team may be short of six. A chapter beaten already goes the same way, the surest and fastest team picked: with everything beaten, Gyms lists three to play again and again, and any other once you enter it. For legend zones, roaming legendaries, Elite and Mega Raids it also tries other moves on each Pokémon of the team (only those that can poison, burn, put to sleep and so on, only its strongest one, no status moves, or the bans it has lifted) and lists them when they clearly help and still do on hundreds of other runs, with the chances on those runs. Apply bans puts the team in and sets the bans once, as the game’s moves screen does; from then on those Pokémon leave the moves out of every fight, and the panel never changes them on its own. Put back gives them the bans they had (unless you changed them since). For the Battle Tower it tries cutting the damaging moves of Pokémon of rank II or below to those that can poison or burn, listed when the same runs go a floor higher on average; a Tower run keeps the bans its Pokémon held as it started, to its end, so Apply bans before a run starts, and once it has you can Put back. The hunt queue puts teams in without bans.',
       },
     },
   };
@@ -2646,8 +2648,12 @@
         out.push({ k: 'cells', have, need: cells.need, owns, done: have >= cells.need, locked: !regionOpen(cells.region) || !owns.every(owned) });
       }
       const viv = vivOf(id);
-      if (viv?.raid) out.push({ k: 'raidForm', form: id, locked: !kalosDone() });
-      else if (viv) out.push(viv.local ? { k: 'viv', tier: viv.tier, share: viv.share, ch: kalosCh } : { k: 'vivAway' });
+      if (viv?.raid) {
+        const V = NS.Vivillon, give = C.VIVILLON, rec = G.S.viv || {};
+        if (V && give && id === V.BALL) out.push({ k: 'vivGift', rate: +give.GIFT || 0, sure: give.SURE, n: Math.max(0, Math.floor(+rec.n || 0)), done: !!rec.ball, locked: !kalosDone() });
+        if (V && id === V.FANCY) { const all = NS.FORMS.vivillonAll(); out.push({ k: 'vivSet', have: all.filter((x) => G.S.dex[x]).length, need: all.length, done: !!rec.fancy }); }
+        out.push({ k: 'raidForm', form: id, locked: !kalosDone() });
+      } else if (viv) out.push(viv.local ? { k: 'viv', tier: viv.tier, share: viv.share, ch: kalosCh } : { k: 'vivAway' });
       if (viv && id === VIVILLON && vivShares().size) out.push({ k: 'vivLocal', ch: kalosCh });
       for (const [up, row] of Object.entries(C.FURFROU_TRIMS || {})) {
         const hates = Object.entries(row || {}).filter(([, to]) => to === id).map(([dn]) => dn);
@@ -2689,6 +2695,8 @@
       case 'viv': return t.howVivHere(name(665), pctText(h.share), t.vivTiers[h.tier] || '');
       case 'vivAway': return t.howVivAway;
       case 'vivLocal': return t.howVivLocal(name(665), vivLocalText());
+      case 'vivGift': return t.howVivGift(pctText(h.rate), h.sure, h.n);
+      case 'vivSet': return t.howVivSet(h.need, h.have);
       case 'raidForm': return t.howRaidForm(name(h.form));
       case 'trim': return t.howTrim(t.btTastes[h.up] || h.up, h.hates.map((k) => t.btTastes[k] || k).join(or));
       case 'spiky': return t.howSpiky(h.parents.map(name).join(' / '), Math.round((+h.rate || 0) * 1000) / 10);
@@ -6883,7 +6891,7 @@
     const C = UGC(), G = NS.Game, U = G?.S?.under;
     if (!C || !U || typeof U !== 'object' || Array.isArray(U)) return null;
     let day;
-    try { day = NS.Underground.dayKey(G.time()); } catch { return null; }
+    try { day = NS.Underground.dayKey(); } catch { return null; }
     const fresh = U.day !== day, extra = Math.min(Math.max(0, Math.floor(+U.extra || 0)), C.SLOT_BUY.length);
     const slots = Array.isArray(U.slots) ? U.slots.filter((s) => s && typeof s === 'object') : [];
     const perDay = C.PER_BOUGHT.reduce((sum, x, i) => sum + (i < extra ? x : 0), C.PER_DAY), sent = fresh ? 0 : Math.max(0, +U.sent || 0);

@@ -1925,6 +1925,21 @@ test('Pokédex: a Vivillon pattern of another part of the world comes only by tr
   assert.equal(g.run('dexSource(66601, false).add'), null);
   // The raid's line names the pattern it shows that day
   assert.equal(g.run('howText(howOf(66604))'), '异色团体战（活动页）· 当天首领是66604时 · 尚未解锁');
+  // Since v0.6.422 a friend's gift may bring one of the two, once Kalos's League is won, and the other comes for having
+  // had all the rest, those since let go too; the save is only read
+  g.ns.CONFIG.VIVILLON = { GIFT: 0.005, SURE: 300, LEVEL: 12 };
+  g.ns.FORMS.vivillonAll = () => [666, 66601, 66602];
+  g.run('NS = { ...NS, Vivillon: { BALL: 66604, FANCY: 66613, state: () => { throw new Error("it writes the save"); } } }');
+  const ways = (id) => JSON.parse(g.run(`JSON.stringify(howOf(${id}).map(h => [h.k, !!h.done, !!h.locked, dexMethodText(h)]))`));
+  const raid = (id) => ['raidForm', false, true, `异色团体战（活动页）· 当天首领是${id}时`];
+  assert.deepEqual(ways(66604), [['vivGift', false, true, '好友礼物 · 每份 0.5% 开出，第 300 份必得（已开 0 份）'], raid(66604)]);
+  g.state.dex[66602] = { n: 1 };
+  assert.deepEqual(ways(66613), [['vivSet', false, false, '集齐其他 3 种花纹后送（已有 1 种）'], raid(66613)]);
+  assert.equal(g.state.viv, undefined);
+  g.state.viv = { n: 42, ball: 1, fancy: 1 };
+  assert.deepEqual(ways(66604).at(-1), ['vivGift', true, true, '好友礼物 · 每份 0.5% 开出，第 300 份必得（已开 42 份）']);
+  assert.equal(ways(66613).find(([k]) => k === 'vivSet')[1], true);
+  delete g.state.viv; delete g.state.dex[66602];
   // Mainland China's part of the world: two patterns a tier, plain Vivillon (the Meadow Pattern) not among them. Spewpa
   // never evolves into it there, so it has no evolution line, and it lists the patterns that part of the world gives
   const china = [66603, 66616, 66605, 66619, 66615, 66608];
@@ -7114,13 +7129,13 @@ test('Battle Tower eggs: none before the solo game for a linked account (the ser
 });
 test("build check: any of the game's own bundles passes under the verified BUILD; another build, origin, path, query or hash does not, each refusal named", () => {
   const check = source.slice(source.indexOf('  const BUILD ='), source.indexOf('  // Turned off, the script touches nothing'));
-  const window = { BUILD: '7f173c6f82', get top() { return window; } };
+  const window = { BUILD: 'fee7176d66', get top() { return window; } };
   const refusal = vm.runInNewContext(`(() => {\n${check}\nreturn refusal; })()`, { window, location: { origin: 'https://pokecatch-online.app' }, URL });
   const ok = (href, script = true) => refusal(new URL(href), script) === null;
   const base = 'https://pokecatch-online.app/bundle/app.';
   for (const h of ['8a5d825966', '04653a29e3']) assert.equal(ok(`${base}${h}.js`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=7f173c6f82`), true);
-  assert.equal(ok(`${base}8a5d825966.js?r=7f173c6f82`, false), false);
+  assert.equal(ok(`${base}8a5d825966.js?r=fee7176d66`), true);
+  assert.equal(ok(`${base}8a5d825966.js?r=fee7176d66`, false), false);
   assert.equal(ok(`${base}8a5d825966.js?r=cf7808a773`), false);
   for (const href of [`${base}f203bbb4dc.js?r=x`, `${base}f203bbb4dc.js#x`, `${base}F203BBB4DC.js`, `${base}f203bbb4d.js`,
     'https://pokecatch-online.app/bundle/app.js', 'https://example.com/bundle/app.f203bbb4dc.js', 'https://pokecatch-online.app/assets/app.f203bbb4dc.js']) {
@@ -13384,7 +13399,7 @@ test('raids: what a reroll of today\'s draw would give, as the game draws it fro
   g.state.trainer = { id: 'me' };
   g.state.dayDraw = { day: date, reg: 'sinnoh', regs, rerolled: null };
   const read = () => { g.run('btRaidMemo = null'); const d = g.run('btRaidDraw()'); return [d.reroll, d.next]; };
-  // Drawn by the game itself (build 7f173c6f82, DayFile.raidReroll) for this seed and player
+  // Drawn by the game itself (build fee7176d66, DayFile.raidReroll) for this seed and player
   assert.deepEqual(read(), [true, 'unova']);
   // One of the regions the draw was from alone
   g.state.dayDraw.regs = ['sinnoh', 'johto'];

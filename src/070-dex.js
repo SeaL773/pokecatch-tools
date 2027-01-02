@@ -362,8 +362,14 @@
         out.push({ k: 'cells', have, need: cells.need, owns, done: have >= cells.need, locked: !regionOpen(cells.region) || !owns.every(owned) });
       }
       const viv = vivOf(id);
-      if (viv?.raid) out.push({ k: 'raidForm', form: id, locked: !kalosDone() });
-      else if (viv) out.push(viv.local ? { k: 'viv', tier: viv.tier, share: viv.share, ch: kalosCh } : { k: 'vivAway' });
+      if (viv?.raid) {
+        // Since v0.6.422 each is given once too: one by a friend's gift, by chance or for sure at the SURE-th opened after
+        // Kalos's League, the other for having had every other pattern. Read here: Vivillon.state() sets up the save's record
+        const V = NS.Vivillon, give = C.VIVILLON, rec = G.S.viv || {};
+        if (V && give && id === V.BALL) out.push({ k: 'vivGift', rate: +give.GIFT || 0, sure: give.SURE, n: Math.max(0, Math.floor(+rec.n || 0)), done: !!rec.ball, locked: !kalosDone() });
+        if (V && id === V.FANCY) { const all = NS.FORMS.vivillonAll(); out.push({ k: 'vivSet', have: all.filter((x) => G.S.dex[x]).length, need: all.length, done: !!rec.fancy }); }
+        out.push({ k: 'raidForm', form: id, locked: !kalosDone() });
+      } else if (viv) out.push(viv.local ? { k: 'viv', tier: viv.tier, share: viv.share, ch: kalosCh } : { k: 'vivAway' });
       // Plain Vivillon, the species' one row while forms are not listed, names the patterns your part of the world gives
       if (viv && id === VIVILLON && vivShares().size) out.push({ k: 'vivLocal', ch: kalosCh });
       for (const [up, row] of Object.entries(C.FURFROU_TRIMS || {})) {
@@ -408,6 +414,8 @@
       case 'viv': return t.howVivHere(name(665), pctText(h.share), t.vivTiers[h.tier] || '');
       case 'vivAway': return t.howVivAway;
       case 'vivLocal': return t.howVivLocal(name(665), vivLocalText());
+      case 'vivGift': return t.howVivGift(pctText(h.rate), h.sure, h.n);
+      case 'vivSet': return t.howVivSet(h.need, h.have);
       case 'raidForm': return t.howRaidForm(name(h.form));
       // In the panel's own language, from the game's stat keys (its LIKES/FLAVOR labels follow the game's language)
       case 'trim': return t.howTrim(t.btTastes[h.up] || h.up, h.hates.map((k) => t.btTastes[k] || k).join(or));

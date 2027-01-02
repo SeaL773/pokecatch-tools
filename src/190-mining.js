@@ -67,7 +67,7 @@
     const C = UGC(), G = NS.Game, U = G?.S?.under;
     if (!C || !U || typeof U !== 'object' || Array.isArray(U)) return null;
     let day;
-    try { day = NS.Underground.dayKey(G.time()); } catch { return null; }
+    try { day = NS.Underground.dayKey(); } catch { return null; }
     const fresh = U.day !== day, extra = Math.min(Math.max(0, Math.floor(+U.extra || 0)), C.SLOT_BUY.length);
     const slots = Array.isArray(U.slots) ? U.slots.filter((s) => s && typeof s === 'object') : [];
     const perDay = C.PER_BOUGHT.reduce((sum, x, i) => sum + (i < extra ? x : 0), C.PER_DAY), sent = fresh ? 0 : Math.max(0, +U.sent || 0);

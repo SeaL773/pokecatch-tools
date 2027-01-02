@@ -13,10 +13,10 @@
   // (btFindTeam); a raid takes several, and its search weighs all your friends can lend it now (f.lend, btRaidDays)
   const btLent = (f) => f.lend || btHeld(f).map((u) => NS.Game.getMon(u)).filter((m) => m?.lent);
   // Those your friends can lend you in a region now (list), as the game's team pickers there offer them (FriendLend):
-  // with the League of that region and of each one's own won, and none that has won you a point of friendship, started a
-  // raid or left on an expedition today, nor past what one friend lends in a day. When all they offer is shut, why: that
-  // region's League ('league'), none left for today ('used') or their own regions' Leagues ('region'). gone: friends' to
-  // count as gone today as well. Asked on a copy of its records, which the module sets up in the save
+  // with the League of that region and of each one's own won, and none that has won you a point of friendship, caught a
+  // raid's boss or left on an expedition today, nor past what one friend lends in a day. When all they offer is shut,
+  // why: that region's League ('league'), none left for today ('used') or their own regions' Leagues ('region'). gone:
+  // friends' to count as gone today as well. Asked on a copy of its records, which the module sets up in the save
   function lending(reg, gone = []) {
     const G = NS.Game, FL = NS.FriendLend, S = G.S, none = { list: [], shut: null };
     if (!FL?.offers || !FL.hereLock) return none;
